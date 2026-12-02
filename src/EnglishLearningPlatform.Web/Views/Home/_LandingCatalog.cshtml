@@ -1,7 +1,7 @@
 @model CatalogPage
 @{
     var culture = System.Globalization.CultureInfo.GetCultureInfo("vi-VN");
-    EnglishSkill[] filters = [EnglishSkill.Listening, EnglishSkill.Reading, EnglishSkill.Vocabulary, EnglishSkill.Grammar];
+    var filters = EnglishLearningPlatform.Domain.Entities.CourseRules.SelectableSkills;
 }
 
 <section class="lp-catalog" id="courses" aria-labelledby="courses-heading">
@@ -20,7 +20,7 @@
             @foreach (var skill in filters)
             {
                 <button class="lp-course-filter" type="button" data-filter="@skill" aria-pressed="false">
-                    <partial name="_UiText" model="skill" />
+                    @skill
                 </button>
             }
         </div>

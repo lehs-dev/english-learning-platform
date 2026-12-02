@@ -1,4 +1,5 @@
 using EnglishLearningPlatform.Application.Learning;
+using EnglishLearningPlatform.Domain.Entities;
 using EnglishLearningPlatform.Domain.Enums;
 using EnglishLearningPlatform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,7 @@ public sealed class CourseCatalogService(
         if (q.Search?.Length > 200) q.Search = q.Search[..200];
         if (q.Topic?.Length > 120) q.Topic = q.Topic[..120];
         if (q.Level.HasValue && !Enum.IsDefined(q.Level.Value)) q.Level = null;
-        if (q.Skill.HasValue && !Enum.IsDefined(q.Skill.Value)) q.Skill = null;
+        if (q.Skill.HasValue && !CourseRules.SelectableSkills.Contains(q.Skill.Value)) q.Skill = null;
         var published = db.Courses.AsNoTracking().Where(c => c.Status == CourseStatus.Published &&
             db.Users.Any(u => u.Id == c.OwnerTeacherUserId && u.AccountStatus != AccountStatus.Disabled));
         var query = published;

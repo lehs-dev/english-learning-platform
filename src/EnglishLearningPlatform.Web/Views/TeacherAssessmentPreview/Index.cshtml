@@ -19,7 +19,7 @@
     {
         <form method="post" asp-controller="TeacherAssessments" asp-action="Publish" asp-route-id="@Model.AssessmentId" asp-route-returnCourseId="@Model.CourseId">
             <input type="hidden" name="expectedUpdatedAtUtc" value="@(Model.UpdatedAtUtc?.ToString("O"))" />
-            <button class="button" type="submit">Mở bài kiểm tra</button>
+            <button class="button" type="submit">Công khai bài kiểm tra</button>
         </form>
     }
 </header>

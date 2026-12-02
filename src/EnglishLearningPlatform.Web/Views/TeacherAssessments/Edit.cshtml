@@ -41,7 +41,7 @@
             <div class="ta-section-label"><h2 id="assessment-purpose-title">Mục tiêu đánh giá</h2></div>
             <div class="ta-two-fields">
                 <div class="ta-field"><label asp-for="Input.AssessmentType">Loại bài kiểm tra <span class="ta-required">*</span></label><select asp-for="Input.AssessmentType" required aria-describedby="assessment-type-help"><option value="">-- Chọn loại bài --</option><option value="@AssessmentType.PlacementTest">Đánh giá đầu vào</option><option value="@AssessmentType.SkillAssessment">Đánh giá kỹ năng</option><option value="@AssessmentType.PracticeExam">Đề luyện thi</option></select><span asp-validation-for="Input.AssessmentType" class="validation"></span></div>
-                <div class="ta-field"><label asp-for="Input.TargetSkill">Kỹ năng mục tiêu</label><select asp-for="Input.TargetSkill" aria-describedby="assessment-skill-help"><option value="">-- Không áp dụng --</option>@foreach (var skill in Enum.GetValues<EnglishSkill>()) { <option value="@skill"><partial name="_UiText" model="skill" /></option> }</select><span asp-validation-for="Input.TargetSkill" class="validation"></span><p class="ta-help" id="assessment-skill-help">Chỉ chọn với bài đánh giá kỹ năng.</p></div>
+                <div class="ta-field"><label asp-for="Input.TargetSkill">Kỹ năng mục tiêu</label><select asp-for="Input.TargetSkill" aria-describedby="assessment-skill-help"><option value="">-- Không áp dụng --</option>@foreach (var skill in new[] { EnglishSkill.Vocabulary, EnglishSkill.Grammar, EnglishSkill.Reading, EnglishSkill.Listening }) { <option value="@skill"><partial name="_UiText" model="skill" /></option> }</select><span asp-validation-for="Input.TargetSkill" class="validation"></span><p class="ta-help" id="assessment-skill-help">Chỉ chọn với bài đánh giá kỹ năng.</p></div>
             </div>
             <p class="ta-inline-note" id="assessment-type-help" data-type-hint aria-live="polite">Chọn loại bài phù hợp với mục tiêu đánh giá của bạn.</p>
         </section>
@@ -64,11 +64,11 @@
         @if (Model.Id.HasValue && Model.Status == AssessmentStatus.Draft)
         {
             <section class="ta-card ta-publish-card" aria-labelledby="assessment-publish-title">
-                <h2 id="assessment-publish-title">Mở bài kiểm tra</h2>
+                <h2 id="assessment-publish-title">Công khai bài kiểm tra</h2>
                 <p class="ta-help">Đề cần ít nhất 5 câu hỏi. Kiểm tra đề đã lưu và phạm vi trước khi mở cho học viên.</p>
                 <form method="post" asp-controller="TeacherAssessments" asp-action="Publish" asp-route-id="@Model.Id" asp-route-returnCourseId="@Model.CourseId" asp-antiforgery="true" data-publication-form>
                     <input type="hidden" name="expectedUpdatedAtUtc" value="@(Model.Input.ExpectedUpdatedAtUtc?.ToString("O"))" />
-                    <button type="submit" class="button">Mở bài kiểm tra</button>
+                    <button type="submit" class="button">Công khai bài kiểm tra</button>
                 </form>
             </section>
         }

@@ -378,8 +378,8 @@ internal static class LearningDemoContentSeeder
             "Demo · English Starter A1",
             "Khóa nền tảng miễn phí với bài học ngắn, bài luyện theo bài/chương và đánh giá cuối chủ đề.",
             "Giới thiệu bản thân, nói về lịch sinh hoạt và hiểu thông tin quen thuộc.",
-            CourseLevel.Beginner, false,
-            ["English basics", "Everyday life"], [EnglishSkill.Grammar, EnglishSkill.Vocabulary, EnglishSkill.Listening],
+            CourseLevel.A1, false,
+            ["English basics", "Everyday life"], [EnglishSkill.Listening],
             [
                 new("First conversations", "Chào hỏi và trao đổi thông tin cá nhân.",
                     [new("Greetings", "Use hello, good morning and polite introductions in a short conversation."),
@@ -398,8 +398,8 @@ internal static class LearningDemoContentSeeder
             "Demo · English at Work A2",
             "Khóa miễn phí về giao tiếp cơ bản tại nơi làm việc, có cả bài nghe và đề đánh giá theo kỹ năng.",
             "Viết tin nhắn công việc ngắn, hiểu lịch họp và giao tiếp lịch sự với đồng nghiệp.",
-            CourseLevel.Elementary, false,
-            ["Work", "Communication"], [EnglishSkill.Reading, EnglishSkill.Listening, EnglishSkill.Vocabulary, EnglishSkill.Grammar],
+            CourseLevel.A2, false,
+            ["Work", "Communication"], [EnglishSkill.Reading, EnglishSkill.Listening],
             [
                 new("Workplace introductions", "Giới thiệu bản thân và trao đổi công việc.",
                     [new("Introducing your role", "Explain your role, team and main responsibilities."),
@@ -418,8 +418,8 @@ internal static class LearningDemoContentSeeder
             "Demo · Reading & Listening B1",
             "Khóa trả phí mẫu để thử checkout, quyền truy cập sau thanh toán và nội dung trình độ trung cấp.",
             "Đọc thông báo dài hơn, nghe lấy thông tin chính và sử dụng từ vựng trong bối cảnh học tập/công việc.",
-            CourseLevel.Intermediate, true,
-            ["Study", "Travel", "B1 English"], [EnglishSkill.Reading, EnglishSkill.Listening, EnglishSkill.Vocabulary, EnglishSkill.Grammar],
+            CourseLevel.B1, true,
+            ["Study", "Travel", "B1 English"], [EnglishSkill.Reading, EnglishSkill.Listening],
             [
                 new("Travel planning", "Lập kế hoạch chuyến đi và xử lý thay đổi lịch trình.",
                     [new("Comparing transport", "Compare journey time, price and convenience."),

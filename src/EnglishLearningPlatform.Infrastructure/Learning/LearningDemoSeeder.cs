@@ -129,7 +129,7 @@ public static class LearningDemoSeeder
         Description = "Luyện tiếng Anh hằng ngày với bài học và nội dung mẫu.",
         Objectives = "Làm quen từ vựng, nghe và đọc tiếng Anh.",
         Status = CourseStatus.Published,
-        Skills = [new CourseSkill { Skill = EnglishSkill.Vocabulary }, new CourseSkill { Skill = EnglishSkill.Listening }],
+        Skills = [new CourseSkill { Skill = EnglishSkill.Listening }],
         Topics = [new CourseTopic { Topic = "Everyday English" }],
         Modules =
         [
@@ -174,7 +174,7 @@ public static class LearningDemoSeeder
         IsPaid = true,
         Price = 199000,
         Status = CourseStatus.Published,
-        Level = CourseLevel.Intermediate,
+        Level = CourseLevel.B1,
         Topics = [new CourseTopic { Topic = "Business" }],
         Skills = [new CourseSkill { Skill = EnglishSkill.Reading }],
         Modules = [new Module { Title = "At work", Lessons = [new Lesson { Title = "Business introductions",

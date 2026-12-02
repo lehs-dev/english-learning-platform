@@ -103,11 +103,10 @@ internal static class LearningDemoWorkshopSeeder
             Title = CourseTitle,
             Description = "Luyện gọi món, thanh toán và xử lý nhầm món bằng hội thoại ngắn.",
             Objectives = "Gọi đồ uống lịch sự, nói rõ yêu cầu và trao đổi khi cần sửa món.",
-            Level = CourseLevel.Beginner,
+            Level = CourseLevel.A1,
             Status = CourseStatus.Published,
             CreatedAtUtc = created,
-            Skills = [new CourseSkill { Skill = EnglishSkill.Listening }, new CourseSkill { Skill = EnglishSkill.Vocabulary },
-                new CourseSkill { Skill = EnglishSkill.Grammar }],
+            Skills = [new CourseSkill { Skill = EnglishSkill.Listening }],
             Topics = [new CourseTopic { Topic = "Giao tiếp hằng ngày" }],
             Modules =
             [

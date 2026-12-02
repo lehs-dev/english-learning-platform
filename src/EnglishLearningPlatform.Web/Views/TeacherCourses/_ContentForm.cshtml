@@ -27,10 +27,10 @@
             <span asp-validation-for="Input.Description" class="validation"></span>
         </div>
         <div>
-            <label asp-for="Input.Visibility">Trạng thái hiển thị</label>
+            <label asp-for="Input.Visibility">Trạng thái chương học</label>
             <select asp-for="Input.Visibility">
                 @if (invalidVisibility is not null) { <option value="@invalidVisibility">Lựa chọn không hợp lệ, hãy chọn lại</option> }
-                <option value="@((int)ModuleVisibility.Visible)">Hiển thị</option>
+                <option value="@((int)ModuleVisibility.Visible)">Công khai</option>
                 <option value="@((int)ModuleVisibility.Hidden)">Ẩn chương học</option>
             </select>
             <span asp-validation-for="Input.Visibility" class="validation"></span>
@@ -47,7 +47,7 @@
                 }
             </select>
             <span asp-validation-for="Input.Status" class="validation"></span>
-            <p class="muted" id="lesson-status-help">Bài học cần có ít nhất một nội dung để xuất bản.</p>
+            <p class="muted" id="lesson-status-help">Bài học cần có ít nhất một nội dung để chuyển sang Công khai.</p>
         </div>
     }
     else

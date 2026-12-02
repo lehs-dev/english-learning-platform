@@ -5,6 +5,11 @@ namespace EnglishLearningPlatform.Domain.Entities;
 
 public static class CourseRules
 {
+    public static IReadOnlyList<EnglishSkill> SelectableSkills { get; } = Array.AsReadOnly(new[]
+    {
+        EnglishSkill.Listening, EnglishSkill.Speaking, EnglishSkill.Reading, EnglishSkill.Writing
+    });
+
     public static bool ValidPrice(bool paid, decimal price) =>
         price <= 9999999999999999.99m && decimal.Round(price, 2) == price && (paid ? price > 0 : price == 0);
 

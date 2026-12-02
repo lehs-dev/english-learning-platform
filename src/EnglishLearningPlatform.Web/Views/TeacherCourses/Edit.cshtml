@@ -62,7 +62,7 @@
                     <h2 id="course-classification-heading">Phân loại khóa học</h2>
                 </div>
                 <div class="course-field course-inline-field">
-                    <label asp-for="Input.Level">Cấp độ</label>
+                    <label asp-for="Input.Level">Trình độ đầu vào</label>
                     <select asp-for="Input.Level" data-course-level>
                         @foreach (var choice in Enum.GetValues<CourseLevel>())
                         {
@@ -74,11 +74,11 @@
                 <fieldset class="course-skills">
                     <legend>Kỹ năng</legend>
                     <div class="course-skill-grid">
-                        @foreach (var skill in Enum.GetValues<EnglishSkill>())
+                        @foreach (var skill in EnglishLearningPlatform.Domain.Entities.CourseRules.SelectableSkills)
                         {
                             <label class="course-choice course-skill-choice">
                                 <input type="checkbox" name="Input.Skills" value="@skill" checked="@(Model.Input.Skills?.Contains(skill) == true)" data-course-skill />
-                                <span><partial name="_UiText" model="skill" /></span>
+                                <span>@skill</span>
                             </label>
                         }
                     </div>
@@ -135,9 +135,9 @@
                         <h3 data-course-preview-title>@(string.IsNullOrWhiteSpace(Model.Input.Title) ? "Tên khóa học của bạn" : Model.Input.Title)</h3>
                         <p data-course-preview-description>@(string.IsNullOrWhiteSpace(Model.Input.Description) ? "Mô tả ngắn giúp học viên hiểu nội dung và lựa chọn khóa học phù hợp." : Model.Input.Description)</p>
                         <div class="course-preview-skills" data-course-preview-skills>
-                            @foreach (var skill in Model.Input.Skills ?? [])
+                            @foreach (var skill in EnglishLearningPlatform.Domain.Entities.CourseRules.SelectableSkills.Where(skill => Model.Input.Skills?.Contains(skill) == true))
                             {
-                                <span><partial name="_UiText" model="skill" /></span>
+                                <span>@skill</span>
                             }
                         </div>
                         <div class="course-preview-price" data-course-preview-pricing>

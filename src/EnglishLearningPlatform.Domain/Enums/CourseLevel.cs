@@ -2,9 +2,10 @@ namespace EnglishLearningPlatform.Domain.Enums;
 
 public enum CourseLevel
 {
-    Beginner = 1,
-    Elementary = 2,
-    Intermediate = 3,
-    UpperIntermediate = 4,
-    Advanced = 5
+    A1 = 1,
+    A2 = 2,
+    B1 = 3,
+    B2 = 4,
+    C1 = 5,
+    C2 = 6
 }

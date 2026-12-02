@@ -117,7 +117,7 @@ async function checkPreview(page, id, type, status, ids, contents) {
   const details = await page.locator('.assessment-details > div').evaluateAll(groups =>
     Object.fromEntries(groups.map(group => [group.querySelector('dt').textContent.trim(), group.querySelector('dd').textContent.trim()])));
   assert.equal(details['Loại bài'], { PlacementTest: 'Đánh giá đầu vào', SkillAssessment: 'Đánh giá kỹ năng', PracticeExam: 'Đề luyện thi' }[type]);
-  assert.equal((await page.locator('.ta-preview-header .ta-status').innerText()).trim(), status === 'Draft' ? 'Bản nháp' : 'Đã xuất bản');
+  assert.equal((await page.locator('.ta-preview-header .ta-status').innerText()).trim(), status === 'Draft' ? 'Bản nháp' : 'Công khai');
   assert.equal(details['Kỹ năng mục tiêu'], type === 'SkillAssessment' ? 'Ngữ pháp' : undefined);
   assert.equal(details['Thời lượng'], '20 phút');
   assert.equal(details['Lượt làm tối đa'], '2 lượt');

@@ -121,10 +121,10 @@
         repeating-radial-gradient(ellipse at 111% 100%, transparent 0 15px, var(--cover-shape) 16px 17px, transparent 18px 23px),
         linear-gradient(110deg, var(--cover-light), var(--cover-base) 70%);
 }
-.teacher-course-cover.cover-beginner { --cover-base: #d9efea; --cover-light: #eff8f5; --cover-shape: #77c9b250; --cover-ink: #167160; }
-.teacher-course-cover.cover-intermediate { --cover-base: #f3e9fb; --cover-light: #faf5ff; --cover-shape: #b38ad84a; --cover-ink: #7456a4; }
-.teacher-course-cover.cover-upperintermediate { --cover-base: #fae8db; --cover-light: #fff7ed; --cover-shape: #df976040; --cover-ink: #985832; }
-.teacher-course-cover.cover-advanced { --cover-base: #d9e9fd; --cover-light: #f1f7ff; --cover-shape: #7eafe947; --cover-ink: #2d5c9b; }
+.teacher-course-cover.cover-a1 { --cover-base: #d9efea; --cover-light: #eff8f5; --cover-shape: #77c9b250; --cover-ink: #167160; }
+.teacher-course-cover.cover-b1 { --cover-base: #f3e9fb; --cover-light: #faf5ff; --cover-shape: #b38ad84a; --cover-ink: #7456a4; }
+.teacher-course-cover.cover-b2 { --cover-base: #fae8db; --cover-light: #fff7ed; --cover-shape: #df976040; --cover-ink: #985832; }
+.teacher-course-cover.cover-c1, .teacher-course-cover.cover-c2 { --cover-base: #d9e9fd; --cover-light: #f1f7ff; --cover-shape: #7eafe947; --cover-ink: #2d5c9b; }
 .teacher-course-cover-icon {
     display: grid;
     width: 45px;

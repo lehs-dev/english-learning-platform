@@ -247,7 +247,7 @@ public sealed class TeacherPracticeQuestionsController : Controller
             expectedUpdatedAtUtc, cancellationToken);
 
         return FinishPublication(id, result,
-            "Đã mở bài luyện tập. Học viên có quyền học sẽ thấy bài "
+            "Đã công khai bài luyện tập. Học viên có quyền học sẽ thấy bài "
             + "khi Course và Lesson/Module đang khả dụng.");
     }
 

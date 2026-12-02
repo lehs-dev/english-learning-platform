@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using EnglishLearningPlatform.Application.Learning;
+using EnglishLearningPlatform.Domain.Entities;
 using EnglishLearningPlatform.Domain.Enums;
 
 namespace EnglishLearningPlatform.Web.Models.Courses;
@@ -47,7 +48,7 @@ public sealed record TeacherCourseListModel(
         if (query.Search?.Length > 200) query.Search = query.Search[..200];
         if (query.Status.HasValue && !Enum.IsDefined(query.Status.Value)) query.Status = null;
         if (query.Level.HasValue && !Enum.IsDefined(query.Level.Value)) query.Level = null;
-        if (query.Skill.HasValue && !Enum.IsDefined(query.Skill.Value)) query.Skill = null;
+        if (query.Skill.HasValue && !CourseRules.SelectableSkills.Contains(query.Skill.Value)) query.Skill = null;
         if (query.Sort is not ("newest" or "oldest" or "title" or "title-desc")) query.Sort = "newest";
 
         var culture = CultureInfo.GetCultureInfo("vi-VN");

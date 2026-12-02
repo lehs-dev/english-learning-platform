@@ -230,6 +230,7 @@ public sealed class CourseFeatureTests(IntegrationTestFactory factory) : IClassF
             var service = scope.ServiceProvider.GetRequiredService<ICourseService>();
             var input = (await service.CourseInputAsync(teacher.Id, course.Id)).Value!;
             input.Topics = "Travel, Du lịch, du lịch";
+            input.Skills = [EnglishSkill.Reading, EnglishSkill.Speaking, EnglishSkill.Writing];
             var result = await service.SaveCourseAsync(teacher.Id, course.Id, input);
             Assert.True(result.Success);
         }
@@ -243,7 +244,9 @@ public sealed class CourseFeatureTests(IntegrationTestFactory factory) : IClassF
             Assert.Equal(course.Status, saved.Status);
             Assert.Equal(course.IsPaid, saved.IsPaid);
             Assert.Equal(course.Price, saved.Price);
-            Assert.Equal(EnglishSkill.Reading, Assert.Single(saved.Skills).Skill);
+            Assert.Equal(
+                new[] { EnglishSkill.Reading, EnglishSkill.Speaking, EnglishSkill.Writing },
+                saved.Skills.Select(skill => skill.Skill).Order().ToArray());
             Assert.Equal(course.Modules.Count, await db.Modules.CountAsync(m => m.CourseId == course.Id));
         }
         using (var scope = factory.Services.CreateScope())
@@ -281,7 +284,7 @@ public sealed class CourseFeatureTests(IntegrationTestFactory factory) : IClassF
             Status = status,
             IsPaid = paid,
             Price = paid ? 199000 : 0,
-            Level = CourseLevel.Intermediate,
+            Level = CourseLevel.B1,
             Skills = [new CourseSkill { Skill = EnglishSkill.Reading }],
             Topics = [new CourseTopic { Topic = "Travel" }],
             Modules = [new Module { Title = "Visible module", Lessons = [new Lesson { Title = "Published title", Status = LessonStatus.Published,
@@ -304,13 +307,16 @@ public sealed class CourseFeatureTests(IntegrationTestFactory factory) : IClassF
         await Seed(owner.Id, prefix + "archived", status: CourseStatus.Archived);
         var paid = await Seed(owner.Id, prefix + "paid", true);
         using var scope = factory.Services.CreateScope(); var service = scope.ServiceProvider.GetRequiredService<ICourseService>();
-        var query = new CatalogQuery { Search = prefix, Teacher = owner.Id, Level = CourseLevel.Intermediate, Skill = EnglishSkill.Reading, Topic = "Travel", Paid = false, Page = 2 };
+        var query = new CatalogQuery { Search = prefix, Teacher = owner.Id, Level = CourseLevel.B1, Skill = EnglishSkill.Reading, Topic = "Travel", Paid = false, Page = 2 };
         var page = await service.CatalogAsync(query);
         Assert.Equal(11, page.Total); Assert.Equal(2, page.Courses.Count); Assert.All(page.Courses, c => Assert.Equal(CourseStatus.Published, c.Status));
         var first = await service.CatalogAsync(new CatalogQuery { Search = prefix, Paid = false });
         Assert.Empty(first.Courses.Select(c => c.Id).Intersect(page.Courses.Select(c => c.Id)));
         Assert.Single((await service.CatalogAsync(new CatalogQuery { Search = prefix, Paid = true })).Courses, c => c.Id == paid.Id);
-        Assert.Empty((await service.CatalogAsync(new CatalogQuery { Search = prefix, Skill = EnglishSkill.Grammar })).Courses);
+        Assert.Empty((await service.CatalogAsync(new CatalogQuery { Search = prefix, Skill = EnglishSkill.Speaking })).Courses);
+        var legacySkill = await service.CatalogAsync(new CatalogQuery { Search = prefix, Skill = EnglishSkill.Grammar, Paid = false });
+        Assert.Null(legacySkill.Query.Skill);
+        Assert.Equal(first.Total, legacySkill.Total);
         Assert.Equal(1, (await service.CatalogAsync(new CatalogQuery { Search = prefix, Page = -10, Level = (CourseLevel)99 })).Query.Page);
         using var client = IdentityTestHelpers.CreateClient(factory);
         using var html = await client.GetAsync($"/Courses?Search={prefix}&Paid=false&Page=1");

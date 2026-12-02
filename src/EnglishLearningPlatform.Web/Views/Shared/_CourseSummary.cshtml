@@ -4,7 +4,7 @@
     <p class="course-meta">@Model.ModuleCount chương · @Model.LessonCount bài học</p>
 </div>
 <div class="course-tags">
-    @foreach (var skill in Model.Skills) { <span class="pill-tag pill-tag-purple"><partial name="_UiText" model="skill" /></span> }
+    @foreach (var skill in Model.Skills) { <span class="pill-tag pill-tag-purple">@skill</span> }
 </div>
 <div class="course-price">
     <strong>@(Model.IsPaid ? Model.Price.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN")) + " ₫" : "Miễn phí")</strong>
