@@ -137,7 +137,7 @@ const createCourse = async (teacher, paid) => {
     await submit(teacher, teacher.getByRole('button', { name: 'Lưu nội dung', exact: true }));
     if (i < 2) await editLesson(teacher, course, id, title, '2');
   }
-  await changeStatus(teacher, course, 'Xuất bản khóa học');
+  await changeStatus(teacher, course, 'Công khai khóa học');
   return course;
 };
 const runCase = async (id, actor, expected, work) => {
@@ -266,7 +266,7 @@ try {
   });
   await runCase('LC-UAT-08', 'Teacher 1 and both Students', 'Unpublish removes public access/new enrollment; existing students can continue.', async () => {
     for (const [page, newcomer, course] of [[freeStudent, paidStudent, data.free], [paidStudent, freeStudent, data.paid]]) {
-      await changeStatus(teacher, course, 'Ngừng xuất bản');
+      await changeStatus(teacher, course, 'Ngừng công khai');
       assert.equal((await guest.goto(`/Courses/Details/${course.id}`)).status(), 404);
       await denied(newcomer, `/Learning/Lesson/${course.lessons[0]}`);
       if (course.paid) await post(newcomer, '/Checkout/CreateOrder', { CourseId: course.id });

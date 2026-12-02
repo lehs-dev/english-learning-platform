@@ -134,9 +134,9 @@
             </select>
             <select name="Skill" aria-label="Kỹ năng">
                 <option value="">Tất cả kỹ năng</option>
-                @foreach (var skill in Enum.GetValues<EnglishSkill>())
+                @foreach (var skill in EnglishLearningPlatform.Domain.Entities.CourseRules.SelectableSkills)
                 {
-                    <option value="@skill" selected="@(catalogQuery.Skill == skill)"><partial name="_UiText" model="skill" /></option>
+                    <option value="@skill" selected="@(catalogQuery.Skill == skill)">@skill</option>
                 }
             </select>
             <select name="Paid" aria-label="Học phí">

@@ -29,8 +29,8 @@ public sealed class TeacherCourseListTests(IntegrationTestFactory factory) : ICl
         Assert.Contains("Khóa học nghe 07", card);
         Assert.DoesNotContain("của người khác", html);
         Assert.Contains("Hiển thị 7–7 trong 7 khóa học", html);
-        Assert.Contains("Sơ cấp", card);
-        Assert.Contains("Nghe hiểu", card);
+        Assert.Contains("A2", card);
+        Assert.Contains("Listening", card);
         Assert.Contains("aria-label=\"Trang trước\"", html);
         foreach (var part in new[] { "Search=khoa%20hoc%20nghe", "Status=1", "Level=2", "Skill=4", "Sort=title", "Page=1" })
             Assert.Contains(part, html);
@@ -113,7 +113,7 @@ public sealed class TeacherCourseListTests(IntegrationTestFactory factory) : ICl
         {
             OwnerTeacherUserId = owner,
             Title = title ?? $"Khóa học nghe {index:00}",
-            Level = CourseLevel.Elementary,
+            Level = CourseLevel.A2,
             Status = CourseStatus.Draft,
             CreatedAtUtc = DateTimeOffset.UtcNow.Date.AddDays(index - 30),
             Skills = [new CourseSkill { Skill = EnglishSkill.Listening }]

@@ -11,7 +11,8 @@ public sealed class CourseQueries(AppDbContext db)
     public IQueryable<CourseSummary> Summaries(IQueryable<Course> query, bool publicOnly = false) => query.Select(c => new CourseSummary(
         c.Id, c.OwnerTeacherUserId, c.Title, c.Description, c.Objectives,
         db.Users.Where(u => u.Id == c.OwnerTeacherUserId).Select(u => u.FullName).FirstOrDefault() ?? "Teacher",
-        c.Level, c.Status, c.IsPaid, c.Price, c.Skills.Select(s => s.Skill).ToList(),
+        c.Level, c.Status, c.IsPaid, c.Price,
+        c.Skills.Where(s => CourseRules.SelectableSkills.Contains(s.Skill)).Select(s => s.Skill).ToList(),
         c.Topics.Select(t => t.Topic).ToList(), c.Modules.Count(m => !publicOnly || m.Visibility == ModuleVisibility.Visible),
         c.Modules.Where(m => !publicOnly || m.Visibility == ModuleVisibility.Visible).SelectMany(m => m.Lessons).Count(l => !publicOnly || l.Status == LessonStatus.Published)));
 

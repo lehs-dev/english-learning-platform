@@ -46,7 +46,7 @@ public sealed class CourseAuthoringService(
             Level = c.Level,
             IsPaid = c.IsPaid,
             Price = c.Price,
-            Skills = c.Skills.Select(s => s.Skill).ToArray(),
+            Skills = CourseRules.SelectableSkills.Where(skill => c.Skills.Any(s => s.Skill == skill)).ToArray(),
             Topics = string.Join(", ", c.Topics.Select(t => t.Topic))
         });
     }
@@ -67,7 +67,7 @@ public sealed class CourseAuthoringService(
         input.Title = input.Title?.Trim() ?? "";
         var errors = Validate(input);
         if (!CourseRules.ValidPrice(input.IsPaid, input.Price)) errors[nameof(input.Price)] = ["Khóa học miễn phí phải có giá 0 đồng. Khóa học có phí phải có giá lớn hơn 0, tối đa 2 chữ số thập phân và không vượt quá 9.999.999.999.999.999,99 đồng."];
-        if (input.Skills is null || input.Skills.Any(s => !Enum.IsDefined(s))) errors[nameof(input.Skills)] = ["Kỹ năng không hợp lệ."];
+        if (input.Skills is null || input.Skills.Any(s => !CourseRules.SelectableSkills.Contains(s))) errors[nameof(input.Skills)] = ["Kỹ năng không hợp lệ."];
         var topics = (input.Topics ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (topics.Any(t => t.Length > 120)) errors[nameof(input.Topics)] = ["Mỗi chủ đề tối đa 120 ký tự."];
         if (errors.Count > 0) return Invalid(id ?? Guid.Empty, errors);
@@ -76,8 +76,14 @@ public sealed class CourseAuthoringService(
         course.Title = input.Title; course.Description = input.Description?.Trim(); course.Objectives = input.Objectives?.Trim();
         course.Level = input.Level; course.IsPaid = input.IsPaid; course.Price = input.Price; course.UpdatedAtUtc = DateTimeOffset.UtcNow;
         var skillSet = input.Skills!.Distinct().ToHashSet();
-        foreach (var old in course.Skills.Where(s => !skillSet.Contains(s.Skill)).ToList()) db.CourseSkills.Remove(old);
-        foreach (var skill in skillSet.Where(s => course.Skills.All(old => old.Skill != s))) course.Skills.Add(new CourseSkill { Skill = skill });
+        foreach (var old in course.Skills.Where(s => CourseRules.SelectableSkills.Contains(s.Skill) && !skillSet.Contains(s.Skill)).ToList())
+            db.CourseSkills.Remove(old);
+        foreach (var skill in skillSet.Where(s => course.Skills.All(old => old.Skill != s)))
+        {
+            var added = new CourseSkill { Course = course, CourseId = course.Id, Skill = skill };
+            course.Skills.Add(added);
+            db.CourseSkills.Add(added);
+        }
         foreach (var old in course.Topics.Where(t => !topics.Contains(t.Topic, StringComparer.OrdinalIgnoreCase)).ToList()) db.CourseTopics.Remove(old);
         foreach (var topic in topics.Where(t => course.Topics.All(old => !old.Topic.Equals(t, StringComparison.OrdinalIgnoreCase))))
         {

@@ -223,7 +223,7 @@ public sealed class TeacherAssessmentsController : Controller
 
         TempData["Success"] =
             status == AssessmentStatus.Published
-                ? "Đã cập nhật cấu hình. Bài kiểm tra vẫn đang mở."
+                ? "Đã cập nhật cấu hình. Bài kiểm tra vẫn công khai."
                 : "Đã lưu bản nháp bài kiểm tra.";
 
         // Redirect sau khi lưu để refresh không gửi lại POST.
@@ -284,7 +284,7 @@ public sealed class TeacherAssessmentsController : Controller
         if (result.Success)
         {
             TempData["Success"] =
-                "Đã mở bài kiểm tra và khóa nội dung câu hỏi, ngữ liệu.";
+                "Đã công khai bài kiểm tra và khóa nội dung câu hỏi, ngữ liệu.";
 
             // Draft đã thành Published nên quay về danh sách.
             return returnCourseId.HasValue

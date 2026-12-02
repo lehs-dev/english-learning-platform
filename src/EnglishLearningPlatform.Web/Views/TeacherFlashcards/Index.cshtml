@@ -23,7 +23,7 @@
         <p class="muted">@deck.CourseTitle</p>
         <h2>@deck.Title</h2>
         <p>@deck.CardCount thẻ · @(deck.Status == FlashcardDeckStatus.Draft ? "Nháp" : deck.Status ==
-                        FlashcardDeckStatus.Published ? "Đã xuất bản" : "Đã lưu trữ")</p>
+                        FlashcardDeckStatus.Published ? "Công khai" : "Đã lưu trữ")</p>
             <div class="actions"><a class="button" asp-action="Edit" asp-route-id="@deck.Id">Quản lý</a><a
                 class="button secondary" asp-action="Preview" asp-route-id="@deck.Id">Xem trước</a></div>
             </article>

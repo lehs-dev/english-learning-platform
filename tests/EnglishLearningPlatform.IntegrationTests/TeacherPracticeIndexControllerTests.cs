@@ -453,7 +453,7 @@ public sealed class TeacherPracticeIndexControllerTests
     private static CourseSummary NewCourse(Guid ownerId, string title)
     {
         return new CourseSummary(
-            Guid.NewGuid(), ownerId, title, null, null, "Teacher", CourseLevel.Beginner,
+            Guid.NewGuid(), ownerId, title, null, null, "Teacher", CourseLevel.A1,
             CourseStatus.Draft, false, 0m, Array.Empty<EnglishSkill>(), Array.Empty<string>(), 0, 0);
     }
 

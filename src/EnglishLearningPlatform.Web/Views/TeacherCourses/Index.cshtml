@@ -4,8 +4,8 @@
     ViewData["PageClass"] = "teacher-course-list-page";
     var tabs = new (CourseStatus? Status, string Label)[]
     {
-        (null, "Tất cả"), (CourseStatus.Draft, "Bản nháp"), (CourseStatus.Published, "Đã xuất bản"),
-        (CourseStatus.Unpublished, "Ngừng xuất bản"), (CourseStatus.Archived, "Đã lưu trữ")
+        (null, "Tất cả"), (CourseStatus.Draft, "Bản nháp"), (CourseStatus.Published, "Công khai"),
+        (CourseStatus.Unpublished, "Ngừng công khai"), (CourseStatus.Archived, "Đã lưu trữ")
     };
 }
 
@@ -29,7 +29,7 @@
             <dd>@Model.AllCount</dd>
         </div>
         <div>
-            <dt><svg class="icon" aria-hidden="true"><use href="@Url.Content("~/images/icons.svg#check-circle")"></use></svg>Đã xuất bản</dt>
+            <dt><svg class="icon" aria-hidden="true"><use href="@Url.Content("~/images/icons.svg#check-circle")"></use></svg>Công khai</dt>
             <dd>@Model.StatusCounts[CourseStatus.Published]</dd>
         </div>
         <div>
@@ -76,9 +76,9 @@
             <label for="teacher-course-skill" class="visually-hidden">Kỹ năng khóa học</label>
             <select id="teacher-course-skill" name="Skill" data-course-filter>
                 <option value="">Tất cả kỹ năng</option>
-                @foreach (var skill in Enum.GetValues<EnglishSkill>())
+                @foreach (var skill in EnglishLearningPlatform.Domain.Entities.CourseRules.SelectableSkills)
                 {
-                    <option value="@((int)skill)" selected="@(Model.Query.Skill == skill)"><partial name="_UiText" model="skill" /></option>
+                    <option value="@((int)skill)" selected="@(Model.Query.Skill == skill)">@skill</option>
                 }
             </select>
         </div>
@@ -115,8 +115,7 @@ else
             var skillIcon = course.Skills.FirstOrDefault() switch
             {
                 EnglishSkill.Listening => "headphones",
-                EnglishSkill.Grammar => "pencil",
-                EnglishSkill.Vocabulary => "target",
+                EnglishSkill.Writing => "pencil",
                 _ => "book"
             };
             <article class="teacher-course-card teacher-course-tile" aria-labelledby="course-title-@course.Id">
@@ -130,7 +129,7 @@ else
                     <div class="teacher-course-skills">
                         @foreach (var skill in course.Skills)
                         {
-                            <span><partial name="_UiText" model="skill" /></span>
+                            <span>@skill</span>
                         }
                         @if (course.Skills.Count == 0) { <span>Chưa chọn kỹ năng</span> }
                     </div>

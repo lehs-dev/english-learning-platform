@@ -27,7 +27,7 @@
                     @foreach (var skill in Model.Course.Skills)
                     {
                         <span class="v2-pill-tag course-tag-skill">
-                            <partial name="_UiText" model="skill" />
+                            @skill
                         </span>
                     }
                 </div>

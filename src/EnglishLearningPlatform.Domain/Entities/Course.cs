@@ -12,7 +12,7 @@ public sealed class Course : BaseEntity, IOwnedResource
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
     public string? Objectives { get; set; }
-    public CourseLevel Level { get; set; } = CourseLevel.Beginner;
+    public CourseLevel Level { get; set; } = CourseLevel.A1;
     public CourseStatus Status { get; set; } = CourseStatus.Draft;
     public bool IsPaid { get; set; } //Phân biệt free/nofree
     public decimal Price { get; set; }
