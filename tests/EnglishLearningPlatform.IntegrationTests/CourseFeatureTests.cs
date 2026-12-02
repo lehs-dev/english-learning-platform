@@ -313,7 +313,10 @@ public sealed class CourseFeatureTests(IntegrationTestFactory factory) : IClassF
         var first = await service.CatalogAsync(new CatalogQuery { Search = prefix, Paid = false });
         Assert.Empty(first.Courses.Select(c => c.Id).Intersect(page.Courses.Select(c => c.Id)));
         Assert.Single((await service.CatalogAsync(new CatalogQuery { Search = prefix, Paid = true })).Courses, c => c.Id == paid.Id);
-        Assert.Empty((await service.CatalogAsync(new CatalogQuery { Search = prefix, Skill = EnglishSkill.Grammar })).Courses);
+        Assert.Empty((await service.CatalogAsync(new CatalogQuery { Search = prefix, Skill = EnglishSkill.Speaking })).Courses);
+        var legacySkill = await service.CatalogAsync(new CatalogQuery { Search = prefix, Skill = EnglishSkill.Grammar, Paid = false });
+        Assert.Null(legacySkill.Query.Skill);
+        Assert.Equal(first.Total, legacySkill.Total);
         Assert.Equal(1, (await service.CatalogAsync(new CatalogQuery { Search = prefix, Page = -10, Level = (CourseLevel)99 })).Query.Page);
         using var client = IdentityTestHelpers.CreateClient(factory);
         using var html = await client.GetAsync($"/Courses?Search={prefix}&Paid=false&Page=1");
