@@ -78,3 +78,9 @@
 
 - SQL Server báo `18456, State 8` trên volume `estudy-v62-academic_estudy-sql` vì mật khẩu `sa` trong cấu hình Compose khác mật khẩu lưu trong SQL. Giá trị ban đầu cũng chưa đạt chính sách mật khẩu khi khởi tạo volume mới.
 - Giữ volume cũ. Khởi tạo project `estudy-v62-academic-fresh` với mật khẩu SQL ngẫu nhiên và ghi tên project vào `.env` local. PASS thông báo sai mật khẩu trong script, ba healthcheck Docker, catalog Guest và đăng nhập HTTP Learner, Teacher, Admin trên bốn cổng mặc định. Stack mới đang chạy.
+
+## Làm mới dữ liệu demo theo yêu cầu — 09/12/2026
+
+- Lỗi `18456, State 8` lặp lại trên volume trước đó của project `estudy-v62-academic-fresh`. Đã xác minh Docker socket local, nhãn project và mount trước khi dừng hai project `estudy-v62-academic` và `estudy-v62-academic-fresh`, rồi xóa bốn volume dữ liệu và khóa của hai project này theo yêu cầu.
+- Chạy lại `bash scripts/academic-demo.sh up` với `.env` hiện tại. PASS SQL, API và frontend healthy trên project `estudy-v62-academic-fresh` mới seed. PASS catalog Guest và đăng nhập Learner, Teacher, Admin trên các cổng 5173–5176.
+- PASS tạo lại cả ba container bằng Compose. Hai volume mới, catalog và các phiên đăng nhập được đọc lại thành công. Để stack chạy cho người dùng.
