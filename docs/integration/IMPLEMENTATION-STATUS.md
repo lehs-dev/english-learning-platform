@@ -73,3 +73,8 @@
 - PASS một trang Chromium trong cùng hồ sơ cho bốn hostname, phiên Learner/Teacher/Admin sau tạo lại container, Guest vẫn chưa đăng nhập, nút trải nghiệm Learner, MP4 byte range và MIME phụ đề VTT. Kiểm bundle frontend với các mật khẩu thử.
 - Lượt đổi email và mật khẩu Teacher phát hiện Compose có thể báo sẵn sàng trong lúc riêng API đang seed lại. Đã thêm healthcheck HTTP cho API. PASS đăng nhập Teacher với thông tin mới và đọc lại bài giao cũ. PASS lệnh Compose `--reset-demo` và catalog sau reset trên DB thử nghiệm riêng. Build còn cảnh báo CS9107 và seed còn cảnh báo include nhiều collection từ baseline.
 - PASS `bash scripts/academic-demo.sh up` và `down` trên project kiểm thử. Đã dừng các container kiểm thử. Không chạy full suite hoặc browser matrix.
+
+## Xử lý SQL unhealthy trên volume đã có — 09/12/2026
+
+- SQL Server báo `18456, State 8` trên volume `estudy-v62-academic_estudy-sql` vì mật khẩu `sa` trong cấu hình Compose khác mật khẩu lưu trong SQL. Giá trị ban đầu cũng chưa đạt chính sách mật khẩu khi khởi tạo volume mới.
+- Giữ volume cũ. Khởi tạo project `estudy-v62-academic-fresh` với mật khẩu SQL ngẫu nhiên và ghi tên project vào `.env` local. PASS thông báo sai mật khẩu trong script, ba healthcheck Docker, catalog Guest và đăng nhập HTTP Learner, Teacher, Admin trên bốn cổng mặc định. Stack mới đang chạy.

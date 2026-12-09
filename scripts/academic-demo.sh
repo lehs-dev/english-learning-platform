@@ -34,7 +34,25 @@ if [[ "$action" == up ]]; then
   memory_check
   "${compose_app[@]}" build frontend
   memory_check
-  exec "${compose_app[@]}" up -d --no-build --wait
+  if "${compose_app[@]}" up -d --no-build --wait; then
+    exit 0
+  else
+    up_status=$?
+  fi
+
+  sql_id=$("${compose_app[@]}" ps -a -q sqlserver 2>/dev/null) || sql_id=""
+  if [[ -n "$sql_id" ]]; then
+    sql_health=$(docker inspect --format '{{if .State.Health}}{{range .State.Health.Log}}{{.Output}}{{end}}{{end}}' "$sql_id" 2>/dev/null) || sql_health=""
+    if [[ "$sql_health" == *"Login failed for user 'sa'"* ]]; then
+      echo "SQL Server từ chối đăng nhập sa. Nếu đang dùng volume cũ, hãy đặt MSSQL_SA_PASSWORD trong .env về mật khẩu sa đã lưu trong volume." >&2
+      echo "Có thể chạy demo với volume mới bằng COMPOSE_PROJECT_NAME. Xem mục xử lý lỗi đăng nhập SQL trong runbook." >&2
+    elif [[ $(docker logs --tail 100 "$sql_id" 2>&1) == *"Unable to set system administrator password: Password validation failed"* ]]; then
+      echo "MSSQL_SA_PASSWORD không đạt chính sách SQL Server. Đặt mật khẩu 8–128 ký tự, gồm ít nhất ba nhóm: chữ hoa, chữ thường, chữ số và ký tự đặc biệt." >&2
+    else
+      echo "Xem trạng thái và log bằng docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml ps hoặc logs." >&2
+    fi
+  fi
+  exit "$up_status"
 fi
 
 : "${MSSQL_SA_PASSWORD:?Export MSSQL_SA_PASSWORD cho SQL Server local}"

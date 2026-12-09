@@ -4,7 +4,7 @@ Dùng Bash và Docker Compose trên máy local. Cách chạy trên host cần th
 
 ## Chạy ba container
 
-Từ thư mục repo, tạo `.env` từ mẫu nếu chưa có. Điền `MSSQL_SA_PASSWORD` và ba mật khẩu Learner, Teacher, Admin. Mật khẩu ứng dụng dài 8–128 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt. Có thể đổi email mẫu sang địa chỉ giả khác thuộc `@estudy.test`. Dùng lại mật khẩu SA đã khởi tạo nếu volume SQL demo đã có dữ liệu.
+Từ thư mục repo, tạo `.env` từ mẫu nếu chưa có. Điền `MSSQL_SA_PASSWORD` và ba mật khẩu Learner, Teacher, Admin trong `.env`. Mật khẩu SQL dài 8–128 ký tự và có ít nhất ba trong bốn nhóm gồm chữ hoa, chữ thường, số và ký tự đặc biệt. Mật khẩu ứng dụng dài 8–128 ký tự và cần đủ bốn nhóm. Có thể đổi email mẫu sang địa chỉ giả khác thuộc `@estudy.test`. Với volume SQL đã có dữ liệu, dùng mật khẩu SA đã lưu trong volume.
 
 ```bash
 free -m
@@ -36,6 +36,21 @@ stack=(docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml)
 # Đổi --seed-demo thành --reset-demo nếu chủ động muốn xóa và tạo lại DB demo.
 "${stack[@]}" up -d --no-build --wait
 ```
+
+### Xử lý lỗi đăng nhập SQL
+
+Nếu SQL Server báo `Login failed for user 'sa'` hoặc `18456, State 8`, kiểm tra `MSSQL_SA_PASSWORD` trong `.env`. SQL Server dùng mật khẩu `sa` đã lưu trong volume hiện tại. Để dùng lại dữ liệu, điền mật khẩu cũ rồi chạy lại lệnh `up`. Nếu từng export biến này trong shell, dùng `unset MSSQL_SA_PASSWORD` để Compose đọc giá trị từ `.env`.
+
+Để tiếp tục demo khi thiếu mật khẩu cũ, dừng project mặc định để giải phóng cổng rồi chạy một project Compose mới với cấu hình hiện tại. Project mới tự tạo volume và seed dữ liệu mẫu. Volume cũ vẫn giữ được để mở lại khi có mật khẩu.
+
+```bash
+bash scripts/academic-demo.sh down
+COMPOSE_PROJECT_NAME=estudy-v62-academic-fresh bash scripts/academic-demo.sh up
+# Sau khi trình diễn
+COMPOSE_PROJECT_NAME=estudy-v62-academic-fresh bash scripts/academic-demo.sh down
+```
+
+Đặt `COMPOSE_PROJECT_NAME=estudy-v62-academic-fresh` trong `.env` nếu muốn `up` và `down` mặc định dùng project mới.
 
 ## Chạy API và Vite trên host
 
