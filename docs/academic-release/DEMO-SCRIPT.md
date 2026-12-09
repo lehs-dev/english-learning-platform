@@ -2,8 +2,8 @@
 
 ## Chuẩn bị chung
 
-- Khởi động SQL, API và Vite trước giờ chấm. Chỉ dùng một trang trình duyệt. Trong buổi diễn tập riêng, reset DB demo đã xác minh để các trạng thái seed sạch và từ đến hạn sẵn sàng. Trong buổi chấm, giữ nguyên dữ liệu giữa các vai trò để giảng viên thấy khóa vừa tạo xuất hiện ngay trong danh mục thật. [Chạy, seed và reset](INSTALLATION-GUIDE.md)
-- Mở `http://localhost:5173/`. Khi đổi vai trò, đăng xuất trước. Admin vào `/admin` trên cùng trang rồi quay lại `/`. Có thể dùng nút chọn tài khoản trải nghiệm để điền mẫu. Các tài khoản `teacher@estudy.test`, `admin@estudy.test`, `student@estudy.test`, `ha@estudy.test` dùng `EStudy!Demo26`.
+- Khởi động stack trước giờ chấm. Trong buổi diễn tập riêng, reset DB demo đã xác minh để các trạng thái seed sạch và từ đến hạn sẵn sàng. Trong buổi chấm, dùng cùng dữ liệu giữa các vai trò để giảng viên thấy khóa vừa tạo xuất hiện trong danh mục. [Chạy, seed và reset](../integration/ACADEMIC-DEMO-RUNBOOK.md)
+- Với Docker, mở bốn địa chỉ theo vai trò để giữ phiên riêng trong cùng trình duyệt. Khi dùng Vite trên host, mở `http://localhost:5173/`, dùng `/admin` cho Admin và đăng xuất khi đổi vai trò. Nhập email và mật khẩu từ `.env`. [Địa chỉ mặc định](../integration/ACADEMIC-DEMO-RUNBOOK.md#chạy-ba-container)
 - Dữ liệu nhập nhanh cho khóa mới. Tên **Chào hỏi ở thư viện – Bảo vệ**, kèm hậu tố dễ nhớ nếu đã diễn tập. Trình độ **A1**, bài **Chào bạn mới**, hướng dẫn **Viết một câu chào và giới thiệu tên**. Đề bài **Viết: Xin chào, tôi là Linh.** và đáp án `Hello, I am Linh.`. Chuẩn bị đoạn text này trong ghi chú để dán.
 - Fixture thay thế khi cần. **Tiếng Anh tại quán cà phê** chờ duyệt, **Giao tiếp tiếng Anh hằng ngày** đã xuất bản, **Làm quen và chào hỏi** có đáp án `Hello, I am Minh.`. **Ôn câu giới thiệu bản thân** là bài giao seed của Minh Anh. [Nguồn fixture](../../src/EStudy.Infrastructure/AcademicDemo/AcademicBootstrap.cs)
 

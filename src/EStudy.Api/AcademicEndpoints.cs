@@ -18,6 +18,11 @@ internal static class AcademicEndpoints
             await service.LoginAsync(input, ct);
             return Results.NoContent();
         }).RequireRateLimiting("credentials");
+        api.MapPost("/auth/demo-trial", async (AcademicAccounts service, CancellationToken ct) =>
+        {
+            await service.LoginTrialAsync(ct);
+            return Results.NoContent();
+        }).RequireRateLimiting("credentials");
         api.MapGet("/auth/demo-account", async (HttpContext http, AcademicAccounts service, CancellationToken ct) =>
         {
             http.Response.Headers.CacheControl = "no-store";

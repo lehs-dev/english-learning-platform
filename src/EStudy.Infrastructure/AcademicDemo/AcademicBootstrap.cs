@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.ComponentModel.DataAnnotations;
 using EStudy.Application.Common;
 using EStudy.Application.Identity;
 using EStudy.Domain.Content;
@@ -21,12 +22,11 @@ namespace EStudy.Infrastructure.AcademicDemo;
 public static partial class AcademicBootstrap
 {
     public const string DatabaseName = "EStudyM0DemoV62";
-    public const string DemoPassword = "EStudy!Demo26";
     public const string CreatorRole = "AcademicTeacher";
     private const string AdminRole = "AcademicAdmin";
     private static readonly Guid Student = Stable("learner-minh-anh");
     private static readonly Guid Ha = Stable("learner-ngoc-ha");
-    private static readonly Guid Demo = Stable("learner-demo");
+    internal static readonly Guid Demo = Stable("learner-demo");
     private static readonly Guid Teacher = Stable("teacher-linh");
     private static readonly Guid Admin = Stable("admin");
     private static readonly Guid SentenceCourse = Stable("version-sentence");
@@ -49,17 +49,30 @@ public static partial class AcademicBootstrap
 
     public static async Task RunAsync(IServiceProvider services, bool reset, CancellationToken ct = default)
     {
+        var configuration = services.GetRequiredService<IConfiguration>();
         if (!services.GetRequiredService<IHostEnvironment>().IsDevelopment() ||
-            !IsTarget(services.GetRequiredService<IConfiguration>()))
+            !IsTarget(configuration))
             throw new InvalidOperationException($"Academic demo requires Development and the local {DatabaseName} SQL database.");
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<StudyDbContext>();
         if (!db.Database.IsSqlServer() || !IsTarget(db.Database.GetConnectionString()))
             throw new InvalidOperationException("Academic demo database target check failed.");
+
+        var studentEmail = ReadEmail("StudentEmail");
+        var haEmail = ReadEmail("HaEmail");
+        var trialEmail = ReadEmail("TrialEmail");
+        var teacherEmail = ReadEmail("TeacherEmail");
+        var adminEmail = ReadEmail("AdminEmail");
+        if (new[] { studentEmail, haEmail, trialEmail, teacherEmail, adminEmail }.Distinct().Count() != 5)
+            throw new InvalidOperationException("Configure distinct AcademicDemo account emails.");
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser<Guid>>>();
+        var learnerPassword = await ReadPasswordAsync("LearnerPassword");
+        var teacherPassword = await ReadPasswordAsync("TeacherPassword");
+        var adminPassword = await ReadPasswordAsync("AdminPassword");
+
         if (reset) await db.Database.EnsureDeletedAsync(ct);
         await db.Database.MigrateAsync(ct);
 
-        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser<Guid>>>();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
         var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
         await using (var tx = await db.Database.BeginTransactionAsync(ct))
@@ -68,13 +81,13 @@ public static partial class AcademicBootstrap
             await EnsureRole(roles, AdminRole, [Permissions.AdminAccess, Permissions.Review, Permissions.Approve,
                 Permissions.Publish, Permissions.Unpublish, Permissions.AssignRoles, Permissions.TeacherApplicationReview]);
 
-            await EnsureAccount(Student, "student@estudy.test", "Minh Anh", "Learner");
-            await EnsureAccount(Ha, "ha@estudy.test", "Ngọc Hà", "Learner");
-            await EnsureAccount(Demo, "demo@estudy.test", "Học viên Demo", "Learner");
+            await EnsureAccount(Student, studentEmail, "Minh Anh", "Learner");
+            await EnsureAccount(Ha, haEmail, "Ngọc Hà", "Learner");
+            await EnsureAccount(Demo, trialEmail, "Học viên Demo", "Learner");
             var sponsor = Stable("teacher-sponsor");
             await EnsureAccount(sponsor, "linh-learner@estudy.test", "Linh Nguyễn", "Learner");
-            await EnsureAccount(Teacher, "teacher@estudy.test", "Ms. Linh", "Teacher", "t_" + Teacher.ToString("N"), CreatorRole);
-            await EnsureAccount(Admin, "admin@estudy.test", "Quản trị EStudy", "Admin", role: AdminRole);
+            await EnsureAccount(Teacher, teacherEmail, "Ms. Linh", "Teacher", "t_" + Teacher.ToString("N"), CreatorRole);
+            await EnsureAccount(Admin, adminEmail, "Quản trị EStudy", "Admin", role: AdminRole);
 
             if (!await db.Set<TeacherAccountLink>().AnyAsync(x => x.TeacherId == Teacher, ct))
                 db.Set<TeacherAccountLink>().Add(new(sponsor, Teacher, now));
@@ -133,17 +146,51 @@ public static partial class AcademicBootstrap
             await db.SaveChangesAsync(ct);
         }
         await SeedPolishAsync(db, catalog, study, EnsureAccount, now, ct);
-        Console.WriteLine($"Academic demo seeded in {DatabaseName}. Teacher login: teacher@estudy.test.");
+        Console.WriteLine($"Academic demo seeded in {DatabaseName}.");
+
+        string ReadEmail(string key)
+        {
+            var email = configuration[$"AcademicDemo:{key}"]?.Trim().ToLowerInvariant();
+            if (email is null || !email.EndsWith("@estudy.test", StringComparison.Ordinal) ||
+                !new EmailAddressAttribute().IsValid(email))
+                throw new InvalidOperationException($"Set AcademicDemo__{key} to a valid @estudy.test email.");
+            return email;
+        }
+
+        async Task<string> ReadPasswordAsync(string key)
+        {
+            var password = configuration[$"AcademicDemo:{key}"];
+            if (password is not { Length: >= 8 and <= 128 })
+                throw new InvalidOperationException($"Set AcademicDemo__{key} to a password of 8–128 characters.");
+            foreach (var validator in users.PasswordValidators)
+                Check(await validator.ValidateAsync(users, new(), password));
+            return password;
+        }
 
         async Task EnsureAccount(Guid id, string email, string name, string kind, string? username = null, string? role = null,
             ProficiencyLevel level = ProficiencyLevel.A1, int minutes = 15)
         {
+            var password = kind switch
+            {
+                "Admin" => adminPassword,
+                "Teacher" => teacherPassword,
+                _ => learnerPassword
+            };
             var user = await users.FindByIdAsync(id.ToString());
-            if (user is not null) return;
-            if (await users.FindByEmailAsync(email) is not null)
-                throw new InvalidOperationException($"The synthetic email {email} is already used by a different account.");
+            if (user is not null)
+            {
+                if (user.Email != email)
+                {
+                    user.Email = email;
+                    user.UserName = username ?? email;
+                    Check(await users.UpdateAsync(user));
+                }
+                if (!await users.CheckPasswordAsync(user, password))
+                    Check(await users.ResetPasswordAsync(user, await users.GeneratePasswordResetTokenAsync(user), password));
+                return;
+            }
             user = new() { Id = id, UserName = username ?? email, Email = email, EmailConfirmed = true, LockoutEnabled = true };
-            Check(await users.CreateAsync(user, DemoPassword));
+            Check(await users.CreateAsync(user, password));
             var joinedAt = now.AddDays(-45);
             db.AccountStates.Add(kind == "Learner" ? AccountState.NewLearner(id, name, joinedAt)
                 : AccountState.NewAcademicStaff(id, name, kind, joinedAt));

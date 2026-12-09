@@ -64,3 +64,12 @@
 - Nhánh `release/v62-academic` lấy baseline `67b730a4a1e1f6222ec1c324495d5102518a53cd`, merge PR #59. Bộ bàn giao gồm 15 tài liệu Markdown và 22 ảnh chọn từ lượt Chromium Final Polish. [Mục lục Academic Release](../academic-release/README.md)
 - Đối chiếu nghiệp vụ, contract API và schema SQL với source. Báo cáo kiểm thử phân tách checkpoint, head PR #58, head PR #59 và ba workflow cloud chạy trực tiếp trên baseline merge. [Báo cáo kiểm thử](../academic-release/TEST-REPORT.md)
 - Artefact bàn giao là tài liệu và ảnh. Kiểm 28 sơ đồ Mermaid bằng trình render cục bộ, đối chiếu mã FR/NFR, route, mapping, link và ảnh. Kết quả chạy sản phẩm lấy từ các mốc nêu trong Test Report.
+
+## Docker local và bốn phiên trình duyệt — 09/12/2026
+
+- Compose chạy Nginx, .NET API và SQL Server. Cả ba dùng chung network namespace để giữ API và các lệnh seed/reset trên loopback. Nginx publish bốn cổng loopback từ `.env`. Các hostname `*.localhost` giữ cookie riêng theo vai trò. SQL chạy giới hạn 3 GiB, 2 CPU và SQL memory 2048 MB.
+- Email fixture và mật khẩu Learner, Teacher, Admin lấy từ `.env`, được đồng bộ theo ID fixture khi seed. Nút trải nghiệm dùng API có CSRF để vào tài khoản Learner mẫu. SQL và khóa ứng dụng được giữ ở hai volume riêng. [Cách chạy, cấu hình và reset](ACADEMIC-DEMO-RUNBOOK.md#chạy-ba-container)
+- PASS build hai image tuần tự, Compose config, khởi động và seed trên SQL mới của project `estudy-v62-container-smoke`. SQL dùng khoảng 1,18 GiB sau seed. PASS smoke HTTP Guest/Learner/Teacher/Admin và đọc lại kết quả sau khi đổi cổng Guest và tạo lại ba container.
+- PASS một trang Chromium trong cùng hồ sơ cho bốn hostname, phiên Learner/Teacher/Admin sau tạo lại container, Guest vẫn chưa đăng nhập, nút trải nghiệm Learner, MP4 byte range và MIME phụ đề VTT. Kiểm bundle frontend với các mật khẩu thử.
+- Lượt đổi email và mật khẩu Teacher phát hiện Compose có thể báo sẵn sàng trong lúc riêng API đang seed lại. Đã thêm healthcheck HTTP cho API. PASS đăng nhập Teacher với thông tin mới và đọc lại bài giao cũ. PASS lệnh Compose `--reset-demo` và catalog sau reset trên DB thử nghiệm riêng. Build còn cảnh báo CS9107 và seed còn cảnh báo include nhiều collection từ baseline.
+- PASS `bash scripts/academic-demo.sh up` và `down` trên project kiểm thử. Đã dừng các container kiểm thử. Không chạy full suite hoặc browser matrix.

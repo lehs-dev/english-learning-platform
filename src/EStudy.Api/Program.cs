@@ -15,6 +15,7 @@ using EStudy.Infrastructure.Retention;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Data.SqlClient;
 
 var resetAcademicDemo = args.Contains("--reset-demo");
 var seedAcademicDemo = args.Contains("--seed-demo");
@@ -26,6 +27,16 @@ var seedDemoCurriculum = args.Contains("--seed-demo-curriculum");
 if (new[] { initialGovernance, upgradeGovernance, seedLocalRoles, seedDemoVocabulary, seedDemoCurriculum, resetAcademicDemo, seedAcademicDemo }.Count(enabled => enabled) > 1)
     throw new InvalidOperationException("Run one local seed command at a time.");
 var builder = WebApplication.CreateBuilder(args.Where(a => a is not ("--bootstrap-governance" or "--upgrade-governance" or "--seed-local" or "--seed-demo-vocabulary" or "--seed-demo-curriculum" or "--seed-demo" or "--reset-demo")).ToArray());
+if (builder.Configuration["AcademicDemo:SqlPassword"] is { Length: > 0 } sqlPassword)
+{
+    if (!builder.Environment.IsDevelopment() || !AcademicBootstrap.IsTarget(builder.Configuration))
+        throw new InvalidOperationException("AcademicDemo:SqlPassword requires the local Development demo database.");
+    var connection = new SqlConnectionStringBuilder(builder.Configuration.GetConnectionString("StudyDb"))
+    {
+        Password = sqlPassword
+    };
+    builder.Configuration["ConnectionStrings:StudyDb"] = connection.ConnectionString;
+}
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton<AcademicCatalog>();
 builder.Services.AddScoped<AcademicAccounts>();
@@ -138,6 +149,8 @@ if (academicDemo)
     });
 }
 app.Services.ValidateIdentityStartup();
+if (builder.Configuration.GetValue<bool>("AcademicDemo:SeedOnStartup"))
+    await AcademicBootstrap.RunAsync(app.Services, reset: false);
 app.UseExceptionHandler(error => error.Run(async ctx =>
 {
     var exception = ctx.Features.Get<IExceptionHandlerFeature>()?.Error;

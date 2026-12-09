@@ -1,5 +1,7 @@
 # Cài đặt và chạy bản demo local
 
+Để chạy sẵn cả ba container hoặc mở phiên riêng cho bốn vai trò, dùng lệnh Docker trong runbook. Các bước bên dưới dùng khi phát triển API và frontend trên host. [Chạy ba container](../integration/ACADEMIC-DEMO-RUNBOOK.md#chạy-ba-container)
+
 ## Điều kiện
 
 - .NET SDK 10. `global.json` lấy mốc `10.0.100`, cho phép roll forward `latestFeature` trong dòng phù hợp. Dùng Node.js 22 trở lên và npm. SQL Server 2022 Developer có thể chạy trong Docker Compose v2.
@@ -28,12 +30,12 @@ Chạy từng lệnh xong mới chuyển bước. Xem log của lệnh bị lỗ
 
 ## Khởi động SQL, seed và mở API
 
-Trong terminal tại root, nhập mật khẩu SA của SQL demo mà không hiển thị. Tạo mật khẩu mạnh cho volume mới. Dùng cùng mật khẩu với volume đã khởi tạo. `MSSQL_PORT` mặc định là `1433`. Đặt biến này trước khi chạy nếu server demo dùng cổng khác.
+Tạo `.env` từ `.env.example` và điền mật khẩu SQL cùng mật khẩu của từng vai trò. Dùng cùng mật khẩu SA với volume đã khởi tạo. `MSSQL_PORT` mặc định là `1433`. Nạp biến từ file do bạn tạo theo mẫu vào Bash trước khi chạy.
 
 ```bash
-read -rsp 'Mật khẩu SA của SQL demo: ' MSSQL_SA_PASSWORD
-echo
-export MSSQL_SA_PASSWORD
+set -a
+source ./.env
+set +a
 bash scripts/academic-demo.sh sql
 bash scripts/academic-demo.sh seed
 bash scripts/academic-demo.sh api
@@ -68,7 +70,7 @@ Vite dùng `strictPort`. Dùng `npm --prefix client run dev` thay preview khi c�
 
 ## Tài khoản fixture
 
-Các tài khoản giả bên dưới dùng mật khẩu **`EStudy!Demo26`**. Guest mở trang chủ trực tiếp. Mật khẩu SA là giá trị local do người chạy nhập riêng.
+Các email mặc định bên dưới và mật khẩu từng vai trò lấy từ `.env`. Guest mở trang chủ trực tiếp. [Biến thông tin đăng nhập](../integration/ACADEMIC-DEMO-RUNBOOK.md#tài-khoản-giả)
 
 | Email | Vai trò và dữ liệu |
 | --- | --- |

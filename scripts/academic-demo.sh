@@ -17,15 +17,26 @@ memory_check() {
 }
 
 action="${1:-}"
+compose_app=(docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml)
 case "$action" in
-  sql|seed|reset|api) ;;
-  *) echo "Dùng: bash scripts/academic-demo.sh {sql|seed|reset|api}" >&2; exit 2 ;;
+  up|sql|seed|reset|api) ;;
+  down) exec "${compose_app[@]}" down ;;
+  *) echo "Dùng: bash scripts/academic-demo.sh {up|down|sql|seed|reset|api}" >&2; exit 2 ;;
 esac
 
 if ! memory_check; then
   echo "Máy đang thiếu RAM cho phiên demo. Thử lại khi tài nguyên khả dụng." >&2
   exit 1
 fi
+if [[ "$action" == up ]]; then
+  "${compose_app[@]}" config --quiet
+  "${compose_app[@]}" build backend
+  memory_check
+  "${compose_app[@]}" build frontend
+  memory_check
+  exec "${compose_app[@]}" up -d --no-build --wait
+fi
+
 : "${MSSQL_SA_PASSWORD:?Export MSSQL_SA_PASSWORD cho SQL Server local}"
 export MSSQL_PORT="${MSSQL_PORT:-1433}"
 if [[ ! "$MSSQL_PORT" =~ ^[0-9]{1,5}$ ]] || (( 10#$MSSQL_PORT < 1 || 10#$MSSQL_PORT > 65535 )); then

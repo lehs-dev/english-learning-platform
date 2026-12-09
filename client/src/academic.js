@@ -37,5 +37,3 @@ export function useRemote(path, accountId) {
     ? { value: state.value, error: state.error, loading: state.loading, reload }
     : { value: null, error: '', loading: Boolean(path), reload };
 }
-
-export const demoPassword = 'EStudy!Demo26';

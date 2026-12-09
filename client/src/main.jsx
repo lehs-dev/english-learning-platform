@@ -4,7 +4,7 @@ import Landing51, { Brand } from './Landing51';
 import Onboarding61 from './Onboarding61';
 import OwlAssistant from './OwlAssistant';
 import GuidedTour, { learnerSteps, useGuidedTour } from './GuidedTour';
-import { academic, demoPassword, useRemote } from './academic';
+import { academic, useRemote } from './academic';
 import { dateTime, duration, moduleName, WeekActivity } from './academic-activity';
 import { CourseHub, CurriculumPanel, CurriculumVocabularyPage, LoadState } from './academic-courses';
 import { StaffPortal } from './academic-staff';
@@ -65,6 +65,15 @@ function App() {
   async function login(email, password, registration) {
     if (registration) await academic('/auth/demo-register', registration);
     await academic('/auth/demo-login', { email, password, portal: adminPage ? 'admin' : 'web' });
+    await enterWorkspace();
+  }
+
+  async function tryDemo() {
+    await academic('/auth/demo-trial', {});
+    await enterWorkspace();
+  }
+
+  async function enterWorkspace() {
     const user = await academic('/auth/demo-account');
     if (!user) throw new Error('Không mở được phiên đăng nhập. Hãy kiểm tra cookie của trình duyệt và thử lại.');
     setAccount(user);
@@ -105,7 +114,7 @@ function App() {
   } else {
     content = <Landing51 open={setAuth} catalog={catalog.value?.items} catalogCount={catalog.value?.total} catalogLoading={catalog.loading}
       catalogError={catalog.error || site.error} retryCatalog={() => Promise.allSettled([catalog.reload(), site.reload()])}
-      announcement={site.value?.announcement} demo={() => login('demo@estudy.test', demoPassword).catch(e => notify(e.message))}/>;
+      announcement={site.value?.announcement} demo={() => tryDemo().catch(e => notify(e.message))}/>;
   }
 
   return <>{error && <p className="academic-error" role="alert">{error} <button className="btn" onClick={loadAccount}>Thử lại</button></p>}
@@ -123,8 +132,6 @@ function Auth({ mode, setMode, close, submit, admin = false }) {
   const title = useId();
   const form = useRef(null);
   const register = mode === 'register';
-  const accounts = admin ? [['Quản trị viên', 'admin@estudy.test']]
-    : [['Học viên', 'student@estudy.test'], ['Giáo viên', 'teacher@estudy.test']];
 
   useEffect(() => {
     if (admin) return;
@@ -153,10 +160,7 @@ function Auth({ mode, setMode, close, submit, admin = false }) {
       <Brand/><h1 id={title}>{admin ? 'Quản trị EStudy' : register ? 'Tạo tài khoản' : 'Chào mừng trở lại!'}</h1>
       <p className="muted">{register ? 'Dùng email giả kết thúc bằng @estudy.test. Bản demo mô phỏng xác nhận email.'
         : admin ? 'Cổng quản trị cho bản demo cục bộ.' : 'Học viên và giáo viên đăng nhập tại đây.'}</p>
-      {!register && <div className="auth-demo"><small>TÀI KHOẢN TRẢI NGHIỆM</small>
-        {accounts.map(([role, address]) => <button key={address} type="button" onClick={() => { setEmail(address); setPassword(demoPassword); }}>
-          <span>{role === 'Giáo viên' ? '👩🏻‍🏫' : admin ? '⚙' : '🎓'}</span><div><b>{role}</b><small>{address}</small></div><span>↗</span>
-        </button>)}</div>}
+      {!register && <small className="muted">Dùng email và mật khẩu của vai trò đã đặt trong .env.</small>}
       {register && <label>Tên hiển thị<input autoComplete="name" value={name} minLength={2} maxLength={40} required onChange={e => setName(e.target.value)}/></label>}
       <label>Email<input type="email" autoComplete="username" value={email} maxLength={254} required onChange={e => setEmail(e.target.value)}/></label>
       <label>Mật khẩu<input type="password" autoComplete={register ? 'new-password' : 'current-password'} value={password} maxLength={128}

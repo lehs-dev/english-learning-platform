@@ -3,11 +3,12 @@ using EStudy.Infrastructure.Identity;
 using EStudy.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace EStudy.Infrastructure.AcademicDemo;
 
 public sealed class AcademicAccounts(StudyDbContext db, UserManager<IdentityUser<Guid>> users,
-    SignInManager<IdentityUser<Guid>> signIn, TimeProvider clock)
+    SignInManager<IdentityUser<Guid>> signIn, TimeProvider clock, IConfiguration configuration)
 {
     public sealed record Registration(string? Name, string? Email, string? Password, string? ConfirmPassword);
     public sealed record Credentials(string? Email, string? Password, string? Portal);
@@ -36,13 +37,24 @@ public sealed class AcademicAccounts(StudyDbContext db, UserManager<IdentityUser
     {
         if (input.Email is not { Length: > 0 and <= 254 } || input.Password is not { Length: > 0 and <= 128 })
             throw InvalidLogin();
-        var user = await users.FindByEmailAsync(input.Email.Trim());
+        await SignInAsync(await users.FindByEmailAsync(input.Email.Trim()), input.Password, input.Portal == "admin", ct);
+    }
+
+    public async Task LoginTrialAsync(CancellationToken ct)
+    {
+        if (configuration["AcademicDemo:LearnerPassword"] is not { Length: > 0 } password)
+            throw InvalidLogin();
+        await SignInAsync(await users.FindByIdAsync(AcademicBootstrap.Demo.ToString()), password, false, ct, trial: true);
+    }
+
+    private async Task SignInAsync(IdentityUser<Guid>? user, string password, bool admin, CancellationToken ct, bool trial = false)
+    {
         if (user is null) throw InvalidLogin();
         var state = await db.AccountStates.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == user.Id, ct);
         if (state is null || state.IsSuspended || state.ActivationState != "Active" ||
-            (input.Portal == "admin") != (state.AccountKind == "Admin"))
+            admin != (state.AccountKind == "Admin") || (trial && state.AccountKind != "Learner"))
             throw InvalidLogin();
-        if (!(await signIn.PasswordSignInAsync(user, input.Password, isPersistent: false, lockoutOnFailure: true)).Succeeded)
+        if (!(await signIn.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: true)).Succeeded)
             throw InvalidLogin();
     }
 

@@ -4,14 +4,18 @@ import argparse
 import datetime as dt
 import http.cookiejar
 import json
+import os
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener, HTTPCookieProcessor
 from uuid import uuid4
 
-DEMO_PASSWORD = "EStudy!Demo26"
 ACTIVITY = "go-cau/lo-trinh-a1/bai-1"
+
+
+def demo_setting(name):
+    return os.environ[f"AcademicDemo__{name}"]
 
 
 class Client:
@@ -38,8 +42,10 @@ class Client:
             assert response.status == expected, (path, response.status, expected, data)
         return json.loads(data) if data else None
 
-    def login(self, email, portal="web"):
-        self.request("/auth/demo-login", {"email": email, "password": DEMO_PASSWORD, "portal": portal}, expected=204)
+    def login(self, email, role="Learner"):
+        portal = "admin" if role == "Admin" else "web"
+        self.request("/auth/demo-login", {"email": email, "password": demo_setting(f"{role}Password"),
+                                          "portal": portal}, expected=204)
         account = self.request("/auth/demo-account")
         self.account = account["id"]
         return account
@@ -74,8 +80,9 @@ def learner_flow(base, suffix):
     assert all(set(row) == {"id", "name", "courses"} for row in directory)
     guest.request("/demo/home", expected=401)
     email = f"api-smoke-{suffix}@estudy.test"
-    registration = {"name": "Học viên API Smoke", "email": email, "password": DEMO_PASSWORD,
-                    "confirmPassword": DEMO_PASSWORD}
+    password = demo_setting("LearnerPassword")
+    registration = {"name": "Học viên API Smoke", "email": email, "password": password,
+                    "confirmPassword": password}
     guest.request("/auth/demo-register", registration, expected=400, csrf=False)
     guest.request("/auth/demo-register", registration, expected=204)
     learner = Client(base)
@@ -92,7 +99,7 @@ def learner_flow(base, suffix):
     assert test["session"]["result"]["percent"] == 100
     assert study(learner, ACTIVITY, "copy")["xpGranted"] == 0
     second = Client(base)
-    second.login("ha@estudy.test")
+    second.login(demo_setting("HaEmail"))
     second.request("/demo/sessions/" + result["session"]["id"], {"action": "finish"}, expected=404)
     word = learner.request("/demo/dictionary?" + urlencode({"q": "hello"}))[0]
     learner.request("/demo/bank", {"saved": [word["en"]]}, expected=204)
@@ -182,7 +189,7 @@ def learner_flow(base, suffix):
 
 def teacher_flow(base, suffix):
     teacher = Client(base)
-    assert teacher.login("teacher@estudy.test")["kind"] == "Teacher"
+    assert teacher.login(demo_setting("TeacherEmail"), role="Teacher")["kind"] == "Teacher"
     teacher.request("/demo/home", expected=403)
     dashboard = teacher.request("/teacher/demo")
     assert dashboard["learnerCount"] == len({row["learnerId"] for row in dashboard["roster"]})
@@ -197,7 +204,7 @@ def teacher_flow(base, suffix):
     for _ in range(2):
         teacher.request("/teacher/demo/assignments", assignment, expected=204)
     student = Client(base)
-    student.login("student@estudy.test")
+    student.login(demo_setting("StudentEmail"))
     assigned = [row for row in student.request("/demo/assignments") if row["id"] == assignment["requestId"]]
     assert len(assigned) == 1 and not assigned[0]["completedOnTime"]
     study(student, ACTIVITY, "copy")
@@ -244,7 +251,7 @@ def teacher_flow(base, suffix):
 
 def admin_flow(base, course, application):
     admin = Client(base)
-    assert admin.login("admin@estudy.test", "admin")["kind"] == "Admin"
+    assert admin.login(demo_setting("AdminEmail"), role="Admin")["kind"] == "Admin"
     dashboard = admin.request("/admin/demo")
     assert sum(row["count"] for row in dashboard["accountKinds"]) == len(dashboard["accounts"])
     assert sum(row["count"] for row in dashboard["courseStatuses"]) == len(dashboard["courseRows"]) == dashboard["courses"]
@@ -286,7 +293,7 @@ def verify(base, snapshot):
     assert learner.request("/teacher-applications/me")["application"]["status"] == "Approved"
     assert any(row["id"] == snapshot["course"] for row in Client(base).request("/catalog")["items"])
     teacher = Client(base)
-    teacher.login("teacher@estudy.test")
+    teacher.login(demo_setting("TeacherEmail"), role="Teacher")
     assert any(row["id"] == snapshot["assignment"] for row in teacher.request("/teacher/demo")["assignments"])
     print("PASS persisted profile, XP, session, vocabulary, assignment, application and catalog readback")
 
@@ -297,6 +304,9 @@ def main():
     parser.add_argument("--snapshot", type=Path, required=True)
     parser.add_argument("--verify", action="store_true", help="Read only after a demo API restart")
     args = parser.parse_args()
+    for name in ("StudentEmail", "HaEmail", "TeacherEmail", "AdminEmail", "LearnerPassword", "TeacherPassword", "AdminPassword"):
+        if not os.getenv(f"AcademicDemo__{name}"):
+            parser.error(f"Export AcademicDemo__{name} from your local demo configuration.")
     address = urlsplit(args.base)
     if address.scheme != "http" or address.hostname not in {"localhost", "127.0.0.1", "::1"}:
         parser.error("Use the dedicated loopback Academic Demo stack.")

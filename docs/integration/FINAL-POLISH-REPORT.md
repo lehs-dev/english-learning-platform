@@ -39,4 +39,4 @@
 
 Thời lượng dùng khoảng từ lúc mở đến lúc hoàn thành phiên. Thống kê Teacher/Admin dùng cửa sổ 30 ngày. Bảng kết quả Admin hiển thị tối đa 150 phiên gần nhất trong cửa sổ đó. SQL dùng khoảng 1,31 GiB trên giới hạn container 3 GiB ở lần đo sau smoke. RAM khả dụng trước các lượt cuối còn khoảng 6,4–7,2 GiB. Sau kiểm thử, đã reset về fixture sạch và dừng stack demo, giữ volume SQL.
 
-Lệnh chạy, reset và tài khoản giả `student@estudy.test`, `teacher@estudy.test`, `admin@estudy.test` dùng mật khẩu `EStudy!Demo26` có trong runbook. [Chạy Academic Demo](ACADEMIC-DEMO-RUNBOOK.md)
+Lệnh chạy, reset và cấu hình thông tin đăng nhập cho các tài khoản giả có trong runbook. [Chạy Academic Demo](ACADEMIC-DEMO-RUNBOOK.md)
