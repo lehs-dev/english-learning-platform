@@ -7,14 +7,20 @@ const base = new URL(process.env.ESTUDY_SMOKE_URL || 'http://127.0.0.1:5173');
 assert.equal(base.protocol, 'http:');
 assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
 
+async function openGuestSession(page, context, path) {
+  // Unload the previous workspace before clearing its session cookies.
+  await page.goto('about:blank');
+  await context.clearCookies();
+  await page.goto(new URL(path, base).href);
+}
+
 async function checkRecovery(page, context, email, oldPassword) {
   const mailpit = new URL(process.env.ESTUDY_SMOKE_MAILPIT);
   assert.equal(mailpit.protocol, 'http:');
   assert.ok(['localhost', '127.0.0.1'].includes(mailpit.hostname));
   const oldCookie = (await context.cookies()).find(cookie => cookie.name === '.AspNetCore.Identity.Application');
   assert.ok(oldCookie);
-  await context.clearCookies();
-  await page.goto(new URL('/?smoke=recovery#/khoa-hoc', base).href);
+  await openGuestSession(page, context, '/?smoke=recovery#/khoa-hoc');
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Quên mật khẩu?', exact: true }).click();
@@ -111,8 +117,7 @@ async function checkAvatar(page) {
 }
 
 async function checkTeacherReport(page, context, courseId) {
-  await context.clearCookies();
-  await page.goto(new URL('/?smoke=teacher#/khoa-hoc', base).href);
+  await openGuestSession(page, context, '/?smoke=teacher#/khoa-hoc');
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Email hoặc tên đăng nhập giảng viên', { exact: true }).fill(process.env.AcademicDemo__TeacherEmail);
@@ -278,8 +283,7 @@ async function main() {
 
     if (process.env.ESTUDY_SMOKE_HISTORY_SNAPSHOT) {
       const { email: historyEmail, oldSessionId, openSessionId } = JSON.parse(readFileSync(process.env.ESTUDY_SMOKE_HISTORY_SNAPSHOT, 'utf8'));
-      await context.clearCookies();
-      await page.goto(new URL('/?smoke=history#/khoa-hoc', base).href);
+      await openGuestSession(page, context, '/?smoke=history#/khoa-hoc');
       await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
       await dialog.getByLabel('Email hoặc tên đăng nhập giảng viên', { exact: true }).fill(historyEmail);
       await dialog.getByLabel('Mật khẩu', { exact: true }).fill(process.env.AcademicDemo__LearnerPassword);
@@ -307,8 +311,7 @@ async function main() {
     }
 
     if (process.env.AcademicDemo__StudentEmail && process.env.AcademicDemo__LearnerPassword) {
-      await context.clearCookies();
-      await page.goto(new URL('/?smoke=student#/khoa-hoc', base).href);
+      await openGuestSession(page, context, '/?smoke=student#/khoa-hoc');
       await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
       await dialog.getByLabel('Email hoặc tên đăng nhập giảng viên', { exact: true }).fill(process.env.AcademicDemo__StudentEmail);
       await dialog.getByLabel('Mật khẩu', { exact: true }).fill(process.env.AcademicDemo__LearnerPassword);
