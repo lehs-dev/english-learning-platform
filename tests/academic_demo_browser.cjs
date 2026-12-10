@@ -7,10 +7,113 @@ const base = new URL(process.env.ESTUDY_SMOKE_URL || 'http://127.0.0.1:5173');
 assert.equal(base.protocol, 'http:');
 assert.ok(['localhost', '127.0.0.1'].includes(base.hostname));
 
+async function checkRecovery(page, context, email, oldPassword) {
+  const mailpit = new URL(process.env.ESTUDY_SMOKE_MAILPIT);
+  assert.equal(mailpit.protocol, 'http:');
+  assert.ok(['localhost', '127.0.0.1'].includes(mailpit.hostname));
+  const oldCookie = (await context.cookies()).find(cookie => cookie.name === '.AspNetCore.Identity.Application');
+  assert.ok(oldCookie);
+  await context.clearCookies();
+  await page.goto(new URL('/?smoke=recovery#/khoa-hoc', base).href);
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Quên mật khẩu?', exact: true }).click();
+  const notice = 'Nếu email đủ điều kiện, liên kết sẽ có trong hộp thư demo Mailpit.';
+  for (const address of [`missing-${email}`, email]) {
+    await dialog.getByLabel('Email', { exact: true }).fill(address);
+    const response = page.waitForResponse(result => result.url().endsWith('/auth/forgot-password'));
+    await dialog.getByRole('button', { name: 'Gửi liên kết khôi phục' }).click();
+    assert.equal((await response).status(), 204);
+    await dialog.getByText(notice, { exact: true }).waitFor();
+  }
+  const messages = await (await fetch(new URL('/api/v1/messages', mailpit))).json();
+  const item = messages.messages.find(message => message.Subject === 'EStudy – đặt lại mật khẩu' &&
+    message.To.some(recipient => recipient.Address === email));
+  assert.ok(item, 'Mailpit did not capture a reset message for the synthetic account');
+  assert.ok(!messages.messages.some(message => message.To.some(recipient => recipient.Address === `missing-${email}`)));
+  const message = await (await fetch(new URL(`/api/v1/message/${encodeURIComponent(item.ID)}`, mailpit))).json();
+  const link = new URL(message.Text.match(/https?:\/\/[^\s]+\/reset-password#[^\s]+/)[0]);
+  assert.equal(link.origin, base.origin);
+  const params = new URLSearchParams(link.hash.slice(1));
+  const newPassword = `${randomUUID()}Aa2!`;
+
+  await page.goto(link.href);
+  await dialog.getByRole('heading', { name: 'Đặt lại mật khẩu' }).waitFor();
+  assert.equal(new URL(page.url()).hash, '#/landing');
+  await dialog.getByLabel('Mật khẩu mới', { exact: true }).fill(newPassword);
+  await dialog.getByLabel('Xác nhận mật khẩu', { exact: true }).fill(newPassword);
+  await dialog.getByRole('button', { name: 'Lưu mật khẩu mới' }).click();
+  await dialog.getByText('Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.', { exact: true }).waitFor();
+  const whoAmI = new URL('/api/v1/auth/demo-account', base);
+  const stale = await fetch(whoAmI, { headers: { cookie: `${oldCookie.name}=${oldCookie.value}` } });
+  assert.equal(stale.status, 204);
+
+  async function post(path, data) {
+    const response = await page.request.get(new URL('/api/v1/auth/csrf', base).href);
+    return page.request.post(new URL(`/api/v1/auth/${path}`, base).href,
+      { data, headers: { 'X-CSRF-TOKEN': (await response.json()).token } });
+  }
+  const replay = await post('reset-password', { userId: params.get('userId'), token: params.get('token'),
+    newPassword, confirmPassword: newPassword });
+  assert.equal(replay.status(), 400);
+  assert.equal((await replay.json()).code, 'identity.invalid_reset');
+  assert.equal((await post('demo-login', { email, password: oldPassword, portal: 'web' })).status(), 401);
+  await dialog.getByLabel('Email hoặc tên đăng nhập giảng viên').fill(email);
+  await dialog.getByLabel('Mật khẩu', { exact: true }).fill(newPassword);
+  await dialog.getByRole('button', { name: 'Đăng nhập →', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal((await (await page.request.get(whoAmI.href)).json()).kind, 'Learner');
+  console.log('PASS Mailpit password recovery, identical unknown-email response, single-use link and old session revoked');
+}
+
+async function checkAvatar(page) {
+  const account = await (await page.request.get('/api/v1/auth/demo-account')).json();
+  const path = '/api/v1/demo/profile/avatar';
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 8;
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#705030';
+    context.fillRect(0, 0, 8, 8);
+    return Object.fromEntries(['image/png', 'image/jpeg', 'image/webp'].map(type => [type, canvas.toDataURL(type).split(',')[1]]));
+  });
+  async function upload(accountId, imageType, data, expectedRevision) {
+    const csrf = await (await page.request.get('/api/v1/auth/csrf')).json();
+    const params = new URLSearchParams({ expectedAccountId: accountId });
+    if (expectedRevision) params.set('expectedRevision', expectedRevision);
+    return page.request.post(path + '?' + params, { data, headers: { 'Content-Type': imageType, 'X-CSRF-TOKEN': csrf.token } });
+  }
+  assert.equal((await fetch(new URL(path, base))).status, 401);
+  assert.equal((await upload(randomUUID(), 'image/png', Buffer.from(image['image/png'], 'base64'))).status(), 409);
+  assert.equal((await upload(account.id, 'image/jpeg', Buffer.from(image['image/png'], 'base64'))).status(), 400);
+  assert.equal((await upload(account.id, 'image/png', Buffer.alloc(2 * 1024 * 1024 + 1))).status(), 413);
+  assert.equal((await upload(account.id, 'image/png', Buffer.from(image['image/png'], 'base64').subarray(0, 12))).status(), 400);
+  const file = page.getByLabel('Ảnh đại diện', { exact: true });
+  await file.setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: Buffer.from(image['image/png'], 'base64') });
+  await page.getByRole('button', { name: 'Tải ảnh lên' }).click();
+  await page.getByText('Đã lưu ảnh đại diện.', { exact: true }).waitFor();
+  const avatar = page.getByRole('img', { name: 'Ảnh đại diện hiện tại' });
+  await avatar.waitFor();
+  await page.reload();
+  await avatar.waitFor();
+  await page.waitForFunction(() => document.querySelector('.academic-avatar-preview')?.naturalWidth > 0);
+  for (const type of ['image/jpeg', 'image/webp']) {
+    const home = await (await page.request.get('/api/v1/demo/home')).json();
+    assert.equal((await upload(account.id, type, Buffer.from(image[type], 'base64'), home.avatarRevision)).status(), 204);
+    assert.equal((await upload(account.id, type, Buffer.from(image[type], 'base64'), home.avatarRevision)).status(), 409);
+  }
+  await page.reload();
+  await avatar.waitFor();
+  await page.getByRole('button', { name: 'Gỡ ảnh', exact: true }).click();
+  await page.getByText('Đã gỡ ảnh đại diện.', { exact: true }).waitFor();
+  assert.equal(await avatar.count(), 0);
+  console.log('PASS private Learner avatar upload JPG/PNG/WebP, thumbnail, reload, stale change, size and content validation, remove');
+}
+
 async function main() {
   const executablePath = process.env.ESTUDY_CHROMIUM_PATH;
   const browser = await chromium.launch(executablePath ? { executablePath } : {});
-  const context = await browser.newContext();
+  const context = await browser.newContext({ baseURL: base.href });
   try {
     const page = await context.newPage();
     const errors = [];
@@ -57,12 +160,15 @@ async function main() {
     await dialog.getByText(/Đã tiếp nhận đăng ký demo/).waitFor();
     await dialog.getByLabel('Mật khẩu', { exact: true }).fill(password);
     await dialog.getByLabel('Duy trì đăng nhập').check();
+    const signIn = page.waitForResponse(response => response.url().endsWith('/auth/demo-login'));
     await dialog.getByRole('button', { name: 'Đăng nhập →', exact: true }).click();
+    assert.equal((await signIn).status(), 204);
     await dialog.waitFor({ state: 'hidden' });
     assert.ok((await context.cookies()).some(cookie => cookie.name === '.AspNetCore.Identity.Application' && cookie.expires > 0));
     await page.reload();
     assert.equal((await (await page.request.get(new URL('/api/v1/auth/demo-account', base).href)).json()).kind, 'Learner');
     console.log('PASS mobile signup validation, password visibility, persistent login and account after reload');
+    if (process.env.ESTUDY_SMOKE_MAILPIT) await checkRecovery(page, context, email, password);
 
     if (process.env.AcademicDemo__StudentEmail && process.env.AcademicDemo__LearnerPassword) {
       await context.clearCookies();
@@ -77,6 +183,7 @@ async function main() {
       await page.getByText('Ngày tham gia', { exact: true }).waitFor();
       assert.equal(await page.getByLabel('Email', { exact: true }).inputValue(), process.env.AcademicDemo__StudentEmail);
       console.log('PASS self-owned Learner email, account status and join time');
+      if (process.env.ESTUDY_SMOKE_AVATAR === '1') await checkAvatar(page);
       await page.goto(new URL('/#/ngu-phap/a1-to-be', base).href);
       await page.getByRole('button', { name: 'Điền từ', exact: true }).click();
       await page.getByLabel('Hình thức').selectOption('Test');

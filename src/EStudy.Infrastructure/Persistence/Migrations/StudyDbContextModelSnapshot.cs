@@ -2588,6 +2588,24 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.ToTable("Learners", "academic");
                 });
 
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicLearnerAvatar", b =>
+                {
+                    b.Property<Guid>("LearnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("LearnerId");
+
+                    b.ToTable("LearnerAvatars", "academic");
+                });
+
             modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicQuestion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4588,6 +4606,15 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .WithOne()
                         .HasForeignKey("EStudy.Infrastructure.AcademicDemo.AcademicLearner", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicLearnerAvatar", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithOne()
+                        .HasForeignKey("EStudy.Infrastructure.AcademicDemo.AcademicLearnerAvatar", "LearnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

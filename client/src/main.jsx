@@ -30,8 +30,10 @@ const locationRoute = () => location.hash.slice(1) || '/';
 const go = path => { location.hash = path; window.scrollTo(0, 0); };
 
 function App() {
-  const [route, setRoute] = useState(locationRoute);
-  const [auth, setAuth] = useState('');
+  const [resetLink] = useState(() => location.pathname === '/reset-password'
+    ? new URLSearchParams(location.hash.slice(1)) : null);
+  const [route, setRoute] = useState(() => resetLink ? '/landing' : locationRoute());
+  const [auth, setAuth] = useState(resetLink ? 'reset' : '');
   const [account, setAccount] = useState(null);
   const [booting, setBooting] = useState(true);
   const [error, setError] = useState('');
@@ -58,6 +60,7 @@ function App() {
   }
 
   useEffect(() => {
+    if (resetLink) history.replaceState(null, '', '/#/landing');
     const changeRoute = () => { setRoute(locationRoute()); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', changeRoute);
     loadAccount();
@@ -119,11 +122,12 @@ function App() {
   }
 
   return <>{error && <p className="academic-error" role="alert">{error} <button className="btn" onClick={loadAccount}>Thử lại</button></p>}
-    {content}{auth && !adminPage && <Auth mode={auth} setMode={setAuth} submit={login} close={() => setAuth('')}/>}
+    {content}{auth && !adminPage && <Auth mode={auth} setMode={setAuth} submit={login} close={() => setAuth('')}
+      resetLink={resetLink} onPasswordReset={loadAccount}/>}
     {toast && <div role="status" className="toast">{toast}</div>}</>;
 }
 
-function Auth({ mode, setMode, close, submit, admin = false }) {
+function Auth({ mode, setMode, close, submit, resetLink, onPasswordReset, admin = false }) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -138,8 +142,20 @@ function Auth({ mode, setMode, close, submit, admin = false }) {
   const title = useId();
   const form = useRef(null);
   const register = mode === 'register';
+  const forgot = mode === 'forgot';
+  const reset = mode === 'reset';
+  const login = !register && !forgot && !reset;
+  const userId = resetLink?.get('userId') ?? '';
+  const token = resetLink?.get('token') ?? '';
+  const validReset = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(userId) && token.length > 0 && token.length <= 4096;
+  const invalidPassword = reset ? passwordError(password) : '';
   const values = { name, email, password, confirmation };
-  const errors = register ? registrationErrors(values) : {
+  const errors = register ? registrationErrors(values) : forgot ? {
+    ...(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && { email: 'Nhập địa chỉ email hợp lệ.' }),
+  } : reset ? {
+    ...(invalidPassword && { password: invalidPassword }),
+    ...(!confirmation || confirmation !== password ? { confirmation: 'Mật khẩu xác nhận chưa khớp.' } : {}),
+  } : {
     ...(!email.trim() && { email: 'Nhập email hoặc tên đăng nhập.' }),
     ...(!password && { password: 'Nhập mật khẩu.' }),
   };
@@ -153,7 +169,7 @@ function Auth({ mode, setMode, close, submit, admin = false }) {
 
   async function enter(event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || (reset && !validReset)) return;
     setTouched({ name: true, email: true, password: true, confirmation: true });
     setServerFields({});
     if (Object.keys(errors).length) {
@@ -168,11 +184,20 @@ function Auth({ mode, setMode, close, submit, admin = false }) {
         await academic('/auth/demo-register', { name, email, password, confirmPassword: confirmation });
         switchMode('login');
         setNotice('Đã tiếp nhận đăng ký demo. Bạn có thể đăng nhập bằng thông tin của mình.');
+      } else if (forgot) {
+        await academic('/auth/forgot-password', { email: email.trim() });
+        setNotice('Nếu email đủ điều kiện, liên kết sẽ có trong hộp thư demo Mailpit.');
+      } else if (reset) {
+        await academic('/auth/reset-password', { userId, token, newPassword: password, confirmPassword: confirmation });
+        await onPasswordReset();
+        switchMode('login');
+        setNotice('Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.');
       } else await submit(email, password, rememberMe);
     } catch (error) {
       const field = { 'academic.invalid_display_name': 'name', 'academic.invalid_email': 'email',
         'academic.invalid_password': 'password', 'academic.password_mismatch': 'confirmation' }[error.code];
       if (register && field) setServerFields({ [field]: error.message });
+      else if (reset && error.code === 'identity.invalid_reset') setError('Liên kết đã hết hạn, đã dùng hoặc không hợp lệ. Hãy yêu cầu liên kết mới.');
       else if (error.status === 401) setError('Thông tin đăng nhập chưa đúng hoặc tài khoản chưa thể đăng nhập.');
       else if (error.status === 429) setError('Bạn đã gửi quá nhiều yêu cầu. Hãy đợi một phút rồi thử lại.');
       else setError('Không thể xử lý yêu cầu. Hãy tải lại trang hoặc thử lại sau.');
@@ -223,22 +248,32 @@ function Auth({ mode, setMode, close, submit, admin = false }) {
       aria-labelledby={title} className="modal auth-upgrade" onClick={e => e.stopPropagation()} onSubmit={enter}
       onKeyDown={event => { if (event.key === 'Escape' && !busy) close?.(); }}>
       {close && <button className="close" type="button" aria-label="Đóng" onClick={close} disabled={busy}>×</button>}
-      <Brand/><h1 id={title}>{admin ? 'Quản trị EStudy' : register ? 'Tạo tài khoản' : 'Chào mừng trở lại!'}</h1>
+      <Brand/><h1 id={title}>{admin ? 'Quản trị EStudy' : register ? 'Tạo tài khoản' : forgot ? 'Quên mật khẩu?' : reset ? 'Đặt lại mật khẩu' : 'Chào mừng trở lại!'}</h1>
       <p className="muted">{register ? 'Dùng email giả kết thúc bằng @estudy.test. Bản demo mô phỏng xác nhận email.'
+        : forgot ? 'Nhập email đã đăng ký. Trên máy chạy demo, thư được giữ trong Mailpit.'
+        : reset ? 'Nhập mật khẩu mới cho tài khoản EStudy.'
         : admin ? 'Cổng quản trị cho bản demo cục bộ.' : 'Học viên và giáo viên đăng nhập tại đây.'}</p>
       {register && field('name', 'Tên hiển thị', setName, { autoComplete: 'name', maxLength: 40 })}
-      {field('email', register || admin ? 'Email' : 'Email hoặc tên đăng nhập giảng viên', setEmail,
-        { type: register || admin ? 'email' : 'text', autoComplete: 'username', maxLength: 254 })}
-      {field('password', 'Mật khẩu', setPassword, { autoComplete: register ? 'new-password' : 'current-password', maxLength: 128 })}
-      {register && <><small>Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</small>
+      {!reset && field('email', register || admin || forgot ? 'Email' : 'Email hoặc tên đăng nhập giảng viên', setEmail,
+        { type: register || admin || forgot ? 'email' : 'text', autoComplete: 'username', maxLength: 254 })}
+      {!forgot && field('password', reset ? 'Mật khẩu mới' : 'Mật khẩu', setPassword,
+        { autoComplete: register || reset ? 'new-password' : 'current-password', maxLength: 128 })}
+      {(register || reset) && <><small>Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.</small>
         {field('confirmation', 'Xác nhận mật khẩu', setConfirmation, { autoComplete: 'new-password', maxLength: 128 })}</>}
-      {!register && <label className="academic-auth-remember"><input type="checkbox" checked={rememberMe} disabled={busy}
+      {login && <label className="academic-auth-remember"><input type="checkbox" checked={rememberMe} disabled={busy}
         onChange={event => setRememberMe(event.target.checked)}/> Duy trì đăng nhập</label>}
+      {reset && !validReset && <p className="ws-error" role="alert">Liên kết đặt lại mật khẩu không hợp lệ.</p>}
       {error && <p className="ws-error" role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
-      <button className="btn dark" type="submit" disabled={busy}>{busy ? 'Đang xử lý…' : register ? 'Đăng ký →' : 'Đăng nhập →'}</button>
-      {admin ? <a href="/">Về trang chủ EStudy</a> : <p>{register ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'}{' '}
-        <button type="button" className="text-link" disabled={busy} onClick={() => switchMode(register ? 'login' : 'register')}>{register ? 'Đăng nhập' : 'Đăng ký'}</button></p>}
+      <button className="btn dark" type="submit" disabled={busy || (reset && !validReset)}>
+        {busy ? 'Đang xử lý…' : register ? 'Đăng ký →' : forgot ? 'Gửi liên kết khôi phục' : reset ? 'Lưu mật khẩu mới' : 'Đăng nhập →'}</button>
+      {admin ? <a href="/">Về trang chủ EStudy</a> : <>
+        {(login || reset) && <button type="button" className="text-link" disabled={busy} onClick={() => switchMode('forgot')}>
+          {reset ? 'Yêu cầu liên kết mới' : 'Quên mật khẩu?'}</button>}
+        <p>{register ? 'Đã có tài khoản? ' : login ? 'Chưa có tài khoản? ' : ''}
+          <button type="button" className="text-link" disabled={busy} onClick={() => switchMode(login ? 'register' : 'login')}>
+            {login ? 'Đăng ký' : 'Đăng nhập'}</button></p>
+      </>}
     </form>
   </div>;
 }
@@ -380,7 +415,8 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
       key={item.id} href={'#/' + item.id} aria-current={item.id === base || (item.id === 'giao-vien' && teacherArea) ? 'page' : undefined}
       className={'nav ' + (item.id === base || (item.id === 'giao-vien' && teacherArea) ? 'active' : '')}>
       <span className={'nav-icon ' + item.color}>{item.icon}</span>{item.name}</a>)}</nav>
-    <div className="profile"><div className="profile-top"><span className="avatar">🌱</span>
+    <div className="profile"><div className="profile-top"><span className="avatar">{data.avatarRevision ?
+      <img className="academic-avatar" src={'/api/v1/demo/profile/avatar?v=' + data.avatarRevision} alt=""/> : '🌱'}</span>
       <div><b>{data.name}</b><small>Trình độ {data.level} · Học viên</small></div>
       <button type="button" className="profile-gear" data-tour="learner-settings" aria-label="Mở cài đặt" aria-expanded={gear}
         aria-controls={gear ? 'profile-menu' : undefined} onClick={() => setGear(!gear)}>⚙</button>
@@ -513,7 +549,7 @@ function Profile({ data, refresh, notify, setDark }) {
     finally { setBusy(false); }
   }
   return <><header className="study-head study-grammar"><div><h1>⚙ Cài đặt</h1><p>Quản lý hồ sơ và tùy chọn học tập.</p></div></header>
-  <Panel title="Hồ sơ học viên"><form className="academic-form" onSubmit={save}>
+  <Panel title="Hồ sơ học viên"><LearnerAvatar data={data} refresh={refresh}/><form className="academic-form" onSubmit={save}>
     <label>Tên hiển thị<input required minLength={2} maxLength={40} value={name} onChange={e => setName(e.target.value)}/></label>
     <label>Email<input value={data.email} readOnly/></label>
     <dl><dt>Trạng thái tài khoản</dt><dd>{data.accountStatus}</dd>
@@ -525,6 +561,53 @@ function Profile({ data, refresh, notify, setDark }) {
       localStorage.setItem('estudy:dark', e.target.checked ? 'yes' : 'no'); setDark(e.target.checked);
     }}/> Giao diện tối</label>
   </form></Panel><TeacherApplication data={data}/></>;
+}
+
+function LearnerAvatar({ data, refresh }) {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const input = useRef(null);
+  const path = '/demo/profile/avatar';
+
+  async function change(event) {
+    event.preventDefault();
+    if (busy) return;
+    const file = event.nativeEvent.submitter?.value === 'remove' ? null : input.current.files?.[0];
+    if (file === undefined) { setError('Chọn tệp ảnh để tải lên.'); return; }
+    if (file && file.size > 2 * 1024 * 1024) { setError('Ảnh đại diện phải từ 2 MB trở xuống.'); return; }
+    setBusy(true);
+    setMessage('');
+    setError('');
+    const command = { expectedAccountId: data.id, expectedRevision: data.avatarRevision };
+    try {
+      if (file) {
+        const { token } = await academic('/auth/csrf');
+        const query = new URLSearchParams({ expectedAccountId: data.id });
+        if (data.avatarRevision) query.set('expectedRevision', data.avatarRevision);
+        const response = await fetch('/api/v1' + path + '?' + query, { method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': file.type, 'X-CSRF-TOKEN': token }, body: file });
+        if (!response.ok) {
+          const problem = await response.json().catch(() => ({}));
+          throw new Error(problem.title || 'Không lưu được ảnh đại diện.');
+        }
+      } else await academic(path + '/remove', command, data.id);
+      input.current.value = '';
+      await refresh();
+      setMessage(file ? 'Đã lưu ảnh đại diện.' : 'Đã gỡ ảnh đại diện.');
+    } catch (failure) { setError(failure.message); }
+    finally { setBusy(false); }
+  }
+
+  return <form className="academic-form" onSubmit={change}>
+    {data.avatarRevision && <img className="academic-avatar-preview" alt="Ảnh đại diện hiện tại"
+      src={'/api/v1' + path + '?v=' + data.avatarRevision}/>}
+    <label>Ảnh đại diện <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}/></label>
+    <small>JPG, PNG hoặc WebP tĩnh, tối đa 2 MB.</small>
+    <div className="study-actions"><button className="btn" type="submit" value="upload" disabled={busy}>Tải ảnh lên</button>
+      {data.avatarRevision && <button className="btn" type="submit" value="remove" disabled={busy}>Gỡ ảnh</button>}</div>
+    {message && <p role="status">{message}</p>}{error && <p className="study-error" role="alert">{error}</p>}
+  </form>;
 }
 
 function TeacherApplication({ data }) {

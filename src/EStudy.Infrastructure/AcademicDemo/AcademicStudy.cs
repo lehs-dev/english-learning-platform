@@ -67,6 +67,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var words = await vocabulary.WordsAsync(ct);
         var savedBank = await SavedBankAsync(learner, words, ct);
         var learning = await db.LearningProfiles.AsNoTracking().SingleOrDefaultAsync(row => row.UserId == learner, ct);
+        var avatarRevision = await db.Set<AcademicLearnerAvatar>().AsNoTracking().Where(row => row.LearnerId == learner)
+            .Select(row => (Guid?)row.Revision).SingleOrDefaultAsync(ct);
         var preferences = DashboardPreferences(profile.Preferences, learning);
         var data = await db.Set<AcademicSession>().AsNoTracking().Where(x => x.LearnerId == learner)
             .OrderByDescending(x => x.UpdatedAt).Take(150).ToListAsync(ct);
@@ -123,7 +125,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var xp = await db.Set<XpLedgerEntry>().Where(x => x.LearnerId == learner).SumAsync(x => (long)x.Delta, ct);
         return new
         {
-            preferences, timeZoneId = learning?.TimeZoneId ?? "Asia/Ho_Chi_Minh", xp, streak,
+            preferences, avatarRevision, timeZoneId = learning?.TimeZoneId ?? "Asia/Ho_Chi_Minh", xp, streak,
             day = profile.CheckIns.Contains(today) ? today.ToString("yyyy-MM-dd") : "",
             done,
             saved = savedBank.Select(pair => pair.Word.En),

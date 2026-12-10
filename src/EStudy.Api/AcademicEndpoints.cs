@@ -49,6 +49,26 @@ internal static class AcademicEndpoints
             await study.SavePreferencesAsync(AccountId(http), input, ct);
             return Results.NoContent();
         });
+        learner.MapGet("/profile/avatar", async (HttpContext http, AcademicStudy study, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            var content = await study.ReadAvatarAsync(AccountId(http), ct);
+            return content is null ? Results.NoContent() : Results.File(content, "image/png");
+        });
+        learner.MapPost("/profile/avatar", async (Guid expectedAccountId, Guid? expectedRevision, HttpContext http,
+            AcademicStudy study, CancellationToken ct) =>
+        {
+            await study.UploadAvatarAsync(AccountId(http), new(expectedAccountId, expectedRevision), http.Request.ContentType,
+                http.Request.ContentLength, http.Request.Body, ct);
+            return Results.NoContent();
+        });
+        learner.MapPost("/profile/avatar/remove", async (HttpContext http, AcademicStudy.AvatarChange input,
+            AcademicStudy study, CancellationToken ct) =>
+        {
+            await study.RemoveAvatarAsync(AccountId(http), input, ct);
+            return Results.NoContent();
+        });
         learner.MapPost("/check-in", async (HttpContext http, AcademicStudy study, CancellationToken ct) =>
         {
             await study.CheckInAsync(AccountId(http), ct);

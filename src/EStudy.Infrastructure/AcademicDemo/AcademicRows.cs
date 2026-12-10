@@ -10,6 +10,13 @@ internal sealed class AcademicLearner
     public string Payload { get; set; } = "";
 }
 
+internal sealed class AcademicLearnerAvatar
+{
+    public Guid LearnerId { get; init; }
+    public Guid Revision { get; set; }
+    public byte[] Content { get; set; } = [];
+}
+
 internal sealed class AcademicSession
 {
     public Guid Id { get; set; }
@@ -62,6 +69,15 @@ internal static class AcademicMapping
             b.Property(row => row.Id).ValueGeneratedNever();
             b.HasOne<IdentityUser<Guid>>().WithOne().HasForeignKey<AcademicLearner>(row => row.Id)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<AcademicLearnerAvatar>(b =>
+        {
+            b.ToTable("LearnerAvatars", "academic");
+            b.HasKey(row => row.LearnerId);
+            b.Property(row => row.LearnerId).ValueGeneratedNever();
+            b.Property(row => row.Revision).IsConcurrencyToken();
+            b.HasOne<IdentityUser<Guid>>().WithOne().HasForeignKey<AcademicLearnerAvatar>(row => row.LearnerId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<AcademicSession>(b =>
         {
