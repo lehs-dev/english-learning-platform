@@ -5,7 +5,9 @@ import datetime as dt
 import http.cookiejar
 import json
 import os
+import struct
 import time
+import zlib
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
@@ -111,7 +113,7 @@ def learner_flow(base, suffix):
     assert len(catalog["items"]) >= 2
     directory = guest.request("/catalog/demo-teachers")
     assert len(directory) >= 5 and sum(len(row["courses"]) for row in directory) == catalog["total"]
-    assert all(set(row) == {"id", "name", "courses", "introduction", "experience", "specialties", "qualifications", "levels"} for row in directory)
+    assert all(set(row) == {"id", "name", "courses", "introduction", "experience", "specialties", "qualifications", "levels", "avatarUrl"} for row in directory)
     assert any(row["introduction"] and row["experience"] and row["qualifications"] for row in directory)
     guest.request("/demo/home", expected=401)
     email = f"api-smoke-{suffix}@estudy.test"
@@ -690,16 +692,54 @@ def check_teacher_public_profile(base, learner, teacher, admin):
     guest = Client(base)
     assert teacher.request(own) is None
     learner.request(own, expected=403)
+    learner.request(own + "/suggestions", expected=403)
+    assert teacher.request(own + "/suggestions")["qualifications"]
     payload = {"expectedAccountId": teacher.account, "displayName": "Giảng viên hồ sơ smoke",
         "introduction": "Hướng dẫn người học thực hành giao tiếp.", "specialties": "Luyện nói",
-        "experience": "Phụ trách câu lạc bộ tiếng Anh.", "levels": ["A2", "B1"]}
+        "experience": "Phụ trách câu lạc bộ tiếng Anh.", "qualifications": "Bằng cấp mô phỏng vòng 2.", "levels": ["A2", "B1"]}
+
+    def png(color):
+        def chunk(kind, value):
+            return struct.pack(">I", len(value)) + kind + value + struct.pack(">I", zlib.crc32(kind + value))
+        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 8, 8, 8, 2, 0, 0, 0)) +
+                chunk(b"IDAT", zlib.compress((b"\x00" + color * 8) * 8)) + chunk(b"IEND", b""))
+
+    def avatar(client, path, expected=200, content=None, mime="image/png"):
+        headers = {}
+        if content is not None:
+            headers = {"Content-Type": mime, "X-CSRF-TOKEN": client.request("/auth/csrf")["token"]}
+        try:
+            response = client.opener.open(Request(client.base + path, data=content, headers=headers), timeout=15)
+        except HTTPError as error:
+            response = error
+        with response:
+            assert response.status == expected, (path, response.status, expected, response.read())
+            return response.read(), response.headers.get_content_type()
+
+    def upload_path(revision, account=None):
+        return own + "/avatar?" + urlencode({"expectedAccountId": account or teacher.account, "expectedRevision": revision})
+
     draft = teacher.request(own, payload)
     profile_id = draft["id"]
     public = "/catalog/teachers/" + profile_id
     assert not draft["visible"] and draft["status"] == "Draft"
     guest.request(public, expected=404)
+    image = png(b"\x2a\x48\x62")
+    original_revision = draft["revision"]
+    avatar(teacher, upload_path(original_revision, str(uuid4())), 409, image)
+    avatar(teacher, upload_path(original_revision), 400, image, "image/jpeg")
+    avatar(teacher, upload_path(original_revision), 413, bytes(2 * 1024 * 1024 + 1))
+    draft = json.loads(avatar(teacher, upload_path(original_revision), content=image)[0])
+    assert draft["hasAvatar"] and draft["qualifications"] == payload["qualifications"]
+    avatar(teacher, upload_path(original_revision), 409, image)
+    avatar(guest, public + "/avatar", 404)
+    draft_image, mime = avatar(teacher, own + "/avatar")
+    assert mime == "image/png" and draft_image.startswith(b"\x89PNG")
     pending = teacher.request(own + "/submit", {"expectedAccountId": teacher.account, "expectedRevision": draft["revision"]})
     assert pending["status"] == "Pending" and not pending["visible"]
+    avatar(teacher, upload_path(pending["revision"]), 409, image)
+    assert avatar(admin, f"{review}/{profile_id}/avatar")[0] == draft_image
+    avatar(learner, f"{review}/{profile_id}/avatar", 403)
     assert any(row["id"] == profile_id for row in admin.request(review)["items"])
     decision = {"expectedAccountId": admin.account, "expectedRevision": pending["revision"], "outcome": "Return",
         "reason": "Làm rõ nội dung hướng dẫn."}
@@ -711,12 +751,21 @@ def check_teacher_public_profile(base, learner, teacher, admin):
     approved = admin.request(f"{review}/{profile_id}/decision", decision | {"expectedRevision": pending["revision"], "outcome": "Approve"})
     data = guest.request(public)
     assert approved["visible"] and data["levels"] == ["B1"] and "email" not in data and "reviewReason" not in data
-    draft = teacher.request(own, payload | {"expectedRevision": approved["revision"], "introduction": "Nội dung đang sửa."})
-    assert guest.request(public)["introduction"] == payload["introduction"]
+    assert data["hasAvatar"] and data["qualifications"] == payload["qualifications"]
+    assert avatar(guest, public + "/avatar")[0] == draft_image
+    draft = teacher.request(own, payload | {"expectedRevision": approved["revision"], "introduction": "Nội dung đang sửa.",
+                                          "qualifications": "Bằng cấp đang sửa."})
+    draft = json.loads(avatar(teacher, upload_path(draft["revision"]), content=png(b"\xff\x90\x28"))[0])
+    assert avatar(teacher, own + "/avatar")[0] != draft_image
+    assert avatar(guest, public + "/avatar")[0] == draft_image
+    assert guest.request(public)["introduction"] == payload["introduction"] and guest.request(public)["qualifications"] == payload["qualifications"]
+    draft = teacher.request(own + "/avatar/remove", {"expectedAccountId": teacher.account, "expectedRevision": draft["revision"]})
+    assert not draft["hasAvatar"] and draft["approved"]["hasAvatar"]
     teacher.request(own + "/hide", {"expectedAccountId": teacher.account, "expectedRevision": draft["revision"]})
     guest.request(public, expected=404)
+    avatar(guest, public + "/avatar", 404)
     assert admin.request("/admin/demo/audit?" + urlencode({"action": "teachers.profile.approve", "targetId": profile_id}))["items"]
-    print("PASS Teacher draft, Admin return and approve, published snapshot privacy, hide and audit")
+    print("PASS Teacher qualifications and avatar, upload validation and stale revisions, Admin review and public snapshot privacy")
 
 
 def check_batch_assignments(teacher, learner, student, course, lesson, quiz):

@@ -4,10 +4,21 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EStudy.Infrastructure.Persistence;
 
+internal sealed class TeacherProfileAvatar
+{
+    public Guid Id { get; init; }
+    public byte[] Content { get; init; } = [];
+}
+
 internal static class TeacherPublicProfileMapping
 {
     internal static void ConfigureTeacherPublicProfiles(this ModelBuilder model)
     {
+        model.Entity<TeacherProfileAvatar>(b =>
+        {
+            b.ToTable("TeacherProfileAvatars", "identity");
+            b.Property(x => x.Id).ValueGeneratedNever();
+        });
         model.Entity<TeacherPublicProfile>(b =>
         {
             b.ToTable("TeacherPublicProfiles", "identity", t =>
@@ -24,12 +35,14 @@ internal static class TeacherPublicProfileMapping
             b.Property(x => x.Introduction).HasMaxLength(2000);
             b.Property(x => x.Specialties).HasMaxLength(500);
             b.Property(x => x.Experience).HasMaxLength(2000);
+            b.Property(x => x.Qualifications).HasMaxLength(1000);
             b.Property(x => x.Levels).HasMaxLength(19);
             b.Property(x => x.ReviewReason).HasMaxLength(1000);
             b.HasOne<TeacherAccountLink>().WithMany().HasForeignKey(x => x.TeacherId)
                 .HasPrincipalKey(x => x.TeacherId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<TeacherProfileSnapshot>().WithMany().HasForeignKey(x => new { x.Id, x.ApprovedSnapshotId })
                 .HasPrincipalKey(x => new { x.ProfileId, x.Id }).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<TeacherProfileAvatar>().WithMany().HasForeignKey(x => x.AvatarId).OnDelete(DeleteBehavior.Restrict);
         });
         model.Entity<TeacherProfileSnapshot>(b =>
         {
@@ -43,10 +56,12 @@ internal static class TeacherPublicProfileMapping
             b.Property(x => x.Introduction).HasMaxLength(2000);
             b.Property(x => x.Specialties).HasMaxLength(500);
             b.Property(x => x.Experience).HasMaxLength(2000);
+            b.Property(x => x.Qualifications).HasMaxLength(1000);
             b.Property(x => x.Levels).HasMaxLength(19);
             b.Property(x => x.Reason).HasMaxLength(1000);
             b.HasOne<TeacherPublicProfile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(x => x.ReviewerId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<TeacherProfileAvatar>().WithMany().HasForeignKey(x => x.AvatarId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

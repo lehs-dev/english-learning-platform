@@ -1171,6 +1171,9 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("AvatarId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("DecidedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -1202,6 +1205,10 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProfileId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Qualifications")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -1220,6 +1227,8 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AvatarId");
+
                     b.HasIndex("ReviewerId");
 
                     b.HasIndex("ProfileId", "SubmittedRevision")
@@ -1237,6 +1246,9 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("ApprovedSnapshotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AvatarId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("DisplayName")
@@ -1258,6 +1270,10 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(19)
                         .HasColumnType("nvarchar(19)");
+
+                    b.Property<string>("Qualifications")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("ReviewReason")
                         .HasMaxLength(1000)
@@ -1287,6 +1303,8 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AvatarId");
 
                     b.HasIndex("TeacherId")
                         .IsUnique();
@@ -3479,6 +3497,20 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EStudy.Infrastructure.Persistence.TeacherProfileAvatar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TeacherProfileAvatars", "identity");
+                });
+
             modelBuilder.Entity("EStudy.Infrastructure.Persistence.XpLedgerEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4271,6 +4303,11 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("EStudy.Domain.Identity.TeacherProfileSnapshot", b =>
                 {
+                    b.HasOne("EStudy.Infrastructure.Persistence.TeacherProfileAvatar", null)
+                        .WithMany()
+                        .HasForeignKey("AvatarId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EStudy.Domain.Identity.TeacherPublicProfile", null)
                         .WithMany()
                         .HasForeignKey("ProfileId")
@@ -4286,6 +4323,11 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("EStudy.Domain.Identity.TeacherPublicProfile", b =>
                 {
+                    b.HasOne("EStudy.Infrastructure.Persistence.TeacherProfileAvatar", null)
+                        .WithMany()
+                        .HasForeignKey("AvatarId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EStudy.Domain.Identity.TeacherAccountLink", null)
                         .WithMany()
                         .HasForeignKey("TeacherId")

@@ -21,6 +21,8 @@ public sealed class TeacherPublicProfile
     public string Introduction { get; private set; } = "";
     public string Specialties { get; private set; } = "";
     public string Experience { get; private set; } = "";
+    public string? Qualifications { get; private set; }
+    public Guid? AvatarId { get; private set; }
     public string Levels { get; private set; } = "";
     public string? ReviewReason { get; private set; }
     public Guid? ApprovedSnapshotId { get; private set; }
@@ -28,7 +30,7 @@ public sealed class TeacherPublicProfile
     public DateTimeOffset? SubmittedAt { get; private set; }
 
     public void Edit(Guid expected, Guid next, string? name, string? introduction, string? specialties,
-        string? experience, IReadOnlyList<string>? levels)
+        string? experience, IReadOnlyList<string>? levels, string? qualifications = null)
     {
         Check(expected, next);
         if (Status == TeacherProfileStatus.Pending) throw Conflict();
@@ -37,9 +39,21 @@ public sealed class TeacherPublicProfile
         if (levels is null || levels.Count is < 1 or > 6 || levels.Distinct(StringComparer.Ordinal).Count() != levels.Count ||
             levels.Any(l => !allowed.Contains(l, StringComparer.Ordinal)))
             throw new DomainException("teacher_profile.invalid", "Select supported CEFR levels.");
+        var credentials = qualifications?.Trim();
+        if (credentials?.Length > 1000)
+            throw new DomainException("teacher_profile.invalid", "Bằng cấp tối đa 1.000 ký tự.");
         DisplayName = n; Introduction = i; Specialties = s; Experience = e;
+        if (credentials is not null) Qualifications = credentials;
         Levels = "|" + string.Join("|", allowed.Where(l => levels.Contains(l, StringComparer.Ordinal))) + "|";
-        Status = TeacherProfileStatus.Draft; Revision = next; ReviewReason = null; SubmittedAt = null;
+        ResetDraft(next);
+    }
+
+    public void ChangeAvatar(Guid expected, Guid next, Guid? avatarId)
+    {
+        Check(expected, next);
+        if (Status == TeacherProfileStatus.Pending || avatarId == Guid.Empty) throw Conflict();
+        AvatarId = avatarId;
+        ResetDraft(next);
     }
 
     public void Submit(Guid expected, Guid next, DateTimeOffset at)
@@ -77,6 +91,10 @@ public sealed class TeacherPublicProfile
     {
         if (expected != Revision || next == Guid.Empty || next == Revision) throw Conflict();
     }
+    private void ResetDraft(Guid next)
+    {
+        Status = TeacherProfileStatus.Draft; Revision = next; ReviewReason = null; SubmittedAt = null;
+    }
     private static DomainException Conflict() => new("teacher_profile.conflict", "Profile changed or operation is unavailable.");
     private static string Text(string? value, int max)
     {
@@ -93,6 +111,7 @@ public sealed class TeacherProfileSnapshot
     {
         Id = id; ProfileId = profile.Id; SubmittedRevision = profile.Revision; ReviewerId = reviewer; Outcome = outcome;
         DisplayName = profile.DisplayName; Introduction = profile.Introduction; Specialties = profile.Specialties;
+        Qualifications = profile.Qualifications; AvatarId = profile.AvatarId;
         Experience = profile.Experience; Levels = profile.Levels; Reason = reason; DecidedAt = at.ToUniversalTime();
     }
     public Guid Id { get; private set; }
@@ -104,6 +123,8 @@ public sealed class TeacherProfileSnapshot
     public string Introduction { get; private set; } = null!;
     public string Specialties { get; private set; } = null!;
     public string Experience { get; private set; } = null!;
+    public string? Qualifications { get; private set; }
+    public Guid? AvatarId { get; private set; }
     public string Levels { get; private set; } = null!;
     public string Reason { get; private set; } = null!;
     public DateTimeOffset DecidedAt { get; private set; }

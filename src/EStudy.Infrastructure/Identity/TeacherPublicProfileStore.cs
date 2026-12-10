@@ -60,6 +60,20 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
         return result;
     }
 
+    public async Task<TeacherProfileSuggestions?> SuggestionsAsync(CancellationToken ct)
+    {
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var teacherId = await RequireTeacherAsync(ct);
+        var result = await (from link in db.Set<TeacherAccountLink>().AsNoTracking()
+                            join application in db.Set<TeacherApplication>().AsNoTracking() on link.LearnerId equals application.ApplicantLearnerId
+                            where link.TeacherId == teacherId && application.Status == TeacherApplicationStatus.Approved
+                            orderby application.DecidedAt descending, application.Id
+                            select new TeacherProfileSuggestions(application.Form.Bio, application.Form.TeachingExperience,
+                                application.Form.QualificationSummary)).FirstOrDefaultAsync(ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
     public async Task<TeacherProfileView> EditAsync(TeacherProfileEdit input, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
@@ -72,7 +86,7 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
             Profiles.Add(profile);
         }
         Change(() => profile.Edit(input.ExpectedRevision ?? profile.Revision, Guid.NewGuid(), input.DisplayName,
-            input.Introduction, input.Specialties, input.Experience, input.Levels));
+            input.Introduction, input.Specialties, input.Experience, input.Levels, input.Qualifications));
         Audit(teacherId, "teachers.profile.edit", profile);
         await SaveAsync(ct);
         var result = await ViewAsync(profile, ct);
@@ -82,6 +96,68 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
 
     public Task<TeacherProfileView> SubmitAsync(TeacherProfileCommand input, CancellationToken ct) => OwnChangeAsync(input, false, ct);
     public Task<TeacherProfileView> HideAsync(TeacherProfileCommand input, CancellationToken ct) => OwnChangeAsync(input, true, ct);
+
+    public async Task<TeacherProfileView> ChangeAvatarAsync(TeacherProfileCommand input, Stream? body, string? mime,
+        long? length, CancellationToken ct)
+    {
+        Expect(await RequireTeacherAsync(ct), input.ExpectedAccountId);
+        var thumbnail = body is null ? null : await AcademicStudy.ReadAvatarThumbnailAsync(mime, length, body, ct);
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var teacherId = await RequireTeacherAsync(ct);
+        Expect(teacherId, input.ExpectedAccountId);
+        var profile = await Profiles.SingleOrDefaultAsync(p => p.TeacherId == teacherId, ct) ?? throw Missing();
+        var former = profile.AvatarId;
+        var avatar = thumbnail is null ? null : new TeacherProfileAvatar { Id = Guid.NewGuid(), Content = thumbnail };
+        Change(() => profile.ChangeAvatar(input.ExpectedRevision, Guid.NewGuid(), avatar?.Id));
+        if (avatar is not null) db.Add(avatar);
+        Audit(teacherId, avatar is null ? "teachers.profile.avatar_remove" : "teachers.profile.avatar_upload", profile);
+        await SaveAsync(ct);
+        if (former is Guid formerId && !await Snapshots.AnyAsync(s => s.AvatarId == formerId, ct))
+            await db.Set<TeacherProfileAvatar>().Where(row => row.Id == formerId).ExecuteDeleteAsync(ct);
+        var result = await ViewAsync(profile, ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    public async Task<byte[]> OwnAvatarAsync(bool approved, CancellationToken ct)
+    {
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var teacherId = await RequireTeacherAsync(ct);
+        var profile = await Profiles.AsNoTracking().SingleOrDefaultAsync(p => p.TeacherId == teacherId, ct) ?? throw Missing();
+        var result = await ProfileAvatarAsync(profile, approved, ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    public async Task<byte[]> ReviewAvatarAsync(Guid id, bool approved, CancellationToken ct)
+    {
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var reviewerId = await RequireReviewerAsync(false, ct);
+        var profile = await Reviewable(reviewerId).AsNoTracking().SingleOrDefaultAsync(p =>
+            p.Id == id && p.Status == TeacherProfileStatus.Pending, ct) ?? throw Missing();
+        var result = await ProfileAvatarAsync(profile, approved, ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    public async Task<byte[]> PublicAvatarAsync(Guid id, CancellationToken ct)
+    {
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var avatarId = await PublicSnapshots.Where(snapshot => snapshot.ProfileId == id).Select(snapshot => snapshot.AvatarId).SingleOrDefaultAsync(ct);
+        var result = await AvatarAsync(avatarId, ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    private async Task<byte[]> ProfileAvatarAsync(TeacherPublicProfile profile, bool approved, CancellationToken ct)
+    {
+        var avatarId = approved ? await Snapshots.Where(snapshot => snapshot.Id == profile.ApprovedSnapshotId && snapshot.ProfileId == profile.Id)
+            .Select(snapshot => snapshot.AvatarId).SingleOrDefaultAsync(ct) : profile.AvatarId;
+        return await AvatarAsync(avatarId, ct);
+    }
+
+    private async Task<byte[]> AvatarAsync(Guid? id, CancellationToken ct) => id is null ? throw Missing() :
+        await db.Set<TeacherProfileAvatar>().AsNoTracking().Where(row => row.Id == id).Select(row => row.Content).SingleOrDefaultAsync(ct) ?? throw Missing();
 
     private async Task<TeacherProfileView> OwnChangeAsync(TeacherProfileCommand input, bool hide, CancellationToken ct)
     {
@@ -203,9 +279,9 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
 
     private static TeacherProfileView View(TeacherPublicProfile p, TeacherProfileSnapshot? snapshot, bool visible) =>
         new(p.Id, p.Revision, p.Status.ToString(), p.DisplayName, p.Introduction, p.Specialties, p.Experience, Levels(p.Levels),
-            p.ReviewReason, visible, snapshot is null ? null : Public(snapshot));
+            p.ReviewReason, visible, snapshot is null ? null : Public(snapshot), p.Qualifications, p.AvatarId.HasValue);
     private static PublicTeacherProfile Public(TeacherProfileSnapshot s) =>
-        new(s.ProfileId, s.DisplayName, s.Introduction, s.Specialties, s.Experience, Levels(s.Levels));
+        new(s.ProfileId, s.DisplayName, s.Introduction, s.Specialties, s.Experience, Levels(s.Levels), s.Qualifications, s.AvatarId.HasValue);
     private static string[] Levels(string value) => value.Split('|', StringSplitOptions.RemoveEmptyEntries);
     private void Audit(Guid actor, string action, TeacherPublicProfile p) =>
         db.Set<GovernanceAuditLog>().Add(new(actor, action, "TeacherPublicProfile", p.Id, clock.GetUtcNow(), p.Revision,

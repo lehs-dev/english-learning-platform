@@ -65,8 +65,25 @@ async function main() {
       await editor.getByLabel('Giới thiệu').fill('Phụ trách luyện tiếng Anh giao tiếp.');
       await editor.getByLabel('Chuyên môn').fill(marker);
       await editor.getByLabel('Kinh nghiệm').fill('Hướng dẫn câu lạc bộ tiếng Anh tại trường.');
+      const qualifications = 'Bằng cấp mô phỏng ' + randomUUID().slice(0, 8);
+      await editor.getByRole('textbox', { name: /Bằng cấp/ }).fill(qualifications);
       await editor.getByRole('checkbox', { name: 'A2', exact: true }).check();
+      const saved = page.waitForResponse(response => response.request().method() === 'POST' &&
+        new URL(response.url()).pathname.endsWith('/teacher/public-profile'));
       await editor.getByRole('button', { name: 'Lưu bản nháp' }).click();
+      assert.equal((await (await saved).json()).qualifications, qualifications);
+      const image = await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 8;
+        const drawing = canvas.getContext('2d');
+        drawing.fillStyle = '#124a70';
+        drawing.fillRect(0, 0, 8, 8);
+        return canvas.toDataURL().split(',')[1];
+      });
+      await editor.getByLabel('Ảnh đại diện', { exact: true }).setInputFiles({ name: 'teacher.png',
+        mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+      await editor.getByRole('button', { name: 'Tải ảnh đại diện', exact: true }).click();
+      await editor.getByRole('img', { name: 'Ảnh đại diện trong bản hiện tại' }).waitFor();
       await editor.getByRole('button', { name: 'Gửi duyệt hồ sơ' }).click();
       await editor.getByText(/Chờ duyệt ·/).waitFor();
       const teacherId = (await request(account)).data.id;
@@ -74,6 +91,8 @@ async function main() {
       await page.goto(origin(admin) + '/admin#/accounts');
       const review = page.getByRole('region', { name: 'Duyệt hồ sơ công khai' });
       await review.getByRole('button', { name: 'Xem hồ sơ ' + name, exact: true }).click();
+      await review.getByText(qualifications, { exact: false }).first().waitFor();
+      await page.waitForFunction(() => [...document.querySelectorAll('img.academic-avatar-preview')].some(image => image.naturalWidth > 0));
       await review.getByLabel('Lý do').fill('Thông tin nghề nghiệp đã được đối chiếu.');
       await review.getByRole('button', { name: 'Ghi quyết định' }).click();
       await review.getByRole('button', { name: 'Xem hồ sơ ' + name, exact: true }).waitFor({ state: 'hidden' });
@@ -84,7 +103,9 @@ async function main() {
 
       await page.goto(origin(guest) + '/#/giao-vien?tab=courses&teacher=' + teacherId);
       await page.getByText(marker, { exact: false }).waitFor();
-      console.log('PASS Teacher edits the professional profile, Admin approves it and opens 30-day Analytics, Guest sees the public snapshot');
+      await page.getByText(qualifications, { exact: false }).waitFor();
+      await page.waitForFunction(() => document.querySelector('img.academic-avatar-preview')?.naturalWidth > 0);
+      console.log('PASS Teacher edits qualifications and avatar, Admin previews and approves, Guest sees the published assets');
       await page.goto(origin(teacher) + '/#/teacher/reports');
       await page.getByRole('heading', { name: 'Tiến độ theo bài học' }).waitFor();
       await page.getByLabel('Phiên bản khóa', { exact: true }).selectOption({ index: 1 });

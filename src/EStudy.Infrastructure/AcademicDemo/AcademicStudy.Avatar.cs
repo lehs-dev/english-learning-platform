@@ -20,6 +20,12 @@ public sealed partial class AcademicStudy
         long? length, Stream body, CancellationToken ct)
     {
         RequireAvatarAccount(learner, change);
+        var thumbnail = await ReadAvatarThumbnailAsync(contentType, length, body, ct);
+        await SaveAvatarAsync(learner, change.ExpectedRevision, thumbnail, ct);
+    }
+
+    internal static async Task<byte[]> ReadAvatarThumbnailAsync(string? contentType, long? length, Stream body, CancellationToken ct)
+    {
         if (length > MaxAvatarBytes) throw AvatarTooLarge();
         var expected = contentType?.ToLowerInvariant() switch
         {
@@ -32,8 +38,7 @@ public sealed partial class AcademicStudy
         var read = await body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: ct);
         if (read > MaxAvatarBytes) throw AvatarTooLarge();
         if (read == 0) throw InvalidAvatar();
-        var thumbnail = EncodeAvatar(buffer, read, expected);
-        await SaveAvatarAsync(learner, change.ExpectedRevision, thumbnail, ct);
+        return EncodeAvatar(buffer, read, expected);
     }
 
     public Task RemoveAvatarAsync(Guid learner, AvatarChange change, CancellationToken ct)

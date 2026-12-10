@@ -55,7 +55,8 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                                       join snapshot in db.Set<TeacherProfileSnapshot>().AsNoTracking() on profile.ApprovedSnapshotId equals (Guid?)snapshot.Id
                                       where teacherIds.Contains(profile.TeacherId) && snapshot.Outcome == TeacherProfileStatus.Approved
                                       select new { profile.TeacherId, snapshot.DisplayName, snapshot.Introduction, snapshot.Specialties,
-                                          snapshot.Experience, snapshot.Levels }).ToDictionaryAsync(row => row.TeacherId, ct);
+                                          snapshot.Experience, snapshot.Levels, snapshot.Qualifications, snapshot.ProfileId,
+                                          snapshot.AvatarId }).ToDictionaryAsync(row => row.TeacherId, ct);
         var managedProfiles = (await db.Set<TeacherPublicProfile>().AsNoTracking().Where(profile => teacherIds.Contains(profile.TeacherId))
             .Select(profile => profile.TeacherId).ToArrayAsync(ct)).ToHashSet();
         return rows.GroupBy(row => (row.TeacherId, row.Name)).Select(group =>
@@ -67,7 +68,8 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
             {
                 id = group.Key.TeacherId, name = profile?.DisplayName ?? group.Key.Name,
                 introduction = profile?.Introduction ?? application?.Bio, experience = profile?.Experience ?? application?.TeachingExperience,
-                specialties = profile?.Specialties, qualifications = application?.QualificationSummary,
+                specialties = profile?.Specialties, qualifications = profile?.Qualifications ?? application?.QualificationSummary,
+                avatarUrl = profile?.AvatarId is null ? null : $"/api/v1/catalog/teachers/{profile.ProfileId:D}/avatar",
                 levels = profile?.Levels.Split('|', StringSplitOptions.RemoveEmptyEntries) ?? [],
                 courses = group.Select(course => new { course.Id, course.Title, level = course.Level.ToString(), course.PriceVnd })
             };

@@ -67,6 +67,12 @@ jobs:
           docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml up -d --no-build --wait
           ESTUDY_SMOKE_STUDIO_E2E=1 node tests/academic_demo_studio.cjs
           ESTUDY_SMOKE_HISTORY_SNAPSHOT="$RUNNER_TEMP/estudy-history.json" node tests/academic_demo_browser.cjs
+      - name: Verify Teacher public profile and isolation across portals
+        shell: bash
+        run: |
+          docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml restart backend
+          docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml up -d --no-build --wait
+          ESTUDY_SMOKE_STAFF=1 ESTUDY_SMOKE_ACCOUNTS=1 node tests/academic_demo_portals.cjs
       - name: Stop the demo stack
         if: always()
         run: docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml down

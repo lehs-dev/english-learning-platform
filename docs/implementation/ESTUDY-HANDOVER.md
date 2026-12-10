@@ -48,6 +48,8 @@ Teacher có thể tự tải MP4, MP3, WAV hoặc WebM trong Studio bằng cách
 
 Ngân hàng nhận đoạn đọc và audio MP3, WAV hoặc WebM. Lời giải là trường bắt buộc khi tạo hoặc chỉnh sửa. Audio giữ ID tài nguyên trong snapshot khi lưu Quiz. `AddQuestionBankAudio` để cột mới trống cho các câu đã có. Các route nghe âm thanh của nháp, bản đang duyệt và phiên Learner dùng phạm vi riêng.
 
+Ở **Hồ sơ nghề nghiệp**, Teacher có thể dùng giới thiệu, kinh nghiệm và bằng cấp gợi ý từ hồ sơ ứng tuyển đã duyệt. Lưu bản nháp rồi thêm hoặc gỡ ảnh JPG/PNG/WebP đến 2 MiB. Bằng cấp và ảnh công khai đổi khi Admin duyệt snapshot mới. Migration `AddTeacherProfileQualificationsAndAvatar` giữ nguyên hồ sơ cũ. Ảnh thu nhỏ được lưu riêng và tái sử dụng giữa các snapshot đã duyệt.
+
 Các giao diện Academic và V3 đọc cùng `LearningProfile` cho trình độ, mục tiêu, giọng đọc và thời lượng. Hai giao diện dùng cùng từ điển SQL và lịch ôn trong `retention.LearnerVocabulary`. Cài đặt Academic giữ timezone và quyền riêng tư hiện hành của V3. Báo cáo demo lấy ngày theo UTC+7.
 
 ## Migration và kiểm thử
