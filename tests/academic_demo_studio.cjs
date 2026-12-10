@@ -30,6 +30,25 @@ async function main() {
       assert.equal(result.status(), status);
       return status === 204 ? null : result.json();
     }
+    async function signIn(role, hash) {
+      await page.context().clearCookies();
+      const admin = role === 'Admin';
+      await page.goto(new URL(`${admin ? '/admin' : '/'}?role=${role}#/khoa-hoc`, base).href);
+      if (!admin) await button(page, 'Đăng nhập').click();
+      const login = admin ? page.locator('.academic-admin-login') : page.getByRole('dialog');
+      await login.getByLabel(admin ? 'Email' : 'Email hoặc tên đăng nhập giảng viên', { exact: true })
+        .fill(process.env[`AcademicDemo__${role === 'Learner' ? 'Student' : role}Email`]);
+      await login.getByLabel('Mật khẩu', { exact: true }).fill(process.env[`AcademicDemo__${role}Password`]);
+      await submit(login, 'Đăng nhập →', '/auth/demo-login', 204);
+      await login.waitFor({ state: 'hidden' });
+      await page.goto(new URL(`${admin ? '/admin' : '/'}#${hash}`, base).href);
+    }
+    async function play(player) {
+      await player.waitFor();
+      await player.evaluate(async element => { element.muted = true; await element.play(); });
+      assert.ok(await player.evaluate(element => element.duration > 0));
+      await player.evaluate(element => element.pause());
+    }
 
     await page.goto(new URL('/#/khoa-hoc', base).href);
     await button(page, 'Đăng nhập').click();
@@ -72,9 +91,7 @@ async function main() {
     if (directory) {
       assert.ok(questions[0].audioAssetId);
       const audio = bankEntry.locator('audio');
-      await audio.evaluate(async element => { element.muted = true; await element.play(); });
-      assert.ok(await audio.evaluate(element => element.duration > 0));
-      await audio.evaluate(element => element.pause());
+      await play(audio);
     }
     await button(bankEntry, 'Sửa câu hỏi').click();
     const editQuestion = dialog('Sửa câu hỏi');
@@ -183,15 +200,124 @@ async function main() {
       await button(page, 'Xem trước').click();
       const preview = page.getByRole('region', { name: 'Preview bản nháp' });
       for (const player of [preview.locator('video'), preview.getByLabel('Âm thanh bản nháp'), preview.getByLabel('Âm thanh câu hỏi')]) {
-        await player.waitFor();
-        await player.evaluate(async element => { element.muted = true; await element.play(); });
-        assert.ok(await player.evaluate(element => element.duration > 0));
-        await player.evaluate(element => element.pause());
+        await play(player);
       }
       assert.equal(await preview.locator('track').count(), 0);
       assert.deepEqual(errors, []);
       console.log('PASS Studio directly uploads and plays MP4 and MP3 in draft preview without companion files');
       console.log('PASS Question Bank audio upload, edit and clone preserve the audio and Studio Quiz plays its snapshot');
+
+      if (process.env.ESTUDY_SMOKE_STUDIO_E2E === '1') {
+        await button(dialog('Xem trước bài học'), 'Đóng ×').click();
+        await submit(page, 'Gửi duyệt', `/studio/courses/${course.id}/submit`);
+        await signIn('Admin', '/review');
+        const pending = page.getByRole('row').filter({ hasText: courseTitle });
+        await button(pending, 'Xem hồ sơ').click();
+        const review = dialog(courseTitle);
+        await review.getByText('Bài kiểm tra thao tác Quiz', { exact: true }).click();
+        await play(review.locator('video'));
+        await play(review.getByLabel('Âm thanh chờ duyệt'));
+        await play(review.getByLabel('Âm thanh câu hỏi'));
+        await submit(review, 'Duyệt khóa học', `/admin/courses/${course.id}/approve`);
+        await review.waitFor({ state: 'hidden' });
+        await page.getByText('Đã duyệt khóa học.', { exact: true }).waitFor();
+        await button(pending, 'Xem hồ sơ').click();
+        await submit(review, 'Xuất bản khóa học', `/admin/courses/${course.id}/publish`);
+        await page.getByText('Đã xuất bản khóa học.', { exact: true }).waitFor();
+
+        await page.context().clearCookies();
+        await page.goto(new URL(`/#/khoa-hoc/${course.id}`, base).href);
+        await page.getByRole('heading', { name: courseTitle }).waitFor();
+        assert.equal(await page.getByRole('button', { name: 'Mở bài học →' }).count(), 0);
+        await signIn('Learner', `/khoa-hoc/${course.id}`);
+        await submit(page, 'Ghi danh miễn phí →', '/enrollments');
+        await page.getByRole('link', { name: 'Bài 1 · Bài kiểm tra thao tác Quiz' }).click();
+        const session = await submit(page, 'Mở bài học →', '/sessions');
+        await play(page.locator('video'));
+        await play(page.locator('audio[aria-label="Âm thanh học tập"]'));
+        await play(page.getByLabel('Âm thanh câu hỏi'));
+        assert.equal(await page.getByText('Đáp án cho buổi sáng.', { exact: true }).count(), 0);
+        const correct = page.getByRole('radio', { name: 'Good morning', exact: true });
+        await correct.nth(0).check();
+        await correct.nth(1).check();
+        await submit(page, 'Nộp Quiz', `/sessions/${session.id}/answers`);
+        await page.getByText('2/2 điểm · 100%', { exact: true }).waitFor();
+        await page.getByText('Đáp án cho buổi sáng.', { exact: true }).first().waitFor();
+        await submit(page, 'Hoàn thành bài học', `/sessions/${session.id}/complete`);
+
+        const discussion = page.getByRole('region', { name: 'Thảo luận bài học' });
+        const discussionPath = `/lesson-discussions/${course.id}/${lesson.id}`;
+        const comment = `Học viên Chromium ${mark}`;
+        const reply = `Teacher Chromium ${mark}`;
+        const reason = `Báo cáo Chromium ${mark}`;
+        await button(discussion, 'Viết bình luận').click();
+        await discussion.getByLabel('Nội dung bình luận').fill(comment);
+        await submit(discussion, 'Gửi', discussionPath, 204);
+        await discussion.getByText(comment, { exact: true }).waitFor();
+
+        await signIn('Teacher', `/teacher/discussion/${course.id}/${lesson.id}`);
+        const thread = discussion.locator('article.academic-comment').filter({ hasText: comment });
+        await button(thread, 'Trả lời').click();
+        await discussion.getByLabel('Nội dung trả lời').fill(reply);
+        await submit(discussion, 'Gửi', discussionPath, 204);
+        await discussion.getByText(reply, { exact: true }).waitFor();
+
+        await page.goto(new URL('/#/teacher/assignments', base).href);
+        await button(page, '+ Giao nhiệm vụ').click();
+        const batch = dialog('Giao nhiệm vụ');
+        await batch.getByLabel(/^Khóa/).selectOption(course.id);
+        const recipient = batch.locator('.v6-fields > label').filter({ hasText: 'Học viên' }).getByRole('checkbox');
+        assert.equal(await recipient.count(), 1);
+        await recipient.check();
+        await batch.locator('.v6-checks > label').filter({ hasText: /^Bài học · Bài kiểm tra thao tác Quiz$/ }).getByRole('checkbox').check();
+        await batch.getByRole('checkbox', { name: 'Quiz · Quiz chỉnh sửa', exact: true }).check();
+        const batchTitle = `Bài tập browser ${mark}`;
+        await batch.getByLabel('Tiêu đề').fill(batchTitle);
+        await batch.getByRole('textbox', { name: 'Hướng dẫn *', exact: true }).fill('Nghe lại câu hỏi và xem lời giải.');
+        const due = new Date(Date.now() + (24 + 7) * 3600 * 1000).toISOString().slice(0, 16);
+        await batch.getByLabel('Hạn nộp (UTC+7)').fill(due);
+        await submit(batch, 'Giao nhiệm vụ', '/teacher/demo/assignments/batch', 204);
+        await batch.waitFor({ state: 'hidden' });
+        await page.getByPlaceholder('Tìm kiếm…').fill(batchTitle);
+        await page.getByRole('row').filter({ hasText: batchTitle }).nth(1).waitFor();
+        assert.equal(await page.getByRole('row').filter({ hasText: batchTitle }).count(), 2);
+        await page.goto(new URL('/#/teacher/reports', base).href);
+        await page.getByLabel('Phiên bản khóa').selectOption(course.id);
+        const report = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/teacher/demo/report') &&
+          new URL(response.url()).searchParams.get('courseVersionId') === course.id);
+        await button(page, 'Áp dụng').click();
+        const teacherReport = await (await report).json();
+        assert.equal(teacherReport.assignments, 2);
+        assert.ok(teacherReport.rows.some(row => row.completed === 1 && row.quizAttempts === 1 && row.averageQuiz === 100));
+
+        await signIn('Learner', `/khoa-hoc/${course.id}/${lesson.id}`);
+        const teacherReply = discussion.locator('.academic-comment-replies article').filter({ hasText: reply });
+        await button(teacherReply, 'Báo cáo').click();
+        await discussion.getByLabel('Lý do báo cáo').fill(reason);
+        const reportPosted = page.waitForResponse(response => response.request().method() === 'POST' &&
+          new URL(response.url()).pathname.endsWith('/report'));
+        await button(discussion, 'Gửi').click();
+        assert.equal((await reportPosted).status(), 204);
+
+        await signIn('Admin', '/discussion-reports');
+        const reportRow = page.locator('article.academic-comment').filter({ hasText: reason });
+        await button(reportRow, 'Ẩn bình luận').click();
+        await reportRow.getByLabel('Lý do ẩn bình luận').fill('Xử lý báo cáo thử theo kịch bản browser.');
+        const decision = page.waitForResponse(response => response.request().method() === 'POST' &&
+          new URL(response.url()).pathname.includes('/admin/demo/discussion-reports/'));
+        await button(reportRow, 'Lưu quyết định').click();
+        assert.equal((await decision).status(), 204);
+        await reportRow.waitFor({ state: 'hidden' });
+        await page.goto(new URL('/admin#/audit', base).href);
+        await page.getByLabel('Mã đối tượng').fill(course.id);
+        await button(page, 'Lọc nhật ký').click();
+        await page.locator('summary').filter({ hasText: /publish/i }).first().waitFor();
+        await page.goto(new URL('/admin#/users', base).href);
+        await page.getByPlaceholder('Tìm kiếm…').fill(process.env.AcademicDemo__StudentEmail);
+        await page.getByRole('row').filter({ hasText: process.env.AcademicDemo__StudentEmail }).getByText('Hoạt động', { exact: true }).waitFor();
+        assert.deepEqual(errors, []);
+        console.log('PASS one browser course from Studio through Admin, Guest, Learner Quiz and comments, Teacher reply/batch/report and Admin moderation/audit/users');
+      }
     }
   } finally { await browser.close(); }
 }
