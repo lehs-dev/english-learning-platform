@@ -318,13 +318,12 @@ public sealed class CourseVersion
         RequireEditable();
         CheckRevision(revision);
         var block = ExerciseBlock(FindLesson(lessonId), blockId);
-        if (block.SchemaVersion != "typing/1")
+        if (block.SchemaVersion is not ("typing/1" or "typing/2"))
             throw new DomainException("content.invalid_exercise", "This editor supports typing exercises.");
         var payload = System.Text.Json.JsonSerializer.Serialize(new { prompt });
         var answer = System.Text.Json.JsonSerializer.Serialize(new { expected });
         ExerciseSchema.Validate(ExerciseType.Typing, payload, answer);
-        block.UpdatePayload(payload);
-        block.Exercise!.ChangeAnswer(answer);
+        block.EditTyping(payload, answer);
         Revision = revision;
     }
 
@@ -347,7 +346,7 @@ public sealed class CourseVersion
     }
 
     public void AddExercise(Guid lessonId, ExerciseType type, string promptJson, string answerJson, string? feedback, int maxPoints, bool required, Guid revision, Guid blockId, Guid exerciseId,
-        string? hint = null)
+        string? hint = null, bool normalizeTypingAnswer = false)
     {
         RequireEditable();
         var lesson = FindLesson(lessonId);
@@ -359,7 +358,7 @@ public sealed class CourseVersion
             throw new DomainException("content.invalid_block", "Block identifier is invalid or duplicated.");
         ExerciseSchema.Validate(type, promptJson, answerJson);
         CheckRevision(revision);
-        var version = ExerciseSchema.SchemaVersion(type);
+        var version = type == ExerciseType.Typing && normalizeTypingAnswer ? "typing/2" : ExerciseSchema.SchemaVersion(type);
         var block = new ContentBlock(blockId, lesson.Id, BlockType.Exercise, lesson.Blocks.Count + 1, promptJson, version);
         block.AttachExercise(new Exercise(exerciseId, blockId, version, answerJson, validatedFeedback, required, maxPoints, validatedHint));
         lesson.AddBlock(block);

@@ -214,6 +214,9 @@ public sealed class Session
     public bool HasUsedAssistance(Guid exerciseId, AssistanceKind kind) =>
         _assistance.Any(a => a.ExerciseId == exerciseId && a.Kind == kind);
 
+    public bool HasCreditedAnswer(Guid exerciseId) =>
+        _answerSubmissions.Any(attempt => attempt.ExerciseId == exerciseId && attempt.EarnedPoints > 0);
+
     public int EffectiveEarnedPoints(AnswerSubmission attempt) =>
         HasUsedAssistance(attempt.ExerciseId, AssistanceKind.Reveal) ? 0 : attempt.EarnedPoints;
 
@@ -260,6 +263,8 @@ public sealed class Session
             throw new DomainException("learning.hint_unavailable", "This exercise has no hint.");
         if (kind == AssistanceKind.Reveal)
         {
+            if (HasCreditedAnswer(exerciseId))
+                throw new DomainException("learning.answer_already_credited", "Câu này đã có điểm. Đáp án sẽ xuất hiện trong kết quả hoàn thành.");
             if (activity.EvaluatorVersion is null || activity.EvaluatorVersion != activity.SchemaVersion || activity.AnswerJson is null)
                 throw new DomainException("content.invalid_exercise", "Exercise snapshot is invalid.");
             _ = ExerciseEvaluator.RevealAnswer(activity.EvaluatorVersion, activity.Payload, activity.AnswerJson);

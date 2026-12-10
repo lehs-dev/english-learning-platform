@@ -46,7 +46,7 @@ public static class ActivityViewEncoder
             {
                 "mcq/1" => ExerciseType.Mcq,
                 "fill-blank/1" => ExerciseType.FillBlank,
-                "typing/1" => ExerciseType.Typing,
+                "typing/1" or "typing/2" => ExerciseType.Typing,
                 _ => (ExerciseType?)null
             };
             if (type is null) return Unsupported();

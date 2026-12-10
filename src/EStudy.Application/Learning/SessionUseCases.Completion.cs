@@ -1,6 +1,8 @@
+using System.Text.Json;
 using EStudy.Application.Common;
 using EStudy.Application.Identity;
 using EStudy.Domain.Common;
+using EStudy.Domain.Content;
 using EStudy.Domain.Engagement;
 using EStudy.Domain.Learning;
 
@@ -11,7 +13,8 @@ public interface ILessonCompletionUnitOfWork
     Task CommitAsync(Guid learnerId, Session completed, ObservedStudyInterval? interval, CancellationToken ct);
 }
 
-public sealed record CompletionExerciseResultDto(Guid ExerciseId, bool Correct, int EarnedPoints, int MaxPoints, string? Feedback);
+public sealed record CompletionExerciseResultDto(Guid ExerciseId, bool Correct, int EarnedPoints, int MaxPoints, string? Feedback,
+    IReadOnlyList<string>? SubmittedAnswers = null, IReadOnlyList<string>? ReferenceAnswers = null);
 
 public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid CourseVersionId, Guid LessonId,
     string LessonTitle, string Mode, string Status, DateTimeOffset CompletedAt, decimal EffectivePassThreshold,
@@ -22,15 +25,34 @@ public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid
     {
         var result = session.Completion
             ?? throw new UseCaseException(404, "learning.result_not_found", "A completed result is not available.");
-        var attempts = session.Activities.Where(a => a.ExerciseId.HasValue)
-            .Select(a => session.LatestValidAttempt(a.ExerciseId!.Value))
-            .OfType<AnswerSubmission>()
-            .Select(a => new CompletionExerciseResultDto(a.ExerciseId, a.IsCorrect, session.EffectiveEarnedPoints(a), a.MaxPoints, includeFeedback ? a.Feedback : null))
-            .ToArray();
+        var attempts = new List<CompletionExerciseResultDto>();
+        foreach (var activity in session.Activities)
+        {
+            if (activity.ExerciseId is not Guid id || session.LatestValidAttempt(id) is not { } attempt) continue;
+            var references = includeFeedback && activity.EvaluatorVersion is { } evaluator && activity.AnswerJson is { } rubric
+                ? ExerciseEvaluator.RevealAnswer(evaluator, activity.Payload, rubric) : null;
+            attempts.Add(new(id, attempt.IsCorrect, session.EffectiveEarnedPoints(attempt), attempt.MaxPoints,
+                includeFeedback ? attempt.Feedback : null, includeFeedback ? ReadSubmission(attempt, activity) : null, references));
+        }
         return new(session.Id, session.EnrollmentId, session.CourseVersionId, session.LessonId,
             session.LessonTitle, session.Mode.ToString(), session.Status.ToString(), session.CompletedAt!.Value,
             session.EffectivePassThreshold, result.EarnedPoints, result.MaxPoints, result.ScorePercent, result.Passed, attempts,
             session.IsPerfect);
+    }
+
+    private static IReadOnlyList<string> ReadSubmission(AnswerSubmission attempt, SessionActivity activity)
+    {
+        using var response = JsonDocument.Parse(attempt.ResponseJson);
+        if (response.RootElement.TryGetProperty("text", out var text)) return [text.GetString()!];
+        if (response.RootElement.TryGetProperty("answers", out var blanks))
+            return blanks.EnumerateArray().Select(answer => answer.GetString()!).ToArray();
+
+        var selected = response.RootElement.GetProperty("selectedOptionIds").EnumerateArray()
+            .Select(answer => answer.GetString()!).ToHashSet(StringComparer.Ordinal);
+        using var prompt = JsonDocument.Parse(activity.Payload);
+        return prompt.RootElement.GetProperty("options").EnumerateArray()
+            .Where(option => selected.Contains(option.GetProperty("id").GetString()!))
+            .Select(option => option.GetProperty("text").GetString()!).ToArray();
     }
 }
 

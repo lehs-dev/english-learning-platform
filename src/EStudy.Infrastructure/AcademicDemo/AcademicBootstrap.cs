@@ -219,7 +219,8 @@ public static partial class AcademicBootstrap
             version.AddExercise(lesson, ExerciseType.Typing,
                 System.Text.Json.JsonSerializer.Serialize(new { prompt }),
                 System.Text.Json.JsonSerializer.Serialize(new { expected = answer }),
-                "Đối chiếu mẫu câu tiếng Anh.", 1, true, Guid.NewGuid(), Stable("block-" + key), Stable("exercise-" + key));
+                "Đối chiếu mẫu câu tiếng Anh.", 1, true, Guid.NewGuid(), Stable("block-" + key), Stable("exercise-" + key),
+                normalizeTypingAnswer: true);
             version.SubmitForReview(Guid.NewGuid(), Stable("review-" + key), now);
             db.CourseVersions.Add(version);
             if (!publish) return;

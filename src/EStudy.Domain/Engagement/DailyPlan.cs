@@ -20,7 +20,7 @@ public static class PlanDurationV1
     {
         int? fallback = schema switch
         {
-            "instruction/1" => 60, "mcq/1" => 30, "fill-blank/1" => 45, "typing/1" => 60,
+            "instruction/1" => 60, "mcq/1" => 30, "fill-blank/1" => 45, "typing/1" or "typing/2" => 60,
             _ => null
         };
         return fallback is null ? null : authoredSeconds is > 0 ? authoredSeconds : fallback;

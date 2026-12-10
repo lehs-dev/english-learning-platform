@@ -5,6 +5,7 @@ import datetime as dt
 import http.cookiejar
 import json
 import os
+import time
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
@@ -72,6 +73,37 @@ def study(client, activity, mode, intent="Study", answers=None, words=None, rati
     return result
 
 
+def test_runner(learner):
+    activity = "ngu-phap/a1-to-be"
+    start = {"activityId": activity, "mode": "fill", "intent": "Test"}
+    session = learner.request("/demo/sessions", start)
+    path = "/demo/sessions/" + session["id"]
+    items = session["items"]
+    assert len(items) == 3 and all(item["accepted"] is None for item in items)
+    command = {"action": "answer-next", "itemId": items[0]["id"], "value": " AM, : "}
+    step = learner.request(path, command)
+    assert step["session"]["index"] == 1 and step["session"]["answers"][items[0]["id"]]["earned"] is None
+    assert learner.request(path, command)["changed"] is False
+    assert learner.request(path, command | {"value": "is"}, expected=409)["code"] == "academic.answer_changed"
+    paused = learner.request(path, {"action": "pause", "itemId": items[1]["id"], "value": "are"})["session"]
+    assert paused["pausedAt"] and paused["drafts"][items[1]["id"]] == "are"
+    assert learner.request("/demo/sessions", start)["id"] == paused["id"]
+    step_two = {"action": "answer-next", "itemId": items[1]["id"], "value": "are"}
+    assert learner.request(path, step_two, expected=409)["code"] == "academic.session_paused"
+    time.sleep(2)
+    resumed = learner.request(path, {"action": "resume"})["session"]
+    assert resumed["pausedAt"] is None and resumed["index"] == 1
+    assert learner.request(path, step_two)["session"]["index"] == 2
+    final = {"action": "answer-next", "itemId": items[2]["id"], "value": "is"}
+    result = learner.request(path, final)["session"]
+    assert result["status"] == "Completed" and result["result"]["percent"] == 100
+    assert result["answers"][items[0]["id"]]["value"] == command["value"]
+    elapsed = dt.datetime.fromisoformat(result["completedAt"]) - dt.datetime.fromisoformat(result["startedAt"])
+    assert result["durationSeconds"] <= elapsed.total_seconds() - 1.8
+    assert learner.request(path, final)["xpGranted"] == 0
+    print("PASS Test single-step grading, masked feedback, draft persistence, pause and retry")
+
+
 def learner_flow(base, suffix):
     guest = Client(base)
     catalog = guest.request("/catalog")
@@ -123,6 +155,7 @@ def learner_flow(base, suffix):
     assert isinstance(result["session"]["durationSeconds"], int) and result["session"]["durationSeconds"] >= 0
     test = study(learner, "ngu-phap/a1-to-be", "fill", "Test", ["am", "Are", "is"])
     assert test["session"]["result"]["percent"] == 100
+    test_runner(learner)
     assert study(learner, ACTIVITY, "copy")["xpGranted"] == 0
     second = Client(base)
     second.login(demo_setting("HaEmail"))
@@ -345,6 +378,32 @@ def activate_teacher(base, learner):
     return teacher["teacherId"]
 
 
+def check_guided_score(learner, course_id):
+    course = learner.request("/catalog/" + course_id)
+    enrolled = learner.request("/enrollments", {"courseVersionId": course_id, "expectedAccountId": learner.account})
+    session = learner.request("/sessions", {"enrollmentId": enrolled["id"], "lessonId": course["lessons"][0]["id"],
+                                           "mode": "Study", "requestKey": str(uuid4())})
+    exercise = next(row for row in session["activities"] if row["type"] == "Exercise")
+    assert exercise["evaluatorVersion"] == "typing/2"
+    path = "/sessions/" + session["id"]
+    command = {"revision": session["revision"], "requestKey": str(uuid4()), "exerciseId": exercise["exerciseId"],
+               "answer": {"text": "  GOOD   morning! : "}}
+    submission = learner.request(path + "/answers", command)
+    assert submission["correct"] is True and submission["earnedPoints"] == 1
+    assert learner.request(path + "/answers", command) == submission
+    row = next(row for row in learner.request(path)["activities"] if row["exerciseId"] == exercise["exerciseId"])
+    assert row["canReveal"] is False and row["revealedAnswer"] is None
+    reveal = learner.request(f"{path}/exercises/{exercise['exerciseId']}/reveal", {
+        "revision": submission["revision"], "requestKey": str(uuid4())}, expected=409)
+    assert reveal["code"] == "learning.answer_already_credited"
+    result = learner.request(path + "/complete", {"revision": submission["revision"], "requestKey": str(uuid4())})
+    assert result["scorePercent"] == 100 and result["finalAttempts"][0]["earnedPoints"] == 1
+    assert result["finalAttempts"][0]["submittedAnswers"] == [command["answer"]["text"]]
+    assert result["finalAttempts"][0]["referenceAnswers"] == ["Good morning."]
+    assert learner.request(path + "/result") == result
+    print("PASS Guided typing normalization, reveal protection, submitted answer and reference readback")
+
+
 def verify(base, snapshot):
     learner = Client(base)
     learner.login(snapshot["email"])
@@ -382,6 +441,7 @@ def main():
     learner, email, session, application = learner_flow(args.base, suffix)
     course, assignment = teacher_flow(args.base, suffix)
     admin_flow(args.base, course, application)
+    check_guided_score(learner, course)
     snapshot = {"email": email, "session": session, "course": course, "assignment": assignment,
                 "teacherId": activate_teacher(args.base, learner),
                 "xp": learner.request("/demo/home")["xp"]}

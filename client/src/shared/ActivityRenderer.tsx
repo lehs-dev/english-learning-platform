@@ -25,8 +25,8 @@ export function ActivityRenderer({ activity, onSubmit, locked = false, scoreCapp
   if (activity.type === 'instruction' && activity.schemaVersion === 'instruction/1' && !activity.error)
     return <p className="breakable" style={{ whiteSpace: 'pre-wrap' }}>{activity.text}</p>;
   if (activity.error || !activity.exerciseId || activity.evaluatorVersion !== activity.schemaVersion ||
-    !['mcq/1', 'fill-blank/1', 'typing/1'].includes(activity.schemaVersion) ||
-    activity.schemaVersion !== activity.type + '/1')
+    !['mcq/1', 'fill-blank/1', 'typing/1', 'typing/2'].includes(activity.schemaVersion) ||
+    activity.schemaVersion.split('/')[0] !== activity.type)
     return <p role="alert">{activity.error ?? 'Block chưa được hỗ trợ.'}</p>;
   if ((activity.type === 'mcq' && (!activity.options || activity.options.length < 2)) ||
       (activity.type === 'fill-blank' && (!activity.blankCount || activity.blankCount < 1)))

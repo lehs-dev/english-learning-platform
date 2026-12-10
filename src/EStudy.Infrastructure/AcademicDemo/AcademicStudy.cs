@@ -36,7 +36,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         public DateOnly[] CheckIns { get; set; } = [];
     }
 
-    private sealed record CompletionFact(string CompletionKey, string Module, DateTimeOffset StartedAt, DateTimeOffset CompletedAt);
+    private sealed record CompletionFact(string CompletionKey, string Module, DateTimeOffset StartedAt, DateTimeOffset CompletedAt,
+        long PausedMilliseconds);
     private sealed record HistoryItem(Guid Id, string Title, string? CourseTitle, string Module, DateTimeOffset CompletedAt,
         long DurationSeconds, decimal? Percent);
     private sealed record Answer(string Value, bool? Correct, int? Earned, bool Assisted, bool Skipped, DateTimeOffset AnsweredAt);
@@ -49,6 +50,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         public Dictionary<string, string> Drafts { get; init; } = [];
         public Dictionary<string, bool> Hints { get; init; } = [];
         public DateTimeOffset? CompletedAt { get; set; }
+        public DateTimeOffset? PausedAt { get; set; }
+        public long PausedMilliseconds { get; set; }
         public bool IsRetry { get; set; }
     }
 
@@ -62,7 +65,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             SELECT JSON_VALUE([Payload], '$.activity.completionKey') AS [CompletionKey],
                 JSON_VALUE([Payload], '$.activity.module') AS [Module],
                 CONVERT(datetimeoffset, JSON_VALUE([Payload], '$.startedAt')) AS [StartedAt],
-                CONVERT(datetimeoffset, JSON_VALUE([Payload], '$.completedAt')) AS [CompletedAt]
+                CONVERT(datetimeoffset, JSON_VALUE([Payload], '$.completedAt')) AS [CompletedAt],
+                COALESCE(TRY_CONVERT(bigint, JSON_VALUE([Payload], '$.pausedMilliseconds')), CONVERT(bigint, 0)) AS [PausedMilliseconds]
             FROM [academic].[Sessions]
             WHERE [LearnerId] = {learner} AND JSON_VALUE([Payload], '$.status') = N'Completed'
             """).ToListAsync(ct);
@@ -83,7 +87,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             .Take(150).ToListAsync(ct);
         var history = sessions.Where(s => s.CompletedAt.HasValue)
             .Select(s => new HistoryItem(s.Id, s.Activity.Title, null, s.Activity.Module, s.CompletedAt!.Value,
-                DurationSeconds(s.StartedAt, s.CompletedAt.Value), Grade(s).Percent))
+                SessionDurationSeconds(s, s.CompletedAt.Value), Grade(s).Percent))
             .Concat(courseHistory.Select(s => new HistoryItem(s.Id, s.LessonTitle, s.CourseTitle, "Course", s.CompletedAt,
                 DurationSeconds(s.StartedAt, s.CompletedAt), s.ScorePercent)))
             .OrderByDescending(s => s.CompletedAt).ThenBy(s => s.Id).Take(150).ToArray();
@@ -92,8 +96,9 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var done = completed.Select(s => s.CompletionKey).ToHashSet(StringComparer.Ordinal);
         var todayDone = completed.Where(s => Day(s.CompletedAt) == today)
             .Select(s => s.CompletionKey).ToHashSet(StringComparer.Ordinal);
-        var time = completed.Select(s => (s.StartedAt, s.CompletedAt)).Concat(courseTimes.Select(s => (s.StartedAt, s.CompletedAt)))
-            .ToLookup(s => Day(s.CompletedAt), s => DurationSeconds(s.StartedAt, s.CompletedAt));
+        var time = completed.Select(s => (s.CompletedAt, Seconds: DurationSeconds(s.StartedAt, s.CompletedAt, s.PausedMilliseconds)))
+            .Concat(courseTimes.Select(s => (s.CompletedAt, Seconds: DurationSeconds(s.StartedAt, s.CompletedAt))))
+            .ToLookup(s => Day(s.CompletedAt), s => s.Seconds);
         var activeDays = profile.CheckIns.Concat(time.Select(group => group.Key)).ToHashSet();
         var anchor = activeDays.Contains(today) ? today : today.AddDays(-1);
         var streak = 0;
@@ -267,18 +272,42 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var item = state.Activity.Items.SingleOrDefault(x => x.Id == input.ItemId);
         var value = input.Value ?? "";
         if (value.Length > 2000) throw Invalid("Đáp án tối đa 2.000 ký tự.");
+        // A blur save may arrive after a pause has already pinned the draft.
+        if (state.PausedAt.HasValue && input.Action == "draft")
+            return new { session = Project(state), changed = false, xpGranted = 0 };
+        if (state.PausedAt.HasValue && input.Action is not ("resume" or "pause" or "abandon"))
+            throw new UseCaseException(409, "academic.session_paused", "Phiên đã tạm dừng. Hãy tiếp tục trước khi thao tác.");
         int xp = 0;
         switch (input.Action)
         {
-            case "draft" when item is not null && !state.Answers.ContainsKey(item.Id):
+            case "pause":
+                if (state.PausedAt.HasValue) return new { session = Project(state), changed = false, xpGranted = 0 };
+                if (item is not null && !state.Answers.ContainsKey(item.Id) && input.Value is not null)
+                    state.Drafts[item.Id] = value;
+                state.PausedAt = now;
+                break;
+            case "resume":
+                if (state.PausedAt is not { } pausedAt) return new { session = Project(state), changed = false, xpGranted = 0 };
+                if (now > pausedAt) state.PausedMilliseconds += (long)(now - pausedAt).TotalMilliseconds;
+                state.PausedAt = null;
+                break;
+            case "draft" when item is not null:
+                if (state.Answers.ContainsKey(item.Id)) return new { session = Project(state), changed = false, xpGranted = 0 };
                 state.Drafts[item.Id] = value;
                 break;
             case "hint" when item is { Type: "text" } && !state.Answers.ContainsKey(item.Id) && state.Intent != "Test":
                 state.Hints[item.Id] = true;
                 break;
+            case "answer-next" when item is not null && state.Intent == "Test":
             case "answer" when item is not null:
-                if (state.Answers.ContainsKey(item.Id))
+                if (state.Answers.TryGetValue(item.Id, out var accepted))
+                {
+                    if (input.Action == "answer-next" && (accepted.Value != (input.Skip ? "" : value) || accepted.Skipped != input.Skip))
+                        throw new UseCaseException(409, "academic.answer_changed", "Câu này đã được ghi nhận. Hãy tải lại phiên học.");
                     return new { session = Project(state), changed = false, xpGranted = 0 };
+                }
+                if (input.Action == "answer-next" && item.Id != state.Activity.Items[state.Index].Id)
+                    throw new UseCaseException(409, "academic.cursor_changed", "Vị trí phiên học đã thay đổi. Hãy tải lại.");
                 if (item.Type == "rating")
                 {
                     if (input.Skip || !Enum.GetNames<RecallRating>().Contains(value))
@@ -287,6 +316,13 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 }
                 state.Answers[item.Id] = Evaluate(item, value, input.Skip, state.Hints.ContainsKey(item.Id), now);
                 state.Drafts.Remove(item.Id);
+                if (input.Action == "answer-next")
+                {
+                    var next = Array.FindIndex(state.Activity.Items, state.Index + 1, i => !state.Answers.ContainsKey(i.Id));
+                    if (next == -1) next = Array.FindIndex(state.Activity.Items, i => !state.Answers.ContainsKey(i.Id));
+                    if (next != -1) state.Index = next;
+                    else xp = await FinishAsync(learner, state, now, ct);
+                }
                 break;
             case "move" when input.Index is >= 0 && input.Index < state.Activity.Items.Length:
                 state.Index = input.Index.Value;
@@ -295,9 +331,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 state.Status = "Abandoned";
                 break;
             case "finish" when state.Answers.Count == state.Activity.Items.Length:
-                state.CompletedAt = now;
-                state.Status = "Completed";
-                xp = await GrantCompletionXpAsync(learner, state, now, ct);
+                xp = await FinishAsync(learner, state, now, ct);
                 break;
             default:
                 throw Invalid("Thao tác không hợp lệ cho phiên này.");
@@ -307,6 +341,13 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new { session = Project(state), changed = true, xpGranted = xp };
+    }
+
+    private Task<int> FinishAsync(Guid learner, State state, DateTimeOffset now, CancellationToken ct)
+    {
+        state.CompletedAt = now;
+        state.Status = "Completed";
+        return GrantCompletionXpAsync(learner, state, now, ct);
     }
 
     private async Task<int> GrantCompletionXpAsync(Guid learner, State state, DateTimeOffset now, CancellationToken ct)
@@ -374,15 +415,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         if (!skip && item.Type == "choice" && item.Options?.Contains(value) != true)
             throw Invalid("Đáp án không nằm trong các lựa chọn.");
         var correct = !skip && (item.Type == "choice" ? value == item.Correct :
-            item.Accepted?.Any(expected => Normalize(expected) == Normalize(value)) == true);
+            item.Accepted?.Any(expected => ExerciseEvaluator.NormalizeTypingAnswer(expected) == ExerciseEvaluator.NormalizeTypingAnswer(value)) == true);
         return new(skip ? "" : value, correct, correct && !assisted ? 1 : 0, assisted, skip, now);
-    }
-
-    private static string Normalize(string value)
-    {
-        var text = value.Normalize().ToLowerInvariant().Trim()
-            .Replace('’', '\'').Replace('‘', '\'').Replace('“', '"').Replace('”', '"');
-        return Regex.Replace(Regex.Replace(text, @"[.!?\s]+$", ""), @"\s+", " ");
     }
 
     private static Result Grade(State state)
@@ -404,8 +438,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         return new
         {
             s.Id, activityId = s.Activity.Id, s.Activity.CompletionKey, s.Activity.Module, s.Activity.Mode,
-            s.Activity.Title, s.Activity.Level, s.Intent, s.Index, s.Status, s.StartedAt, s.CompletedAt, s.IsRetry,
-            durationSeconds = s.CompletedAt is { } end ? DurationSeconds(s.StartedAt, end) : (long?)null,
+            s.Activity.Title, s.Activity.Level, s.Intent, s.Index, s.Status, s.StartedAt, s.CompletedAt, s.IsRetry, s.PausedAt,
+            durationSeconds = s.CompletedAt is { } end ? SessionDurationSeconds(s, end) : (long?)null,
             result = showFeedback ? Grade(s) : new Result(s.Answers.Count, s.Activity.Items.Length, null, null, null, 0, []),
             answers = showFeedback ? s.Answers : s.Answers.ToDictionary(pair => pair.Key,
                 pair => pair.Value with { Correct = null, Earned = null }),
@@ -420,8 +454,11 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         };
     }
 
-    private static long DurationSeconds(DateTimeOffset start, DateTimeOffset end) =>
-        Math.Max(0, (long)(end - start).TotalSeconds);
+    private static long SessionDurationSeconds(State state, DateTimeOffset end) =>
+        DurationSeconds(state.StartedAt, end, state.PausedMilliseconds);
+
+    private static long DurationSeconds(DateTimeOffset start, DateTimeOffset end, long pausedMilliseconds = 0) =>
+        Math.Max(0, (long)((end - start).TotalMilliseconds - pausedMilliseconds) / 1000);
 
     private async Task<(AcademicLearner? Row, Profile Data)> LoadAsync(Guid learner, CancellationToken ct)
     {

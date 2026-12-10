@@ -153,7 +153,8 @@ def verify_http(db, command, moderator, reviewer, course, unaffected):
     learner.post(session_url + "/answers", intent(paused) | {"exerciseId": exercise, "answer": {"selectedOptionIds": ["feeds"]}}, H.NOT_FOUND, "content.not_found")
     assert learner.request(f"/progress/{course_pin['id']}/activity") == history
     result = learner.request(f"/sessions/{completed['sessionId']}/result")
-    assert result == completed | {"finalAttempts": [item | {"feedback": None} for item in completed["finalAttempts"]]}
+    assert result == completed | {"finalAttempts": [item | {"feedback": None, "submittedAnswers": None,
+        "referenceAnswers": None} for item in completed["finalAttempts"]]}
     home = learner.request("/learner-home")
     assert home["openSession"] is None and home["totalXp"] == xp
     assert learner.request(f"/progress/{course_pin['id']}/lessons")["items"][0]["openSessionId"] is None

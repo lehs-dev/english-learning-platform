@@ -222,7 +222,7 @@ function CourseStudio({ remote, run, busy, error, courseId, reloadDashboard }) {
           {lesson.blocks.filter(block => block.exercise).map(block => <div key={block.id} className="line">
             <div><b>{block.payload.prompt}</b><small>{block.exercise.answer.expected || block.exercise.evaluatorVersion}</small></div>
             {editable && <div className="v6-actions">
-              {block.schemaVersion === 'typing/1' && <Button onClick={() => setForm({ type: 'exercise-edit', lesson, block })}>Sửa bài tập</Button>}
+              {block.schemaVersion.startsWith('typing/') && <Button onClick={() => setForm({ type: 'exercise-edit', lesson, block })}>Sửa bài tập</Button>}
               <Button danger disabled={busy} onClick={() => {
                 if (confirm('Xóa bài tập này?')) edit('delete-exercise', { lessonId: lesson.id, blockId: block.id });
               }}>Xóa bài tập</Button></div>}

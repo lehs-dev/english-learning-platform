@@ -41,7 +41,7 @@ public sealed record SessionActivityDto(Guid? BlockId, Guid? ExerciseId, int Pos
         return dto with
         {
             CanRequestHint = active && activity.Hint is not null && !usedHint,
-            CanReveal = active && !revealed,
+            CanReveal = active && !revealed && !session.HasCreditedAnswer(exerciseId),
             Hint = usedHint ? SessionAssistanceDto.GetContent(activity, AssistanceKind.Hint) : null,
             RevealedAnswer = revealed ? SessionAssistanceDto.GetContent(activity, AssistanceKind.Reveal) : null
         };

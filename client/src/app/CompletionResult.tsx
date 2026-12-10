@@ -7,7 +7,8 @@ export type CompletionResultData = Readonly<{
   maxPoints: number;
   scorePercent: number | null;
   passed: boolean | null;
-  finalAttempts: { exerciseId: string; correct: boolean; earnedPoints: number; maxPoints: number; feedback: string | null }[];
+  finalAttempts: { exerciseId: string; correct: boolean; earnedPoints: number; maxPoints: number; feedback: string | null;
+    submittedAnswers?: string[] | null; referenceAnswers?: string[] | null }[];
 }>;
 
 export function CompletionResult({ result }: { result: CompletionResultData }) {
@@ -24,6 +25,8 @@ export function CompletionResult({ result }: { result: CompletionResultData }) {
     {result.finalAttempts.length > 0 && <details><summary>Kết quả từng câu</summary>
       <ol>{result.finalAttempts.map(attempt => <li key={attempt.exerciseId}>
         {attempt.correct ? 'Chính xác' : 'Chưa chính xác'} · {attempt.earnedPoints}/{attempt.maxPoints} điểm
+        {attempt.submittedAnswers?.length ? <p className="breakable">Bạn trả lời · {attempt.submittedAnswers.join(' / ')}</p> : null}
+        {attempt.referenceAnswers?.length ? <p className="breakable">Đáp án tham chiếu · {attempt.referenceAnswers.join(' / ')}</p> : null}
         {attempt.feedback && <p className="breakable">{attempt.feedback}</p>}
       </li>)}</ol>
     </details>}

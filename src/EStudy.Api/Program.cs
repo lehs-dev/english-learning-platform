@@ -525,7 +525,8 @@ studio.MapPost("/{id:guid}/lessons/{lessonId:guid}/instruction-blocks", async (G
     await useCases.AddInstructionBlockAsync(await GetActor(user, identity, ct), id, lessonId, input.Revision, input.Text, ct, input.RequiresAcknowledgment));
 studio.MapPost("/{id:guid}/lessons/{lessonId:guid}/exercises", async (Guid id, Guid lessonId, AddExercise input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     await useCases.AddExerciseAsync(await GetActor(user, identity, ct), id, lessonId, input.Revision, input.Type,
-        input.Prompt.GetRawText(), input.Answer.GetRawText(), input.Feedback, input.MaxPoints, input.Required, ct, input.Hint));
+        input.Prompt.GetRawText(), input.Answer.GetRawText(), input.Feedback, input.MaxPoints, input.Required, ct, input.Hint,
+        normalizeTypingAnswer: academicDemo));
 studio.MapGet("/{id:guid}/lessons/{lessonId:guid}/preview", async (HttpContext context, Guid id, Guid lessonId, Guid revision, ClaimsPrincipal user, IIdentityAccess identity, DraftPreviewUseCases useCases, CancellationToken ct) =>
 {
     context.Response.Headers.CacheControl = "no-store";

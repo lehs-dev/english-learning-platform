@@ -233,17 +233,11 @@ def verify_http(learner, foreign, course_id, lesson_id, checks):
         (reveal, reveal_command), (path + "/complete", complete_command),
     ])
     assert sorted((reveal_response[0], complete_response[0])) == [200, 409], (reveal_response, complete_response)
-    if reveal_response[0] == 200:
-        assert complete_response[1]["code"] == "learning.session_concurrent_update"
-        assert_saved_assistance(checks, practice, required_id, reveal_command, reveal_response[1])
-        result = learner.post(path + "/complete", intent(reveal_response[1]))
-        assert result["earnedPoints"] == 0 and result["perfect"] is False
-        assert_saved_completion(checks, practice, earned=0, assistance_count=1)
-    else:
-        assert reveal_response[1]["code"] in ("learning.session_concurrent_update", "learning.session_not_open")
-        result = complete_response[1]
-        assert result["earnedPoints"] == POINTS and result["perfect"] is True
-        assert_saved_completion(checks, practice, earned=POINTS, assistance_count=0)
+    assert reveal_response[0] == 409 and complete_response[0] == 200
+    assert reveal_response[1]["code"] in ("learning.answer_already_credited", "learning.session_not_open")
+    result = complete_response[1]
+    assert result["earnedPoints"] == POINTS and result["perfect"] is True
+    assert_saved_completion(checks, practice, earned=POINTS, assistance_count=0)
     assert learner.request(path + "/result") == result
 
     test, path = start("Test")

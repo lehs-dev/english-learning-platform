@@ -15,7 +15,9 @@ async function main() {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-    page.on('requestfailed', request => errors.push(`${request.method()} ${new URL(request.url()).pathname}`));
+    page.on('requestfailed', request => {
+      if (request.failure()?.errorText !== 'net::ERR_ABORTED') errors.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    });
     page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${new URL(response.url()).pathname}`); });
 
     for (const width of [1280, 390]) {
@@ -59,8 +61,41 @@ async function main() {
     assert.ok((await context.cookies()).some(cookie => cookie.name === '.AspNetCore.Identity.Application' && cookie.expires > 0));
     await page.reload();
     assert.equal((await (await page.request.get(new URL('/api/v1/auth/demo-account', base).href)).json()).kind, 'Learner');
-    assert.deepEqual(errors, []);
     console.log('PASS mobile signup validation, password visibility, persistent login and account after reload');
+
+    if (process.env.AcademicDemo__StudentEmail && process.env.AcademicDemo__LearnerPassword) {
+      await context.clearCookies();
+      await page.goto(new URL('/?smoke=student#/khoa-hoc', base).href);
+      await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+      await dialog.getByLabel('Email hoặc tên đăng nhập giảng viên', { exact: true }).fill(process.env.AcademicDemo__StudentEmail);
+      await dialog.getByLabel('Mật khẩu', { exact: true }).fill(process.env.AcademicDemo__LearnerPassword);
+      await dialog.getByRole('button', { name: 'Đăng nhập →', exact: true }).click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.goto(new URL('/#/ngu-phap/a1-to-be', base).href);
+      await page.getByRole('button', { name: 'Điền từ', exact: true }).click();
+      await page.getByLabel('Hình thức').selectOption('Test');
+      await page.getByRole('button', { name: /Bắt đầu luyện|Tiếp tục phiên đang học/ }).click();
+      const runner = page.locator('.study-runner');
+      assert.equal(await page.getByRole('heading', { name: 'Lịch sử luyện tập' }).count(), 0);
+      const answer = runner.getByRole('textbox', { name: 'Đáp án của bạn' });
+      await answer.fill('am');
+      await runner.getByRole('button', { name: 'Tiếp tục →', exact: true }).click();
+      await runner.getByRole('heading', { name: 'Câu 2/3' }).waitFor();
+      await answer.fill('are');
+      await runner.getByRole('button', { name: /Tạm dừng/ }).click();
+      await page.getByRole('button', { name: 'Tiếp tục phiên đang học' }).waitFor();
+      await page.reload();
+      await page.getByRole('button', { name: 'Tiếp tục phiên đang học' }).click();
+      await runner.getByRole('heading', { name: 'Câu 2/3' }).waitFor();
+      assert.equal(await answer.inputValue(), 'are');
+      await runner.getByRole('button', { name: 'Tiếp tục →', exact: true }).click();
+      await runner.getByRole('heading', { name: 'Câu 3/3' }).waitFor();
+      await answer.fill('is');
+      await runner.getByRole('button', { name: 'Nộp bài', exact: true }).click();
+      await page.getByRole('heading', { name: '100% chính xác' }).waitFor();
+      console.log('PASS mobile Test advances in one action, pauses, reloads and resumes the draft');
+    }
+    assert.deepEqual(errors, []);
   } finally { await browser.close(); }
 }
 

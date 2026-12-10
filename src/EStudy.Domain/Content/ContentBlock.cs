@@ -58,6 +58,13 @@ public sealed class ContentBlock
     }
     internal void AttachExercise(Exercise exercise) => Exercise = exercise;
 
+    internal void EditTyping(string payload, string answer)
+    {
+        Payload = payload;
+        SchemaVersion = "typing/2";
+        Exercise!.ChangeTypingAnswer(answer);
+    }
+
     internal void ValidateForReview()
     {
         if (Type == BlockType.Instruction)
@@ -90,7 +97,7 @@ public sealed class ContentBlock
         {
             "mcq/1" => ExerciseType.Mcq,
             "fill-blank/1" => ExerciseType.FillBlank,
-            "typing/1" => ExerciseType.Typing,
+            "typing/1" or "typing/2" => ExerciseType.Typing,
             _ => throw new DomainException("content.invalid_review_content", "Unsupported evaluator version.")
         };
         try
@@ -131,7 +138,11 @@ public sealed class Exercise
     public string? Feedback { get; private set; }
     public string? Hint { get; private set; }
     public bool Required { get; private set; }
-    internal void ChangeAnswer(string answerJson) => AnswerJson = answerJson;
+    internal void ChangeTypingAnswer(string answerJson)
+    {
+        EvaluatorVersion = "typing/2";
+        AnswerJson = answerJson;
+    }
     public int MaxPoints { get; private set; }
 }
 
