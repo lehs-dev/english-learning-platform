@@ -2,22 +2,25 @@ using EStudy.Application.Common;
 using EStudy.Application.Identity;
 using EStudy.Domain.Common;
 using EStudy.Domain.Identity;
+using EStudy.Infrastructure.AcademicDemo;
 using EStudy.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
 namespace EStudy.Infrastructure.Identity;
 
 internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionContext session, GovernanceAuthority authority,
-    TimeProvider clock) : ITeacherPublicProfiles
+    IIdentityAccess identity, IConfiguration configuration, IHostEnvironment environment, TimeProvider clock) : ITeacherPublicProfiles
 {
     private const int PageSize = 20;
     private DbSet<TeacherPublicProfile> Profiles => db.Set<TeacherPublicProfile>();
     private DbSet<TeacherProfileSnapshot> Snapshots => db.Set<TeacherProfileSnapshot>();
 
-    // Exact governed grant only; no dormant role claim or content.create fallback.
-    private IQueryable<Guid> EligibleTeachers => TeacherAccessQuery.EligibleTeachers(db, Permissions.ManageOwnTeacherProfile);
-    private IQueryable<TeacherPublicProfile> Visible => TeacherAccessQuery.VisibleProfiles(db);
+    private bool Academic => environment.IsDevelopment() && AcademicBootstrap.IsTarget(configuration);
+    private IQueryable<Guid> EligibleTeachers => TeacherAccessQuery.EligibleTeachers(db, Permissions.ManageOwnTeacherProfile, Academic);
+    private IQueryable<TeacherPublicProfile> Visible => TeacherAccessQuery.VisibleProfiles(db, Academic);
 
     private IQueryable<TeacherProfileSnapshot> PublicSnapshots =>
         from profile in Visible
@@ -101,18 +104,30 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
         Profiles.Where(p => EligibleTeachers.Contains(p.TeacherId) && p.TeacherId != actorId &&
             !db.Set<TeacherAccountLink>().Any(l => l.TeacherId == p.TeacherId && l.LearnerId == actorId));
 
-    private async Task<CurrentGovernanceActor> RequireReviewerAsync(bool stepUp, CancellationToken ct)
+    private async Task<Guid> RequireReviewerAsync(bool stepUp, CancellationToken ct)
     {
+        if (Academic)
+        {
+            var ticket = await session.ReadAsync() ?? throw GovernanceAuthority.Denied();
+            var active = await db.Users.AsNoTracking().AnyAsync(user => user.Id == ticket.UserId &&
+                user.SecurityStamp == ticket.Stamp && (!user.LockoutEnabled || user.LockoutEnd == null ||
+                    user.LockoutEnd <= clock.GetUtcNow()), ct);
+            var reviewer = active && ticket.ExpiresAt > clock.GetUtcNow() ? await identity.GetActorAsync(ticket.UserId, ct) : null;
+            if (reviewer?.AccountKind != "Admin" || !reviewer.Has(Permissions.AdminAccess) ||
+                !reviewer.Has(Permissions.Review) || !reviewer.Has(Permissions.TeacherApplicationReview))
+                throw GovernanceAuthority.Denied();
+            return reviewer.Id;
+        }
         var actor = await authority.RequireAsync(Permissions.TeacherProfileReview, false, stepUp, ct);
         if (!actor.Scopes.Contains(UserManagementScope.AllTeachers)) throw GovernanceAuthority.Denied();
-        return actor;
+        return actor.UserId;
     }
 
     public async Task<TeacherProfilePage<TeacherProfileView>> QueueAsync(int page, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var actor = await RequireReviewerAsync(false, ct);
-        var query = Reviewable(actor.UserId).AsNoTracking().Where(p => p.Status == TeacherProfileStatus.Pending);
+        var query = Reviewable(actor).AsNoTracking().Where(p => p.Status == TeacherProfileStatus.Pending);
         var total = await query.CountAsync(ct);
         var rows = await query.OrderBy(p => p.SubmittedAt).ThenBy(p => p.Id).Skip((page - 1) * PageSize).Take(PageSize).ToArrayAsync(ct);
         var ids = rows.Select(p => p.Id).ToArray();
@@ -128,7 +143,7 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var actor = await RequireReviewerAsync(false, ct);
-        var profile = await Reviewable(actor.UserId).AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct) ?? throw Missing();
+        var profile = await Reviewable(actor).AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct) ?? throw Missing();
         var result = await ViewAsync(profile, ct);
         await tx.CommitAsync(ct);
         return result;
@@ -137,10 +152,10 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
     public async Task<TeacherProfileView> DecideAsync(Guid id, TeacherProfileDecision input, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var actor = await RequireReviewerAsync(true, ct); Expect(actor.UserId, input.ExpectedAccountId);
+        var actor = await RequireReviewerAsync(true, ct); Expect(actor, input.ExpectedAccountId);
         // The eligibility query composes no-tracking subqueries. Keep it read-only;
         // load the scoped aggregate separately for mutation under the same lock.
-        if (!await Reviewable(actor.UserId).AnyAsync(p => p.Id == id, ct)) throw Missing();
+        if (!await Reviewable(actor).AnyAsync(p => p.Id == id, ct)) throw Missing();
         var profile = await Profiles.AsTracking().SingleAsync(p => p.Id == id, ct);
         var outcome = input.Outcome switch
         {
@@ -149,14 +164,14 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
         };
         var epoch = await AuthorizationEpochs.ReadAsync(db, profile.TeacherId, ct);
         TeacherProfileSnapshot snapshot;
-        try { snapshot = profile.Decide(input.ExpectedRevision, Guid.NewGuid(), actor.UserId, outcome, input.Reason, epoch, clock.GetUtcNow()); }
+        try { snapshot = profile.Decide(input.ExpectedRevision, Guid.NewGuid(), actor, outcome, input.Reason, epoch, clock.GetUtcNow()); }
         catch (DomainException ex) { throw Translate(ex); }
         Snapshots.Add(snapshot);
         db.ChangeTracker.DetectChanges();
         if (db.Entry(profile).State != EntityState.Modified ||
             db.Entry(profile).Property(p => p.Revision).OriginalValue != input.ExpectedRevision)
             throw new InvalidOperationException("Profile decision requires a tracked aggregate transition.");
-        Audit(actor.UserId, "teachers.profile." + input.Outcome.ToLowerInvariant(), profile);
+        Audit(actor, "teachers.profile." + input.Outcome.ToLowerInvariant(), profile);
         await SaveAsync(ct);
         // Re-read actual SQL state before the outer transaction commits.
         var persisted = await Profiles.AsNoTracking().SingleAsync(p => p.Id == id, ct);

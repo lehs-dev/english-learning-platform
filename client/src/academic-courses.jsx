@@ -104,10 +104,10 @@ function TeacherDirectory({ teacherId }) {
   const remote = useRemote('/catalog/demo-teachers');
   const [query, setQuery] = useState('');
   const names = remote.value?.filter(row => (!teacherId || row.id === teacherId) &&
-    searchKey(row.name).includes(searchKey(query)));
+    searchKey(row.name + ' ' + (row.specialties || '')).includes(searchKey(query)));
   return <section className="study-card"><div className="study-between"><h2>Giảng viên EStudy</h2>
     {teacherId ? <a href="#/giao-vien?tab=teachers">← Tất cả giảng viên</a> :
-      <SearchField value={query} onChange={setQuery} ariaLabel="Tìm giảng viên" placeholder="Tìm tên giảng viên…"/>}</div>
+      <SearchField value={query} onChange={setQuery} ariaLabel="Tìm giảng viên" placeholder="Tìm tên hoặc chuyên môn…"/>}</div>
     <LoadState remote={remote} loading="Đang tải giảng viên…"/>
     {names?.length === 0 && <p>Không tìm thấy giảng viên có khóa đã xuất bản.</p>}
     <div className="study-grid academic-card-actions">{names?.map(row => teacherId ? <div key={row.id} className="academic-directory-course-list">
@@ -115,6 +115,7 @@ function TeacherDirectory({ teacherId }) {
       {row.specialties && <p><strong>Chuyên môn</strong> · {row.specialties}</p>}
       {row.qualifications && <p><strong>Bằng cấp</strong> · {row.qualifications}</p>}
       {row.experience && <p><strong>Kinh nghiệm</strong> · {row.experience}</p>}
+      {row.levels?.length > 0 && <p><strong>Trình độ giảng dạy</strong> · {row.levels.join(', ')}</p>}
       {row.courses.map(course => <CourseTile key={course.id} course={course}/>)}</div> :
       <a key={row.id} className="study-tile" href={href('/giao-vien?tab=courses&teacher=' + row.id)}>
         <span className="study-tile-icon">🎓</span><div><b>{row.name}</b><small>{row.courses.length} khóa đã xuất bản</small>

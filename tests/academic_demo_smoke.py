@@ -110,7 +110,7 @@ def learner_flow(base, suffix):
     assert len(catalog["items"]) >= 2
     directory = guest.request("/catalog/demo-teachers")
     assert len(directory) >= 5 and sum(len(row["courses"]) for row in directory) == catalog["total"]
-    assert all(set(row) == {"id", "name", "courses", "introduction", "experience", "specialties", "qualifications"} for row in directory)
+    assert all(set(row) == {"id", "name", "courses", "introduction", "experience", "specialties", "qualifications", "levels"} for row in directory)
     assert any(row["introduction"] and row["experience"] and row["qualifications"] for row in directory)
     guest.request("/demo/home", expected=401)
     email = f"api-smoke-{suffix}@estudy.test"
@@ -580,6 +580,41 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     print("PASS Teacher roster with two enrollments, Quiz progress, UTC+7 analytics, audit and revoked session")
 
 
+def check_teacher_public_profile(base, learner, teacher, admin):
+    own = "/teacher/public-profile"
+    review = "/admin/teacher-profiles"
+    guest = Client(base)
+    assert teacher.request(own) is None
+    learner.request(own, expected=403)
+    payload = {"expectedAccountId": teacher.account, "displayName": "Giảng viên hồ sơ smoke",
+        "introduction": "Hướng dẫn người học thực hành giao tiếp.", "specialties": "Luyện nói",
+        "experience": "Phụ trách câu lạc bộ tiếng Anh.", "levels": ["A2", "B1"]}
+    draft = teacher.request(own, payload)
+    profile_id = draft["id"]
+    public = "/catalog/teachers/" + profile_id
+    assert not draft["visible"] and draft["status"] == "Draft"
+    guest.request(public, expected=404)
+    pending = teacher.request(own + "/submit", {"expectedAccountId": teacher.account, "expectedRevision": draft["revision"]})
+    assert pending["status"] == "Pending" and not pending["visible"]
+    assert any(row["id"] == profile_id for row in admin.request(review)["items"])
+    decision = {"expectedAccountId": admin.account, "expectedRevision": pending["revision"], "outcome": "Return",
+        "reason": "Làm rõ nội dung hướng dẫn."}
+    reviewed = admin.request(f"{review}/{profile_id}/decision", decision)
+    assert reviewed["reviewReason"] == decision["reason"]
+    draft = teacher.request(own, payload | {"expectedRevision": reviewed["revision"], "levels": ["B1"]})
+    pending = teacher.request(own + "/submit", {"expectedAccountId": teacher.account, "expectedRevision": draft["revision"]})
+    admin.request(f"{review}/{profile_id}/decision", decision, expected=409)
+    approved = admin.request(f"{review}/{profile_id}/decision", decision | {"expectedRevision": pending["revision"], "outcome": "Approve"})
+    data = guest.request(public)
+    assert approved["visible"] and data["levels"] == ["B1"] and "email" not in data and "reviewReason" not in data
+    draft = teacher.request(own, payload | {"expectedRevision": approved["revision"], "introduction": "Nội dung đang sửa."})
+    assert guest.request(public)["introduction"] == payload["introduction"]
+    teacher.request(own + "/hide", {"expectedAccountId": teacher.account, "expectedRevision": draft["revision"]})
+    guest.request(public, expected=404)
+    assert admin.request("/admin/demo/audit?" + urlencode({"action": "teachers.profile.approve", "targetId": profile_id}))["items"]
+    print("PASS Teacher draft, Admin return and approve, published snapshot privacy, hide and audit")
+
+
 def check_batch_assignments(teacher, learner, student, course, lesson, quiz):
     student_enrollment = student.request("/enrollments", {"courseVersionId": course, "expectedAccountId": student.account})
     learner_enrollment = learner.request("/enrollments/" + course)["enrollment"]
@@ -685,6 +720,7 @@ def main():
     lesson, quiz = check_guided_score(learner, course)
     check_batch_assignments(teacher, learner, student, course, lesson, quiz)
     teacher_id, foreign_teacher = activate_teacher(args.base, learner)
+    check_teacher_public_profile(args.base, learner, foreign_teacher, admin)
     assert foreign_teacher.request("/teacher/demo/questions")["items"] == []
     foreign_teacher.request(f"/teacher/demo/questions/{question_id}/archive", {"revision": str(uuid4())}, expected=404)
     discussion, moderated = check_discussion(args.base, course, lesson, learner, teacher, foreign_teacher, admin)

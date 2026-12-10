@@ -1,0 +1,106 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const { randomUUID } = require('node:crypto');
+
+const portals = [
+  { host: 'guest', port: process.env.GUEST_PORT || 5173, role: null, endpoint: '/catalog' },
+  { host: 'learner', port: process.env.LEARNER_PORT || 5174, role: 'Learner', emailKey: 'StudentEmail', endpoint: '/demo/home' },
+  { host: 'teacher', port: process.env.TEACHER_PORT || 5175, role: 'Teacher', emailKey: 'TeacherEmail', endpoint: '/teacher/demo' },
+  { host: 'admin', port: process.env.ADMIN_PORT || 5176, role: 'Admin', emailKey: 'AdminEmail', endpoint: '/admin/demo' },
+];
+
+const account = '/auth/demo-account';
+const origin = portal => `http://${portal.host}.localhost:${Number(portal.port)}`;
+const credential = key => {
+  const value = process.env[`AcademicDemo__${key}`];
+  assert.ok(value, `Export AcademicDemo__${key} from the local demo .env file`);
+  return value;
+};
+
+async function main() {
+  const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP *.localhost 127.0.0.1'] });
+  try {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const visit = portal => page.goto(origin(portal) + (portal.role === 'Admin' ? '/admin' : '/'));
+    const request = (path, body) => page.evaluate(async ({ path, body }) => {
+      const options = { cache: 'no-store' };
+      if (body !== undefined) {
+        const csrf = await fetch('/api/v1/auth/csrf', options);
+        if (!csrf.ok) return { status: csrf.status };
+        options.method = 'POST';
+        options.headers = { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': (await csrf.json()).token };
+        options.body = JSON.stringify(body);
+      }
+      const response = await fetch('/api/v1' + path, options);
+      return { status: response.status, data: await response.json().catch(() => null) };
+    }, { path, body });
+
+    for (const portal of portals) {
+      await visit(portal);
+      assert.equal((await request(account)).status, 204);
+      if (portal.role) {
+        const result = await request('/auth/demo-login', {
+          email: credential(portal.emailKey), password: credential(`${portal.role}Password`),
+          portal: portal.role === 'Admin' ? 'admin' : 'web',
+        });
+        assert.equal(result.status, 204, `${portal.role} through Nginx`);
+        assert.equal((await request(account)).data.kind, portal.role);
+      }
+      assert.equal((await request(portal.endpoint)).status, 200);
+    }
+
+    const admin = portals.find(portal => portal.role === 'Admin');
+    if (process.env.ESTUDY_SMOKE_STAFF === '1') {
+      const teacher = portals.find(portal => portal.role === 'Teacher');
+      const guest = portals.find(portal => !portal.role);
+      const marker = 'Chuyên môn giao tiếp ' + randomUUID().slice(0, 8);
+      await page.goto(origin(teacher) + '/#/teacher/profile');
+      const editor = page.getByRole('region', { name: 'Hồ sơ nghề nghiệp' });
+      const pending = editor.getByRole('button', { name: 'Rút bản gửi duyệt', exact: true });
+      await editor.getByRole('button', { name: 'Lưu bản nháp', exact: true }).or(pending).first().waitFor();
+      if (await pending.isVisible()) await pending.click();
+      const displayName = editor.getByLabel('Tên hiển thị');
+      const name = await displayName.inputValue();
+      await editor.getByLabel('Giới thiệu').fill('Phụ trách luyện tiếng Anh giao tiếp.');
+      await editor.getByLabel('Chuyên môn').fill(marker);
+      await editor.getByLabel('Kinh nghiệm').fill('Hướng dẫn câu lạc bộ tiếng Anh tại trường.');
+      await editor.getByRole('checkbox', { name: 'A2', exact: true }).check();
+      await editor.getByRole('button', { name: 'Lưu bản nháp' }).click();
+      await editor.getByRole('button', { name: 'Gửi duyệt hồ sơ' }).click();
+      await editor.getByText(/Chờ duyệt ·/).waitFor();
+      const teacherId = (await request(account)).data.id;
+
+      await page.goto(origin(admin) + '/admin#/accounts');
+      const review = page.getByRole('region', { name: 'Duyệt hồ sơ công khai' });
+      await review.getByRole('button', { name: 'Xem hồ sơ ' + name, exact: true }).click();
+      await review.getByLabel('Lý do').fill('Thông tin nghề nghiệp đã được đối chiếu.');
+      await review.getByRole('button', { name: 'Ghi quyết định' }).click();
+      await review.getByRole('button', { name: 'Xem hồ sơ ' + name, exact: true }).waitFor({ state: 'hidden' });
+      await page.goto(origin(admin) + '/admin#/reports');
+      await page.getByRole('heading', { name: 'Hoạt động theo ngày (UTC+7)' }).waitFor();
+      await page.getByLabel('Khoảng thời gian (UTC+7)').selectOption('30');
+      await page.waitForFunction(() => document.querySelectorAll('.academic-day-chart li').length === 30);
+
+      await page.goto(origin(guest) + '/#/giao-vien?tab=courses&teacher=' + teacherId);
+      await page.getByText(marker, { exact: false }).waitFor();
+      console.log('PASS Teacher edits the professional profile, Admin approves it and opens 30-day Analytics, Guest sees the public snapshot');
+    }
+    await visit(admin);
+    assert.equal((await request('/auth/logout', {})).status, 204);
+    for (const portal of portals) {
+      await visit(portal);
+      const current = await request(account);
+      if (portal.role === 'Learner' || portal.role === 'Teacher') {
+        assert.equal(current.data.kind, portal.role);
+        assert.equal((await request('/admin/demo')).status, 403);
+      } else assert.equal(current.status, 204);
+    }
+    const cookieDomains = (await context.cookies()).filter(cookie => cookie.name === '.AspNetCore.Identity.Application')
+      .map(cookie => cookie.domain).sort();
+    assert.deepEqual(cookieDomains, ['learner.localhost', 'teacher.localhost']);
+    console.log('PASS Nginx Guest/Learner/Teacher/Admin hosts, role-scoped routes and isolated logout');
+  } finally { await browser.close(); }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

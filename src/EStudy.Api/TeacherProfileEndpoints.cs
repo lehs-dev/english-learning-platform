@@ -12,7 +12,7 @@ internal static class TeacherProfileEndpoints
         var own = api.MapGroup("/teacher/public-profile").RequireAuthorization();
         NoStore(own);
         own.MapGet("", async (TeacherPublicProfileUseCases service, CancellationToken ct) =>
-            Results.Json(await service.OwnAsync(ct)));
+            await service.OwnAsync(ct) is { } profile ? Results.Ok(profile) : Results.Text("null", "application/json"));
         own.MapPost("", (TeacherProfileEdit input, TeacherPublicProfileUseCases service, CancellationToken ct) => service.EditAsync(input, ct));
         own.MapPost("/submit", (TeacherProfileCommand input, TeacherPublicProfileUseCases service, CancellationToken ct) => service.SubmitAsync(input, ct));
         own.MapPost("/hide", (TeacherProfileCommand input, TeacherPublicProfileUseCases service, CancellationToken ct) => service.HideAsync(input, ct));

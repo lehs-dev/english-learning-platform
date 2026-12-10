@@ -49,11 +49,11 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                                   select new { link.TeacherId, application.Form.Bio, application.Form.TeachingExperience,
                                       application.Form.QualificationSummary }).ToArrayAsync(ct);
         var applicantProfiles = applications.GroupBy(row => row.TeacherId).ToDictionary(group => group.Key, group => group.First());
-        var approvedProfiles = await (from profile in TeacherAccessQuery.VisibleProfiles(db)
+        var approvedProfiles = await (from profile in TeacherAccessQuery.VisibleProfiles(db, academicProfile: true)
                                       join snapshot in db.Set<TeacherProfileSnapshot>().AsNoTracking() on profile.ApprovedSnapshotId equals (Guid?)snapshot.Id
                                       where teacherIds.Contains(profile.TeacherId) && snapshot.Outcome == TeacherProfileStatus.Approved
                                       select new { profile.TeacherId, snapshot.DisplayName, snapshot.Introduction, snapshot.Specialties,
-                                          snapshot.Experience }).ToDictionaryAsync(row => row.TeacherId, ct);
+                                          snapshot.Experience, snapshot.Levels }).ToDictionaryAsync(row => row.TeacherId, ct);
         var managedProfiles = (await db.Set<TeacherPublicProfile>().AsNoTracking().Where(profile => teacherIds.Contains(profile.TeacherId))
             .Select(profile => profile.TeacherId).ToArrayAsync(ct)).ToHashSet();
         return rows.GroupBy(row => (row.TeacherId, row.Name)).Select(group =>
@@ -66,6 +66,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                 id = group.Key.TeacherId, name = profile?.DisplayName ?? group.Key.Name,
                 introduction = profile?.Introduction ?? application?.Bio, experience = profile?.Experience ?? application?.TeachingExperience,
                 specialties = profile?.Specialties, qualifications = application?.QualificationSummary,
+                levels = profile?.Levels.Split('|', StringSplitOptions.RemoveEmptyEntries) ?? [],
                 courses = group.Select(course => new { course.Id, course.Title, level = course.Level.ToString(), course.PriceVnd })
             };
         });

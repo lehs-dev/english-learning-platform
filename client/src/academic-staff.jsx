@@ -7,6 +7,7 @@ import { QuizComposer, TeacherQuestionBank } from './TeacherQuestions';
 import { DraftPreview } from './app/DraftPreview';
 import { AcademicAnalytics, AcademicAudit } from './AcademicAdminReportsPanel';
 import { StudioMediaForm } from './app/StudioMediaForm';
+import { TeacherProfileEditor, TeacherProfileReview } from './app/TeacherProfilesPage';
 import { assignmentStatus, CountBars, dateTime, moduleName } from './academic-activity';
 import { LoadState } from './academic-courses';
 import { AccountFooter, Button, Card, FilterSelect, Form, Metrics, Modal, NavIcon, Table, f } from './v6/ui';
@@ -95,14 +96,15 @@ export function StaffPortal({ account, parts, logout, onRename }) {
     panel = <TeacherQuestionBank accountId={account.id}/>;
   } else if (tab === 'profile') {
     panel = admin ? <Card title="Hồ sơ quản trị viên"><p><b>{account.name}</b></p><p>{account.email}</p></Card> :
-      <Card title="Hồ sơ giảng viên"><p>{account.email}</p>
+      <><Card title="Hồ sơ giảng viên"><p>{account.email}</p>
       <Form busy={busy} key={account.name} initial={{ name: account.name }} fields={[{ ...f('Tên hiển thị', 'name', 'text', null, true), maxLength: 40 }]}
         onSave={values => run('/teacher/demo/profile', values, () => onRename?.(values.name.trim()))}/>
-    </Card>;
+    </Card><TeacherProfileEditor accountId={account.id} displayName={account.name} academic/></>;
   } else if (admin && (tab === 'users' || tab === 'roles')) {
     panel = data && <Users rows={data.accounts} roles={tab === 'roles'} reload={dashboard.reload} run={run} busy={busy}/>;
   } else if (admin && tab === 'accounts') {
-    panel = data && <Applications rows={data.applications} reload={dashboard.reload} run={run} busy={busy}/>;
+    panel = data && <><Applications rows={data.applications} reload={dashboard.reload} run={run} busy={busy}/>
+      <TeacherProfileReview accountId={account.id} academic/></>;
   } else if (admin && tab === 'review') {
     panel = <ReviewCourses account={account} reloadDashboard={dashboard.reload}/>;
   } else if (admin && ['courses', 'enrollments', 'results'].includes(tab)) {
