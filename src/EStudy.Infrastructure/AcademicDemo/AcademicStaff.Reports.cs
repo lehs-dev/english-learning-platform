@@ -10,7 +10,8 @@ public sealed partial class AcademicStaff
     public async Task<object> TeacherReportAsync(Actor actor, DateOnly? start, DateOnly? end,
         Guid? courseVersionId, Guid? lessonId, CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(TimeSpan.FromHours(7)).DateTime);
+        var now = clock.GetUtcNow();
+        var today = DateOnly.FromDateTime(now.ToOffset(TimeSpan.FromHours(7)).DateTime);
         var last = end ?? today;
         if (last.Year is < 2000 or > 2100)
             throw AcademicStudy.Invalid("Chọn ngày kết thúc từ năm 2000 đến 2100.");
@@ -63,11 +64,20 @@ public sealed partial class AcademicStaff
                                     !comments.Any(reply => reply.ParentId == root.Id && reply.AuthorId == actor.Id && reply.RemovedAt == null)
                                 group root by root.LessonId into grouped
                                 select new { id = grouped.Key, count = grouped.Count() }).ToDictionaryAsync(row => row.id, row => row.count, ct);
+        var assignments = await (from assignment in db.Set<AcademicAssignment>().AsNoTracking()
+                                 join version in scoped on assignment.CourseVersionId equals version.Id
+                                 where assignment.AuthorId == actor.Id && assignment.AssignedAt >= beginning && assignment.AssignedAt < until &&
+                                     (!lessonId.HasValue || assignment.LessonId == lessonId)
+                                 select assignment).ToArrayAsync(ct);
+        var activity = await AssignmentActivityAsync(assignments, ct);
+        var assignmentStatuses = assignments.Select(assignment => ProjectAssignment(assignment, activity, now))
+            .GroupBy(row => row.Status).Select(group => new { Status = group.Key, Count = group.Count() }).ToArray();
 
         return new
         {
             first, last, courses, lessons,
             enrollments = enrollments.Length, learners = enrollments.Distinct().Count(),
+            assignments = assignments.Length, assignmentStatuses,
             rows = selectedLessons.Where(lesson => !lessonId.HasValue || lesson.Id == lessonId).Select(lesson => new
             {
                 lesson.Id, lesson.Title, lesson.versionId, completed = completions.GetValueOrDefault(lesson.Id)?.completed ?? 0,

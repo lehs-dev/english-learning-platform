@@ -636,6 +636,13 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     assert len(lesson_report["rows"]) == 1
     assert lesson_report["rows"][0]["completed"] >= 2 and lesson_report["rows"][0]["quizAttempts"] >= 2
     assert lesson_report["rows"][0]["averageQuiz"] > 0 and lesson_report["rows"][0]["unanswered"] == 0
+    assert lesson_report["assignments"] == 4
+    statuses = {row["status"]: row["count"] for row in lesson_report["assignmentStatuses"]}
+    assert statuses == {"OnTime": 2, "Late": 1, "Revoked": 1}
+    yesterday = (dt.date.fromisoformat(today) - dt.timedelta(days=1)).isoformat()
+    earlier = teacher.request("/teacher/demo/report?" + urlencode({"courseVersionId": course,
+        "lessonId": outline["lessons"][0]["id"], "start": yesterday, "end": yesterday}))
+    assert earlier["assignments"] == 0 and earlier["assignmentStatuses"] == []
     other_teacher.request(f"/teacher/demo/report?courseVersionId={course}", expected=404)
     teacher.request("/teacher/demo/report?start=2026-12-10&end=0001-01-01", expected=400)
     assert other_teacher.request("/teacher/demo")["roster"] == []

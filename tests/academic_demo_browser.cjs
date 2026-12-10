@@ -110,6 +110,24 @@ async function checkAvatar(page) {
   console.log('PASS private Learner avatar upload JPG/PNG/WebP, thumbnail, reload, stale change, size and content validation, remove');
 }
 
+async function checkTeacherReport(page, context, courseId) {
+  await context.clearCookies();
+  await page.goto(new URL('/?smoke=teacher#/khoa-hoc', base).href);
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Email hoặc tên đăng nhập giảng viên', { exact: true }).fill(process.env.AcademicDemo__TeacherEmail);
+  await dialog.getByLabel('Mật khẩu', { exact: true }).fill(process.env.AcademicDemo__TeacherPassword);
+  await dialog.getByRole('button', { name: 'Đăng nhập →', exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await page.goto(new URL('/#/teacher/reports', base).href);
+  await page.getByLabel('Phiên bản khóa', { exact: true }).selectOption(courseId);
+  await page.getByLabel('Bài học', { exact: true }).selectOption({ label: 'Bài gõ đã sửa' });
+  await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await page.getByRole('heading', { name: 'Nhiệm vụ giao trong kỳ' }).waitFor();
+  await page.getByText('Trạng thái hiện tại của 4 nhiệm vụ.', { exact: true }).waitFor();
+  console.log('PASS Teacher report shows assigned cohort for the selected course and lesson');
+}
+
 async function main() {
   const executablePath = process.env.ESTUDY_CHROMIUM_PATH;
   const browser = await chromium.launch(executablePath ? { executablePath } : {});
@@ -276,6 +294,9 @@ async function main() {
         assert.match(audioPath, /^\/khoa-hoc(?:\/[\da-f-]{36}){3}$/);
         await page.goto(new URL('/#' + audioPath, base).href);
         const audio = page.locator('audio[controls]');
+        const resume = page.getByRole('button', { name: 'Tiếp tục bài học', exact: true });
+        await audio.or(resume).first().waitFor();
+        if (await resume.isVisible()) await resume.click();
         await audio.waitFor();
         await audio.evaluate(async element => { element.muted = true; await element.play(); });
         await page.waitForFunction(() => document.querySelector('audio')?.currentTime > 0);
@@ -285,6 +306,9 @@ async function main() {
         await audioPanel.locator('details[open] p[lang="en"]').waitFor();
         console.log('PASS protected audio playback and transcript on the pinned course version');
       }
+    }
+    if (process.env.ESTUDY_SMOKE_TEACHER_REPORT === '1') {
+      await checkTeacherReport(page, context, process.env.ESTUDY_SMOKE_REPORT_COURSE_ID || process.env.ESTUDY_SMOKE_COURSE_ID);
     }
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }

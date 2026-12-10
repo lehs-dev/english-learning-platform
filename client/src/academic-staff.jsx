@@ -433,6 +433,12 @@ function TeacherReports({ accountId }) {
         ['Câu hỏi chưa phản hồi', report.value.rows.reduce((total, row) => total + row.unanswered, 0)],
       ]}/>}
     </Card>
+    {report.value && <Card title="Nhiệm vụ giao trong kỳ">
+      {report.value.assignments === 0 ? <p>Không có nhiệm vụ cho bộ lọc đã chọn.</p> : <>
+        <p>Trạng thái hiện tại của {report.value.assignments} nhiệm vụ.</p>
+        <Metrics items={report.value.assignmentStatuses.map(row => [assignmentStatus(row.status), row.count])}/>
+      </>}
+    </Card>}
     {report.value && <Card title="Tiến độ theo bài học"><Table rows={report.value.rows} search={row => row.title}
       columns={[
         ['Bài học', row => <><b>{row.title}</b><small>{courses.get(row.versionId)?.title}</small></>],
