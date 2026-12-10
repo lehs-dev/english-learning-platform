@@ -10,7 +10,7 @@ public sealed record VideoResource(Guid AssetId, string Status, bool RightsAppro
     string? Attribution, string? LanguageCode, string? Accent);
 
 public sealed record VideoReadSnapshot(Guid CourseVersionId, Guid LessonId, Guid BlockId,
-    VideoResource? Video, VideoResource? Captions, VideoResource? Transcript, string? TranscriptText);
+    VideoResource? Video, VideoResource? Captions, VideoResource? Transcript, string? TranscriptText, string Kind = "video");
 
 public interface IVideoPlaybackSource
 {
@@ -25,7 +25,7 @@ public sealed record VideoPlaybackDto(string State, Guid SessionId, Guid BlockId
     string? LanguageCode = null, string? Accent = null, string? LicenseCode = null,
     string? Attribution = null, string? CaptionAttribution = null,
     string? TranscriptAttribution = null, string? Transcript = null,
-    string? VideoUrl = null, string? CaptionsUrl = null);
+    string? VideoUrl = null, string? CaptionsUrl = null, string Kind = "video");
 
 public sealed record VideoSessionPin(Guid Id, Guid EnrollmentId, Guid CourseVersionId, Guid LessonId, string Status);
 
@@ -74,7 +74,7 @@ public sealed class VideoPlaybackUseCase(IVideoSessionQueries sessions, IVideoPl
         var path = $"/api/v1/sessions/{sessionId:D}/video/{blockId:D}";
         return new VideoPlaybackDto("Ready", sessionId, blockId, video.LanguageCode,
             video.Accent, video.LicenseCode, video.Attribution, captions.Attribution,
-            transcript.Attribution, snapshot.TranscriptText, path + "/content", path + "/captions");
+            transcript.Attribution, snapshot.TranscriptText, path + "/content", path + "/captions", snapshot.Kind);
     }
 
     private static bool IsReady(VideoResource resource) =>

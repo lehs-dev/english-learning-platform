@@ -31,20 +31,50 @@ public sealed class ContentBlock
     public bool RequiresAcknowledgment { get; private set; }
     public Exercise? Exercise { get; private set; }
     public VideoAttachment? Video { get; private set; }
+    public bool IsAudio => IsAudioPayload(Payload);
     internal void SetPosition(int position) => Position = position;
     internal void UpdatePayload(string payload) =>
-        Payload = Video is null ? payload : VideoInstructionPayload(InstructionText(payload));
+        Payload = Video is null ? payload : MediaInstructionPayload(InstructionText(payload), IsAudio);
 
-    internal void AttachVideo(VideoAttachment video)
+    internal void EditInstruction(string text, bool requiresAcknowledgment)
     {
-        if (Type != BlockType.Instruction || Exercise is not null || Video is not null ||
-            video.BlockId != Id)
-            throw new DomainException("media.invalid_attachment", "An instruction block may have one immutable video attachment.");
-        Video = video;
-        Payload = VideoInstructionPayload(InstructionText(Payload));
+        UpdatePayload(InstructionPayload(text));
+        RequiresAcknowledgment = requiresAcknowledgment;
     }
 
-    private static string VideoInstructionPayload(string text) => JsonSerializer.Serialize(new { text, hasVideo = true });
+    internal void AttachVideo(VideoAttachment video, bool audio = false, bool replace = false)
+    {
+        if (Type != BlockType.Instruction || Exercise is not null || Video is not null && !replace ||
+            video.BlockId != Id)
+            throw new DomainException("media.invalid_attachment", "An instruction block may have one media attachment.");
+        if (Video is null) Video = video;
+        else Video.ReplaceWith(video);
+        Payload = MediaInstructionPayload(InstructionText(Payload), audio);
+    }
+
+    internal VideoAttachment DetachMedia()
+    {
+        var attachment = Video ?? throw new DomainException("content.not_found", "Media attachment not found.");
+        Video = null;
+        Payload = InstructionPayload(InstructionText(Payload));
+        return attachment;
+    }
+
+    private static string MediaInstructionPayload(string text, bool audio) => audio
+        ? JsonSerializer.Serialize(new { text, hasVideo = true, mediaKind = "audio" })
+        : JsonSerializer.Serialize(new { text, hasVideo = true });
+
+    public static bool IsAudioPayload(string payload)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("mediaKind", out var kind) && kind.ValueKind == JsonValueKind.String &&
+                kind.GetString() == "audio";
+        }
+        catch (JsonException) { return false; }
+    }
 
     public static bool HasVideoPayload(string payload)
     {

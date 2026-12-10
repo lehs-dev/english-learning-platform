@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { readFileSync } = require('node:fs');
 const { chromium } = require('playwright');
 
 const base = new URL(process.env.ESTUDY_SMOKE_URL || 'http://127.0.0.1:5173');
@@ -162,6 +163,21 @@ async function main() {
       await page.waitForFunction(() => Array.from(document.querySelector('video').textTracks).some(track => track.mode === 'showing'));
       await video.evaluate(element => element.pause());
       console.log('PASS bundled video playback and caption selection');
+
+      if (process.env.ESTUDY_SMOKE_MEDIA_SNAPSHOT) {
+        const { audioPath } = JSON.parse(readFileSync(process.env.ESTUDY_SMOKE_MEDIA_SNAPSHOT, 'utf8'));
+        assert.match(audioPath, /^\/khoa-hoc(?:\/[\da-f-]{36}){3}$/);
+        await page.goto(new URL('/#' + audioPath, base).href);
+        const audio = page.locator('audio[controls]');
+        await audio.waitFor();
+        await audio.evaluate(async element => { element.muted = true; await element.play(); });
+        await page.waitForFunction(() => document.querySelector('audio')?.currentTime > 0);
+        await audio.evaluate(element => element.pause());
+        const audioPanel = page.getByRole('region', { name: 'Âm thanh học tập' });
+        await audioPanel.getByText('Bản chép lời', { exact: true }).click();
+        await audioPanel.locator('details[open] p[lang="en"]').waitFor();
+        console.log('PASS protected audio playback and transcript on the pinned course version');
+      }
     }
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }

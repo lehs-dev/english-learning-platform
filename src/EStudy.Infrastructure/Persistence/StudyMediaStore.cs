@@ -41,7 +41,7 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
         if (requestId == Guid.Empty) throw new UseCaseException(400, "media.invalid_request", "Request ID is required.");
         using var staged = new MemoryStream();
         var buffer = new byte[65536];
-        var limit = mime == "video/webm" ? PrivateMediaPayload.MaxBytes : 65536;
+        var limit = DemoMediaPolicy.IsWebm(mime) ? PrivateMediaPayload.MaxBytes : 65536;
         while (true)
         {
             var read = await body.ReadAsync(buffer.AsMemory(), ct);
@@ -113,16 +113,46 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
             if (course is null || !await courses.CanAuthorAsync(course, current, ct)) throw Missing();
             await publications.AcquireAsync(course.CourseId, PublicationLock.Exclusive, ct);
             if (course.Revision != input.Revision) throw Stale();
-            foreach (var (id, mime) in new[] { (input.VideoAssetId, "video/webm"), (input.CaptionsAssetId, "text/vtt"), (input.TranscriptAssetId, "text/plain") })
+            var format = input.Kind switch
+            {
+                null or "video" => "video/webm", "audio" => "audio/webm",
+                _ => throw new UseCaseException(400, "media.invalid_type", "Chọn video hoặc âm thanh WebM.")
+            };
+            foreach (var (id, mime) in new[] { (input.VideoAssetId, format), (input.CaptionsAssetId, "text/vtt"), (input.TranscriptAssetId, "text/plain") })
             {
                 var asset = await db.Set<MediaAsset>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
                 MediaAccess.RequireOwnerRead(current, asset);
                 if (asset!.MimeType != mime || await ReadyAsync(id, mime, ct) is null)
                     throw new UseCaseException(409, "media.not_ready", "All three approved media resources must be available.");
             }
-            try { course.AttachVideo(blockId, input.VideoAssetId, input.CaptionsAssetId, input.TranscriptAssetId, Guid.NewGuid()); course.RecordContribution(current.Id); }
+            try
+            {
+                course.AttachVideo(blockId, input.VideoAssetId, input.CaptionsAssetId, input.TranscriptAssetId,
+                    Guid.NewGuid(), format == "audio/webm", input.Replace);
+                course.RecordContribution(current.Id);
+            }
             catch (DomainException ex) { throw new UseCaseException(ex.Code == "content.not_found" ? 404 : 409, ex.Code, ex.Message); }
-            Audit(current.Id, "media.attach", versionId, course.Revision, new { blockId, input.VideoAssetId, input.CaptionsAssetId, input.TranscriptAssetId });
+            Audit(current.Id, input.Replace ? "media.replace" : "media.attach", versionId, course.Revision,
+                new { blockId, format, input.VideoAssetId, input.CaptionsAssetId, input.TranscriptAssetId });
+            await db.SaveChangesAsync(ct);
+            return CourseUseCases.ToDto(course);
+        }, ct);
+
+    public Task<CourseDto> DetachAsync(Actor actor, Guid versionId, Guid blockId, MediaRevisionInput input, CancellationToken ct) =>
+        security.ExecuteAsync(actor, Permissions.Create, async current =>
+        {
+            RequireTeacher(current, input.ExpectedAccountId);
+            var course = await courses.FindAsync(versionId, ct);
+            if (course is null || !await courses.CanAuthorAsync(course, current, ct)) throw Missing();
+            await publications.AcquireAsync(course.CourseId, PublicationLock.Exclusive, ct);
+            if (course.Revision != input.Revision) throw Stale();
+            try
+            {
+                db.Remove(course.DetachMedia(blockId, Guid.NewGuid()));
+                course.RecordContribution(current.Id);
+            }
+            catch (DomainException ex) { throw new UseCaseException(ex.Code == "content.not_found" ? 404 : 409, ex.Code, ex.Message); }
+            Audit(current.Id, "media.detach", versionId, course.Revision, new { blockId });
             await db.SaveChangesAsync(ct);
             return CourseUseCases.ToDto(course);
         }, ct);
@@ -172,8 +202,9 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
             if (await courses.FindLinkedAccountAsync(current.Id, ct) is { } linked && !course.IsIndependent(linked)) throw Missing();
             await publications.AcquireAsync(course.CourseId, PublicationLock.Shared, ct);
             if (await db.Set<CourseVersionAccessBlock>().AnyAsync(x => x.CourseVersionId == versionId, ct)) throw Missing();
-            var attachment = course.Lessons.SelectMany(l => l.Blocks).SingleOrDefault(b => b.Id == blockId)?.Video ?? throw Missing();
-            var set = await ReadSetAsync(attachment, ct) ?? throw Missing();
+            var block = course.Lessons.SelectMany(l => l.Blocks).SingleOrDefault(b => b.Id == blockId);
+            if (block?.Video is not { } attachment) throw Missing();
+            var set = await ReadSetAsync(attachment, block.IsAudio, ct) ?? throw Missing();
             return Slot(set, slot);
         }, ct);
 
@@ -242,12 +273,13 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
             !await db.Set<Lesson>().AnyAsync(l => l.Id == lessonId && EF.Property<Guid>(l, "CourseVersionId") == courseVersionId, ct)) return null;
         var attachment = await db.Set<VideoAttachment>().AsNoTracking().SingleOrDefaultAsync(x => x.BlockId == blockId, ct);
         if (attachment is null) return new(courseVersionId, lessonId, blockId, null, null, null, null);
-        var set = await ReadSetAsync(attachment, ct);
+        var audio = ContentBlock.IsAudioPayload(frozen);
+        var set = await ReadSetAsync(attachment, audio, ct);
         if (set is null) return new(courseVersionId, lessonId, blockId, null, null, null, null);
         videoBytes = new(set.Video.Bytes, set.Video.Asset.MimeType);
         captionsBytes = new(set.Captions.Bytes, set.Captions.Asset.MimeType);
         return new(courseVersionId, lessonId, blockId, Resource(set.Video.Asset), Resource(set.Captions.Asset),
-            Resource(set.Transcript.Asset), Encoding.UTF8.GetString(set.Transcript.Bytes));
+            Resource(set.Transcript.Asset), Encoding.UTF8.GetString(set.Transcript.Bytes), audio ? "audio" : "video");
     }
 
     private sealed record ReadyAsset(MediaAsset Asset, byte[] Bytes);
@@ -259,9 +291,9 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
         var payload = await db.Set<PrivateMediaPayload>().AsNoTracking().SingleOrDefaultAsync(x => x.AssetId == id, ct);
         return payload?.ReadVerified(asset) is { } bytes ? new(asset, bytes) : null;
     }
-    private async Task<ReadySet?> ReadSetAsync(VideoAttachment attachment, CancellationToken ct)
+    private async Task<ReadySet?> ReadSetAsync(VideoAttachment attachment, bool audio, CancellationToken ct)
     {
-        var video = await ReadyAsync(attachment.VideoAssetId, "video/webm", ct);
+        var video = await ReadyAsync(attachment.VideoAssetId, audio ? "audio/webm" : "video/webm", ct);
         var captions = await ReadyAsync(attachment.CaptionsAssetId, "text/vtt", ct);
         var transcript = await ReadyAsync(attachment.TranscriptAssetId, "text/plain", ct);
         return video is null || captions is null || transcript is null ? null : new(video, captions, transcript);

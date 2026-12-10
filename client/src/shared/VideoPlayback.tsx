@@ -14,6 +14,7 @@ export type VideoPlaybackDto = {
   transcript: string | null;
   videoUrl: string | null;
   captionsUrl: string | null;
+  kind?: 'video' | 'audio';
 };
 
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,9 +27,22 @@ export function VideoPlayback({ media }: { media: VideoPlaybackDto }) {
       !media.languageCode?.trim() || !media.licenseCode?.trim() ||
       !media.attribution?.trim() || !media.captionAttribution?.trim() ||
       !media.transcriptAttribution?.trim() || !media.transcript?.trim()) {
-    return <p role="status">Video hiện không khả dụng.</p>;
+    return <p role="status">Học liệu hiện không khả dụng.</p>;
   }
+  if (media.kind === 'audio') return <ReadyAudio media={media}/>;
   return <ReadyVideo key={path + ':' + media.languageCode} media={media} />;
+}
+
+function ReadyAudio({ media }: { media: VideoPlaybackDto }) {
+  const [failed, setFailed] = useState(false);
+  return <section className="video-playback" aria-label="Âm thanh học tập">
+    {failed ? <p role="status">Không thể phát âm thanh. Bạn có thể đọc bản chép lời.</p> :
+      <audio controls preload="metadata" aria-label="Âm thanh học tập" src={media.videoUrl!} onError={() => setFailed(true)}/>}
+    <p>{media.licenseCode} · {media.attribution}</p>
+    <details><summary>Bản chép lời</summary>
+      <p lang={media.languageCode!}>{media.transcript}</p><p>{media.transcriptAttribution}</p>
+    </details>
+  </section>;
 }
 
 function ReadyVideo({ media }: { media: VideoPlaybackDto }) {

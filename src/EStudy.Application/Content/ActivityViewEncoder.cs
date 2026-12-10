@@ -6,7 +6,7 @@ using EStudy.Domain.Content;
 namespace EStudy.Application.Content;
 
 public sealed record ActivityOptionDto(string Id, string Text);
-public sealed record AuthorMediaPreview(Guid VideoAssetId, Guid CaptionsAssetId);
+public sealed record AuthorMediaPreview(Guid VideoAssetId, Guid CaptionsAssetId, string Kind = "video");
 public sealed record ActivityViewDto(Guid Id, int Position, string Type, string SchemaVersion,
     Guid? ExerciseId = null, string? EvaluatorVersion = null, string? Text = null,
     IReadOnlyList<ActivityOptionDto>? Options = null, int? BlankCount = null,
@@ -22,7 +22,7 @@ public static class ActivityViewEncoder
         block.Exercise?.Id, block.Exercise?.EvaluatorVersion, block.Exercise?.AnswerJson,
         block.Exercise?.MaxPoints ?? 0, block.Exercise?.Required ?? block.RequiresAcknowledgment) with
     {
-        Media = block.Video is { } video ? new(video.VideoAssetId, video.CaptionsAssetId) : null
+        Media = block.Video is { } video ? new(video.VideoAssetId, video.CaptionsAssetId, block.IsAudio ? "audio" : "video") : null
     };
 
     // UC-06/07 snapshot adapter passes immutable SessionActivity fields

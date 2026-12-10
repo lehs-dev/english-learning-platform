@@ -7,7 +7,8 @@ namespace EStudy.Application.Media;
 public sealed record MediaAssetView(Guid Id, string MimeType, long ByteLength, string Status, Guid Revision, string Attribution);
 public sealed record MediaRevisionInput(Guid ExpectedAccountId, Guid Revision);
 public sealed record MediaQuarantineInput(Guid ExpectedAccountId, Guid Revision, string? Reason);
-public sealed record VideoAttachInput(Guid ExpectedAccountId, Guid Revision, Guid VideoAssetId, Guid CaptionsAssetId, Guid TranscriptAssetId);
+public sealed record VideoAttachInput(Guid ExpectedAccountId, Guid Revision, Guid VideoAssetId, Guid CaptionsAssetId,
+    Guid TranscriptAssetId, string? Kind = null, bool Replace = false);
 public sealed record MediaBytes(byte[] Content, string MimeType);
 
 public interface IStudyMedia
@@ -16,6 +17,7 @@ public interface IStudyMedia
     Task<MediaAssetView> UploadAsync(Actor actor, Guid expectedAccountId, Guid requestId, string? mime, Stream body, CancellationToken ct);
     Task<MediaAssetView> ScanAsync(Actor actor, Guid id, MediaRevisionInput input, CancellationToken ct);
     Task<CourseDto> AttachAsync(Actor actor, Guid versionId, Guid blockId, VideoAttachInput input, CancellationToken ct);
+    Task<CourseDto> DetachAsync(Actor actor, Guid versionId, Guid blockId, MediaRevisionInput input, CancellationToken ct);
     Task<MediaAssetView> QuarantineAsync(Guid id, MediaQuarantineInput input, CancellationToken ct);
     Task<MediaBytes> OwnerContentAsync(Actor actor, Guid id, CancellationToken ct);
     Task<MediaBytes> ReviewerContentAsync(Actor actor, Guid versionId, Guid blockId, string slot, CancellationToken ct);

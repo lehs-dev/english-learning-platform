@@ -27,7 +27,7 @@ def raw(client, path, expected=200, content=None, mime=None, byte_range=None):
         return response.read(), response.headers.get_content_type()
 
 
-def verify(base, directory):
+def verify(base, directory, snapshot=None):
     teacher = Client(base)
     teacher.login(demo_setting("TeacherEmail"), role="Teacher")
     learner = Client(base)
@@ -39,6 +39,9 @@ def verify(base, directory):
 
     files = [(directory / "owned-demo.webm", "video/webm"), (directory / "owned-demo.vtt", "text/vtt"),
              (directory / "owned-demo.txt", "text/plain")]
+    audio_fixture = directory / "owned-audio.webm"
+    if audio_fixture.is_file():
+        files.append((audio_fixture, "audio/webm"))
     ids = []
     for file, mime in files:
         route = "/studio/media?" + urlencode({"expectedAccountId": teacher.account, "requestId": str(uuid4())})
@@ -60,15 +63,35 @@ def verify(base, directory):
     block = lesson["blocks"][0]["id"]
     attached = teacher.request(f"{studio}/video/{block}", {"expectedAccountId": teacher.account, "revision": created["revision"],
         "videoAssetId": ids[0], "captionsAssetId": ids[1], "transcriptAssetId": ids[2]})
+    audio_block = None
+    if len(ids) == 4:
+        route = f"{studio}/video/{block}"
+        options = {"expectedAccountId": teacher.account, "revision": attached["revision"],
+                   "videoAssetId": ids[3], "captionsAssetId": ids[1], "transcriptAssetId": ids[2], "kind": "audio"}
+        teacher.request(route, options, expected=409)
+        replaced = teacher.request(route, options | {"replace": True})
+        assert replaced["lessons"][0]["blocks"][0]["payload"]["mediaKind"] == "audio"
+        detached = teacher.request(route + "/detach", {"expectedAccountId": teacher.account, "revision": replaced["revision"]})
+        assert not detached["lessons"][0]["blocks"][0]["payload"].get("hasVideo")
+        attached = teacher.request(route, options | {"revision": detached["revision"], "videoAssetId": ids[0], "kind": "video"})
+        audio_added = teacher.request(f"{studio}/lessons/{lesson['id']}/instruction-blocks", {
+            "text": "Nghe âm thanh mẫu.", "revision": attached["revision"]})
+        audio_block = audio_added["lessons"][0]["blocks"][-1]["id"]
+        attached = teacher.request(f"{studio}/video/{audio_block}", options | {"revision": audio_added["revision"]})
     path = f"{studio}/lessons/{lesson['id']}/preview?" + urlencode({"revision": attached["revision"]})
     preview = teacher.request(path)
     assert preview["activities"][0]["media"]["videoAssetId"] == ids[0]
+    if audio_block:
+        assert preview["activities"][1]["media"]["kind"] == "audio"
     reviewed = teacher.request(studio + "/submit", {"revision": attached["revision"]})
     review = next(item for item in admin.request("/admin/courses/queue")["items"] if item["courseVersionId"] == version)
     assert review["revision"] == reviewed["revision"]
     reviewer_video = f"/admin/courses/{version}/video/{block}"
     assert raw(admin, reviewer_video + "/content", expected=206, byte_range="bytes=0-15")[0] == files[0][0].read_bytes()[:16]
     assert b"WEBVTT" in raw(admin, reviewer_video + "/captions")[0]
+    if audio_block:
+        reviewer_audio = f"/admin/courses/{version}/video/{audio_block}/content"
+        assert raw(admin, reviewer_audio, expected=206, byte_range="bytes=0-15")[1] == "audio/webm"
 
     decision = f"/admin/courses/{version}"
     approval = admin.request(decision + "/approve", {"revision": review["revision"], "reviewRequestId": review["reviewRequestId"]})
@@ -82,6 +105,11 @@ def verify(base, directory):
     assert learner.request(playback)["state"] == "Ready"
     assert raw(learner, playback + "/content", expected=206, byte_range="bytes=0-15")[1] == "video/webm"
     assert raw(learner, playback + "/captions")[1] == "text/vtt"
+    if audio_block:
+        audio_playback = f"/sessions/{session['id']}/video/{audio_block}"
+        assert learner.request(audio_playback)["kind"] == "audio"
+        assert raw(learner, audio_playback + "/content", expected=206, byte_range="bytes=0-15")[1] == "audio/webm"
+        assert learner.request(audio_playback)["transcript"]
     published = next(row for row in admin.request("/admin/courses/published")["items"] if row["id"] == version)
     takedown = {"expectedAccountId": admin.account, "revision": published["revision"],
                 "requestKey": str(uuid4()), "reason": "Kiểm tra tạm ẩn video mẫu."}
@@ -120,6 +148,11 @@ def verify(base, directory):
     learner.request(f"/enrollments/{replacement_id}/outline", expected=404)
     assert learner.request(playback)["state"] == "Ready"
     print("PASS approved upload, Ready scan, owner preview, reviewer video and enrollment-scoped playback with captions")
+    if audio_block:
+        print("PASS draft media replace and detach, audio owner preview, reviewer and enrollment-scoped audio")
+        if snapshot:
+            browser_path = f"/khoa-hoc/{version}/{lesson['id']}/{session['id']}"
+            snapshot.write_text(json.dumps({"audioPath": browser_path}) + "\n")
     print("PASS audited takedown and restore, stale command rejection and enrollment playback restored")
     print("PASS new publication preserves the enrolled course outline and media on the original version")
 
@@ -128,8 +161,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("fixture", type=Path)
     parser.add_argument("--base", default="http://127.0.0.1:5080")
+    parser.add_argument("--snapshot", type=Path)
     args = parser.parse_args()
     url = urlsplit(args.base)
     if url.scheme != "http" or url.hostname not in {"localhost", "127.0.0.1"}:
         parser.error("Use the dedicated loopback Academic Demo stack.")
-    verify(args.base, args.fixture)
+    if args.snapshot and not (args.fixture / "owned-audio.webm").is_file():
+        parser.error("An audio fixture is required for the browser snapshot.")
+    verify(args.base, args.fixture, args.snapshot)

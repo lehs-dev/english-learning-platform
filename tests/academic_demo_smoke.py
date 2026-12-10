@@ -373,14 +373,39 @@ def teacher_flow(base, suffix):
     assert next(row for row in preview["activities"] if row["type"] == "quiz")["questions"][0]["prompt"] == first_input["prompt"]
     assert "Morning là buổi sáng." not in json.dumps(preview, ensure_ascii=False)
     teacher.request(f"{bank}/{first_question['id']}", first_input | {"revision": first_question["revision"], "correctIndex": 1})
-    add_lesson("Bài ôn tiếp theo")
+    after = add_lesson("Bài ôn tiếp theo")
+    second_id = after["lessons"][1]["id"]
+    section = teacher.request(route + "/sections", {"revision": after["revision"], "title": "Chương ôn tập"})
+    section_id = section["sections"][-1]["id"]
+    renamed = teacher.request(f"{route}/sections/{section_id}/rename", {
+        "revision": section["revision"], "title": "Ôn tập sau bài chính", "objective": "Củng cố từ vựng.",
+    })
+    moved = teacher.request(f"{route}/lessons/{second_id}/move", {"revision": renamed["revision"], "sectionId": section_id})
+    assert moved["sections"][-1]["lessons"][0]["id"] == second_id
+    section_ids = [row["id"] for row in moved["sections"]]
+    reordered_sections = teacher.request(route + "/sections/reorder", {"revision": moved["revision"], "ids": section_ids[::-1]})
+    assert reordered_sections["lessons"][0]["id"] == second_id
+    teacher.request(route + "/sections/reorder", {"revision": reordered_sections["revision"], "ids": section_ids})
+
+    extra = teacher.request(lesson_route + "/instruction-blocks", {"revision": refresh()["revision"], "text": "Văn bản cũ."})
+    text_block = next(row for row in extra["lessons"][0]["blocks"] if row["payload"].get("text") == "Văn bản cũ.")
+    edit("edit-instruction", lessonId=lesson["id"], blockId=text_block["id"], prompt="Tóm tắt sau Quiz.",
+         requiresAcknowledgment=False)
+    sequence = [block["id"] for block in refresh()["lessons"][0]["blocks"]]
+    rotated = sequence[1:] + sequence[:1]
+    reordered_blocks = teacher.request(lesson_route + "/blocks/reorder", {"revision": refresh()["revision"], "ids": rotated})
+    assert [row["id"] for row in reordered_blocks["lessons"][0]["blocks"]] == rotated
+    draft_preview = teacher.request(lesson_route + "/preview?" + urlencode({"revision": reordered_blocks["revision"]}))
+    assert [row["id"] for row in draft_preview["activities"]] == rotated
+    edit("delete-instruction", lessonId=lesson["id"], blockId=text_block["id"])
+    assert all(row["id"] != text_block["id"] for row in refresh()["lessons"][0]["blocks"])
     garbage = teacher.request(studio, {"title": "Bản nháp xóa " + suffix, "level": "A1"})
     teacher.request(studio + f"/{garbage['id']}/lessons", {"revision": garbage["revision"], "title": "Bài thử", "instruction": "Hướng dẫn."})
     garbage = next(row for row in teacher.request(studio) if row["id"] == garbage["id"])
     teacher.request("/teacher/demo/courses/" + garbage["id"], {"action": "delete-course", "revision": garbage["revision"]}, expected=204)
     assert not any(row["id"] == garbage["id"] for row in teacher.request(studio))
     teacher.request(route + "/submit", {"revision": refresh()["revision"]})
-    print("PASS Teacher ownership, roster, assignment idempotency and draft course/lesson/exercise CRUD")
+    print("PASS Teacher Studio ownership, section and lesson order, Text/Quiz ordering, preview and draft deletion")
     return course["id"], assignment["requestId"], teacher, first_question["id"], student
 
 

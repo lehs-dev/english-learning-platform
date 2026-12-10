@@ -5,6 +5,7 @@ using EStudy.Domain.Common;
 using EStudy.Domain.Content;
 using EStudy.Domain.Identity;
 using EStudy.Domain.Learning;
+using EStudy.Domain.Media;
 using EStudy.Infrastructure.Identity;
 using EStudy.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -350,7 +351,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
 
     public sealed record CourseEdit(Guid Revision, string Action, string? Title, string? Summary,
         string? Objective, Guid? LessonId, Guid? BlockId, string? Prompt, string? Answer,
-        string? Level, int? PriceVnd, IReadOnlyList<string>? Topics);
+        string? Level, int? PriceVnd, IReadOnlyList<string>? Topics, bool RequiresAcknowledgment = false);
 
     public async Task EditDraftAsync(Actor teacher, Guid id, CourseEdit input, CancellationToken ct)
     {
@@ -384,18 +385,29 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                     break;
                 }
                 case "delete-course" when course.Status == PublicationStatus.Draft && course.ReviewRequests.Count == 0:
+                    db.RemoveRange(course.Lessons.SelectMany(lesson => lesson.Blocks).Select(block => block.Video).OfType<VideoAttachment>());
                     db.RemoveRange(course.Contributors);
                     db.RemoveRange(course.Lessons);
                     db.Remove(course);
                     break;
                 case "delete-lesson" when input.LessonId is Guid lesson:
-                    db.Remove(course.RemoveLesson(lesson, revision));
+                    var removedLesson = course.RemoveLesson(lesson, revision);
+                    db.RemoveRange(removedLesson.Blocks.Select(block => block.Video).OfType<VideoAttachment>());
+                    db.Remove(removedLesson);
                     break;
                 case "delete-exercise" when input.LessonId is Guid lesson && input.BlockId is Guid block:
                     db.Remove(course.RemoveExercise(lesson, block, revision));
                     break;
                 case "edit-exercise" when input.LessonId is Guid lesson && input.BlockId is Guid block:
                     course.EditTypingExercise(lesson, block, input.Prompt ?? "", input.Answer ?? "", revision);
+                    break;
+                case "edit-instruction" when input.LessonId is Guid lesson && input.BlockId is Guid block:
+                    course.EditInstructionBlock(lesson, block, input.Prompt ?? "", input.RequiresAcknowledgment, revision);
+                    break;
+                case "delete-instruction" when input.LessonId is Guid lesson && input.BlockId is Guid block:
+                    var removed = course.RemoveInstructionBlock(lesson, block, revision);
+                    if (removed.Video is { } video) db.Remove(video);
+                    db.Remove(removed);
                     break;
                 default:
                     throw AcademicStudy.Invalid("Không thể thực hiện thao tác này trên bản nháp.");

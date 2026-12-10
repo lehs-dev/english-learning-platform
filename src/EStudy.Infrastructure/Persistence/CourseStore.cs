@@ -26,10 +26,11 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
 
     public async Task RequireReadyMediaAsync(CourseVersion version, CancellationToken ct)
     {
-        var bindings = version.Lessons.SelectMany(lesson => lesson.Blocks).Select(block => block.Video)
-            .OfType<VideoAttachment>().SelectMany(video => new[]
+        var bindings = version.Lessons.SelectMany(lesson => lesson.Blocks).Where(block => block.Video is not null)
+            .SelectMany(block => new[]
             {
-                (video.VideoAssetId, "video/webm"), (video.CaptionsAssetId, "text/vtt"), (video.TranscriptAssetId, "text/plain")
+                (block.Video!.VideoAssetId, block.IsAudio ? "audio/webm" : "video/webm"),
+                (block.Video.CaptionsAssetId, "text/vtt"), (block.Video.TranscriptAssetId, "text/plain")
             }).Distinct();
         foreach (var (id, mimeType) in bindings)
         {
@@ -39,7 +40,7 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
                 var payload = await db.Set<PrivateMediaPayload>().AsNoTracking().SingleOrDefaultAsync(row => row.AssetId == id, ct);
                 if (payload?.ReadVerified(asset) is not null) continue;
             }
-            throw new UseCaseException(409, "media.course_resource_unavailable", "Video, phụ đề hoặc bản chép lời của khóa chưa sẵn sàng.");
+            throw new UseCaseException(409, "media.course_resource_unavailable", "Media, phụ đề hoặc bản chép lời của khóa chưa sẵn sàng.");
         }
     }
     public Task<int?> FindLatestOwnedVersionNumberAsync(Guid courseId, Guid authorId, CancellationToken ct) =>
@@ -110,11 +111,15 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
             var lessons = db.ChangeTracker.Entries<Lesson>()
                 .Where(e => e.Property<Guid>("CourseVersionId").CurrentValue == courseId)
                 .Select(e => e.Property(l => l.Position)).ToArray();
+            var lessonIds = course.Entity.Lessons.Select(lesson => lesson.Id).ToHashSet();
+            var blocks = db.ChangeTracker.Entries<ContentBlock>().Where(entry => lessonIds.Contains(entry.Entity.LessonId))
+                .Select(entry => entry.Property(block => block.Position)).ToArray();
+            if (blocks.All(position => !position.IsModified)) blocks = [];
             var originalMax = sections.Select(p => p.OriginalValue)
-                .Concat(lessons.Select(p => p.OriginalValue))
+                .Concat(lessons.Select(p => p.OriginalValue)).Concat(blocks.Select(p => p.OriginalValue))
                 .DefaultIfEmpty(0).Max();
             var targetMax = sections.Select(p => p.CurrentValue)
-                .Concat(lessons.Select(p => p.CurrentValue))
+                .Concat(lessons.Select(p => p.CurrentValue)).Concat(blocks.Select(p => p.CurrentValue))
                 .DefaultIfEmpty(0).Max();
             var offset = Math.Max(originalMax, targetMax);
             if (originalMax > int.MaxValue - offset)
@@ -122,25 +127,34 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
 
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE content.Sections SET [Position] = [Position] + {offset} WHERE [CourseVersionId] = {courseId}", ct);
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE content.Lessons SET [Position] = [Position] + {offset} WHERE [CourseVersionId] = {courseId}", ct);
+            if (blocks.Length > 0)
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE block SET [Position] = block.[Position] + {offset}
+                    FROM content.ContentBlocks block JOIN content.Lessons lesson ON lesson.Id = block.LessonId
+                    WHERE lesson.CourseVersionId = {courseId}
+                    """, ct);
             // Raw SQL bypassed EF's snapshots. Align the original positions
             // with the staged database values so EF's unique-index dependency
             // graph does not see a circular swap of the old positions.
-            foreach (var position in sections)
-            {
-                position.OriginalValue = checked(position.OriginalValue + offset);
-                position.IsModified = true;
-            }
-            foreach (var position in lessons)
-            {
-                position.OriginalValue = checked(position.OriginalValue + offset);
-                position.IsModified = true;
-            }
+            ShiftPositions(sections, offset);
+            ShiftPositions(lessons, offset);
+            ShiftPositions(blocks, offset);
             await db.SaveChangesAsync(ct);
             if (tx is not null) await tx.CommitAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
         {
             throw new UseCaseException(409, "content.concurrent_update", "Refresh the course and retry.");
+        }
+    }
+
+    private static void ShiftPositions<TEntity>(
+        IEnumerable<Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry<TEntity, int>> positions, int offset) where TEntity : class
+    {
+        foreach (var position in positions)
+        {
+            position.OriginalValue = checked(position.OriginalValue + offset);
+            position.IsModified = true;
         }
     }
 

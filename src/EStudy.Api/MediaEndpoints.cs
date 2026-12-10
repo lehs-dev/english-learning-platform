@@ -22,6 +22,9 @@ internal static class MediaEndpoints
         attachment.AddEndpointFilter(NoStore);
         attachment.MapPost("/{blockId:guid}", async (Guid versionId, Guid blockId, VideoAttachInput input, ClaimsPrincipal principal, IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
             await service.AttachAsync(await ActorAsync(principal, identity, ct), versionId, blockId, input, ct));
+        attachment.MapPost("/{blockId:guid}/detach", async (Guid versionId, Guid blockId, MediaRevisionInput input, ClaimsPrincipal principal,
+            IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
+            await service.DetachAsync(await ActorAsync(principal, identity, ct), versionId, blockId, input, ct));
         var admin = api.MapGroup("/admin/media").RequireAuthorization();
         admin.AddEndpointFilter(NoStore);
         admin.MapPost("/{id:guid}/quarantine", (Guid id, MediaQuarantineInput input, IStudyMedia service, CancellationToken ct) => service.QuarantineAsync(id, input, ct));
@@ -39,7 +42,7 @@ internal static class MediaEndpoints
     }
 
     private static IResult File(MediaBytes bytes) =>
-        Results.File(bytes.Content, bytes.MimeType, enableRangeProcessing: bytes.MimeType == "video/webm");
+        Results.File(bytes.Content, bytes.MimeType, enableRangeProcessing: bytes.MimeType is "video/webm" or "audio/webm");
     private static async ValueTask<object?> NoStore(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
     {
         ctx.HttpContext.Response.Headers.CacheControl = "private, no-store";

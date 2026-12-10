@@ -166,7 +166,7 @@ public sealed class CourseVersion
                     if (block.Exercise is { } exercise)
                         newBlock.AttachExercise(new Exercise(physicalIds[exercise.Id], newBlock.Id, exercise.EvaluatorVersion,
                             exercise.AnswerJson, exercise.Feedback, exercise.Required, exercise.MaxPoints, exercise.Hint));
-                    if (block.Video is { } video) newBlock.AttachVideo(video.CopyForBlock(newBlock.Id));
+                    if (block.Video is { } video) newBlock.AttachVideo(video.CopyForBlock(newBlock.Id), block.IsAudio);
                     newLesson.AddBlock(newBlock);
                 }
             }
@@ -345,6 +345,39 @@ public sealed class CourseVersion
         Revision = revision;
     }
 
+    public void EditInstructionBlock(Guid lessonId, Guid blockId, string text, bool requiresAcknowledgment, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var block = FindLesson(lessonId).Blocks.FirstOrDefault(block => block.Id == blockId && block.Type == BlockType.Instruction)
+            ?? throw new DomainException("content.not_found", "Instruction block not found.");
+        block.EditInstruction(Required(text, 4000), requiresAcknowledgment);
+        Revision = revision;
+    }
+
+    public ContentBlock RemoveInstructionBlock(Guid lessonId, Guid blockId, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var lesson = FindLesson(lessonId);
+        var block = lesson.Blocks.FirstOrDefault(block => block.Id == blockId && block.Type == BlockType.Instruction)
+            ?? throw new DomainException("content.not_found", "Instruction block not found.");
+        lesson.RemoveBlock(block);
+        Revision = revision;
+        return block;
+    }
+
+    public void ReorderBlocks(Guid lessonId, IReadOnlyList<Guid> blockIds, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var blocks = FindLesson(lessonId).Blocks.ToDictionary(block => block.Id);
+        if (blockIds.Count != blocks.Count || blockIds.Distinct().Count() != blocks.Count || !blockIds.All(blocks.ContainsKey))
+            throw new DomainException("content.invalid_order", "The ordered list must contain each item exactly once.");
+        for (var i = 0; i < blockIds.Count; i++) blocks[blockIds[i]].SetPosition(i + 1);
+        Revision = revision;
+    }
+
     public void AddExercise(Guid lessonId, ExerciseType type, string promptJson, string answerJson, string? feedback, int maxPoints, bool required, Guid revision, Guid blockId, Guid exerciseId,
         string? hint = null, bool normalizeTypingAnswer = false)
     {
@@ -496,14 +529,26 @@ public sealed class CourseVersion
         Status = PublicationStatus.Published; PublishedAt = now; Revision = revision;
     }
 
-    public void AttachVideo(Guid blockId, Guid videoId, Guid captionsId, Guid transcriptId, Guid revision)
+    public void AttachVideo(Guid blockId, Guid videoId, Guid captionsId, Guid transcriptId, Guid revision,
+        bool audio = false, bool replace = false)
     {
         RequireEditable();
         CheckRevision(revision);
         var block = _lessons.SelectMany(l => l.Blocks).SingleOrDefault(b => b.Id == blockId)
             ?? throw new DomainException("content.not_found", "Block not found.");
-        block.AttachVideo(VideoAttachment.Create(blockId, videoId, captionsId, transcriptId));
+        block.AttachVideo(VideoAttachment.Create(blockId, videoId, captionsId, transcriptId), audio, replace);
         Revision = revision;
+    }
+
+    public VideoAttachment DetachMedia(Guid blockId, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var block = _lessons.SelectMany(lesson => lesson.Blocks).SingleOrDefault(block => block.Id == blockId)
+            ?? throw new DomainException("content.not_found", "Block not found.");
+        var removed = block.DetachMedia();
+        Revision = revision;
+        return removed;
     }
 
     public void RestoreAccess(Guid expectedRevision, Guid revision, Guid moderator)

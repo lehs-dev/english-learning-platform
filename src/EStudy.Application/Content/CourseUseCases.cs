@@ -227,6 +227,15 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
                 throw new UseCaseException(400, "content.invalid_position", "Position is out of range.");
             c.MoveLesson(lessonId, targetSectionId, position, Guid.NewGuid());
         }, ct, reorderCommit: true);
+
+    public Task<CourseDto> ReorderBlocksAsync(Actor actor, Guid id, Guid lessonId, Guid revision, IReadOnlyList<Guid> blockIds, CancellationToken ct) =>
+        MutateAsync(actor, id, revision, Permissions.Create, true, course =>
+        {
+            var lesson = course.Lessons.SingleOrDefault(lesson => lesson.Id == lessonId)
+                ?? throw new UseCaseException(404, "content.not_found", "Lesson not found.");
+            ValidateOrder(blockIds, lesson.Blocks.Select(block => block.Id).ToArray());
+            course.ReorderBlocks(lessonId, blockIds, Guid.NewGuid());
+        }, ct, reorderCommit: true);
     private static void ValidateOrder(IReadOnlyList<Guid>? ids, Guid[] existing)
     {
         if (ids is null || ids.Count != existing.Length || ids.Distinct().Count() != ids.Count || ids.Except(existing).Any())

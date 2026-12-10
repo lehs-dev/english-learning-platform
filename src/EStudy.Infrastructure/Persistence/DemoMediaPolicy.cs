@@ -21,7 +21,8 @@ internal sealed class DemoMediaPolicy(IConfiguration config, IHostEnvironment en
 {
     internal const string License = "EStudy-Authored-Development-Demo";
     internal static readonly IReadOnlySet<string> Mimes = new HashSet<string>(StringComparer.Ordinal)
-        { "video/webm", "text/vtt", "text/plain" };
+        { "video/webm", "audio/webm", "text/vtt", "text/plain" };
+    internal static bool IsWebm(string? mime) => mime is "video/webm" or "audio/webm";
     internal bool Enabled
     {
         get
@@ -71,7 +72,7 @@ internal sealed class DemoMediaPolicy(IConfiguration config, IHostEnvironment en
         var rights = Find(hash, mime) ??
             throw new UseCaseException(403, "media.rights_unapproved", "These exact bytes have no approved Development rights entry.");
         using var stream = new MemoryStream(bytes, writable: false);
-        var verified = await MediaValidation.VerifyAsync(stream, mime, mime == "video/webm" ? PrivateMediaPayload.MaxBytes : 65536,
+        var verified = await MediaValidation.VerifyAsync(stream, mime, IsWebm(mime) ? PrivateMediaPayload.MaxBytes : 65536,
             Mimes, new DemoMediaInspector(mime), ct);
         return (verified, rights);
     }
@@ -84,8 +85,8 @@ internal sealed class DemoMediaInspector(string mime) : IMediaFormatInspector
 {
     public async Task<string?> InspectAsync(Stream staging, CancellationToken ct)
     {
-        if (mime == "video/webm")
-            return await DecodeWebmAsync(staging, ct) ? mime : null;
+        if (DemoMediaPolicy.IsWebm(mime))
+            return await DecodeWebmAsync(staging, mime == "audio/webm", ct) ? mime : null;
         using var memory = new MemoryStream();
         await staging.CopyToAsync(memory, ct);
         string text;
@@ -136,7 +137,7 @@ internal sealed class DemoMediaInspector(string mime) : IMediaFormatInspector
         return true;
     }
 
-    private static async Task<bool> DecodeWebmAsync(Stream staging, CancellationToken ct)
+    private static async Task<bool> DecodeWebmAsync(Stream staging, bool audio, CancellationToken ct)
     {
         // WebM EBML DocType in the bounded header. FFmpeg then decodes all
         // video/audio frames, with no network/file protocol and bounded time.
@@ -150,9 +151,10 @@ internal sealed class DemoMediaInspector(string mime) : IMediaFormatInspector
             UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
             RedirectStandardError = true, CreateNoWindow = true
         }};
+        string[] streams = audio ? ["-map", "0:a:0"] : ["-map", "0:v:0", "-map", "0:a?"];
         foreach (var arg in new[] { "-nostdin", "-hide_banner", "-loglevel", "error", "-xerror", "-err_detect", "explode",
             "-max_alloc", "67108864", "-threads", "1", "-protocol_whitelist", "pipe", "-f", "matroska,webm",
-            "-i", "pipe:0", "-map", "0:v:0", "-map", "0:a?", "-threads", "1", "-f", "null", "-" })
+            "-i", "pipe:0" }.Concat(streams).Concat(["-threads", "1", "-f", "null", "-"]))
             process.StartInfo.ArgumentList.Add(arg);
         try { if (!process.Start()) throw Unavailable(); }
         catch (Win32Exception) { throw Unavailable(); }

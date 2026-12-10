@@ -21,4 +21,12 @@ public sealed class VideoAttachment
     }
 
     public VideoAttachment CopyForBlock(Guid block) => Create(block, VideoAssetId, CaptionsAssetId, TranscriptAssetId);
+
+    internal void ReplaceWith(VideoAttachment next)
+    {
+        if (next.BlockId != BlockId) throw new DomainException("media.invalid_attachment", "Attachment belongs to another block.");
+        VideoAssetId = next.VideoAssetId;
+        CaptionsAssetId = next.CaptionsAssetId;
+        TranscriptAssetId = next.TranscriptAssetId;
+    }
 }

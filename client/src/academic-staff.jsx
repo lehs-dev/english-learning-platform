@@ -220,14 +220,16 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
     f('Kỹ năng và chủ đề (tối đa 3)', 'topics', 'multi', [...courseSkills, ...courseTopics]),
     f('Học phí', 'feeType', 'select', [{ value: 'free', title: 'Miễn phí' }, { value: 'paid', title: 'Có phí' }], true)];
 
-  function moveLesson(lesson, offset) {
-    const ids = course.lessons.filter(row => row.sectionId === lesson.sectionId).map(row => row.id);
-    const index = ids.indexOf(lesson.id);
+  function reorder(url, items, itemId, offset) {
+    const ids = items.map(item => item.id);
+    const index = ids.indexOf(itemId);
     const adjacent = index + offset;
-    if (adjacent < 0 || adjacent >= ids.length) return;
+    if (index < 0 || adjacent < 0 || adjacent >= ids.length) return;
     [ids[index], ids[adjacent]] = [ids[adjacent], ids[index]];
-    run(`${path}/sections/${lesson.sectionId}/lessons/reorder`, { revision: course.revision, ids }, finish);
+    run(url, { revision: course.revision, ids }, finish);
   }
+  const moveLesson = (lesson, offset) => reorder(`${path}/sections/${lesson.sectionId}/lessons/reorder`,
+    course.lessons.filter(row => row.sectionId === lesson.sectionId), lesson.id, offset);
 
   return <><LoadState remote={remote}/>
     {remote.value && !course && <Card title="Khóa học của tôi" extra={<Button primary onClick={() => setForm({ type: 'course-new' })}>+ Tạo khóa học</Button>}>
@@ -243,6 +245,7 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
       <div className="v6-actions">
         {editable && <><Button onClick={() => setForm({ type: 'course-edit' })}>Sửa khóa học</Button>
           <Button onClick={() => setForm({ type: 'lesson-new' })}>+ Thêm bài học</Button>
+          <Button onClick={() => setForm({ type: 'section-new' })}>+ Thêm chương</Button>
           <Button primary disabled={busy || !course.lessons.length} onClick={() => run(path + '/submit', { revision: course.revision }, review, 'Đã gửi kiểm duyệt.')}>Gửi duyệt</Button>
           {course.status === 'Draft' && <Button danger disabled={busy} onClick={() => {
             if (confirm('Xóa bản nháp này và nội dung của nó?')) edit('delete-course', {}, async () => { await finish(); location.hash = '/teacher/courses'; });
@@ -252,14 +255,21 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
       </div></Card>
       <Card title="Giáo trình">
         {!course.lessons.length && <p>Chưa có bài học. Hãy thêm bài và bài tập trước khi gửi duyệt.</p>}
+        {course.sections.some(section => !section.isDefault) && <div className="academic-list">{course.sections.map((section, index) =>
+          <article className="academic-comment" key={section.id}>
+            <b>{section.title}</b>{section.objective && <p>{section.objective}</p>}
+            {editable && <div className="v6-actions">
+              <Button disabled={busy} onClick={() => setForm({ type: 'section-edit', section })}>Sửa chương</Button>
+              <Button disabled={busy || index === 0} onClick={() => reorder(`${path}/sections/reorder`, course.sections, section.id, -1)}>↑ Chuyển chương lên</Button>
+              <Button disabled={busy || index === course.sections.length - 1}
+                onClick={() => reorder(`${path}/sections/reorder`, course.sections, section.id, 1)}>↓ Chuyển chương xuống</Button>
+            </div>}
+          </article>)}</div>}
         <div className="academic-list">{course.lessons.map((lesson, index) => <details key={lesson.id}><summary>Bài {index + 1} · {lesson.title}</summary>
-          {lesson.blocks.filter(block => block.type === 'Instruction').map(block => <div key={block.id}>
-            <p>{block.payload.text}</p>
-            {block.payload.hasVideo ? <small>Đã gắn video và phụ đề</small> : editable &&
-              <Button disabled={busy} onClick={() => setForm({ type: 'video', lesson, block })}>Gắn video vào văn bản</Button>}
-          </div>)}
+          {course.sections.length > 1 && <p>{course.sections.find(section => section.id === lesson.sectionId)?.title}</p>}
           {editable && <div className="v6-actions">
             <Button onClick={() => setForm({ type: 'lesson-edit', lesson })}>Sửa bài học</Button>
+            {course.sections.length > 1 && <Button onClick={() => setForm({ type: 'lesson-move', lesson })}>Chuyển sang chương khác</Button>}
             <Button onClick={() => setForm({ type: 'preview', lesson })}>Xem trước</Button>
             <Button onClick={() => setForm({ type: 'text-new', lesson })}>+ Văn bản</Button>
             <Button onClick={() => setForm({ type: 'quiz-new', lesson })}>+ Quiz</Button>
@@ -270,31 +280,64 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
               if (confirm('Xóa bài học và các bài tập bên trong?')) edit('delete-lesson', { lessonId: lesson.id });
             }}>Xóa bài học</Button>
           </div>}
-          {lesson.blocks.filter(block => block.exercise).map(block => <div key={block.id} className="line">
-            <div><b>{block.payload.prompt}</b><small>{block.payload.questions ? `${block.payload.questions.length} câu Quiz` : block.exercise.answer.expected || block.exercise.evaluatorVersion}</small></div>
+          {lesson.blocks.map((block, blockIndex) => <div key={block.id} className="line">
+            <div><b>{block.payload.text ?? block.payload.prompt}</b><small>
+              {block.payload.hasVideo ? (block.payload.mediaKind === 'audio' ? 'Âm thanh và bản chép lời' : 'Video và phụ đề') : block.payload.questions ? `${block.payload.questions.length} câu Quiz` :
+                block.exercise?.answer.expected || block.exercise?.evaluatorVersion || 'Văn bản'}
+            </small></div>
             {editable && <div className="v6-actions">
+              <Button disabled={busy || blockIndex === 0}
+                onClick={() => reorder(`${path}/lessons/${lesson.id}/blocks/reorder`, lesson.blocks, block.id, -1)}>↑ Lên</Button>
+              <Button disabled={busy || blockIndex === lesson.blocks.length - 1}
+                onClick={() => reorder(`${path}/lessons/${lesson.id}/blocks/reorder`, lesson.blocks, block.id, 1)}>↓ Xuống</Button>
+              {block.type === 'Instruction' && <>
+                <Button disabled={busy} onClick={() => setForm({ type: 'text-edit', lesson, block })}>Sửa văn bản</Button>
+                <Button disabled={busy} onClick={() => setForm({ type: 'media', kind: 'video', lesson, block })}>
+                  {block.payload.hasVideo ? 'Thay bằng video' : 'Gắn video'}</Button>
+                <Button disabled={busy} onClick={() => setForm({ type: 'media', kind: 'audio', lesson, block })}>
+                  {block.payload.hasVideo ? 'Thay bằng âm thanh' : 'Gắn âm thanh'}</Button>
+                {block.payload.hasVideo && <Button disabled={busy} onClick={() => run(`${path}/video/${block.id}/detach`,
+                  { expectedAccountId: accountId, revision: course.revision }, finish)}>Gỡ tệp media</Button>}
+              </>}
               {block.schemaVersion.startsWith('typing/') && <Button onClick={() => setForm({ type: 'exercise-edit', lesson, block })}>Sửa bài tập</Button>}
               <Button danger disabled={busy} onClick={() => {
-                if (confirm('Xóa bài tập này?')) edit('delete-exercise', { lessonId: lesson.id, blockId: block.id });
-              }}>Xóa bài tập</Button></div>}
+                if (confirm('Xóa nội dung này khỏi bản nháp?'))
+                  edit(block.type === 'Instruction' ? 'delete-instruction' : 'delete-exercise', { lessonId: lesson.id, blockId: block.id });
+              }}>Xóa nội dung</Button></div>}
           </div>)}
         </details>)}</div>
       </Card></>}
     {form && <Modal title={{
       'course-new': 'Tạo khóa học', 'course-edit': 'Sửa khóa học', 'lesson-new': 'Thêm bài học',
       'lesson-edit': 'Sửa bài học', 'exercise-new': 'Thêm bài tập gõ câu', 'exercise-edit': 'Sửa bài tập gõ câu',
-      'quiz-new': 'Tạo Quiz', 'text-new': 'Thêm văn bản', preview: 'Xem trước bài học', video: 'Gắn video và phụ đề',
+      'quiz-new': 'Tạo Quiz', 'text-new': 'Thêm văn bản', 'text-edit': 'Sửa văn bản', preview: 'Xem trước bài học',
+      media: form.kind === 'audio' ? 'Gắn âm thanh và bản chép lời' : 'Gắn video và phụ đề',
+      'section-new': 'Thêm chương', 'section-edit': 'Sửa chương', 'lesson-move': 'Chuyển bài giữa các chương',
     }[form.type]} close={() => { if (!busy) setForm(null); }}>
       {error && <p role="alert" className="v6-error">{error}</p>}
-      {form.type === 'video' ? <StudioMediaForm accountId={accountId} versionId={course.id} revision={course.revision}
-        blockId={form.block.id} busy={busy} onAttach={(url, values) => run(url, values, finish)} showAvailability/>
+      {form.type === 'media' ? <StudioMediaForm accountId={accountId} versionId={course.id} revision={course.revision}
+        blockId={form.block.id} kind={form.kind} replace={Boolean(form.block.payload.hasVideo)}
+        busy={busy} onAttach={(url, values) => run(url, values, finish)} showAvailability/>
         : form.type === 'preview' ? <DraftPreview target={{ courseId, lessonId: form.lesson.id, revision: course.revision }}
         onClose={() => setForm(null)} onUnauthorized={() => setForm(null)}/>
         : form.type === 'quiz-new' ? <QuizComposer accountId={accountId} busy={busy} onSave={values =>
           run(`/teacher/demo/courses/${courseId}/lessons/${form.lesson.id}/quiz`, { ...values, revision: course.revision }, finish)}/>
-        : form.type === 'text-new' ? <Form busy={busy} fields={[{ ...f('Văn bản', 'text', 'textarea', null, true), maxLength: 4000 },
+        : form.type.startsWith('text-') ? <Form busy={busy} initial={form.block && {
+          text: form.block.payload.text, requiresAcknowledgment: form.block.requiresAcknowledgment,
+        }} fields={[{ ...f('Văn bản', 'text', 'textarea', null, true), maxLength: 4000 },
           f('Yêu cầu học viên xác nhận đã đọc', 'requiresAcknowledgment', 'checkbox')]}
-          onSave={values => run(`${path}/lessons/${form.lesson.id}/instruction-blocks`, { ...values, revision: course.revision }, finish)}/>
+          onSave={values => form.block ? edit('edit-instruction', { prompt: values.text, requiresAcknowledgment: values.requiresAcknowledgment,
+            lessonId: form.lesson.id, blockId: form.block.id }) :
+            run(`${path}/lessons/${form.lesson.id}/instruction-blocks`, { ...values, revision: course.revision }, finish)}/>
+        : form.type.startsWith('section-') ? <Form busy={busy} initial={form.section ?? {}}
+          fields={[{ ...f('Tên chương', 'title', 'text', null, true), maxLength: 160 },
+            { ...f('Mục tiêu', 'objective', 'textarea'), maxLength: 1000 }]}
+          onSave={values => run(path + '/sections' + (form.section ? '/' + form.section.id + '/rename' : ''),
+            { ...values, revision: course.revision }, finish)}/>
+        : form.type === 'lesson-move' ? <Form busy={busy}
+          fields={[f('Chương mới', 'sectionId', 'select', course.sections.filter(section => section.id !== form.lesson.sectionId)
+            .map(section => ({ value: section.id, title: section.title })), true)]}
+          onSave={values => run(`${path}/lessons/${form.lesson.id}/move`, { ...values, revision: course.revision }, finish)}/>
         : form.type.startsWith('course') ? <Form busy={busy} key={form.type}
         initial={form.type === 'course-new' ? { level: 'A1', feeType: 'free' } : {
           ...course, feeType: course.priceVnd > 0 ? 'paid' : 'free', topics: course.topics?.map(topic => topic.slug),
@@ -310,9 +353,11 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
         </label>}</Form>
         : form.type.startsWith('lesson') ? <Form busy={busy} key={form.type} initial={form.lesson && {
           title: form.lesson.title, instruction: form.lesson.blocks.find(block => block.type === 'Instruction')?.payload.text,
-        }} fields={[f('Tên bài học', 'title', 'text', null, true), f('Hướng dẫn', 'instruction', 'textarea', null, true)]}
+        }} fields={[f('Tên bài học', 'title', 'text', null, true), f('Hướng dẫn', 'instruction', 'textarea', null, true),
+          ...(!form.lesson && course.sections.length ? [f('Chương', 'sectionId', 'select',
+            course.sections.map(section => ({ value: section.id, title: section.title })))] : [])]}
           onSave={values => run(path + '/lessons' + (form.lesson ? '/' + form.lesson.id + '/edit' : ''),
-            { ...values, revision: course.revision }, finish)}/>
+            { ...values, sectionId: values.sectionId || null, revision: course.revision }, finish)}/>
           : <Form busy={busy} key={form.type} initial={form.block && { prompt: form.block.payload.prompt, answer: form.block.exercise.answer.expected }}
             fields={[f('Đề bài', 'prompt', 'textarea', null, true), f('Câu tiếng Anh tham chiếu', 'answer', 'textarea', null, true)]}
             onSave={values => form.block
@@ -654,11 +699,16 @@ function ReviewBlock({ block, versionId }) {
   const answer = block.exercise?.answer;
   const [error, setError] = useState(false);
   const media = `/api/v1/admin/courses/${versionId}/video/${block.id}`;
+  const isAudio = block.payload.mediaKind === 'audio';
   return <div className="academic-comment">
     <strong>{block.payload.text || block.payload.prompt}</strong>
-    {block.payload.hasVideo && <><video controls preload="metadata" playsInline src={`${media}/content`} onError={() => setError(true)}>
-      <track src={`${media}/captions`} kind="subtitles" srcLang="en" label="English"/>
-    </video>{error && <p role="alert">Video không sẵn sàng hoặc bạn không có quyền xem.</p>}</>}
+    {block.payload.hasVideo && <>{isAudio ?
+      <audio controls preload="metadata" aria-label="Âm thanh chờ duyệt" src={`${media}/content`} onError={() => setError(true)}/> :
+      <video controls preload="metadata" playsInline src={`${media}/content`} onError={() => setError(true)}>
+        <track src={`${media}/captions`} kind="subtitles" srcLang="en" label="English"/>
+      </video>}
+      <a href={`${media}/transcript`} target="_blank" rel="noreferrer">Đọc bản chép lời</a>
+      {error && <p role="alert">Học liệu hiện không sẵn sàng.</p>}</>}
     {block.payload.questions && <ol>{block.payload.questions.map(question => {
       const key = answer?.answers?.find(row => row.questionId === question.id);
       return <li key={question.id}><b>{question.prompt}</b>
