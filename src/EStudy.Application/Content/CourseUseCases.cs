@@ -384,6 +384,7 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
             var status = ex.Code switch
             {
                 "content.not_found" => 404,
+                "content.reviewer_assigned" => 403,
                 "content.invalid_exercise" or "content.invalid_block" or "content.invalid_threshold" => 400,
                 _ => 409
             };

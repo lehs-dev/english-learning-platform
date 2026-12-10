@@ -386,6 +386,13 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("AssignedReviewerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AssignmentRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("CourseVersionId")
                         .HasColumnType("uniqueidentifier");
 
@@ -421,6 +428,8 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedReviewerId");
 
                     b.HasIndex("CourseVersionId")
                         .IsUnique()
@@ -2564,6 +2573,19 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<bool?>("HiddenOnResolution")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("InvestigationAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("InvestigationNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("ModeratorId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -2584,6 +2606,8 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ModeratorId");
 
                     b.HasIndex("ReporterId");
 
@@ -4012,6 +4036,11 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("EStudy.Domain.Content.ReviewRequest", b =>
                 {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedReviewerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EStudy.Domain.Content.CourseVersion", null)
                         .WithMany("ReviewRequests")
                         .HasForeignKey("CourseVersionId")
@@ -4640,6 +4669,11 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .HasForeignKey("CommentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("ModeratorId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
                         .WithMany()

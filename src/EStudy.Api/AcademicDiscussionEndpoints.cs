@@ -49,7 +49,16 @@ internal static class AcademicDiscussionEndpoints
             http.Items[typeof(Actor)] = actor;
             return await next(context);
         });
-        queue.MapGet("", (int? page, AcademicDiscussions service, CancellationToken ct) => service.ReportQueueAsync(page ?? 1, ct));
+        queue.MapGet("", (HttpContext http, int? page, string? status, string? scope, AcademicDiscussions service, CancellationToken ct) =>
+            service.ReportQueueAsync((Actor)http.Items[typeof(Actor)]!, page ?? 1, status, scope, ct));
+        queue.MapGet("/moderators", (HttpContext http, AcademicDiscussions service, CancellationToken ct) =>
+            service.ModeratorsAsync((Actor)http.Items[typeof(Actor)]!, ct));
+        queue.MapPost("/{id:guid}/workflow", async (Guid id, HttpContext http, AcademicDiscussions.ReportWorkflow input,
+            AcademicDiscussions service, CancellationToken ct) =>
+        {
+            await service.ChangeReportWorkflowAsync((Actor)http.Items[typeof(Actor)]!, id, input, ct);
+            return Results.NoContent();
+        });
         queue.MapPost("/{id:guid}", async (Guid id, HttpContext http, AcademicDiscussions.ReportDecision input,
             AcademicDiscussions service, CancellationToken ct) =>
         {

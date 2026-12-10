@@ -46,6 +46,7 @@ builder.Services.AddScoped<AcademicStaff>();
 builder.Services.AddScoped<AcademicDiscussions>();
 builder.Services.AddScoped<AcademicQuestionBank>();
 builder.Services.AddScoped<AcademicAdminReports>();
+builder.Services.AddScoped<AcademicCourseReviewAssignments>();
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
@@ -604,10 +605,10 @@ admin.MapPost("/{id:guid}/restore", async (Guid id, RestorationInput input, Http
     await useCases.RestoreAsync(await GetActor(user, identity, ct), id, input, ct);
     return Results.NoContent();
 });
-admin.MapGet("/queue", async (string? status, int? page, int? pageSize, HttpContext http, ClaimsPrincipal user, IIdentityAccess identity, AdminReviewQueue queue, IGovernedAdminRead read, CancellationToken ct) =>
+admin.MapGet("/queue", async (string? status, int? page, int? pageSize, string? q, HttpContext http, ClaimsPrincipal user, IIdentityAccess identity, AdminReviewQueue queue, IGovernedAdminRead read, CancellationToken ct) =>
 {
     http.Response.Headers.CacheControl = "no-store";
-    return await read.ExecuteAsync(Permissions.Review, false, async () => await queue.ListAsync(await GetActor(user, identity, ct), status, page ?? 1, pageSize ?? 20, ct), ct);
+    return await read.ExecuteAsync(Permissions.Review, false, async () => await queue.ListAsync(await GetActor(user, identity, ct), status, page ?? 1, pageSize ?? 20, ct, q), ct);
 });
 admin.MapGet("/{id:guid}/review-detail", async (Guid id, Guid revision, Guid? requestId, HttpContext http, ClaimsPrincipal user, IIdentityAccess identity, AdminReviewQueue queue, IGovernedAdminRead read, CancellationToken ct) =>
 {
@@ -617,6 +618,9 @@ admin.MapGet("/{id:guid}/review-detail", async (Guid id, Guid revision, Guid? re
 admin.MapGet("", (ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, IGovernedAdminRead read, CancellationToken ct) => read.ExecuteAsync(Permissions.Review, false, async () => await useCases.PendingAsync(await GetActor(user, identity, ct), ct), ct));
 admin.MapPost("/{id:guid}/approve", async (Guid id, ReviewDecisionInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     await useCases.ApproveAsync(await GetActor(user, identity, ct), id, input.Revision, ct, input.ReviewRequestId));
+admin.MapPost("/{id:guid}/review-assignment", async (Guid id, AcademicCourseReviewAssignments.Assignment input, ClaimsPrincipal user,
+    IIdentityAccess identity, AcademicCourseReviewAssignments assignments, CancellationToken ct) =>
+    Results.Ok(new { assignmentRevision = await assignments.AssignAsync(await GetActor(user, identity, ct), id, input, ct) }));
 admin.MapPost("/{id:guid}/return", async (Guid id, ReturnInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     await useCases.ReturnAsync(await GetActor(user, identity, ct), id, input.Revision, input.Note, ct, input.ReviewRequestId));
 admin.MapPost("/{id:guid}/publish", async (Guid id, PublishInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>

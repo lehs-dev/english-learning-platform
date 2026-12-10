@@ -219,11 +219,13 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
             b.Property(r => r.Status).HasConversion<string>().HasMaxLength(32);
             b.Property(r => r.Reason).HasMaxLength(2000);
             b.Property(r => r.Revision).IsConcurrencyToken();
+            b.Property(r => r.AssignmentRevision).IsConcurrencyToken();
             b.HasIndex(r => new { r.CourseVersionId, r.Round }).IsUnique();
             b.HasIndex(r => r.CourseVersionId).IsUnique().HasFilter("[DecidedAt] IS NULL");
             b.HasIndex(r => new { r.Status, r.SubmittedAt, r.Id });
             b.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(r => r.SubmittedBy).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(r => r.DecidedBy).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(r => r.AssignedReviewerId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(r => r.SubmissionAudit).WithOne().HasForeignKey<ReviewSubmissionAudit>(a => a.ReviewRequestId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<LegacyReviewEvidence>(b =>

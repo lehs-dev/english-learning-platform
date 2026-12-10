@@ -212,6 +212,16 @@ async function main() {
         await submit(page, 'Gửi duyệt', `/studio/courses/${course.id}/submit`);
         await signIn('Admin', '/review');
         const pending = page.getByRole('row').filter({ hasText: courseTitle });
+        const adminAccount = await (await page.request.get(new URL('/api/v1/auth/demo-account', base).href)).json();
+        await page.getByLabel('Tìm khóa hoặc giảng viên').fill(courseTitle);
+        await page.getByLabel('Trạng thái hàng chờ').selectOption('InReview');
+        await button(pending, 'Phân công người duyệt').click();
+        const assign = dialog('Phân công người duyệt');
+        await assign.getByLabel('Người duyệt').selectOption(adminAccount.id);
+        await assign.getByLabel('Lý do phân công').fill('Phân công thử trong kịch bản Chromium.');
+        await submit(assign, 'Lưu phân công', `/admin/courses/${course.id}/review-assignment`);
+        await assign.waitFor({ state: 'hidden' });
+        await pending.getByText(adminAccount.name, { exact: true }).waitFor();
         await button(pending, 'Xem hồ sơ').click();
         const review = dialog(courseTitle);
         await review.getByText('Bài kiểm tra thao tác Quiz', { exact: true }).click();
@@ -221,6 +231,7 @@ async function main() {
         await submit(review, 'Duyệt khóa học', `/admin/courses/${course.id}/approve`);
         await review.waitFor({ state: 'hidden' });
         await page.getByText('Đã duyệt khóa học.', { exact: true }).waitFor();
+        await page.getByLabel('Trạng thái hàng chờ').selectOption('Approved');
         await button(pending, 'Xem hồ sơ').click();
         await submit(review, 'Xuất bản khóa học', `/admin/courses/${course.id}/publish`);
         await page.getByText('Đã xuất bản khóa học.', { exact: true }).waitFor();
@@ -301,6 +312,16 @@ async function main() {
 
         await signIn('Admin', '/discussion-reports');
         const reportRow = page.locator('article.academic-comment').filter({ hasText: reason });
+        await button(reportRow, 'Phân công').click();
+        await reportRow.getByLabel('Người xử lý').selectOption(adminAccount.id);
+        await reportRow.getByLabel('Lý do phân công').fill('Xem báo cáo từ người học.');
+        await submit(reportRow, 'Lưu', '/workflow', 204);
+        await button(reportRow, 'Ghi nhận điều tra').click();
+        await reportRow.getByLabel('Nội dung điều tra').fill('Đã đọc bình luận trong bài liên quan.');
+        await submit(reportRow, 'Lưu', '/workflow', 204);
+        await page.getByLabel('Trạng thái báo cáo').selectOption('Investigating');
+        await page.getByLabel('Phạm vi báo cáo').selectOption('Mine');
+        await reportRow.getByText('Ghi nhận điều tra · Đã đọc bình luận trong bài liên quan.', { exact: true }).waitFor();
         await button(reportRow, 'Ẩn bình luận').click();
         await reportRow.getByLabel('Lý do ẩn bình luận').fill('Xử lý báo cáo thử theo kịch bản browser.');
         const decision = page.waitForResponse(response => response.request().method() === 'POST' &&
@@ -308,6 +329,8 @@ async function main() {
         await button(reportRow, 'Lưu quyết định').click();
         assert.equal((await decision).status(), 204);
         await reportRow.waitFor({ state: 'hidden' });
+        await page.getByLabel('Trạng thái báo cáo').selectOption('Resolved');
+        await reportRow.getByText('Đã ẩn bình luận · Xử lý báo cáo thử theo kịch bản browser.', { exact: true }).waitFor();
         await page.goto(new URL('/admin#/audit', base).href);
         await page.getByLabel('Mã đối tượng').fill(course.id);
         await button(page, 'Lọc nhật ký').click();
@@ -316,7 +339,7 @@ async function main() {
         await page.getByPlaceholder('Tìm kiếm…').fill(process.env.AcademicDemo__StudentEmail);
         await page.getByRole('row').filter({ hasText: process.env.AcademicDemo__StudentEmail }).getByText('Hoạt động', { exact: true }).waitFor();
         assert.deepEqual(errors, []);
-        console.log('PASS one browser course from Studio through Admin, Guest, Learner Quiz and comments, Teacher reply/batch/report and Admin moderation/audit/users');
+        console.log('PASS one browser course across four roles, assigned review, Quiz, Teacher batch/report and assigned moderation through investigation, resolution and audit');
       }
     }
   } finally { await browser.close(); }

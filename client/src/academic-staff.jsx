@@ -619,7 +619,13 @@ function Applications({ rows, reload, run, busy }) {
 }
 
 function ReviewCourses({ account, reloadDashboard }) {
-  const queue = useRemote('/admin/courses/queue', account.id);
+  const [queuePage, setQueuePage] = useState(1);
+  const [queueStatus, setQueueStatus] = useState('');
+  const [queueSearch, setQueueSearch] = useState('');
+  const queueQuery = new URLSearchParams({ page: String(queuePage), pageSize: '20', q: queueSearch });
+  if (queueStatus) queueQuery.set('status', queueStatus);
+  const queue = useRemote('/admin/courses/queue?' + queueQuery, account.id);
+  const moderators = useRemote('/admin/demo/discussion-reports/moderators', account.id);
   const [publishedPage, setPublishedPage] = useState(1);
   const published = useRemote(`/admin/courses/published?page=${publishedPage}`, account.id);
   const [selected, setSelected] = useState(null);
@@ -629,6 +635,7 @@ function ReviewCourses({ account, reloadDashboard }) {
   const [takedown, setTakedown] = useState(null);
   const [takedownError, setTakedownError] = useState('');
   const [takedownNotice, setTakedownNotice] = useState('');
+  const [assignment, setAssignment] = useState(null);
   const base = selected && '/admin/courses/' + selected.courseVersionId;
   const details = useRemote(base && base + '/review-detail?' + new URLSearchParams({
     revision: selected.revision, ...(selected.reviewRequestId ? { requestId: selected.reviewRequestId } : {}),
@@ -669,12 +676,59 @@ function ReviewCourses({ account, reloadDashboard }) {
     finally { setBusy(false); }
   }
 
+  async function assign(event) {
+    event.preventDefault();
+    if (busy || !assignment?.reviewer || !assignment.reason.trim()) return;
+    setBusy(true); setError('');
+    try {
+      const row = assignment.row;
+      await academic(`/admin/courses/${row.courseVersionId}/review-assignment`, {
+        courseRevision: row.revision, reviewRequestId: row.reviewRequestId, assignmentRevision: row.assignmentRevision,
+        reviewerId: assignment.reviewer, reason: assignment.reason.trim(),
+      }, account.id);
+      setAssignment(null);
+      await queue.reload();
+      setNotice('Đã phân công người duyệt.');
+    } catch (error) { setError(error.message); }
+    finally { setBusy(false); }
+  }
+
   return <><Card title="Hàng chờ kiểm duyệt"><LoadState remote={queue}/>
+    <div className="v6-toolbar">
+      <label>Tìm khóa hoặc giảng viên<input value={queueSearch} maxLength={160}
+        onChange={event => { setQueuePage(1); setQueueSearch(event.target.value); }}/></label>
+      <FilterSelect title="Trạng thái hàng chờ" value={queueStatus} onChange={value => { setQueuePage(1); setQueueStatus(value); }}
+        items={['InReview', 'ChangesRequested', 'Approved'].map(value => ({ value, title: status(value) }))}/>
+    </div>
     {error && <p role="alert" className="v6-error">{error}</p>}{notice && <p role="status" className="v6-notice">{notice}</p>}
     {queue.value && <Table rows={queue.value.items.map(row => ({ ...row, id: row.courseVersionId }))} columns={[
       ['Khóa học', row => row.title], ['Trạng thái', row => status(row.status)],
-      ['Phiên bản', row => 'v' + row.versionNumber], ['Thao tác', row => <Button onClick={() => setSelected(row)}>Xem hồ sơ</Button>],
-    ]}/>}</Card>
+      ['Phiên bản', row => 'v' + row.versionNumber],
+      ['Người duyệt', row => moderators.value?.find(item => item.id === row.assignedReviewerId)?.name || (row.assignedReviewerId ? 'Đã phân công' : '—')],
+      ['Thao tác', row => <div className="v6-actions">
+        {row.status !== 'ChangesRequested' && <Button onClick={() => setSelected(row)}>Xem hồ sơ</Button>}
+        {row.status === 'InReview' && row.reviewRequestId && !!moderators.value?.length && <Button onClick={() => {
+          setError(''); setAssignment({ row, reviewer: '', reason: '' });
+        }}>Phân công người duyệt</Button>}
+      </div>],
+    ]}/>}
+    {queue.value?.totalPages > 1 && <div className="v6-actions">
+      <Button disabled={queuePage <= 1} onClick={() => setQueuePage(queuePage - 1)}>Trang trước hàng chờ</Button>
+      <span>Trang {queuePage}/{queue.value.totalPages}</span>
+      <Button disabled={queuePage >= queue.value.totalPages} onClick={() => setQueuePage(queuePage + 1)}>Trang sau hàng chờ</Button>
+    </div>}</Card>
+    {assignment && <Modal title="Phân công người duyệt" close={() => { if (!busy) setAssignment(null); }}>
+      {error && <p role="alert">{error}</p>}
+      <form className="academic-form" onSubmit={assign}>
+        <label>Người duyệt<select required value={assignment.reviewer} onChange={event => setAssignment({ ...assignment, reviewer: event.target.value })}>
+          <option value="">Chọn người duyệt</option>{moderators.value?.filter(item => item.id !== assignment.row.assignedReviewerId)
+            .map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+        </select></label>
+        <label>Lý do phân công<textarea required maxLength={500} value={assignment.reason}
+          onChange={event => setAssignment({ ...assignment, reason: event.target.value })}/></label>
+        <Button type="submit" primary disabled={busy}>Lưu phân công</Button>
+      </form>
+    </Modal>}
     <Card title="Khóa đã xuất bản"><LoadState remote={published}/>
       {takedownError && !takedown && <p role="alert" className="v6-error">{takedownError}</p>}
       {takedownNotice && <p role="status" className="v6-notice">{takedownNotice}</p>}
@@ -712,8 +766,8 @@ function ReviewCourses({ account, reloadDashboard }) {
         <div className="academic-list">{details.value.content.lessons.map(lesson => <details key={lesson.id}><summary>{lesson.title}</summary>
           {lesson.blocks.map(block => <ReviewBlock key={block.id} block={block} versionId={selected.courseVersionId}/>)}</details>)}</div>
         <div className="v6-actions">{selected.status === 'InReview' ? <>
-          <Button primary disabled={busy} onClick={() => decide('approve')}>Duyệt khóa học</Button>
-          <Button disabled={busy} onClick={() => { const note = prompt('Góp ý chỉnh sửa'); if (note?.trim()) decide('return', note); }}>Yêu cầu sửa</Button>
+          <Button primary disabled={busy || !!selected.assignedReviewerId && selected.assignedReviewerId !== account.id} onClick={() => decide('approve')}>Duyệt khóa học</Button>
+          <Button disabled={busy || !!selected.assignedReviewerId && selected.assignedReviewerId !== account.id} onClick={() => { const note = prompt('Góp ý chỉnh sửa'); if (note?.trim()) decide('return', note); }}>Yêu cầu sửa</Button>
         </> : <Button primary disabled={busy} onClick={() => decide('publish')}>Xuất bản khóa học</Button>}</div>
       </>}
     </Modal>}

@@ -18,6 +18,7 @@ public sealed class AcademicDiscussions(StudyDbContext db, ICoursePublications p
     public sealed record CommentModeration(Guid Revision, string? Reason);
     public sealed record NewReport(Guid RequestId, string? Reason);
     public sealed record ReportDecision(Guid Revision, bool Hide, string? Reason);
+    public sealed record ReportWorkflow(Guid Revision, string? Action, Guid? ModeratorId, string? Reason);
 
     private IQueryable<AcademicDiscussionComment> Comments => db.Set<AcademicDiscussionComment>();
     private IQueryable<AcademicDiscussionReport> Reports => db.Set<AcademicDiscussionReport>();
@@ -163,32 +164,111 @@ public sealed class AcademicDiscussions(StudyDbContext db, ICoursePublications p
         }
     }
 
-    public async Task<object> ReportQueueAsync(int page, CancellationToken ct)
+    public async Task<object> ModeratorsAsync(Actor admin, CancellationToken ct)
     {
+        var current = await RequireModeratorAsync(admin.Id, ct);
+        var now = clock.GetUtcNow();
+        var activeAdmins = await (from state in db.AccountStates.AsNoTracking()
+                                  join user in db.Users.AsNoTracking() on state.UserId equals user.Id
+                                  where state.AccountKind == "Admin" && state.ActivationState == "Active" && !state.IsSuspended &&
+                                      user.EmailConfirmed && (!user.LockoutEnabled || user.LockoutEnd == null || user.LockoutEnd <= now)
+                                  orderby state.DisplayName, state.UserId
+                                  select new { id = state.UserId, name = state.DisplayName }).ToArrayAsync(ct);
+        var eligible = new List<object>();
+        foreach (var candidate in activeAdmins)
+        {
+            if (!current.Has(Permissions.AssignRoles) && candidate.id != current.Id) continue;
+            var actor = await identity.GetActorAsync(candidate.id, ct);
+            if (CanReview(actor)) eligible.Add(candidate);
+        }
+        return eligible;
+    }
+
+    public async Task<object> ReportQueueAsync(Actor admin, int page, string? status, string? scope, CancellationToken ct)
+    {
+        var current = await RequireModeratorAsync(admin.Id, ct);
         page = Math.Clamp(page, 1, 1000);
-        var items = await (from report in Reports.AsNoTracking()
+        var query = Reports.AsNoTracking();
+        if (!current.Has(Permissions.AssignRoles)) query = query.Where(row => row.ModeratorId == null || row.ModeratorId == current.Id);
+        query = (status ?? "Open") switch
+        {
+            "Open" => query.Where(row => row.ResolvedAt == null),
+            "Investigating" => query.Where(row => row.ResolvedAt == null && row.InvestigationAt != null),
+            "Resolved" => query.Where(row => row.ResolvedAt != null),
+            _ => throw AcademicStudy.Invalid("Chọn trạng thái báo cáo hợp lệ.")
+        };
+        query = (scope ?? "All") switch
+        {
+            "All" => query,
+            "Mine" => query.Where(row => row.ModeratorId == current.Id),
+            "Unassigned" => query.Where(row => row.ModeratorId == null),
+            _ => throw AcademicStudy.Invalid("Chọn phạm vi báo cáo hợp lệ.")
+        };
+        var items = await (from report in query
                            join comment in Comments.AsNoTracking() on report.CommentId equals comment.Id
-                           where report.ResolvedAt == null
                            orderby report.CreatedAt descending, report.Id
                            select new { report.Id, report.CommentId, report.Reason, report.CreatedAt, report.Revision,
-                               comment.CourseVersionId, comment.LessonId, comment.Text, comment.RemovedAt })
+                               report.ModeratorId, report.InvestigationAt, report.InvestigationNote, report.ResolvedAt,
+                               report.Resolution, report.HiddenOnResolution, comment.CourseVersionId, comment.LessonId, comment.Text, comment.RemovedAt })
             .Skip((page - 1) * PageSize).Take(PageSize + 1).ToArrayAsync(ct);
-        return new { page, hasMore = items.Length > PageSize, items = items.Take(PageSize) };
+        return new { page, hasMore = items.Length > PageSize, items = items.Take(PageSize), canAssign = current.Has(Permissions.AssignRoles) };
+    }
+
+    public async Task ChangeReportWorkflowAsync(Actor admin, Guid id, ReportWorkflow input, CancellationToken ct)
+    {
+        var reason = Required(input.Reason, 500);
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var current = await RequireModeratorAsync(admin.Id, ct);
+        var row = await Reports.SingleOrDefaultAsync(report => report.Id == id, ct) ?? throw AcademicStudy.Missing();
+        if (row.Revision != input.Revision || row.ResolvedAt.HasValue) throw Conflict();
+        var formerModerator = row.ModeratorId;
+        var wasInvestigating = row.InvestigationAt.HasValue;
+        var now = clock.GetUtcNow();
+        switch (input.Action)
+        {
+            case "assign" when input.ModeratorId is Guid candidate:
+                if (!current.Has(Permissions.AssignRoles) && (candidate != current.Id || formerModerator.HasValue)) throw ModerationDenied();
+                await RequireModeratorAsync(candidate, ct);
+                if (candidate == formerModerator) throw Conflict();
+                row.ModeratorId = candidate;
+                row.InvestigationAt = null;
+                row.InvestigationNote = null;
+                break;
+            case "investigate":
+                if (row.ModeratorId != current.Id) throw ModerationDenied();
+                row.InvestigationAt = now;
+                row.InvestigationNote = reason;
+                break;
+            default:
+                throw AcademicStudy.Invalid("Chọn phân công hoặc ghi nhận điều tra.");
+        }
+        row.Revision = Guid.NewGuid();
+        db.Set<GovernanceAuditLog>().Add(new(current.Id, "discussions.report." + input.Action, "DiscussionReport", id,
+            now, row.Revision, new { reason, moderatorBefore = formerModerator, moderatorAfter = row.ModeratorId,
+                investigatingBefore = wasInvestigating, investigatingAfter = row.InvestigationAt.HasValue }));
+        await SaveAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
     public async Task DecideReportAsync(Actor admin, Guid id, ReportDecision input, CancellationToken ct)
     {
         var reason = Required(input.Reason, 500);
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var current = await identity.GetActorAsync(admin.Id, ct);
-        if (current?.AccountKind != "Admin" || !current.Has(Permissions.AdminAccess) || !current.Has(Permissions.Review))
-            throw new UseCaseException(403, "academic.moderation_forbidden", "Bạn không có quyền xử lý báo cáo.");
+        var current = await RequireModeratorAsync(admin.Id, ct);
         var row = await Reports.SingleOrDefaultAsync(report => report.Id == id, ct) ?? throw AcademicStudy.Missing();
         if (row.Revision != input.Revision || row.ResolvedAt.HasValue) throw Conflict();
+        if (row.ModeratorId is Guid moderator)
+        {
+            if (moderator != current.Id) throw ModerationDenied();
+            if (!row.InvestigationAt.HasValue)
+                throw new UseCaseException(409, "academic.report_investigation_required", "Ghi nhận điều tra trước khi xử lý báo cáo.");
+        }
         var comment = await Comments.SingleAsync(comment => comment.Id == row.CommentId, ct);
         var at = clock.GetUtcNow();
         row.Resolution = reason;
         row.ResolvedAt = at;
+        row.ModeratorId ??= current.Id;
+        row.HiddenOnResolution = input.Hide;
         row.Revision = Guid.NewGuid();
         var wasVisible = !comment.RemovedAt.HasValue;
         if (input.Hide && wasVisible) Hide(comment, at);
@@ -197,6 +277,18 @@ public sealed class AcademicDiscussions(StudyDbContext db, ICoursePublications p
         await SaveAsync(ct);
         await tx.CommitAsync(ct);
     }
+
+    private async Task<Actor> RequireModeratorAsync(Guid id, CancellationToken ct)
+    {
+        var actor = await identity.GetActorAsync(id, ct);
+        return CanReview(actor) ? actor! : throw ModerationDenied();
+    }
+
+    private static bool CanReview(Actor? actor) => actor?.AccountKind == "Admin" &&
+        actor.Has(Permissions.AdminAccess) && actor.Has(Permissions.Review);
+
+    private static UseCaseException ModerationDenied() =>
+        new(403, "academic.moderation_forbidden", "Bạn không có quyền xử lý báo cáo này.");
 
     private IQueryable<AcademicDiscussionComment> ScopedComments(Guid versionId, Guid lessonId) =>
         Comments.Where(comment => comment.CourseVersionId == versionId && comment.LessonId == lessonId);

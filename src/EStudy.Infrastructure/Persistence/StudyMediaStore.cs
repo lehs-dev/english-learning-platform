@@ -231,6 +231,8 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
             var course = await courses.FindAsync(versionId, ct);
             if (course is null || course.Status is not (PublicationStatus.InReview or PublicationStatus.Approved) ||
                 !course.IsIndependent(current.Id)) throw Missing();
+            if (course.Status == PublicationStatus.InReview && course.ReviewRequests.SingleOrDefault(row => row.Status == ReviewRequestStatus.Open)?.AssignedReviewerId is Guid assigned &&
+                assigned != current.Id && !current.Has(Permissions.AssignRoles)) throw Missing();
             if (await courses.FindLinkedAccountAsync(current.Id, ct) is { } linked && !course.IsIndependent(linked)) throw Missing();
             await publications.AcquireAsync(course.CourseId, PublicationLock.Shared, ct);
             if (await db.Set<CourseVersionAccessBlock>().AnyAsync(x => x.CourseVersionId == versionId, ct)) throw Missing();

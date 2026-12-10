@@ -462,6 +462,8 @@ def admin_flow(base, course, application, teacher):
     payload = {"revision": item["revision"], "reviewRequestId": item["reviewRequestId"]}
     teacher.request(prefix + "/approve", payload, expected=403)
     returned = admin.request(prefix + "/return", payload | {"note": "Bổ sung mục tiêu ôn tập."})
+    changes = admin.request("/admin/courses/queue?" + urlencode({"status": "ChangesRequested", "q": course, "pageSize": 1}))
+    assert changes["total"] == 1 and changes["items"][0]["courseVersionId"] == course
     studio = "/studio/courses/" + course
     teacher.request("/teacher/demo/courses/" + course, {
         "revision": returned["revision"], "action": "edit-course", "title": returned["title"],
@@ -471,6 +473,15 @@ def admin_flow(base, course, application, teacher):
     teacher.request(studio + "/submit", {"revision": changed["revision"]})
     admin.request(prefix + "/approve", payload, expected=409)
     item = queue_item()
+    assignment_path = prefix + "/review-assignment"
+    assignment = {"courseRevision": item["revision"], "reviewRequestId": item["reviewRequestId"], "reviewerId": teacher.account,
+                  "reason": "Phân công kiểm nghiệm vòng hai."}
+    admin.request(assignment_path, assignment, expected=403)
+    command = assignment | {"reviewerId": admin.account}
+    assigned = admin.request(assignment_path, command)
+    admin.request(assignment_path, command, expected=409)
+    item = queue_item()
+    assert item["assignedReviewerId"] == admin.account and item["assignmentRevision"] == assigned["assignmentRevision"]
     admin.request(prefix + "/approve", {"revision": item["revision"], "reviewRequestId": item["reviewRequestId"]})
     item = queue_item()
     detail = admin.request(prefix + "/review-detail?" + urlencode({
@@ -609,9 +620,24 @@ def check_discussion(base, version_id, lesson_id, learner, teacher, foreign_teac
     report_id = str(uuid4())
     learner.request(f"{path}/{reply_id}/report", {"requestId": report_id, "reason": "Kiểm tra xử lý báo cáo demo"}, expected=204)
     report = next(row for row in admin.request("/admin/demo/discussion-reports")["items"] if row["id"] == report_id)
+    route = f"/admin/demo/discussion-reports/{report_id}"
+    assign = {"revision": report["revision"], "action": "assign", "moderatorId": admin.account, "reason": "Đọc lại bình luận."}
+    admin.request(route + "/workflow", assign | {"moderatorId": foreign_teacher.account}, expected=403)
+    admin.request(route + "/workflow", assign, expected=204)
+    admin.request(route + "/workflow", assign, expected=409)
+    report = next(row for row in admin.request("/admin/demo/discussion-reports?scope=Mine")["items"] if row["id"] == report_id)
     command = {"revision": report["revision"], "hide": True, "reason": "Ẩn theo kịch bản smoke"}
-    admin.request(f"/admin/demo/discussion-reports/{report_id}", command, expected=204)
-    admin.request(f"/admin/demo/discussion-reports/{report_id}", command, expected=409)
+    admin.request(route, command, expected=409)
+    admin.request(route + "/workflow", {"revision": report["revision"], "action": "investigate", "reason": "Đã đọc nội dung."}, expected=204)
+    report = next(row for row in admin.request("/admin/demo/discussion-reports?scope=Mine&status=Investigating")["items"] if row["id"] == report_id)
+    assert report["investigationNote"] == "Đã đọc nội dung."
+    command["revision"] = report["revision"]
+    admin.request(route, command, expected=204)
+    admin.request(route, command, expected=409)
+    result = next(row for row in admin.request("/admin/demo/discussion-reports?scope=Mine&status=Resolved")["items"] if row["id"] == report_id)
+    assert result["hiddenOnResolution"] and result["resolution"] == command["reason"]
+    audit = admin.request("/admin/demo/audit?" + urlencode({"action": "discussions.report.assign", "targetId": report_id}))["items"]
+    assert len(audit) == 1 and json.loads(audit[0]["details"])["moderatorAfter"] == admin.account
     thread = next(thread for thread in learner.request(path)["items"] if thread["comment"]["id"] == root_id)
     assert thread["replies"][0]["authorKind"] == "Teacher" and thread["replies"][0]["removedAt"] and not thread["replies"][0]["text"]
     learner.request(f"{path}/{root_id}/change", {"revision": thread["comment"]["revision"], "remove": True}, expected=204)

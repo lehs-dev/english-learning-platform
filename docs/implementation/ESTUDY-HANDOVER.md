@@ -79,6 +79,10 @@ Workflow **Academic demo SQL and Chromium** khởi động Compose trên databas
 
 Đặt `ESTUDY_SMOKE_SELF_STUDY=1` khi chạy `tests/academic_demo_browser.cjs` để kiểm bảy module và các nhánh giọng đọc, micro và phụ đề. Bộ chạy dùng giọng đọc giả lập và thiết bị hoặc luồng âm thanh tổng hợp. Thu âm tự đối chiếu tồn tại trong phiên trình duyệt.
 
+Admin dùng **Kiểm duyệt khóa** để lọc hàng chờ và phân công reviewer theo vòng gửi duyệt. **Báo cáo bình luận** có phạm vi Chưa phân công hoặc Được giao cho tôi, phân công/chuyển, ghi điều tra và lưu kết quả. Bản ghi cũ vẫn đọc được sau migration `AddAcademicReviewAssignments`.
+
+Ảnh Guest, mobile onboarding, các module Learner, Teacher và Admin đã có chú thích để trích vào báo cáo. [Ảnh demo](../demo-images/README.md)
+
 ## Quyết định sản phẩm cần chốt
 
 `CourseId` nhận diện khóa xuyên suốt các lần xuất bản. `CourseVersionId` nhận diện giáo trình cụ thể và được ghim vào ghi danh, phiên học, tiến độ và kết quả. Sau lần xuất bản mới, Learner đã có ghi danh còn hiệu lực tiếp tục bản đã ghim, kể cả khi gửi lại yêu cầu trên bản mới. Learner mới ghi danh vào bản hiện hành. Các ghi danh từ trước khi áp dụng chính sách vẫn truy cập được theo phiên bản tương ứng.
