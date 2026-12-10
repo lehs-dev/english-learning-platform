@@ -97,7 +97,7 @@ Chi tiết khóa hiển thị thời lượng dự kiến theo số bài và m�
 
 `CourseId` nhận diện khóa xuyên suốt các lần xuất bản. `CourseVersionId` nhận diện giáo trình cụ thể và được ghim vào ghi danh, phiên học, tiến độ và kết quả. Sau lần xuất bản mới, Learner đã có ghi danh còn hiệu lực tiếp tục bản đã ghim, kể cả khi gửi lại yêu cầu trên bản mới. Learner mới ghi danh vào bản hiện hành. Các ghi danh từ trước khi áp dụng chính sách vẫn truy cập được theo phiên bản tương ứng.
 
-Kịch bản hosted `tests/uc06_snapshot.py` dùng hai Learner để kiểm cả hai phiên bản của một khóa, cùng với snapshot và từ chối truy cập chéo.
+Kịch bản hosted `tests/uc06_snapshot.py` dùng hai Learner để kiểm cả hai phiên bản, snapshot và truy cập chéo. Giáo trình lấy ngày hoàn thành khóa từ lần đầu hoàn thành từng bài thuộc ghi danh. Khi Admin đổi quyền truy cập, transaction ghi Quiz hoặc hoàn thành xác minh lại tài khoản, ghi danh và trạng thái khóa.
 
 Vòng này giữ tiến độ trên phiên bản đã ghi danh. Chuyển tiến độ giữa các phiên bản, học thử, yêu thích, đánh giá khóa và ghim bình luận nằm ngoài phạm vi đã duyệt.
 

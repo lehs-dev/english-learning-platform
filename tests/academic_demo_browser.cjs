@@ -409,6 +409,20 @@ async function main() {
         await lessonNavigation.getByRole('link', { name: /Bài trước/ }).click();
         await page.getByRole('link', { name: /Tiếp tục bài học/ }).click();
         await page.getByText('2/2 điểm · 100%', { exact: true }).waitFor();
+        const writing = page.getByLabel('Câu trả lời', { exact: true });
+        await writing.fill('  GOOD   night! ');
+        await page.getByRole('button', { name: 'Kiểm tra đáp án', exact: true }).click();
+        await page.getByRole('button', { name: 'Hoàn thành bài học', exact: true }).click();
+        const result = page.getByRole('region', { name: 'Kết quả hoàn thành' });
+        await result.getByText('Kết quả từng câu', { exact: true }).click();
+        await result.getByText('Bạn trả lời · GOOD night!', { exact: true }).waitFor();
+        await result.getByText('Đáp án tham chiếu · Good morning.', { exact: true }).waitFor();
+        const difference = result.getByLabel('Đối chiếu theo cách chấm');
+        assert.equal(await difference.locator('.extra').innerText(), 'night');
+        assert.equal(await difference.locator('.missing').innerText(), 'morning');
+        await page.reload();
+        await result.getByText('Kết quả từng câu', { exact: true }).click();
+        assert.equal(await difference.locator('.extra').innerText(), 'night');
         console.log('PASS published Quiz, persistent discussion and previous/next navigation with session resume');
       }
 

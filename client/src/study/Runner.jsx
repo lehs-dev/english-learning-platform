@@ -62,7 +62,6 @@ export function Runner({activity,ctx,back,onPlay,onComplete}){
  const pending=useRef(false);
  const sessionRef=useRef(null);
  const draftWrite=useRef(Promise.resolve());
- const retry=useRef(null);
  const active=history.find(x=>sameActivity(x)&&x.intent===intent&&x.status==='InProgress');
  const item=s?.items[s.index],graded=item&&s.answers[item.id],r=s?.result;
  const expected=item?.type==='choice'?item.correct:item?.accepted?.[0];
@@ -88,9 +87,12 @@ export function Runner({activity,ctx,back,onPlay,onComplete}){
  async function write(session,action,p={}){
    const input={...p,expectedRevision:session.revision};
    const key=JSON.stringify([session.id,action,input]);
-   if(retry.current?.key!==key)retry.current={key,requestKey:crypto.randomUUID()};
-   const result=await update(data.id,session.id,action,{...input,requestKey:retry.current.requestKey});
-   retry.current=null;
+   const storageKey='estudy:study-request:'+data.id+':'+session.id;
+   const saved=JSON.parse(sessionStorage.getItem(storageKey)||'null');
+   const requestKey=saved?.key===key?saved.requestKey:crypto.randomUUID();
+   sessionStorage.setItem(storageKey,JSON.stringify({key,requestKey}));
+   const result=await update(data.id,session.id,action,{...input,requestKey});
+   sessionStorage.removeItem(storageKey);
    return result;
  }
  function begin(resume=true,retrySessionId){

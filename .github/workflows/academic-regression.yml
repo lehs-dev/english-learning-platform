@@ -75,7 +75,9 @@ jobs:
           docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml restart backend
           docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml up -d --no-build --wait
           ESTUDY_SMOKE_STUDIO_E2E=1 node tests/academic_demo_studio.cjs
-          ESTUDY_SMOKE_SELF_STUDY=1 ESTUDY_SMOKE_HISTORY_SNAPSHOT="$RUNNER_TEMP/estudy-history.json" node tests/academic_demo_browser.cjs
+          ESTUDY_SMOKE_SELF_STUDY=1 ESTUDY_SMOKE_HISTORY_SNAPSHOT="$RUNNER_TEMP/estudy-history.json" \
+            ESTUDY_SMOKE_COURSE_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["course"])' "$RUNNER_TEMP/estudy-smoke.json")" \
+            node tests/academic_demo_browser.cjs
       - name: Verify Teacher public profile and isolation across portals
         shell: bash
         run: |
