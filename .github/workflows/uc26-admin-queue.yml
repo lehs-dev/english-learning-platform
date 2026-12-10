@@ -1,0 +1,77 @@
+name: UC-26 SQL and Admin browser
+# Historical tests target the V3 browser routes. Academic Demo has its own build workflow.
+on: workflow_dispatch
+jobs:
+  admin-queue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: dotnet restore EStudy.slnx
+      - run: dotnet build EStudy.slnx -c Release --no-restore
+      - run: dotnet tool restore
+      - run: npm ci --prefix client
+      - run: python -m pip install playwright==1.57.0
+      - run: python -m playwright install --with-deps chromium
+      - name: SQL Server / Mailpit / actual HTTP and browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MSSQL_SA_PASSWORD="Aa1!$(openssl rand -hex 20)"
+          echo "::add-mask::$MSSQL_SA_PASSWORD"
+          export ConnectionStrings__StudyDb="Server=localhost,1433;Database=EStudyM0UC26;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+          export ASPNETCORE_ENVIRONMENT=Development
+          export DOTNET_ENVIRONMENT=Development
+          export DataProtection__KeysPath="$(mktemp -d)"
+          trap 'docker compose down -v; rm -rf "$DataProtection__KeysPath"' EXIT
+          docker compose up -d sqlserver mailpit
+          container="$(docker compose ps -q sqlserver)"
+          ready=0
+          for attempt in {1..60}; do
+            if docker exec "$container" sh -c 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SELECT 1"' >/dev/null 2>&1 && curl -fsS http://localhost:8025/ >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = 1
+          dotnet ef database update --project src/EStudy.Infrastructure --startup-project src/EStudy.Api --context StudyDbContext --configuration Release --no-build
+          python tests/uc26_admin_queue.py --sql-container "$container" --database EStudyM0UC26 --screenshot-dir "$RUNNER_TEMP/uc26-admin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uc26-admin-actual-api
+          path: ${{ runner.temp }}/uc26-admin/*.png
+          if-no-files-found: error
+      - name: M0 smoke regression (separate database)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MSSQL_SA_PASSWORD="Aa1!$(openssl rand -hex 20)"
+          echo "::add-mask::$MSSQL_SA_PASSWORD"
+          export ConnectionStrings__StudyDb="Server=localhost,1433;Database=EStudyM0UC26Smoke;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+          export ASPNETCORE_ENVIRONMENT=Development
+          export DOTNET_ENVIRONMENT=Development
+          export DataProtection__KeysPath="$(mktemp -d)"
+          trap 'docker compose down -v; rm -rf "$DataProtection__KeysPath"' EXIT
+          docker compose up -d sqlserver mailpit
+          container="$(docker compose ps -q sqlserver)"
+          ready=0
+          for attempt in {1..60}; do
+            if docker exec "$container" sh -c 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SELECT 1"' >/dev/null 2>&1 && curl -fsS http://localhost:8025/ >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = 1
+          dotnet ef database update --project src/EStudy.Infrastructure --startup-project src/EStudy.Api --context StudyDbContext --configuration Release --no-build
+          python tests/m0_workflow.py --sql-container "$container" --database EStudyM0UC26Smoke

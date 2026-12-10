@@ -1,0 +1,10 @@
+PASS typing topic-specific, persisted draft/remount, wrong + hint + score + completion
+PASS retry missed items and grammar-specific fill-in with explanation
+PASS vocabulary topic contains distinct words and spelling drill
+PASS dictionary inflection, secondary sense, save, closes in place
+PASS SRS review changes next due; self-rating not scored
+PASS pronunciation contrast exercises; automatic score only for selection, not recorded voice
+PASS bilingual reading, distinct passage comprehension
+PASS video drill uses actual cue-specific answer
+PASS self-study catalogue 390px no horizontal page overflow
+PASS no browser pageerror

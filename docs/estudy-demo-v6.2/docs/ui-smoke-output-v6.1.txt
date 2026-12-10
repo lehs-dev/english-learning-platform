@@ -1,0 +1,12 @@
+PASS register → onboarding step 1; EStudy only
+PASS first-login route guard + persisted draft remount
+PASS all 6 steps + stored preferences
+tour class 1
+PASS completed student remount, no dictionary sidebar
+PASS owl dictionary lookup/save/escape without navigation
+PASS legacy dictionary alias + Student 390px no horizontal page overflow
+PASS teacher login, accent-insensitive search, fee filter, pinned account & top alignment
+PASS Teacher 390px no horizontal page overflow
+PASS admin login, user type filter, pinned account & top alignment
+PASS Admin 390px no horizontal page overflow
+PASS no pageerror observed

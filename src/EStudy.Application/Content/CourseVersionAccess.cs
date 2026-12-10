@@ -1,0 +1,91 @@
+using EStudy.Application.Common;
+using EStudy.Application.Identity;
+using EStudy.Domain.Common;
+using EStudy.Domain.Content;
+
+namespace EStudy.Application.Content;
+
+public sealed record TakedownInput(Guid ExpectedAccountId, Guid Revision, string? Reason, string? RequestKey);
+public sealed record TakedownResult(Guid CourseVersionId, DateTimeOffset BlockedAt);
+public sealed record PublishedVersionItem(Guid Id, string Title, int Number, Guid Revision, bool IsBlocked);
+public sealed record PublishedVersionPage(Guid AccountId, IReadOnlyList<PublishedVersionItem> Items, int Page, bool HasMore);
+
+public interface ICourseVersionAccess
+{
+    Task<bool> IsBlockedAsync(Guid courseVersionId, CancellationToken ct);
+}
+
+public interface ICourseTakedownStore
+{
+    Task<CourseVersionAccessBlock?> FindBlockAsync(Guid versionId, CancellationToken ct);
+    Task<IReadOnlyList<PublishedVersionItem>> ReadPublishedAsync(int offset, int take, CancellationToken ct);
+    void AddWithAudit(CourseVersionAccessBlock block);
+}
+
+public sealed class CourseVersionAccess(ICourseVersionAccess access)
+{
+    public async Task RequireAsync(Guid versionId, CancellationToken ct)
+    {
+        if (await access.IsBlockedAsync(versionId, ct)) throw Denied();
+    }
+
+    public Task<bool> IsBlockedAsync(Guid versionId, CancellationToken ct) => access.IsBlockedAsync(versionId, ct);
+
+    public static UseCaseException Denied() => new(404, "content.not_found", "Content is unavailable.");
+}
+
+public sealed class CourseTakedownUseCases(ICoursePublications publications, ICourseRepository versions,
+    ICourseTakedownStore store, IUnitOfWork unitOfWork, TimeProvider clock, IPrivilegedContentTransaction security)
+{
+    private const int PageSize = 20;
+
+    public async Task<PublishedVersionPage> ListAsync(Actor actor, int page, CancellationToken ct)
+    {
+        RequireGrant(actor);
+        if (page is < 1 or > 1000)
+            throw new UseCaseException(400, "content.invalid_page", "Choose a page from 1 to 1,000.");
+        var rows = await store.ReadPublishedAsync((page - 1) * PageSize, PageSize + 1, ct);
+        return new(actor.Id, rows.Take(PageSize).ToArray(), page, rows.Count > PageSize);
+    }
+
+    public Task<TakedownResult> TakeDownAsync(Actor actor, Guid versionId, TakedownInput input, CancellationToken ct) =>
+        security.ExecuteAsync(actor, Permissions.Unpublish, current => TakeDownCoreAsync(current, versionId, input, ct), ct);
+
+    private async Task<TakedownResult> TakeDownCoreAsync(Actor actor, Guid versionId, TakedownInput input, CancellationToken ct)
+    {
+        RequireGrant(actor);
+        if (input.ExpectedAccountId != actor.Id)
+            throw new UseCaseException(409, "content.account_changed", "Account changed. Reload and retry.");
+        var key = input.RequestKey?.Trim();
+        if (input.Revision == Guid.Empty || key is not { Length: > 0 and <= 64 })
+            throw new UseCaseException(400, "content.invalid_takedown", "A version revision and request key are required.");
+        string reason;
+        try { reason = CourseVersionAccessBlock.NormalizeReason(input.Reason); }
+        catch (DomainException ex) { throw new UseCaseException(400, ex.Code, ex.Message); }
+
+        var courseId = await publications.FindCourseIdAsync(versionId, ct) ?? throw CourseVersionAccess.Denied();
+        return await publications.InTransactionAsync(courseId, PublicationLock.Exclusive, async () =>
+        {
+            var recorded = await store.FindBlockAsync(versionId, ct);
+            if (recorded is not null)
+            {
+                if (recorded.IsReplay(actor.Id, input.Revision, key, reason))
+                    return new TakedownResult(versionId, recorded.BlockedAt);
+                throw new UseCaseException(409, "content.takedown_conflict", "This version already has an emergency block.");
+            }
+            var version = await versions.FindAsync(versionId, ct) ?? throw CourseVersionAccess.Denied();
+            CourseVersionAccessBlock block;
+            try { block = CourseVersionAccessBlock.TakeDown(Guid.NewGuid(), version, input.Revision, actor.Id, key, reason, clock.GetUtcNow()); }
+            catch (DomainException ex) { throw new UseCaseException(409, ex.Code, ex.Message); }
+            store.AddWithAudit(block);
+            await unitOfWork.CommitAsync(ct);
+            return new TakedownResult(versionId, block.BlockedAt);
+        }, ct);
+    }
+
+    private static void RequireGrant(Actor actor)
+    {
+        if (!actor.Has(Permissions.AdminAccess) || !actor.Has(Permissions.Unpublish))
+            throw new UseCaseException(403, "access.denied", "Permission denied.");
+    }
+}

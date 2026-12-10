@@ -1,0 +1,327 @@
+"""Sequential HTTP smoke for the dedicated local EStudyM0DemoV62 database."""
+
+import argparse
+import datetime as dt
+import http.cookiejar
+import json
+import os
+from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, build_opener, HTTPCookieProcessor
+from uuid import uuid4
+
+ACTIVITY = "go-cau/lo-trinh-a1/bai-1"
+
+
+def demo_setting(name):
+    return os.environ[f"AcademicDemo__{name}"]
+
+
+class Client:
+    def __init__(self, base):
+        self.base = base.rstrip("/") + "/api/v1"
+        self.opener = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.account = None
+
+    def request(self, path, body=None, expected=200, csrf=True):
+        headers = {"Accept": "application/json"}
+        if self.account:
+            headers["X-EStudy-Account"] = self.account
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+            if csrf:
+                headers["X-CSRF-TOKEN"] = self.request("/auth/csrf")["token"]
+        request = Request(self.base + path, None if body is None else json.dumps(body).encode(), headers)
+        try:
+            response = self.opener.open(request, timeout=15)
+        except HTTPError as error:
+            response = error
+        with response:
+            data = response.read().decode()
+            assert response.status == expected, (path, response.status, expected, data)
+        return json.loads(data) if data else None
+
+    def login(self, email, role="Learner"):
+        portal = "admin" if role == "Admin" else "web"
+        self.request("/auth/demo-login", {"email": email, "password": demo_setting(f"{role}Password"),
+                                          "portal": portal}, expected=204)
+        account = self.request("/auth/demo-account")
+        self.account = account["id"]
+        return account
+
+
+def study(client, activity, mode, intent="Study", answers=None, words=None, rating=None):
+    session = client.request("/demo/sessions", {
+        "activityId": activity, "mode": mode, "intent": intent, "resume": False, "wordIds": words,
+    })
+    path = "/demo/sessions/" + session["id"]
+    if intent == "Test":
+        assert all(item["accepted"] is None and item["correct"] is None for item in session["items"])
+        client.request(path, {"action": "hint", "itemId": session["items"][0]["id"]}, expected=400)
+    for index, item in enumerate(session["items"]):
+        value = "confirmed" if item["type"] == "confirm" else rating or (answers[index] if answers else item["prompt"])
+        response = client.request(path, {"action": "answer", "itemId": item["id"], "value": value})
+        if intent == "Test":
+            assert response["session"]["answers"][item["id"]]["earned"] is None
+    result = client.request(path, {"action": "finish"})
+    replay = client.request(path, {"action": "finish"})
+    assert replay["xpGranted"] == 0 and not replay["changed"]
+    assert replay["session"]["result"] == result["session"]["result"]
+    return result
+
+
+def learner_flow(base, suffix):
+    guest = Client(base)
+    catalog = guest.request("/catalog")
+    assert len(catalog["items"]) >= 2
+    directory = guest.request("/catalog/demo-teachers")
+    assert len(directory) >= 5 and sum(len(row["courses"]) for row in directory) == catalog["total"]
+    assert all(set(row) == {"id", "name", "courses"} for row in directory)
+    guest.request("/demo/home", expected=401)
+    email = f"api-smoke-{suffix}@estudy.test"
+    password = demo_setting("LearnerPassword")
+    registration = {"name": "Học viên API Smoke", "email": email, "password": password,
+                    "confirmPassword": password}
+    guest.request("/auth/demo-register", registration, expected=400, csrf=False)
+    guest.request("/auth/demo-register", registration, expected=204)
+    learner = Client(base)
+    assert learner.login(email)["kind"] == "Learner"
+    learner.request("/admin/demo", expected=403)
+    learner.request("/demo/sessions", {"activityId": ACTIVITY, "mode": "copy"}, expected=403)
+    prefs = {"name": "Học viên API Smoke", "level": "A1", "targetLevel": "B1", "goal": "Giao tiếp",
+             "certificate": "Chưa rõ / Chỉ muốn học", "accent": "Anh-Anh", "minutes": 15, "privacy": False}
+    learner.request("/demo/profile", prefs, expected=204)
+    result = study(learner, ACTIVITY, "copy")
+    assert result["xpGranted"] == 20 and result["session"]["result"]["percent"] == 100
+    assert isinstance(result["session"]["durationSeconds"], int) and result["session"]["durationSeconds"] >= 0
+    test = study(learner, "ngu-phap/a1-to-be", "fill", "Test", ["am", "Are", "is"])
+    assert test["session"]["result"]["percent"] == 100
+    assert study(learner, ACTIVITY, "copy")["xpGranted"] == 0
+    second = Client(base)
+    second.login(demo_setting("HaEmail"))
+    second.request("/demo/sessions/" + result["session"]["id"], {"action": "finish"}, expected=404)
+    word = learner.request("/demo/dictionary?" + urlencode({"q": "hello"}))[0]
+    learner.request("/demo/bank", {"saved": [word["en"]]}, expected=204)
+    review = study(learner, "tu-vung/review", "review", words=[word["id"]], rating="Again")
+    assert review["session"]["result"]["percent"] is None
+    learner.request("/demo/sessions", {"activityId": "tu-vung/review", "mode": "review",
+                    "wordIds": [word["id"]]}, expected=400)
+    profile = learner.request("/demo/home")
+    assert profile["xp"] == 40 and profile["saved"] == ["hello"]
+    assert profile["srs"]["hello"]["stage"] == 0 and profile["srs"]["hello"]["dueAt"]
+    assert ACTIVITY in profile["todayDone"]
+    assert study(learner, "phat-am/i-long", "imitate")["session"]["result"]["percent"] is None
+    reading = study(learner, "luyen-dich-thuat/bai-doc/a-change-at-work", "comprehension",
+                    answers=["Reports before meetings", "More efficient schedule"])
+    assert reading["session"]["result"]["percent"] == 100
+    video = study(learner, "video/english-greetings-estudy", "quiz", answers=[
+        "Chào buổi sáng! Bạn khỏe không?", "Tôi học tiếng Anh mỗi ngày.", "Rất vui được gặp bạn.",
+    ])
+    assert video["session"]["result"]["percent"] == 100
+    print("PASS IPA self-confirmation, Reading comprehension and Video quiz completion")
+
+    paths = learner.request("/curricula")["items"]
+    curriculum = next(row for row in paths if row["title"] == "Tiếng Anh hằng ngày")
+    classroom = next(row for row in paths if row["title"] == "Tiếng Anh trong lớp học")
+    learner.request("/curriculum-enrollments", {"versionId": curriculum["id"], "expectedAccountId": learner.account})
+    detail = learner.request("/curricula/" + curriculum["id"])
+    chapter = detail["chapters"][0]
+    item = chapter["items"][0]
+    launch = learner.request(f"/curricula/{curriculum['id']}/chapters/{chapter['id']}/items/{item['id']}/launch")["target"]
+    course = launch["courseVersionId"]
+    lesson = launch["lessonId"]
+    enrollment = learner.request("/enrollments", {"courseVersionId": course, "expectedAccountId": learner.account})
+    session = learner.request("/sessions", {"enrollmentId": enrollment["id"], "lessonId": lesson, "mode": "Study",
+                                            "requestKey": str(uuid4()), "forceNew": False})
+    exercise = next(activity for activity in session["activities"] if activity["type"] == "Exercise")
+    result_v3 = learner.request(f"/sessions/{session['id']}/answers", {"revision": session["revision"],
+                                "requestKey": str(uuid4()), "exerciseId": exercise["exerciseId"],
+                                "answer": {"text": "She is a student."}})
+    assert result_v3["correct"]
+    final = learner.request(f"/sessions/{session['id']}/complete", {
+        "revision": result_v3["revision"], "requestKey": str(uuid4()),
+    })
+    assert final["scorePercent"] == 100
+    home = learner.request("/demo/home")
+    assert home["streak"] >= 1
+    assert home["history"][0]["id"] == session["id"] and home["history"][0]["courseTitle"]
+    assert home["history"][0]["percent"] == 100
+    assert any(row["id"] == result["session"]["id"] and row["courseTitle"] is None for row in home["history"])
+    assert learner.request("/leaderboard?period=all-time")["you"]["xp"] == home["xp"]
+    assert home["curriculum"]["completed"] == 1 and len(home["weeklyActivity"]) == 7
+    assert home["durationSeconds"] == sum(row["durationSeconds"] for row in home["history"])
+    detail = learner.request("/curricula/" + curriculum["id"])
+    vocab_chapter = detail["chapters"][1]
+    vocab_item = vocab_chapter["items"][0]
+    assert not vocab_item["isCompleted"]
+    vocab_launch = learner.request(f"/curricula/{curriculum['id']}/chapters/{vocab_chapter['id']}/items/{vocab_item['id']}/launch")["target"]
+    vocab_group = learner.request("/demo/curriculum-vocabulary/" + vocab_launch["vocabularyGroupId"])
+    assert [item["displayTerm"] for item in vocab_group["words"]] == ["station", "ticket", "quiet"]
+    second.request("/demo/curriculum-vocabulary/" + vocab_launch["vocabularyGroupId"], expected=404)
+    assert study(learner, vocab_group["id"], "flash")["xpGranted"] == 20
+    studied = learner.request("/curricula/" + curriculum["id"])["chapters"][1]["items"][0]
+    assert studied["isCompleted"] and not studied["hasPassed"]
+    assert study(learner, vocab_group["id"], "spell", "Test", ["station", "ticket", "quiet"])["xpGranted"] == 0
+    studied = learner.request("/curricula/" + curriculum["id"])["chapters"][1]["items"][0]
+    assert studied["hasPassed"] and learner.request("/demo/home")["curriculum"]["completed"] == 2
+    active = detail["selection"]["id"]
+    learner.request("/curriculum-enrollments", {"versionId": classroom["id"], "expectedAccountId": learner.account,
+                                               "expectedSelectionId": active})
+    detail = learner.request("/curricula/" + classroom["id"])
+    chapter = detail["chapters"][0]
+    item = chapter["items"][0]
+    target = learner.request(f"/curricula/{classroom['id']}/chapters/{chapter['id']}/items/{item['id']}/launch")["target"]
+    group = learner.request("/demo/curriculum-vocabulary/" + target["vocabularyGroupId"])
+    assert [item["displayTerm"] for item in group["words"]] == ["book", "quiet"]
+    assert learner.request("/demo/home")["curriculum"]["completed"] == 0
+    learner.request("/demo/curriculum-vocabulary/" + vocab_launch["vocabularyGroupId"], expected=404)
+    application = learner.request("/teacher-applications/me", {
+        "expectedAccountId": learner.account, "requestId": str(uuid4()), "fullName": "Học viên API Smoke",
+        "bio": "Hồ sơ giả cho smoke", "teachingExperience": "Sinh hoạt câu lạc bộ tiếng Anh",
+        "motivation": "Kiểm tra luồng API", "qualificationSummary": "Chứng chỉ mẫu",
+    })["application"]
+    print("PASS Guest, account/CSRF boundary, onboarding, two graded modes, SRS and no double XP")
+    print("PASS curriculum select, V3 enrollment, server-graded course session and Teacher application")
+    print("PASS exact curriculum vocabulary, path isolation, saved completion, XP deduplication and dashboard consistency")
+    return learner, email, result["session"]["id"], application
+
+
+def teacher_flow(base, suffix):
+    teacher = Client(base)
+    assert teacher.login(demo_setting("TeacherEmail"), role="Teacher")["kind"] == "Teacher"
+    teacher.request("/demo/home", expected=403)
+    dashboard = teacher.request("/teacher/demo")
+    assert dashboard["learnerCount"] == len({row["learnerId"] for row in dashboard["roster"]})
+    assert sum(row["count"] for row in dashboard["enrollmentStatuses"]) == len(dashboard["roster"])
+    assert sum(row["count"] for row in dashboard["assignmentStatuses"]) == len(dashboard["assignments"])
+    recipient = next(row for row in dashboard["roster"] if row["name"] == "Minh Anh")
+    assignment = {
+        "courseVersionId": recipient["versionId"], "learnerId": recipient["learnerId"],
+        "title": "Bài giao API " + suffix, "instructions": "Luyện bài gõ câu", "activityId": ACTIVITY,
+        "dueAt": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=7)).isoformat(), "requestId": str(uuid4()),
+    }
+    for _ in range(2):
+        teacher.request("/teacher/demo/assignments", assignment, expected=204)
+    student = Client(base)
+    student.login(demo_setting("StudentEmail"))
+    assigned = [row for row in student.request("/demo/assignments") if row["id"] == assignment["requestId"]]
+    assert len(assigned) == 1 and not assigned[0]["completedOnTime"]
+    study(student, ACTIVITY, "copy")
+    assert next(row for row in student.request("/demo/assignments") if row["id"] == assignment["requestId"])["completedOnTime"]
+
+    studio = "/studio/courses"
+    course = teacher.request(studio, {"title": "Khóa API " + suffix, "level": "A1"})
+    route = studio + "/" + course["id"]
+    edit_route = "/teacher/demo/courses/" + course["id"]
+
+    def refresh():
+        return next(row for row in teacher.request(studio) if row["id"] == course["id"])
+
+    def edit(action, **payload):
+        teacher.request(edit_route, {"revision": refresh()["revision"], "action": action, **payload}, expected=204)
+
+    def add_lesson(title):
+        return teacher.request(route + "/lessons", {"revision": refresh()["revision"], "title": title,
+                                                   "instruction": "Gõ câu mẫu theo hướng dẫn."})
+
+    edit("edit-course", title="Khóa API đã sửa " + suffix)
+    add_lesson("Bài gõ thử bỏ")
+    course = add_lesson("Bài gõ chính")
+    edit("delete-lesson", lessonId=course["lessons"][0]["id"])
+    lesson = refresh()["lessons"][0]
+    lesson_route = route + "/lessons/" + lesson["id"]
+    teacher.request(lesson_route + "/edit", {"revision": refresh()["revision"], "title": "Bài gõ đã sửa", "instruction": "Gõ lại câu."})
+    for text in ["Hello!", "Good morning!"]:
+        teacher.request(lesson_route + "/exercises", {"revision": refresh()["revision"], "type": "typing",
+            "prompt": {"prompt": "Viết: " + text}, "answer": {"expected": text}, "maxPoints": 1, "required": True})
+    blocks = [x for x in refresh()["lessons"][0]["blocks"] if x["exercise"]]
+    edit("delete-exercise", lessonId=lesson["id"], blockId=blocks[0]["id"])
+    edit("edit-exercise", lessonId=lesson["id"], blockId=blocks[1]["id"], prompt="Viết lời chào buổi sáng.", answer="Good morning.")
+    assert refresh()["lessons"][0]["blocks"][-1]["exercise"]["answer"]["expected"] == "Good morning."
+    garbage = teacher.request(studio, {"title": "Bản nháp xóa " + suffix, "level": "A1"})
+    teacher.request(studio + f"/{garbage['id']}/lessons", {"revision": garbage["revision"], "title": "Bài thử", "instruction": "Hướng dẫn."})
+    garbage = next(row for row in teacher.request(studio) if row["id"] == garbage["id"])
+    teacher.request("/teacher/demo/courses/" + garbage["id"], {"action": "delete-course", "revision": garbage["revision"]}, expected=204)
+    assert not any(row["id"] == garbage["id"] for row in teacher.request(studio))
+    teacher.request(route + "/submit", {"revision": refresh()["revision"]})
+    print("PASS Teacher ownership, roster, assignment idempotency and draft course/lesson/exercise CRUD")
+    return course["id"], assignment["requestId"]
+
+
+def admin_flow(base, course, application):
+    admin = Client(base)
+    assert admin.login(demo_setting("AdminEmail"), role="Admin")["kind"] == "Admin"
+    dashboard = admin.request("/admin/demo")
+    assert sum(row["count"] for row in dashboard["accountKinds"]) == len(dashboard["accounts"])
+    assert sum(row["count"] for row in dashboard["courseStatuses"]) == len(dashboard["courseRows"]) == dashboard["courses"]
+    assert dashboard["enrollments"] == len(dashboard["enrollmentRows"])
+    assert sum(row["count"] for row in dashboard["moduleUsage"]) <= dashboard["studySessions"] + dashboard["courseSessions"]
+    assert any(row["module"] == "Course" and row["percent"] == 100 for row in dashboard["results"])
+    assert any(row["id"] == application["id"] for row in dashboard["applications"])
+    admin.request("/admin/demo/applications/" + application["id"], {
+        "revision": application["revision"], "approve": True,
+    }, expected=204)
+    prefix = "/admin/courses/" + course
+
+    def queue_item():
+        return next(row for row in admin.request("/admin/courses/queue")["items"] if row["courseVersionId"] == course)
+
+    item = queue_item()
+    admin.request(prefix + "/approve", {"revision": item["revision"], "reviewRequestId": item["reviewRequestId"]})
+    item = queue_item()
+    detail = admin.request(prefix + "/review-detail?" + urlencode({
+        "revision": item["revision"], "requestId": item["reviewRequestId"],
+    }))
+    admin.request(prefix + "/publish", {"revision": item["revision"], "reviewRequestId": item["reviewRequestId"],
+                                        "expectedActiveVersionId": detail["activePublicationVersionId"]})
+    guest = Client(base)
+    assert any(row["id"] == course for row in guest.request("/catalog")["items"])
+    admin.request("/admin/demo/announcement", {"announcement": "Thông báo smoke"}, expected=204)
+    assert guest.request("/catalog/demo-site")["announcement"] == "Thông báo smoke"
+    admin.request("/admin/demo/announcement", {"announcement": dashboard["announcement"]}, expected=204)
+    print("PASS Admin application decision, course review/publication and CMS visible as Guest")
+
+
+def verify(base, snapshot):
+    learner = Client(base)
+    learner.login(snapshot["email"])
+    profile = learner.request("/demo/home")
+    assert profile["xp"] == snapshot["xp"] and profile["saved"] == ["hello"]
+    assert profile["curriculum"]["title"] == "Tiếng Anh trong lớp học"
+    assert any(row["id"] == snapshot["session"] and row["status"] == "Completed" for row in profile["sessions"])
+    assert learner.request("/teacher-applications/me")["application"]["status"] == "Approved"
+    assert any(row["id"] == snapshot["course"] for row in Client(base).request("/catalog")["items"])
+    teacher = Client(base)
+    teacher.login(demo_setting("TeacherEmail"), role="Teacher")
+    assert any(row["id"] == snapshot["assignment"] for row in teacher.request("/teacher/demo")["assignments"])
+    print("PASS persisted profile, XP, session, vocabulary, assignment, application and catalog readback")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--base", default="http://localhost:5173")
+    parser.add_argument("--snapshot", type=Path, required=True)
+    parser.add_argument("--verify", action="store_true", help="Read only after a demo API restart")
+    args = parser.parse_args()
+    for name in ("StudentEmail", "HaEmail", "TeacherEmail", "AdminEmail", "LearnerPassword", "TeacherPassword", "AdminPassword"):
+        if not os.getenv(f"AcademicDemo__{name}"):
+            parser.error(f"Export AcademicDemo__{name} from your local demo configuration.")
+    address = urlsplit(args.base)
+    if address.scheme != "http" or address.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        parser.error("Use the dedicated loopback Academic Demo stack.")
+    if args.verify:
+        verify(args.base, json.loads(args.snapshot.read_text()))
+        return
+    suffix = uuid4().hex[:7]
+    learner, email, session, application = learner_flow(args.base, suffix)
+    course, assignment = teacher_flow(args.base, suffix)
+    admin_flow(args.base, course, application)
+    snapshot = {"email": email, "session": session, "course": course, "assignment": assignment,
+                "xp": learner.request("/demo/home")["xp"]}
+    args.snapshot.write_text(json.dumps(snapshot) + "\n")
+    verify(args.base, snapshot)
+
+
+if __name__ == "__main__":
+    main()

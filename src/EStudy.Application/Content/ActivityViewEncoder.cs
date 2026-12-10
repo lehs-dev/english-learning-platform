@@ -1,0 +1,71 @@
+using System.Text.Json;
+using EStudy.Domain.Common;
+using EStudy.Domain.Content;
+
+namespace EStudy.Application.Content;
+
+public sealed record ActivityOptionDto(string Id, string Text);
+public sealed record ActivityViewDto(Guid Id, int Position, string Type, string SchemaVersion,
+    Guid? ExerciseId = null, string? EvaluatorVersion = null, string? Text = null,
+    IReadOnlyList<ActivityOptionDto>? Options = null, int? BlankCount = null,
+    int? MaxPoints = null, bool? Required = null, string? Error = null);
+// One allowlist for authored draft blocks and pinned Learner activities.
+// Inputs are server-owned. The answer is validated but never serialized.
+public static class ActivityViewEncoder
+{
+    public static ActivityViewDto Encode(ContentBlock block) => Encode(
+        block.Id, block.Position, block.Type, block.SchemaVersion, block.Payload,
+        block.Exercise?.Id, block.Exercise?.EvaluatorVersion, block.Exercise?.AnswerJson,
+        block.Exercise?.MaxPoints ?? 0, block.Exercise?.Required ?? block.RequiresAcknowledgment);
+
+    // UC-06/07 snapshot adapter passes immutable SessionActivity fields
+    // here, never reading the current authored block or sending raw payload.
+    public static ActivityViewDto Encode(Guid id, int position, BlockType blockType, string schemaVersion,
+        string payloadJson, Guid? exerciseId, string? evaluatorVersion, string? answerJson, int maxPoints, bool required)
+    {
+        ActivityViewDto Unsupported() => new(id, position, "unsupported", schemaVersion,
+            Error: "Block không hợp lệ hoặc chưa được hỗ trợ.");
+
+        if (string.IsNullOrWhiteSpace(payloadJson)) return Unsupported();
+        try
+        {
+            using var document = JsonDocument.Parse(payloadJson);
+            var payload = document.RootElement;
+            if (blockType == BlockType.Instruction && schemaVersion == "instruction/1"
+                && exerciseId is null && payload.ValueKind == JsonValueKind.Object
+                && payload.TryGetProperty("text", out var instruction)
+                && instruction.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(instruction.GetString()))
+                return new(id, position, "instruction", schemaVersion, Text: instruction.GetString(), Required: required);
+
+            if (blockType != BlockType.Exercise || exerciseId is null || exerciseId == Guid.Empty
+                || evaluatorVersion != schemaVersion || answerJson is null || maxPoints is < 1 or > 100)
+                return Unsupported();
+
+            var type = schemaVersion switch
+            {
+                "mcq/1" => ExerciseType.Mcq,
+                "fill-blank/1" => ExerciseType.FillBlank,
+                "typing/1" => ExerciseType.Typing,
+                _ => (ExerciseType?)null
+            };
+            if (type is null) return Unsupported();
+            ExerciseSchema.Validate(type.Value, payloadJson, answerJson);
+            var prompt = payload.GetProperty("prompt").GetString()!;
+            IReadOnlyList<ActivityOptionDto>? options = type == ExerciseType.Mcq
+                ? payload.GetProperty("options").EnumerateArray().Select(option =>
+                    new ActivityOptionDto(option.GetProperty("id").GetString()!, option.GetProperty("text").GetString()!)).ToArray()
+                : null;
+            int? blankCount = type == ExerciseType.FillBlank
+                ? prompt.Split("___", StringSplitOptions.None).Length - 1 : null;
+            return new(id, position, schemaVersion.Split('/')[0], schemaVersion, exerciseId,
+                evaluatorVersion, prompt, options, blankCount, maxPoints, required);
+        }
+        // UC-20's original validator can throw InvalidOperationException
+        // on malformed rubric JSON. Never send raw exception details.
+        catch (Exception ex) when (ex is JsonException or DomainException or InvalidOperationException or KeyNotFoundException)
+        {
+            return Unsupported();
+        }
+    }
+}

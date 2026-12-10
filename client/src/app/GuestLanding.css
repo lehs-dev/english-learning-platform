@@ -1,0 +1,9 @@
+.guest-actions{margin-top:18px}
+.guest-landing a{color:#315e50;font-weight:650;text-underline-offset:3px}
+.guest-demo fieldset{min-width:0}
+.guest-demo form{max-width:none}
+.guest-modules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:12px}
+.guest-modules .panel{margin:0;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.guest-modules .panel p{flex:1}
+.guest-faq details{padding:12px 0;border-top:1px solid #d9d6ca}
+.guest-faq summary{cursor:pointer;font-weight:650}

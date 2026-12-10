@@ -1,0 +1,7 @@
+# QA V6.2
+
+- `npm test`: 80/80 PASS, 0 FAIL (66 test từ V6.1 + 14 test SS domain mới). Kết quả nguyên văn: `test-output-v6.2.txt`.
+- `npm install --offline --ignore-scripts --no-audit --no-fund --package-lock=false`: ENOTCACHED đối với React. `npm run build`: vite: not found. Không có Vite build xác nhận; dependency phải được cài trên máy có registry. Không kèm node_modules trong ZIP.
+- Chromium smoke test sử dụng React và bundle chạy tạm từ các dependency có sẵn trong môi trường; lưu trữ giả lập persistence qua remount, không khẳng định reload/Vite integration hay production persistence. Kết quả `ui-smoke-output-v6.2.txt`. Ảnh trong `previews-v6.2/` là ảnh từ UI thật qua harness, không phải ảnh mockup. Media test đã kiểm tra hiện diện player và câu hỏi theo đoạn; chưa xác minh chất lượng audio, quyền micro và playback trên thiết bị thật.
+- Đã thử luồng typing theo chủ đề, nháp remount, sai/hint và hoàn thành, ôn câu sai; grammar fill; vocab spell; dictionary inflection/sense/save; SRS rating; pronunciation contrast; bilingual đọc hiểu; video quiz theo cue; catalogue mobile 390px; không có pageerror trong các luồng đó.
+- Chưa chạy toàn bộ E2E Teacher/Admin V6.1 hoặc ma trận 7 module × thiết bị × trình duyệt. Test cũ vẫn pass; không suy ra mọi use case V6 đã pass. TTS, micro, track phụ đề cần thử trên browser có codec và microphone thật. CMS quản trị nội dung chi tiết V6.2 chưa hoàn thiện. Đọc thêm GAPS.md.

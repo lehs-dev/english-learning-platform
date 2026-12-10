@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {vnDay,price,isEnrolled,grant,grade,finalize,validateQuestion,eligibleExam} from '../src/v5Model.js';
+const q1={id:'q1',owner:'teacher',text:'Choose A',options:['A','B'],correct:'A',skill:'Grammar',weight:3};
+const q2={...q1,id:'q2',skill:'Reading',weight:1};
+const attempt={type:'Skill Assessment',questions:[q1,q2],answers:{q1:'A'},pass:75,deadline:1000,status:'active'};
+test('Ghi danh không tạo trùng',()=>{const a=grant([],'learner','course','Miễn phí','1','now');assert.equal(grant(a,'learner','course','Miễn phí','2','now').length,1);assert.equal(isEnrolled(a,'other','course'),false)});
+test('Chấm Assessment theo trọng số',()=>{assert.equal(grade(attempt).score,75);assert.equal(grade(attempt).skills.Grammar.earned,3)});
+test('Practice chấm đều theo số câu đúng',()=>assert.equal(grade({...attempt,type:'Practice'}).score,50));
+test('Câu bỏ trống không nhận điểm',()=>assert.equal(grade({...attempt,answers:{}}).score,0));
+test('Nộp lặp không đổi kết quả',()=>{const a=finalize(attempt,900);assert.equal(a.passed,true);assert.deepEqual(finalize(a,5000),a)});
+test('Deadline hết giờ',()=>assert.equal(finalize(attempt,1001).reason,'Hết giờ'));
+test('Placement không có điểm đạt',()=>assert.equal(finalize({...attempt,type:'Placement Test'},100).passed,null));
+test('Ngày hoạt động UTC+7',()=>assert.equal(vnDay(new Date('2026-12-06T18:00:00Z')),'2026-12-07'));
+test('Giá không âm',()=>{assert.equal(price({price:-1}),0);assert.equal(price({price:99000}),99000)});
+test('Câu hỏi hợp lệ và duy nhất',()=>{assert.equal(validateQuestion(q1),true);assert.equal(validateQuestion({...q1,options:['A','A']}),false);assert.equal(validateQuestion({...q1,correct:'C'}),false)});
+test('Xuất bản đề chỉ dùng câu hỏi của chủ sở hữu',()=>{const e={title:'Test',questionIds:['q1'],minutes:5,limit:2,pass:60,type:'Skill Assessment',skill:'Grammar'};assert.equal(eligibleExam(e,'teacher',[q1]),true);assert.equal(eligibleExam(e,'other',[q1]),false);assert.equal(eligibleExam({...e,questionIds:['q1','q1']},'teacher',[q1]),false)});

@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react';
+import { api, ApiError } from '../shared/api';
+import type { Actor } from '../shared/api';
+
+export type CompletionResultData = Readonly<{
+  earnedPoints: number;
+  maxPoints: number;
+  scorePercent: number | null;
+  passed: boolean | null;
+  finalAttempts: { exerciseId: string; correct: boolean; earnedPoints: number; maxPoints: number; feedback: string | null }[];
+}>;
+
+export function CompletionResult({ result }: { result: CompletionResultData }) {
+  const assessment = result.passed === null
+    ? 'Không có điểm đánh giá'
+    : result.passed ? 'Đạt' : 'Chưa đạt';
+  return <section aria-label="Kết quả hoàn thành">
+    <article className="panel" role="status">
+      <h2>Đã hoàn thành bài học</h2>
+      <p>{assessment}</p>
+      {result.scorePercent !== null &&
+        <p>Điểm: {result.earnedPoints} / {result.maxPoints} ({result.scorePercent}%)</p>}
+    </article>
+    {result.finalAttempts.length > 0 && <details><summary>Kết quả từng câu</summary>
+      <ol>{result.finalAttempts.map(attempt => <li key={attempt.exerciseId}>
+        {attempt.correct ? 'Chính xác' : 'Chưa chính xác'} · {attempt.earnedPoints}/{attempt.maxPoints} điểm
+        {attempt.feedback && <p className="breakable">{attempt.feedback}</p>}
+      </li>)}</ol>
+    </details>}
+  </section>;
+}
+
+export function LearningResult({ id, owner, onUnauthorized }: { id: string; owner: string; onUnauthorized: () => void }) {
+  const [result, setResult] = useState<CompletionResultData | null>(null);
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const request = new AbortController();
+    void (async () => {
+      try {
+        const value = await api<CompletionResultData>(`/sessions/${id}/result`, undefined, request.signal);
+        const actor = await api<Actor>('/auth/me', undefined, request.signal);
+        if (request.signal.aborted) return;
+        if (owner !== actor.id) { onUnauthorized(); return; }
+        setResult(value);
+      } catch (e) {
+        if (request.signal.aborted) return;
+        if (e instanceof ApiError && e.status === 401) { onUnauthorized(); return; }
+        setError(e instanceof ApiError && e.status === 404 ? 'Phiên này chưa có kết quả đã lưu.' : 'Không tải được kết quả.');
+      }
+    })();
+    return () => request.abort();
+  }, [id, owner, retry, onUnauthorized]);
+  if (error) return <div><p role="alert">{error}</p><button onClick={() => { setError(''); setRetry(n => n + 1); }}>Thử lại kết quả</button></div>;
+  return result ? <CompletionResult result={result} /> : <p role="status">Đang tải kết quả…</p>;
+}

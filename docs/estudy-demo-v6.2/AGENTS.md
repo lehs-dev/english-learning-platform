@@ -1,0 +1,3 @@
+# V6.2 reference — hướng dẫn agent
+
+Source đầy đủ ngay tại đây. Đọc ../../AGENTS.md, ../integration/DEMO-FIRST.md và ../integration/RESOURCE-LIMITS-16GB.md trước khi chạy. Toàn bộ file gốc src/public/docs/tests/README/SCOPE-MAPPING là snapshot tham chiếu, giữ nguyên. Hướng dẫn production hoặc API/schema đề xuất trong docs gốc không là gate hay runtime truth. Dùng UI/CSS/assets làm chuẩn, adopt vào client/ chính, không copy mock LocalStorage làm DB thật. Chỉ build/test reference tuần tự; tắt reference trước app chính. Unit JS: node --test --test-concurrency=1 tests/*.test.mjs. Xem REFERENCE-STATUS.md.

@@ -1,0 +1,251 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.ComponentModel.DataAnnotations;
+using EStudy.Application.Common;
+using EStudy.Application.Identity;
+using EStudy.Domain.Content;
+using EStudy.Domain.Identity;
+using EStudy.Domain.Learning;
+using EStudy.Infrastructure.Identity;
+using EStudy.Infrastructure.Persistence;
+using EStudy.Infrastructure.Retention;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace EStudy.Infrastructure.AcademicDemo;
+
+public static partial class AcademicBootstrap
+{
+    public const string DatabaseName = "EStudyM0DemoV62";
+    public const string CreatorRole = "AcademicTeacher";
+    private const string AdminRole = "AcademicAdmin";
+    private static readonly Guid Student = Stable("learner-minh-anh");
+    private static readonly Guid Ha = Stable("learner-ngoc-ha");
+    internal static readonly Guid Demo = Stable("learner-demo");
+    private static readonly Guid Teacher = Stable("teacher-linh");
+    private static readonly Guid Admin = Stable("admin");
+    private static readonly Guid SentenceCourse = Stable("version-sentence");
+    private static readonly Guid GrammarCourse = Stable("version-grammar");
+
+    public static bool IsTarget(IConfiguration configuration) =>
+        IsTarget(configuration.GetConnectionString("StudyDb"));
+
+    private static bool IsTarget(string? connection)
+    {
+        if (string.IsNullOrWhiteSpace(connection)) return false;
+        var sql = new SqlConnectionStringBuilder(connection);
+        if (sql.InitialCatalog != DatabaseName || !string.IsNullOrEmpty(sql.AttachDBFilename) ||
+            !string.IsNullOrEmpty(sql.FailoverPartner)) return false;
+        var parts = sql.DataSource.Trim().Split(',');
+        var host = parts[0].StartsWith("tcp:", StringComparison.OrdinalIgnoreCase) ? parts[0][4..] : parts[0];
+        return (parts.Length == 1 || (parts.Length == 2 && ushort.TryParse(parts[1], out var port) && port > 0)) &&
+            (host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || host is "127.0.0.1" or "[::1]");
+    }
+
+    public static async Task RunAsync(IServiceProvider services, bool reset, CancellationToken ct = default)
+    {
+        var configuration = services.GetRequiredService<IConfiguration>();
+        if (!services.GetRequiredService<IHostEnvironment>().IsDevelopment() ||
+            !IsTarget(configuration))
+            throw new InvalidOperationException($"Academic demo requires Development and the local {DatabaseName} SQL database.");
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<StudyDbContext>();
+        if (!db.Database.IsSqlServer() || !IsTarget(db.Database.GetConnectionString()))
+            throw new InvalidOperationException("Academic demo database target check failed.");
+
+        var studentEmail = ReadEmail("StudentEmail");
+        var haEmail = ReadEmail("HaEmail");
+        var trialEmail = ReadEmail("TrialEmail");
+        var teacherEmail = ReadEmail("TeacherEmail");
+        var adminEmail = ReadEmail("AdminEmail");
+        if (new[] { studentEmail, haEmail, trialEmail, teacherEmail, adminEmail }.Distinct().Count() != 5)
+            throw new InvalidOperationException("Configure distinct AcademicDemo account emails.");
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<IdentityUser<Guid>>>();
+        var learnerPassword = await ReadPasswordAsync("LearnerPassword");
+        var teacherPassword = await ReadPasswordAsync("TeacherPassword");
+        var adminPassword = await ReadPasswordAsync("AdminPassword");
+
+        if (reset) await db.Database.EnsureDeletedAsync(ct);
+        await db.Database.MigrateAsync(ct);
+
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+        var now = services.GetRequiredService<TimeProvider>().GetUtcNow();
+        await using (var tx = await db.Database.BeginTransactionAsync(ct))
+        {
+            await EnsureRole(roles, CreatorRole, [Permissions.Create]);
+            await EnsureRole(roles, AdminRole, [Permissions.AdminAccess, Permissions.Review, Permissions.Approve,
+                Permissions.Publish, Permissions.Unpublish, Permissions.AssignRoles, Permissions.TeacherApplicationReview]);
+
+            await EnsureAccount(Student, studentEmail, "Minh Anh", "Learner");
+            await EnsureAccount(Ha, haEmail, "Ngọc Hà", "Learner");
+            await EnsureAccount(Demo, trialEmail, "Học viên Demo", "Learner");
+            var sponsor = Stable("teacher-sponsor");
+            await EnsureAccount(sponsor, "linh-learner@estudy.test", "Linh Nguyễn", "Learner");
+            await EnsureAccount(Teacher, teacherEmail, "Ms. Linh", "Teacher", "t_" + Teacher.ToString("N"), CreatorRole);
+            await EnsureAccount(Admin, adminEmail, "Quản trị EStudy", "Admin", role: AdminRole);
+
+            if (!await db.Set<TeacherAccountLink>().AnyAsync(x => x.TeacherId == Teacher, ct))
+                db.Set<TeacherAccountLink>().Add(new(sponsor, Teacher, now));
+            if (!await db.Set<TeacherApplication>().AnyAsync(x => x.Id == Stable("application-ha"), ct))
+                db.Set<TeacherApplication>().Add(TeacherApplication.Submit(Stable("application-ha"), Ha,
+                    new("Ngọc Hà", "Hồ sơ minh họa của nhóm EStudy.", "Hướng dẫn câu lạc bộ tiếng Anh.",
+                        "Muốn xây dựng bài tập giao tiếp A1.", "Chứng chỉ và hồ sơ mẫu."), Guid.NewGuid(), now));
+            await db.SaveChangesAsync(ct);
+
+            await EnsureCourse("sentence", SentenceCourse, "Giao tiếp tiếng Anh hằng ngày", "Làm quen và chào hỏi",
+                "Viết: Xin chào, tôi là Minh.", "Hello, I am Minh.", true, null);
+            await EnsureCourse("grammar", GrammarCourse, "Ngữ pháp A1 nền tảng", "Động từ to be",
+                "Điền câu đầy đủ: She ___ a student.", "She is a student.", true, "grammar");
+            await EnsureCourse("review", Stable("version-review"), "Tiếng Anh tại quán cà phê", "Gọi đồ uống",
+                "Dịch: Tôi muốn một ly cà phê.", "I would like a cup of coffee.", false, null);
+            await db.SaveChangesAsync(ct);
+
+            foreach (var learner in new[] { Student, Ha })
+                if (!await db.Enrollments.AnyAsync(row => row.UserId == learner && row.CourseVersionId == SentenceCourse, ct))
+                    db.Enrollments.Add(Enrollment.Create(Stable("enroll-" + learner), learner, SentenceCourse, Guid.NewGuid(), now));
+            if (!await db.Set<AcademicAssignment>().AnyAsync(row => row.Id == Stable("assignment-1"), ct))
+                db.Set<AcademicAssignment>().Add(new()
+                {
+                    Id = Stable("assignment-1"), CourseVersionId = SentenceCourse, AuthorId = Teacher, LearnerId = Student,
+                    Title = "Ôn câu giới thiệu bản thân", Instructions = "Hoàn thành bài Gõ câu rồi đối chiếu các câu sai.",
+                    ActivityId = "go-cau/lo-trinh-a1/bai-1", AssignedAt = now, DueAt = now.AddDays(5)
+                });
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+
+        await LocalDemoVocabulary.SeedAsync(services, ct);
+        var curriculum = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["DemoCurriculum:SentenceVersionId"] = SentenceCourse.ToString(),
+            ["DemoCurriculum:SentenceLessonId"] = Stable("lesson-sentence").ToString(),
+            ["DemoCurriculum:GrammarVersionId"] = GrammarCourse.ToString(),
+            ["DemoCurriculum:GrammarLessonId"] = Stable("lesson-grammar").ToString()
+        }).Build();
+        await LocalDemoCurriculum.SeedAsync(services, curriculum, ct);
+
+        var catalog = scope.ServiceProvider.GetRequiredService<AcademicCatalog>();
+        var study = scope.ServiceProvider.GetRequiredService<AcademicStudy>();
+        var seedMarker = await db.Set<AcademicSite>().FindAsync([1], ct);
+        if (seedMarker is null)
+        {
+            await study.SaveBankAsync(Student, new(["hello", "shoe", "travel"], [], []), ct);
+            var start = await study.StartAsync(Ha, new("ngu-phap/a1-to-be", "choice", "Study", true, null, null), ct);
+            // The fixture uses the same validation, scoring and ledger path as live learner sessions.
+            using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(start, AcademicCatalog.Json));
+            var id = json.RootElement.GetProperty("id").GetGuid();
+            foreach (var item in catalog.Find("ngu-phap/a1-to-be", "choice")!.Items)
+                await study.UpdateAsync(Ha, id, new("answer", item.Id, item.Correct, false, null), ct);
+            await study.UpdateAsync(Ha, id, new("finish", null, null, false, null), ct);
+            db.Set<AcademicSite>().Add(new() { Id = 1 });
+            await db.SaveChangesAsync(ct);
+        }
+        await SeedPolishAsync(db, catalog, study, EnsureAccount, now, ct);
+        Console.WriteLine($"Academic demo seeded in {DatabaseName}.");
+
+        string ReadEmail(string key)
+        {
+            var email = configuration[$"AcademicDemo:{key}"]?.Trim().ToLowerInvariant();
+            if (email is null || !email.EndsWith("@estudy.test", StringComparison.Ordinal) ||
+                !new EmailAddressAttribute().IsValid(email))
+                throw new InvalidOperationException($"Set AcademicDemo__{key} to a valid @estudy.test email.");
+            return email;
+        }
+
+        async Task<string> ReadPasswordAsync(string key)
+        {
+            var password = configuration[$"AcademicDemo:{key}"];
+            if (password is not { Length: >= 8 and <= 128 })
+                throw new InvalidOperationException($"Set AcademicDemo__{key} to a password of 8–128 characters.");
+            foreach (var validator in users.PasswordValidators)
+                Check(await validator.ValidateAsync(users, new(), password));
+            return password;
+        }
+
+        async Task EnsureAccount(Guid id, string email, string name, string kind, string? username = null, string? role = null,
+            ProficiencyLevel level = ProficiencyLevel.A1, int minutes = 15)
+        {
+            var password = kind switch
+            {
+                "Admin" => adminPassword,
+                "Teacher" => teacherPassword,
+                _ => learnerPassword
+            };
+            var user = await users.FindByIdAsync(id.ToString());
+            if (user is not null)
+            {
+                if (user.Email != email)
+                {
+                    user.Email = email;
+                    user.UserName = username ?? email;
+                    Check(await users.UpdateAsync(user));
+                }
+                if (!await users.CheckPasswordAsync(user, password))
+                    Check(await users.ResetPasswordAsync(user, await users.GeneratePasswordResetTokenAsync(user), password));
+                return;
+            }
+            user = new() { Id = id, UserName = username ?? email, Email = email, EmailConfirmed = true, LockoutEnabled = true };
+            Check(await users.CreateAsync(user, password));
+            var joinedAt = now.AddDays(-45);
+            db.AccountStates.Add(kind == "Learner" ? AccountState.NewLearner(id, name, joinedAt)
+                : AccountState.NewAcademicStaff(id, name, kind, joinedAt));
+            if (kind == "Learner")
+            {
+                db.Set<AcademicLearner>().Add(AcademicStudy.NewLearner(id, name, true, level, minutes));
+                db.LearningProfiles.Add(LearningProfile.Create(id, level, "Giao tiếp", "US", minutes,
+                    "Asia/Ho_Chi_Minh", "ShowName", name, Stable("profile-" + id), joinedAt));
+            }
+            await db.SaveChangesAsync(ct);
+            if (role is not null) Check(await users.AddToRoleAsync(user, role));
+        }
+
+        async Task EnsureCourse(string key, Guid versionId, string title, string lessonTitle, string prompt, string answer,
+            bool publish, string? topicSlug)
+        {
+            if (await db.CourseVersions.AnyAsync(row => row.Id == versionId, ct)) return;
+            var topics = topicSlug is null ? [] : await db.Topics.Where(t => t.Slug == topicSlug).ToArrayAsync(ct);
+            var version = CourseVersion.Create(Stable("course-" + key), versionId, Teacher, title, ProficiencyLevel.A1,
+                Guid.NewGuid(), "Bài học tiếng Anh do nhóm EStudy biên soạn.", "Luyện các mẫu câu quen thuộc.", topics);
+            var lesson = Stable("lesson-" + key);
+            version.AddLesson(lesson, lessonTitle, "Đọc hướng dẫn, sau đó nhập câu tiếng Anh.", Guid.NewGuid(),
+                null, Stable("section-" + key), Stable("instruction-" + key));
+            version.AddExercise(lesson, ExerciseType.Typing,
+                System.Text.Json.JsonSerializer.Serialize(new { prompt }),
+                System.Text.Json.JsonSerializer.Serialize(new { expected = answer }),
+                "Đối chiếu mẫu câu tiếng Anh.", 1, true, Guid.NewGuid(), Stable("block-" + key), Stable("exercise-" + key));
+            version.SubmitForReview(Guid.NewGuid(), Stable("review-" + key), now);
+            db.CourseVersions.Add(version);
+            if (!publish) return;
+            version.Approve(Admin, Guid.NewGuid(), now);
+            version.Publish(Admin, now, Guid.NewGuid());
+            db.Set<PublicationWindow>().Add(PublicationWindow.Open(Stable("publication-" + key), version, Admin, now));
+        }
+    }
+
+    private static async Task EnsureRole(RoleManager<IdentityRole<Guid>> manager, string name, string[] permissions)
+    {
+        var role = await manager.FindByNameAsync(name);
+        if (role is null)
+        {
+            role = new(name) { Id = Stable("role-" + name) };
+            Check(await manager.CreateAsync(role));
+        }
+        var claims = await manager.GetClaimsAsync(role);
+        foreach (var permission in permissions.Where(p => !claims.Any(c => c.Type == "permission" && c.Value == p)))
+            Check(await manager.AddClaimAsync(role, new Claim("permission", permission)));
+    }
+
+    internal static void Check(IdentityResult result)
+    {
+        if (!result.Succeeded) throw new UseCaseException(400, "academic.identity",
+            string.Join(" ", result.Errors.Select(error => error.Description)));
+    }
+
+    private static Guid Stable(string key) =>
+        new(SHA256.HashData(Encoding.UTF8.GetBytes("estudy-v62:" + key)).AsSpan(0, 16));
+}

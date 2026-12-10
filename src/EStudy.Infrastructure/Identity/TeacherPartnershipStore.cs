@@ -1,0 +1,268 @@
+using EStudy.Application.Common;
+using EStudy.Application.Identity;
+using EStudy.Domain.Common;
+using EStudy.Domain.Identity;
+using EStudy.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
+
+namespace EStudy.Infrastructure.Identity;
+
+internal sealed class TeacherPartnershipStore(StudyDbContext db, MfaSessionContext session, GovernanceAuthority authority,
+    UserManager<IdentityUser<Guid>> users, SignInManager<IdentityUser<Guid>> signIn, TimeProvider clock) : ITeacherPartnershipStore
+{
+    internal const string TeacherRole = "TeacherAuthoring";
+
+    public async Task<TeacherDecisionReceiptView> DecideAsync(Guid applicationId, TeacherDecisionInput input, bool approve, CancellationToken ct)
+    {
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var actor = await authority.RequireAsync(approve ? Permissions.TeacherApplicationApprove : Permissions.TeacherApplicationReview, false, true, ct);
+        Expect(actor.UserId, input.ExpectedAccountId);
+        if (!actor.Scopes.Contains(UserManagementScope.AllLearners)) throw Missing();
+        var learnerId = await db.Set<TeacherApplication>().AsNoTracking().Where(x => x.Id == applicationId)
+            .Select(x => (Guid?)x.ApplicantLearnerId).SingleOrDefaultAsync(ct) ?? throw Missing();
+        await TeacherApplicationStore.AcquireAsync(db, learnerId, ct);
+        await RequireReviewTargetAsync(actor, learnerId, ct);
+        var application = await db.Set<TeacherApplication>().SingleAsync(x => x.Id == applicationId, ct);
+        var existing = await db.Set<TeacherDecisionReceipt>().AsNoTracking().SingleOrDefaultAsync(x => x.ApplicationId == applicationId, ct);
+        if (existing is not null)
+        {
+            if (existing.RequestId != input.RequestId || existing.ExpectedRevision != input.ExpectedRevision || existing.ActorId != actor.UserId ||
+                (existing.TeacherId.HasValue != approve) || application.DecisionReason != input.Reason)
+                throw Conflict();
+            await tx.CommitAsync(ct);
+            return Receipt(application, existing.TeacherId);
+        }
+        if (await db.Set<TeacherDecisionReceipt>().AnyAsync(x => x.RequestId == input.RequestId, ct)) throw Conflict();
+        if (application.Status != TeacherApplicationStatus.Pending || application.Rev != input.ExpectedRevision ||
+            await db.Set<TeacherApplication>().AnyAsync(x => x.PreviousApplicationId == applicationId, ct))
+            throw Conflict();
+        var now = clock.GetUtcNow();
+        var revision = Guid.NewGuid();
+        Guid? teacherId = null;
+        try
+        {
+            if (approve)
+            {
+                if (await db.Set<TeacherAccountLink>().AnyAsync(x => x.LearnerId == learnerId, ct)) throw Conflict();
+                application.Approve(actor.UserId, input.ExpectedRevision, revision, now);
+                var role = await TeacherRoleAsync(actor.UserId, ct);
+                teacherId = Guid.NewGuid();
+                var username = "t_" + Guid.NewGuid().ToString("N");
+                db.Users.Add(new IdentityUser<Guid>
+                {
+                    Id = teacherId.Value, UserName = username, NormalizedUserName = users.NormalizeName(username),
+                    SecurityStamp = Guid.NewGuid().ToString("N"), ConcurrencyStamp = Guid.NewGuid().ToString("D"),
+                    LockoutEnabled = true, EmailConfirmed = false
+                });
+                db.AccountStates.Add(AccountState.NewTeacher(teacherId.Value, now));
+                db.Set<TeacherAccountLink>().Add(new(learnerId, teacherId.Value, now));
+                db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = teacherId.Value, RoleId = role.Id });
+                await AuthorizationEpochs.AdvanceAsync(db, [teacherId.Value], ct);
+                db.Set<TeacherActivationGrant>().Add(new(Guid.NewGuid(), learnerId, teacherId.Value, actor.UserId, now, null));
+            }
+            else application.Reject(actor.UserId, input.ExpectedRevision, revision, input.Reason, now);
+        }
+        catch (DomainException ex) { throw new UseCaseException(409, ex.Code, ex.Message); }
+        db.Set<TeacherDecisionReceipt>().Add(new(applicationId, input.RequestId, input.ExpectedRevision, revision, actor.UserId, teacherId));
+        db.Set<TeacherPartnershipNotice>().Add(new(learnerId, applicationId, approve ? "Approved" : "Rejected", now));
+        db.Set<GovernanceAuditLog>().Add(new(actor.UserId, approve ? "teachers.application.approve" : "teachers.application.reject",
+            "TeacherApplication", applicationId, now, input.RequestId, new { expectedRevision = input.ExpectedRevision, revision, teacherId }));
+        await SaveAsync(ct);
+        await tx.CommitAsync(ct);
+        return Receipt(application, teacherId);
+    }
+
+    public async Task<TeacherPartnershipView> ReadAsync(CancellationToken ct)
+    {
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var (ticket, _) = await RequireLearnerAsync(ct);
+        var link = await db.Set<TeacherAccountLink>().AsNoTracking().SingleOrDefaultAsync(x => x.LearnerId == ticket.UserId, ct);
+        TeacherActivationView? teacher = null;
+        TeacherGrantView? grant = null;
+        if (link is not null)
+        {
+            var account = await db.AccountStates.AsNoTracking().SingleAsync(x => x.UserId == link.TeacherId, ct);
+            var username = await db.Users.Where(x => x.Id == link.TeacherId).Select(x => x.UserName).SingleAsync(ct);
+            teacher = new(link.TeacherId, username!, account.ActivationState);
+            if (account.ActivationState == "PendingActivation" && !account.IsSuspended)
+            {
+                var now = clock.GetUtcNow();
+                var current = await db.Set<TeacherActivationGrant>().AsNoTracking().SingleOrDefaultAsync(x =>
+                    x.TeacherId == link.TeacherId && x.LearnerId == ticket.UserId && x.ConsumedAt == null && x.RevokedAt == null, ct);
+                if (current is not null && current.Available(now)) grant = new(current.Id, current.ExpiresAt);
+            }
+        }
+        var notices = await db.Set<TeacherPartnershipNotice>().AsNoTracking().Where(x => x.LearnerId == ticket.UserId)
+            .OrderByDescending(x => x.OccurredAt).ThenBy(x => x.Id).Take(20)
+            .Select(x => new TeacherNoticeView(x.Id, x.Kind, x.OccurredAt)).ToArrayAsync(ct);
+        await tx.CommitAsync(ct);
+        return new(ticket.UserId, teacher, grant, notices);
+    }
+
+    public async Task<TeacherActivationView> ActivateAsync(TeacherActivationInput input, string password, CancellationToken ct)
+    {
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var (ticket, learner) = await RequireLearnerAsync(ct);
+        Expect(ticket.UserId, input.ExpectedAccountId);
+        await TeacherApplicationStore.AcquireAsync(db, ticket.UserId, ct);
+        var link = await db.Set<TeacherAccountLink>().AsNoTracking().SingleOrDefaultAsync(x => x.LearnerId == ticket.UserId, ct) ?? throw Missing();
+        var grant = await db.Set<TeacherActivationGrant>().SingleOrDefaultAsync(x => x.Id == input.GrantId &&
+            x.LearnerId == ticket.UserId && x.TeacherId == link.TeacherId, ct) ?? throw Missing();
+        var teacher = await db.Users.SingleAsync(x => x.Id == link.TeacherId, ct);
+        var state = await db.AccountStates.SingleAsync(x => x.UserId == link.TeacherId, ct);
+        if (state.IsSuspended) throw Conflict();
+        // The original Learner password is verified at the instant of activation:
+        // no reusable reauthentication token or cross-account session is issued.
+        if (users.PasswordHasher.VerifyHashedPassword(learner, learner.PasswordHash!, input.LearnerPassword!) == PasswordVerificationResult.Failed)
+        {
+            var failure = await users.AccessFailedAsync(learner);
+            if (!failure.Succeeded) throw Conflict();
+            await tx.CommitAsync(ct);
+            throw new UseCaseException(403, "identity.reauthentication_failed", "Current Learner password is required.");
+        }
+        if (grant.ConsumedAt.HasValue)
+        {
+            if (grant.ConsumedRequestId != input.RequestId || state.ActivationState != "Active" ||
+                teacher.PasswordHash is null || users.PasswordHasher.VerifyHashedPassword(teacher, teacher.PasswordHash, password) == PasswordVerificationResult.Failed)
+                throw Conflict();
+            await tx.CommitAsync(ct);
+            return new(teacher.Id, teacher.UserName!, state.ActivationState);
+        }
+        var now = clock.GetUtcNow();
+        if (!grant.Available(now) || state.ActivationState != "PendingActivation" || teacher.PasswordHash is not null)
+            throw Conflict();
+        if (await db.Set<TeacherActivationGrant>().AnyAsync(x => x.ConsumedRequestId == input.RequestId, ct)) throw Conflict();
+        var activated = await users.AddPasswordAsync(teacher, password);
+        if (!activated.Succeeded)
+            throw new UseCaseException(400, "identity.invalid_password", "Password does not meet the requirements.");
+        state.ActivateTeacher(now);
+        grant.Consume(input.RequestId, now);
+        await AuthorizationEpochs.AdvanceAsync(db, [teacher.Id], ct);
+        var applicationId = await ApplicationForTeacherAsync(teacher.Id, ct);
+        db.Set<TeacherPartnershipNotice>().Add(new(learner.Id, applicationId, "Activated", now));
+        db.Set<GovernanceAuditLog>().Add(new(learner.Id, "teachers.activation.consume", "Account", teacher.Id, now,
+            input.RequestId, new { grantId = grant.Id, revision = state.Rev }));
+        await SaveAsync(ct);
+        await tx.CommitAsync(ct);
+        return new(teacher.Id, teacher.UserName!, state.ActivationState);
+    }
+
+    public async Task<TeacherGrantView> ReissueAsync(Guid teacherId, TeacherReissueInput input, CancellationToken ct)
+    {
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var actor = await authority.RequireAsync(Permissions.TeacherActivationReissue, false, true, ct);
+        Expect(actor.UserId, input.ExpectedAccountId);
+        if (!actor.Scopes.Contains(UserManagementScope.AllTeachers) || !actor.Scopes.Contains(UserManagementScope.AllLearners)) throw Missing();
+        var link = await db.Set<TeacherAccountLink>().AsNoTracking().SingleOrDefaultAsync(x => x.TeacherId == teacherId, ct) ?? throw Missing();
+        await TeacherApplicationStore.AcquireAsync(db, link.LearnerId, ct);
+        await RequireReviewTargetAsync(actor, link.LearnerId, ct);
+        var state = await db.AccountStates.SingleAsync(x => x.UserId == teacherId, ct);
+        if (state.Rev != input.ExpectedRevision || state.ActivationState != "PendingActivation" || state.IsSuspended ||
+            await db.Users.AnyAsync(x => x.Id == teacherId && x.PasswordHash != null, ct)) throw Conflict();
+        if (await db.Set<TeacherActivationGrant>().AnyAsync(x => x.Id == input.RequestId, ct)) throw Conflict();
+        var now = clock.GetUtcNow();
+        var previous = await db.Set<TeacherActivationGrant>().SingleOrDefaultAsync(x => x.TeacherId == teacherId && x.ConsumedAt == null && x.RevokedAt == null, ct);
+        previous?.Revoke(now);
+        state.RenewTeacherActivation(now);
+        // Flush closing old filtered-unique row before inserting replacement;
+        // both writes and audit remain in the same transaction.
+        await SaveAsync(ct);
+        var next = new TeacherActivationGrant(input.RequestId, link.LearnerId, teacherId, actor.UserId, now, input.Reason);
+        db.Set<TeacherActivationGrant>().Add(next);
+        await AuthorizationEpochs.AdvanceAsync(db, [teacherId], ct);
+        db.Set<TeacherPartnershipNotice>().Add(new(link.LearnerId, await ApplicationForTeacherAsync(teacherId, ct), "Reissued", now));
+        db.Set<GovernanceAuditLog>().Add(new(actor.UserId, "teachers.activation.reissue", "Account", teacherId, now, input.RequestId,
+            new { previousGrantId = previous?.Id, grantId = next.Id, revision = state.Rev }));
+        await SaveAsync(ct);
+        await tx.CommitAsync(ct);
+        return new(next.Id, next.ExpiresAt);
+    }
+
+    public async Task<bool> LoginAsync(string username, string password, CancellationToken ct)
+    {
+        var user = await users.FindByNameAsync(username);
+        if (user is null || user.UserName != username || !await IsActiveTeacherAsync(user.Id, ct)) return false;
+        // The specialized SignInManager admits active Teacher usernames without
+        // manufacturing an email-confirmed flag. Identity owns password/lockout.
+        return (await signIn.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: true)).Succeeded;
+    }
+
+    public async Task<TeacherWorkspaceView> WorkspaceAsync(CancellationToken ct)
+    {
+        var ticket = await session.ReadAsync() ?? throw Denied();
+        if (!await IsActiveTeacherAsync(ticket.UserId, ct)) throw Denied();
+        var user = await db.Users.AsNoTracking().SingleAsync(x => x.Id == ticket.UserId, ct);
+        if (user.SecurityStamp != ticket.Stamp || await users.IsLockedOutAsync(user)) throw Denied();
+        return new(user.Id, user.UserName!, await CurrentIdentityGrants.ReadGovernanceAsync(db, user.Id, ct), user.EmailConfirmed);
+    }
+
+    private async Task<bool> IsActiveTeacherAsync(Guid id, CancellationToken ct) =>
+        await db.AccountStates.AnyAsync(x => x.UserId == id && x.AccountKind == "Teacher" && x.ActivationState == "Active" && !x.IsSuspended, ct) &&
+        await db.Set<TeacherAccountLink>().AnyAsync(x => x.TeacherId == id, ct) &&
+        !(await CurrentIdentityGrants.ReadGovernanceAsync(db, id, ct)).Contains(Permissions.AdminAccess);
+
+    private async Task<(MfaSessionIdentity Ticket, IdentityUser<Guid> Learner)> RequireLearnerAsync(CancellationToken ct)
+    {
+        var ticket = await session.ReadAsync() ?? throw Denied();
+        var user = await db.Users.SingleOrDefaultAsync(x => x.Id == ticket.UserId, ct);
+        if (user is null || !user.EmailConfirmed || user.PasswordHash is null || user.SecurityStamp != ticket.Stamp ||
+            await users.IsLockedOutAsync(user) ||
+            !await db.AccountStates.AnyAsync(x => x.UserId == ticket.UserId && x.AccountKind == "Learner" &&
+                x.ActivationState == "Active" && !x.IsSuspended, ct) ||
+            (await CurrentIdentityGrants.ReadGovernanceAsync(db, ticket.UserId, ct)).Contains(Permissions.AdminAccess))
+            throw Denied();
+        return (ticket, user);
+    }
+
+    private async Task RequireReviewTargetAsync(CurrentGovernanceActor actor, Guid learnerId, CancellationToken ct)
+    {
+        if (learnerId == actor.UserId ||
+            await db.Set<TeacherAccountLink>().AnyAsync(x => x.LearnerId == learnerId && x.TeacherId == actor.UserId, ct) ||
+            !await db.AccountStates.AnyAsync(x => x.UserId == learnerId && x.AccountKind == "Learner" && x.ActivationState == "Active" && !x.IsSuspended, ct) ||
+            (await CurrentIdentityGrants.ReadGovernanceAsync(db, learnerId, ct)).Contains(Permissions.AdminAccess))
+            throw Missing();
+    }
+
+    private async Task<IdentityRole<Guid>> TeacherRoleAsync(Guid grantedBy, CancellationToken ct)
+    {
+        var normalized = users.NormalizeName(TeacherRole);
+        var role = await db.Roles.SingleOrDefaultAsync(x => x.NormalizedName == normalized, ct);
+        if (role is null)
+        {
+            role = new(TeacherRole) { Id = Guid.NewGuid(), NormalizedName = normalized, ConcurrencyStamp = Guid.NewGuid().ToString("D") };
+            db.Roles.Add(role);
+            db.Set<RoleGovernanceState>().Add(new(role.Id));
+            db.RoleClaims.Add(new IdentityRoleClaim<Guid> { RoleId = role.Id, ClaimType = "permission", ClaimValue = Permissions.Create });
+            foreach (var code in TeacherGuidanceGrants.Template)
+                db.Set<GovernedRoleGrant>().Add(new(role.Id, code, grantedBy, clock.GetUtcNow()));
+            db.Set<GovernanceAuditLog>().Add(new(grantedBy, TeacherGuidanceGrants.TemplateCreated, "Role", role.Id,
+                clock.GetUtcNow(), Guid.NewGuid(), new { permissions = TeacherGuidanceGrants.Template }));
+            return role;
+        }
+        var claims = await db.RoleClaims.Where(x => x.RoleId == role.Id).ToArrayAsync(ct);
+        if (claims.Length != 1 || claims[0].ClaimType != "permission" || claims[0].ClaimValue != Permissions.Create ||
+            !await db.Set<RoleGovernanceState>().AnyAsync(x => x.RoleId == role.Id && x.ArchivedAt == null, ct) ||
+            !TeacherGuidanceGrants.Template.ToHashSet(StringComparer.Ordinal).SetEquals(await db.Set<GovernedRoleGrant>().Where(x => x.RoleId == role.Id).Select(x => x.PermissionCode).ToArrayAsync(ct)) ||
+            await db.UserRoles.AnyAsync(x => x.RoleId == role.Id && !db.AccountStates.Any(s => s.UserId == x.UserId && s.AccountKind == "Teacher"), ct))
+            throw Conflict();
+        return role;
+    }
+
+    private Task<Guid> ApplicationForTeacherAsync(Guid teacherId, CancellationToken ct) =>
+        db.Set<TeacherDecisionReceipt>().Where(x => x.TeacherId == teacherId).Select(x => x.ApplicationId).SingleAsync(ct);
+
+    private async Task SaveAsync(CancellationToken ct)
+    {
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { throw Conflict(); }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 }) { throw Conflict(); }
+    }
+    private static TeacherDecisionReceiptView Receipt(TeacherApplication app, Guid? teacherId) => new(app.Id, app.Rev, app.Status.ToString(), teacherId);
+    private static void Expect(Guid actor, Guid expected)
+    { if (actor != expected) throw new UseCaseException(409, "identity.account_changed", "Account changed; reload and retry."); }
+    private static UseCaseException Missing() => new(404, "teacher_application.not_found", "Application or Teacher not found.");
+    private static UseCaseException Conflict() => new(409, "identity.activation_conflict", "Partnership state changed. Refresh before retrying.");
+    private static UseCaseException Denied() => new(403, "identity.partnership_forbidden", "Eligible current account required.");
+}

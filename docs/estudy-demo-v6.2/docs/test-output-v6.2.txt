@@ -1,0 +1,494 @@
+
+> estudy-demo@6.2.0 test
+> node --test tests/*.test.mjs
+
+TAP version 13
+# Subtest: Lịch mẫu đúng ngày giờ và hiển thị UTC+7
+ok 1 - Lịch mẫu đúng ngày giờ và hiển thị UTC+7
+  ---
+  duration_ms: 1.579554
+  type: 'test'
+  ...
+# Subtest: Từ chối giờ kết thúc trước hoặc bằng giờ bắt đầu
+ok 2 - Từ chối giờ kết thúc trước hoặc bằng giờ bắt đầu
+  ---
+  duration_ms: 0.306914
+  type: 'test'
+  ...
+# Subtest: Từ chối ngày trống, trùng hoặc ngoài tuần
+ok 3 - Từ chối ngày trống, trùng hoặc ngoài tuần
+  ---
+  duration_ms: 3.592808
+  type: 'test'
+  ...
+# Subtest: Liên kết buổi học chỉ nhận HTTPS
+ok 4 - Liên kết buổi học chỉ nhận HTTPS
+  ---
+  duration_ms: 0.416765
+  type: 'test'
+  ...
+# Subtest: Lịch học riêng chỉ lấy khóa đã ghi danh và xuất bản
+ok 5 - Lịch học riêng chỉ lấy khóa đã ghi danh và xuất bản
+  ---
+  duration_ms: 1.198841
+  type: 'test'
+  ...
+# Subtest: Ghi danh không tạo trùng
+ok 6 - Ghi danh không tạo trùng
+  ---
+  duration_ms: 3.873653
+  type: 'test'
+  ...
+# Subtest: Chấm Assessment theo trọng số
+ok 7 - Chấm Assessment theo trọng số
+  ---
+  duration_ms: 0.504205
+  type: 'test'
+  ...
+# Subtest: Practice chấm đều theo số câu đúng
+ok 8 - Practice chấm đều theo số câu đúng
+  ---
+  duration_ms: 0.230861
+  type: 'test'
+  ...
+# Subtest: Câu bỏ trống không nhận điểm
+ok 9 - Câu bỏ trống không nhận điểm
+  ---
+  duration_ms: 0.218152
+  type: 'test'
+  ...
+# Subtest: Nộp lặp không đổi kết quả
+ok 10 - Nộp lặp không đổi kết quả
+  ---
+  duration_ms: 1.301342
+  type: 'test'
+  ...
+# Subtest: Deadline hết giờ
+ok 11 - Deadline hết giờ
+  ---
+  duration_ms: 0.235868
+  type: 'test'
+  ...
+# Subtest: Placement không có điểm đạt
+ok 12 - Placement không có điểm đạt
+  ---
+  duration_ms: 0.353262
+  type: 'test'
+  ...
+# Subtest: Ngày hoạt động UTC+7
+ok 13 - Ngày hoạt động UTC+7
+  ---
+  duration_ms: 29.314158
+  type: 'test'
+  ...
+# Subtest: Giá không âm
+ok 14 - Giá không âm
+  ---
+  duration_ms: 0.614948
+  type: 'test'
+  ...
+# Subtest: Câu hỏi hợp lệ và duy nhất
+ok 15 - Câu hỏi hợp lệ và duy nhất
+  ---
+  duration_ms: 0.568079
+  type: 'test'
+  ...
+# Subtest: Xuất bản đề chỉ dùng câu hỏi của chủ sở hữu
+ok 16 - Xuất bản đề chỉ dùng câu hỏi của chủ sở hữu
+  ---
+  duration_ms: 0.382245
+  type: 'test'
+  ...
+# Subtest: TC-REG-01 model: đăng ký Student, email unique, không tạo ghi danh
+ok 17 - TC-REG-01 model: đăng ký Student, email unique, không tạo ghi danh
+  ---
+  duration_ms: 14.245446
+  type: 'test'
+  ...
+# Subtest: TC-COURSE-01: tạo bản nháp, lịch, block rồi gửi duyệt, không công khai
+ok 18 - TC-COURSE-01: tạo bản nháp, lịch, block rồi gửi duyệt, không công khai
+  ---
+  duration_ms: 8.692902
+  type: 'test'
+  ...
+# Subtest: TC-COURSE-02: approve, public projection không có payload / link
+ok 19 - TC-COURSE-02: approve, public projection không có payload / link
+  ---
+  duration_ms: 9.27253
+  type: 'test'
+  ...
+# Subtest: TC-COURSE-03: sửa v2 từ chối rồi duyệt, v1 còn hiển thị
+ok 20 - TC-COURSE-03: sửa v2 từ chối rồi duyệt, v1 còn hiển thị
+  ---
+  duration_ms: 7.031287
+  type: 'test'
+  ...
+# Subtest: TC-COURSE-04: không xóa khóa đã ghi danh, đóng tuyển sinh
+ok 21 - TC-COURSE-04: không xóa khóa đã ghi danh, đóng tuyển sinh
+  ---
+  duration_ms: 4.987017
+  type: 'test'
+  ...
+# Subtest: TC-COURSE-05: khóa thay đổi bài bắt buộc/Final/giá đã có ghi danh
+ok 22 - TC-COURSE-05: khóa thay đổi bài bắt buộc/Final/giá đã có ghi danh
+  ---
+  duration_ms: 3.700948
+  type: 'test'
+  ...
+# Subtest: TC-RESOURCE-01: publish bản mới, archive, bản ghim giữ nguyên
+ok 23 - TC-RESOURCE-01: publish bản mới, archive, bản ghim giữ nguyên
+  ---
+  duration_ms: 4.019518
+  type: 'test'
+  ...
+# Subtest: TC-RESOURCE-02: copy shared thành private, cấm sửa kho chung
+ok 24 - TC-RESOURCE-02: copy shared thành private, cấm sửa kho chung
+  ---
+  duration_ms: 2.499603
+  type: 'test'
+  ...
+# Subtest: TC-ENROLL-01: free idempotent và full
+ok 25 - TC-ENROLL-01: free idempotent và full
+  ---
+  duration_ms: 3.474443
+  type: 'test'
+  ...
+# Subtest: TC-PAY-01: fail/cancel không grant, success idempotent và ledger
+ok 26 - TC-PAY-01: fail/cancel không grant, success idempotent và ledger
+  ---
+  duration_ms: 7.843257
+  type: 'test'
+  ...
+# Subtest: TC-PAY-02: stale order do giá, expired, hết chỗ
+ok 27 - TC-PAY-02: stale order do giá, expired, hết chỗ
+  ---
+  duration_ms: 6.3563
+  type: 'test'
+  ...
+# Subtest: TC-PAY-03: refund đúng quyền, một lần, giữ history
+ok 28 - TC-PAY-03: refund đúng quyền, một lần, giữ history
+  ---
+  duration_ms: 4.837598
+  type: 'test'
+  ...
+# Subtest: TC-ASSIGN-01: hai bài giao cùng nguồn độc lập và nộp idempotent
+ok 29 - TC-ASSIGN-01: hai bài giao cùng nguồn độc lập và nộp idempotent
+  ---
+  duration_ms: 5.100345
+  type: 'test'
+  ...
+# Subtest: TC-ASSIGN-02: kết quả course không hoàn thành assignment
+ok 30 - TC-ASSIGN-02: kết quả course không hoàn thành assignment
+  ---
+  duration_ms: 2.584287
+  type: 'test'
+  ...
+# Subtest: TC-ASSIGN-03: snapshot recipient, thêm riêng không lặp
+ok 31 - TC-ASSIGN-03: snapshot recipient, thêm riêng không lặp
+  ---
+  duration_ms: 5.764816
+  type: 'test'
+  ...
+# Subtest: TC-ASSIGN-04: deadline, gia hạn, thu hồi và late giữ lịch sử
+ok 32 - TC-ASSIGN-04: deadline, gia hạn, thu hồi và late giữ lịch sử
+  ---
+  duration_ms: 5.310166
+  type: 'test'
+  ...
+# Subtest: TC-ASSIGN-05: tự luận chấm trong thang và công bố
+ok 33 - TC-ASSIGN-05: tự luận chấm trong thang và công bố
+  ---
+  duration_ms: 4.201648
+  type: 'test'
+  ...
+# Subtest: TC-EXAM-01: skill không khớp bị chặn
+ok 34 - TC-EXAM-01: skill không khớp bị chặn
+  ---
+  duration_ms: 3.358873
+  type: 'test'
+  ...
+# Subtest: TC-EXAM-02: resume đúng lượt, autosave và timeout idempotent
+ok 35 - TC-EXAM-02: resume đúng lượt, autosave và timeout idempotent
+  ---
+  duration_ms: 6.524078
+  type: 'test'
+  ...
+# Subtest: TC-EXAM-03: allowance + snapshot không đổi khi sửa câu
+ok 36 - TC-EXAM-03: allowance + snapshot không đổi khi sửa câu
+  ---
+  duration_ms: 11.525087
+  type: 'test'
+  ...
+# Subtest: TC-FINAL-01: chặn khi chưa đủ bài, fail/pass và completion
+ok 37 - TC-FINAL-01: chặn khi chưa đủ bài, fail/pass và completion
+  ---
+  duration_ms: 7.551307
+  type: 'test'
+  ...
+# Subtest: TC-FINAL-02: không Final, completion giữ sau thêm bài tùy chọn
+ok 38 - TC-FINAL-02: không Final, completion giữ sau thêm bài tùy chọn
+  ---
+  duration_ms: 11.10062
+  type: 'test'
+  ...
+# Subtest: TC-SCH-01: kiểm trùng Teacher, giờ liền kề, ngoài thời hạn
+ok 39 - TC-SCH-01: kiểm trùng Teacher, giờ liền kề, ngoài thời hạn
+  ---
+  duration_ms: 3.144996
+  type: 'test'
+  ...
+# Subtest: TC-SCH-02: hủy, bù, thông báo, giữ buổi cũ
+ok 40 - TC-SCH-02: hủy, bù, thông báo, giữ buổi cũ
+  ---
+  duration_ms: 1.910843
+  type: 'test'
+  ...
+# Subtest: TC-SCH-03 model: guest/un-enrolled/revoked không đủ quyền học
+ok 41 - TC-SCH-03 model: guest/un-enrolled/revoked không đủ quyền học
+  ---
+  duration_ms: 0.722487
+  type: 'test'
+  ...
+# Subtest: TC-QA-01: gửi/trả lời/đóng và chặn user khác
+ok 42 - TC-QA-01: gửi/trả lời/đóng và chặn user khác
+  ---
+  duration_ms: 3.479831
+  type: 'test'
+  ...
+# Subtest: TC-RBAC-01: role động, tự cấp dependency xem
+ok 43 - TC-RBAC-01: role động, tự cấp dependency xem
+  ---
+  duration_ms: 2.063709
+  type: 'test'
+  ...
+# Subtest: TC-RBAC-02: Content Admin không được review/refund
+ok 44 - TC-RBAC-02: Content Admin không được review/refund
+  ---
+  duration_ms: 3.660378
+  type: 'test'
+  ...
+# Subtest: TC-RBAC-03: quyền hợp, thu hồi có hiệu lực ngay
+ok 45 - TC-RBAC-03: quyền hợp, thu hồi có hiệu lực ngay
+  ---
+  duration_ms: 2.679739
+  type: 'test'
+  ...
+# Subtest: TC-RBAC-04: role đang dùng, last super, audit
+ok 46 - TC-RBAC-04: role đang dùng, last super, audit
+  ---
+  duration_ms: 4.156521
+  type: 'test'
+  ...
+# Subtest: TC-USER-01: không khóa Teacher để lớp vô chủ; khẩn đình chỉ
+ok 47 - TC-USER-01: không khóa Teacher để lớp vô chủ; khẩn đình chỉ
+  ---
+  duration_ms: 3.077897
+  type: 'test'
+  ...
+# Subtest: TC-USER-02: chuyển giao giữ bài nộp, ownership đổi
+ok 48 - TC-USER-02: chuyển giao giữ bài nộp, ownership đổi
+  ---
+  duration_ms: 3.991637
+  type: 'test'
+  ...
+# Subtest: TC-TICKET-01: ticket đúng chủ thể, trạng thái và internal note
+ok 49 - TC-TICKET-01: ticket đúng chủ thể, trạng thái và internal note
+  ---
+  duration_ms: 2.96488
+  type: 'test'
+  ...
+# Subtest: TC-ADMIN-01: suspend/restore và hết hạn vẫn đóng
+ok 50 - TC-ADMIN-01: suspend/restore và hết hạn vẫn đóng
+  ---
+  duration_ms: 1.047087
+  type: 'test'
+  ...
+# Subtest: TC-CMS-01: draft/publish độc lập, quyền đúng
+ok 51 - TC-CMS-01: draft/publish độc lập, quyền đúng
+  ---
+  duration_ms: 1.77991
+  type: 'test'
+  ...
+# Subtest: TC-REPORT-01: ledger đúng theo giao dịch; không tính Pending/Failed
+ok 52 - TC-REPORT-01: ledger đúng theo giao dịch; không tính Pending/Failed
+  ---
+  duration_ms: 1.145042
+  type: 'test'
+  ...
+# Subtest: TC-OWN-01: Teacher và Student khác chủ thể bị chặn
+ok 53 - TC-OWN-01: Teacher và Student khác chủ thể bị chặn
+  ---
+  duration_ms: 4.742967
+  type: 'test'
+  ...
+# Subtest: TC-RELOAD-01 model: serialize, nộp lại không sinh transaction, notification
+ok 54 - TC-RELOAD-01 model: serialize, nộp lại không sinh transaction, notification
+  ---
+  duration_ms: 1.969039
+  type: 'test'
+  ...
+# Subtest: TC-RESOURCE-LEGACY: draft và publish danh mục kế thừa, quyền aggregate
+ok 55 - TC-RESOURCE-LEGACY: draft và publish danh mục kế thừa, quyền aggregate
+  ---
+  duration_ms: 3.336319
+  type: 'test'
+  ...
+# Subtest: TC-CONTEXT-01: không nhận lại session của học viên khác
+ok 56 - TC-CONTEXT-01: không nhận lại session của học viên khác
+  ---
+  duration_ms: 1.641936
+  type: 'test'
+  ...
+# Subtest: TC-SUBMIT-01: essay double submit giữ một bản nộp
+ok 57 - TC-SUBMIT-01: essay double submit giữ một bản nộp
+  ---
+  duration_ms: 1.839838
+  type: 'test'
+  ...
+# Subtest: TC61-OB-01: đăng ký Student mới đánh dấu onboarding, không tạo enrollment
+ok 58 - TC61-OB-01: đăng ký Student mới đánh dấu onboarding, không tạo enrollment
+  ---
+  duration_ms: 6.656785
+  type: 'test'
+  ...
+# Subtest: TC61-OB-02: tài khoản seed và Teacher/Admin không bị ép onboarding
+ok 59 - TC61-OB-02: tài khoản seed và Teacher/Admin không bị ép onboarding
+  ---
+  duration_ms: 2.601933
+  type: 'test'
+  ...
+# Subtest: TC61-OB-03: mới mặc định riêng tư và draft chỉ khôi phục đúng account ID
+ok 60 - TC61-OB-03: mới mặc định riêng tư và draft chỉ khôi phục đúng account ID
+  ---
+  duration_ms: 1.67863
+  type: 'test'
+  ...
+# Subtest: TC61-OB-04: hoàn tất 6 bước lưu đủ preference, không bắt lại sau login, không dùng marker của người khác
+ok 61 - TC61-OB-04: hoàn tất 6 bước lưu đủ preference, không bắt lại sau login, không dùng marker của người khác
+  ---
+  duration_ms: 1.074978
+  type: 'test'
+  ...
+# Subtest: TC61-OB-05: chặn target thấp hơn level, giọng và thời gian ngoài enum, privacy sai kiểu
+ok 62 - TC61-OB-05: chặn target thấp hơn level, giọng và thời gian ngoài enum, privacy sai kiểu
+  ---
+  duration_ms: 0.389816
+  type: 'test'
+  ...
+# Subtest: TC61-OB-06: draft dữ liệu không hợp lệ được chuẩn hóa
+ok 63 - TC61-OB-06: draft dữ liệu không hợp lệ được chuẩn hóa
+  ---
+  duration_ms: 0.225513
+  type: 'test'
+  ...
+# Subtest: TC61-DICT-01: tìm không phân biệt hoa thường, dấu, nghĩa Việt và ưu tiên từ chính xác
+ok 64 - TC61-DICT-01: tìm không phân biệt hoa thường, dấu, nghĩa Việt và ưu tiên từ chính xác
+  ---
+  duration_ms: 0.618774
+  type: 'test'
+  ...
+# Subtest: TC61-DICT-02: tìm kiếm không sửa kho từ và không phát sinh kết quả học
+ok 65 - TC61-DICT-02: tìm kiếm không sửa kho từ và không phát sinh kết quả học
+  ---
+  duration_ms: 0.946839
+  type: 'test'
+  ...
+# Subtest: TC61-OB-07: tài khoản cũ tự mở thiết lập được điền lại preference đã lưu
+ok 66 - TC61-OB-07: tài khoản cũ tự mở thiết lập được điền lại preference đã lưu
+  ---
+  duration_ms: 0.649179
+  type: 'test'
+  ...
+# Subtest: ST01 typing: unique pack/item IDs, distinct lesson contents and all modes valid
+ok 67 - ST01 typing: unique pack/item IDs, distinct lesson contents and all modes valid
+  ---
+  duration_ms: 4.094899
+  type: 'test'
+  ...
+# Subtest: ST02 vocabulary: topic coverage, IDs and all activity variants
+ok 68 - ST02 vocabulary: topic coverage, IDs and all activity variants
+  ---
+  duration_ms: 2.969446
+  type: 'test'
+  ...
+# Subtest: ST03 grammar: valid topic-specific questions, fill and choice
+ok 69 - ST03 grammar: valid topic-specific questions, fill and choice
+  ---
+  duration_ms: 0.598204
+  type: 'test'
+  ...
+# Subtest: ST04 reading: each curated passage has translated paragraphs and valid comprehension
+ok 70 - ST04 reading: each curated passage has translated paragraphs and valid comprehension
+  ---
+  duration_ms: 0.903565
+  type: 'test'
+  ...
+# Subtest: ST05 pronunciation: minimal pairs and unscored shadowing
+ok 71 - ST05 pronunciation: minimal pairs and unscored shadowing
+  ---
+  duration_ms: 0.489403
+  type: 'test'
+  ...
+# Subtest: ST06 video: media and subtitle files exist, cues bounded and modes valid
+ok 72 - ST06 video: media and subtitle files exist, cues bounded and modes valid
+  ---
+  duration_ms: 3.534722
+  type: 'test'
+  ...
+# Subtest: ST07 session: same student/activity/mode resumes snapshot; different student independent
+ok 73 - ST07 session: same student/activity/mode resumes snapshot; different student independent
+  ---
+  duration_ms: 1.128758
+  type: 'test'
+  ...
+# Subtest: ST08 drafts persist and completed answer cannot be overwritten
+ok 74 - ST08 drafts persist and completed answer cannot be overwritten
+  ---
+  duration_ms: 0.693655
+  type: 'test'
+  ...
+# Subtest: ST09 hint, wrong and skipped results do not earn credit; finish idempotent
+ok 75 - ST09 hint, wrong and skipped results do not earn credit; finish idempotent
+  ---
+  duration_ms: 1.179813
+  type: 'test'
+  ...
+# Subtest: ST10 invalid answer/activity/position rejected; abandoned session starts fresh
+ok 76 - ST10 invalid answer/activity/position rejected; abandoned session starts fresh
+  ---
+  duration_ms: 0.95428
+  type: 'test'
+  ...
+# Subtest: ST11 text normalization and word-level diff
+ok 77 - ST11 text normalization and word-level diff
+  ---
+  duration_ms: 0.508841
+  type: 'test'
+  ...
+# Subtest: ST12 SRS dates in UTC+7, four ratings and due-only queue
+ok 78 - ST12 SRS dates in UTC+7, four ratings and due-only queue
+  ---
+  duration_ms: 26.955694
+  type: 'test'
+  ...
+# Subtest: ST13 dictionary exact, inflection, unaccented Vietnamese, and typo suggestions
+ok 79 - ST13 dictionary exact, inflection, unaccented Vietnamese, and typo suggestions
+  ---
+  duration_ms: 3.187529
+  type: 'test'
+  ...
+# Subtest: ST14 self-confirmation has null score, not false 100%
+ok 80 - ST14 self-confirmation has null score, not false 100%
+  ---
+  duration_ms: 0.518987
+  type: 'test'
+  ...
+1..80
+# tests 80
+# suites 0
+# pass 80
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 377.262985

@@ -1,0 +1,8 @@
+# ADR-0001 — Baseline decisions
+Status: accepted for explicit user requirements; other choices proposed pending runtime validation. Date: 2026-12-03.
+
+- Required: .NET 10 C#14, EF Core, SQL Server, ReactJS, Clean Layered Architecture, Rich Domain Model; Admin absorbs review via flexible permissions.
+- Selected: SQL Server 2022 Developer local, EF packages 10.0.14, SDK 10.0.100 roll forward latest feature, React 19/Vite/TS pinned direct deps, xUnit, Minimal APIs, cookie + CSRF same-origin proxy, Identity role claims, feature folders within four projects. One DB/monolith. Avoid custom password crypto, JWT storage, microservices/MediatR, generic repo, separate DBs.
+- Alternatives: separate projects per module (more compile isolation but cost); SQL Server LocalDB (Windows only), PostgreSQL (superseded by explicit SQL Server), bearer SPA (token storage risk), full CQRS (unneeded). Identity role claims simplify dynamic grants but require DB checks and management safeguards.
+- Starter scope: thin authoring → admin review → published catalog + SRS pure domain policy. No section/lesson editing, no learning session yet. No fixed demo credentials. Admin role management UI and production identity intentionally gated. Version root revision concurrency. Initial EF migration and npm lock must be generated on real tools, not hand-written as if verified.
+- Consequences: no public deployment until NFR gates; version branching and snapshot switch require later ADR; role assignment audit/last admin transaction must be designed before admin editor. Validate package restore and tests in local/CI before merging. Update patch dependencies after security review.

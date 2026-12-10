@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="src/EStudy.Domain/EStudy.Domain.csproj" />
+  <Project Path="src/EStudy.Application/EStudy.Application.csproj" />
+  <Project Path="src/EStudy.Infrastructure/EStudy.Infrastructure.csproj" />
+  <Project Path="src/EStudy.Api/EStudy.Api.csproj" />
+  <Project Path="tests/EStudy.Domain.UnitTests/EStudy.Domain.UnitTests.csproj" />
+  <Project Path="tests/EStudy.Application.UnitTests/EStudy.Application.UnitTests.csproj" />
+  <Project Path="tests/EStudy.ArchitectureTests/EStudy.ArchitectureTests.csproj" />
+  <Project Path="tests/EStudy.Infrastructure.UnitTests/EStudy.Infrastructure.UnitTests.csproj" />
+</Solution>

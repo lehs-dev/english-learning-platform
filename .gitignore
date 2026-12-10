@@ -1,37 +1,14 @@
-## .NET
-bin/
-obj/
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/TestResults/
 .vs/
-*.user
-*.suo
-TestResults/
-coverage/
-__pycache__/
-*.pyc
-node_modules
-artifacts/
-__pycache__/
-*.pyc
-*.bak
-
-## Secrets/config
+.idea/
 .env
 .env.*
 !.env.example
-appsettings.Production.json
-appsettings.Local.json
-appsettings.*.Local.json
-
-## IDE/OS
-.idea/
-.vscode/*.log
-.vscode/settings.json
-.DS_Store
-Thumbs.db
-
-## Docker/local data
-.sqlserver/
-.agents/
-**/App_Data/stimulus-audio/
-**/App_Data/avatars/
-**/App_Data/lesson-media/
+*.user
+*.suo
+*.pfx
+*.log

@@ -1,0 +1,143 @@
+# Chạy EStudy V6.2 Academic Demo
+
+Dùng Bash và Docker Compose trên máy local. Cách chạy trên host cần thêm .NET SDK 10, Node 22 trở lên và npm. Chỉ chạy một stack tại một thời điểm. [Giới hạn RAM 16 GB](RESOURCE-LIMITS-16GB.md)
+
+## Chạy ba container
+
+Từ thư mục repo, tạo `.env` từ mẫu nếu chưa có. Điền `MSSQL_SA_PASSWORD` và ba mật khẩu Learner, Teacher, Admin trong `.env`. Mật khẩu SQL dài 8–128 ký tự và có ít nhất ba trong bốn nhóm gồm chữ hoa, chữ thường, số và ký tự đặc biệt. Mật khẩu ứng dụng dài 8–128 ký tự và cần đủ bốn nhóm. Có thể đổi email mẫu sang địa chỉ giả khác thuộc `@estudy.test`. Với volume SQL đã có dữ liệu, dùng mật khẩu SA đã lưu trong volume.
+
+```bash
+free -m
+docker ps
+test -f .env || (umask 077; cp .env.example .env)
+# Mở .env và điền các mật khẩu trước khi tiếp tục
+bash scripts/academic-demo.sh up
+```
+
+Lệnh này build API và Nginx tuần tự. SQL Server chạy với giới hạn 3 GiB, 2 CPU và SQL memory 2048 MB. API chờ SQL sẵn sàng rồi migrate và seed. Ba container dùng chung network namespace để API và các lệnh seed/reset kết nối qua loopback. Nginx phục vụ frontend và proxy `/api/` cùng origin. Các cổng publish chỉ bind `127.0.0.1`.
+
+| Vai trò | Địa chỉ mặc định | Biến cổng |
+|---|---|---|
+| Guest | [guest.localhost:5173](http://guest.localhost:5173/) | `GUEST_PORT` |
+| Learner | [learner.localhost:5174](http://learner.localhost:5174/) | `LEARNER_PORT` |
+| Teacher | [teacher.localhost:5175](http://teacher.localhost:5175/) | `TEACHER_PORT` |
+| Admin | [admin.localhost:5176/admin](http://admin.localhost:5176/admin) | `ADMIN_PORT` |
+
+Mở các địa chỉ theo đúng hostname để giữ cookie và trạng thái giao diện riêng cho từng tab. Cả bốn địa chỉ dùng chung dữ liệu SQL. Sau khi chỉnh cổng hoặc thông tin tài khoản trong `.env`, chạy lại `bash scripts/academic-demo.sh up`. Seed cập nhật thông tin đăng nhập của tài khoản fixture theo ID ổn định. Khóa Data Protection và khóa bí danh bảng xếp hạng do API sinh và giữ trong volume riêng `estudy-api-data`. Dừng stack bằng `bash scripts/academic-demo.sh down` để giữ cả hai volume.
+
+Kiểm tra hoặc seed lại bằng Compose từ repo. Dùng reset khi chủ động muốn xóa dữ liệu của đúng DB demo `EStudyM0DemoV62`.
+
+```bash
+stack=(docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml)
+"${stack[@]}" ps
+"${stack[@]}" logs --tail 80 backend
+"${stack[@]}" stop frontend backend
+"${stack[@]}" run --rm --no-deps backend --seed-demo
+# Đổi --seed-demo thành --reset-demo nếu chủ động muốn xóa và tạo lại DB demo.
+"${stack[@]}" up -d --no-build --wait
+```
+
+### Xử lý lỗi đăng nhập SQL
+
+Nếu SQL Server báo `Login failed for user 'sa'` hoặc `18456, State 8`, kiểm tra `MSSQL_SA_PASSWORD` trong `.env`. SQL Server dùng mật khẩu `sa` đã lưu trong volume hiện tại. Để dùng lại dữ liệu, điền mật khẩu cũ rồi chạy lại lệnh `up`. Nếu từng export biến này trong shell, dùng `unset MSSQL_SA_PASSWORD` để Compose đọc giá trị từ `.env`.
+
+Để tiếp tục demo khi thiếu mật khẩu cũ, dừng project mặc định để giải phóng cổng rồi chạy một project Compose mới với cấu hình hiện tại. Project mới tự tạo volume và seed dữ liệu mẫu. Volume cũ vẫn giữ được để mở lại khi có mật khẩu.
+
+```bash
+bash scripts/academic-demo.sh down
+COMPOSE_PROJECT_NAME=estudy-v62-academic-fresh bash scripts/academic-demo.sh up
+# Sau khi trình diễn
+COMPOSE_PROJECT_NAME=estudy-v62-academic-fresh bash scripts/academic-demo.sh down
+```
+
+Đặt `COMPOSE_PROJECT_NAME=estudy-v62-academic-fresh` trong `.env` nếu muốn `up` và `down` mặc định dùng project mới.
+
+## Chạy API và Vite trên host
+
+Kiểm RAM và `docker ps` trước. Nếu đã có SQL Server local phục vụ demo, dùng cổng của nó và bỏ qua lệnh `sql`. Nếu dùng container riêng của đồ án, script tạo project Compose `estudy-v62-academic`, dùng 2 CPU, container 3 GiB, SQL memory limit 2048 MB và bind cổng SQL vào loopback. Giữ nguyên volume giữa các lần chạy.
+
+```bash
+free -m
+docker ps
+# Với .env do bạn tạo theo mẫu, nạp biến vào shell Bash
+set -a
+source ./.env
+set +a
+bash scripts/academic-demo.sh sql
+
+dotnet restore src/EStudy.Api/EStudy.Api.csproj --disable-parallel
+dotnet build src/EStudy.Api/EStudy.Api.csproj -c Release --no-restore -m:1 -p:UseSharedCompilation=false -nr:false
+bash scripts/academic-demo.sh seed
+bash scripts/academic-demo.sh api
+```
+
+Khi tạo container lần đầu, chọn mật khẩu SA mạnh và dùng lại mật khẩu đó để kết nối volume cũ. Có thể đặt `MSSQL_PORT` cho SQL local ở cổng khác. SQL Server, API và SPA chỉ cần chạy local. Mailpit chỉ cần cho luồng email V3 ngoài kịch bản demo.
+
+Terminal thứ hai, sau khi hoàn thành build API:
+
+```bash
+cd client
+npm ci --no-audit --no-fund
+npm run build
+npm run preview
+```
+
+Mở [EStudy](http://localhost:5173/) và [cổng quản trị](http://localhost:5173/admin). Dùng `npm run dev` thay cho preview khi sửa frontend. `/health/live` báo API đang chạy. Trang danh mục hoặc `/api/v1/catalog` kiểm kết nối SQL qua proxy.
+
+Nếu chạy từ Windows hoặc dùng setup khác, API nhận `ConnectionStrings__StudyDb` theo mẫu `Server=tcp:127.0.0.1,1433;Database=EStudyM0DemoV62;User Id=sa;Password=<mật khẩu SQL local>;Encrypt=True;TrustServerCertificate=True`. Chạy với `ASPNETCORE_ENVIRONMENT=Development` và launch profile `http`. Có thể đặt `DataProtection__KeysPath` đến một thư mục riêng tuyệt đối. Trên Linux thư mục phải có quyền `0700`, giữ cùng thư mục qua restart để dùng lại cookie.
+
+## Seed lại và reset
+
+Dừng API trước khi chạy seed hoặc reset. `seed` áp dụng migration còn thiếu và bổ sung các bản ghi fixture khi chưa có. Dùng `reset` để xóa và tạo lại đúng DB `EStudyM0DemoV62` trên SQL loopback, sau đó seed từ đầu. Hai lệnh tương ứng `--seed-demo` và `--reset-demo` của API.
+
+```bash
+bash scripts/academic-demo.sh seed    # giữ dữ liệu hiện có
+bash scripts/academic-demo.sh reset   # chủ động đưa DB demo về fixture gốc
+bash scripts/academic-demo.sh api
+```
+
+Reset xóa các tài khoản vừa đăng ký và kết quả trình diễn. Nếu phiên cũ báo hết hiệu lực sau reset, tải lại rồi đăng nhập. Khi dừng stack, dùng Ctrl+C cho API/Vite và `docker compose -p estudy-v62-academic -f compose.yaml -f compose.demo.yaml stop sqlserver` nếu container thuộc phiên demo.
+
+## Tài khoản giả
+
+Email mặc định lấy từ `.env.example`, mật khẩu lấy theo vai trò từ `.env`. Nút **Trải nghiệm** trên landing mở riêng tài khoản Learner mẫu qua API.
+
+| Email mặc định | Biến mật khẩu | Luồng |
+|---|---|---|
+| `student@estudy.test` | `AcademicDemo__LearnerPassword` | Minh Anh, có lịch sử, lượt ghi danh, bài được giao và từ đến hạn |
+| `ha@estudy.test` | `AcademicDemo__LearnerPassword` | Ngọc Hà, có kết quả tự học và hồ sơ ứng tuyển |
+| `demo@estudy.test` | `AcademicDemo__LearnerPassword` | Tài khoản trải nghiệm từ landing |
+| `teacher@estudy.test` | `AcademicDemo__TeacherPassword` | Ms. Linh, có khóa đã công bố, khóa chờ duyệt và học viên |
+| `admin@estudy.test` | `AcademicDemo__AdminPassword` | Quản trị tại `/admin` |
+
+## Kịch bản chấm
+
+1. Guest gõ thử câu trên landing, mở khóa đã công bố. Đăng ký bằng email giả như `hocvien@estudy.test` với mật khẩu đủ rule. Đi qua 6 bước onboarding rồi kiểm Home, điểm danh và kế hoạch ngày.
+2. Learner mở **Gõ câu → Lộ trình A1 → Bài 1 → Gõ lại**, làm ba câu và xem kết quả. Dùng gợi ý ở một câu rồi ôn lại từ màn hình kết quả. Tải lại để xem phiên và lịch sử. Lần hoàn thành đầu nhận XP, lần ôn câu sai giữ nguyên XP.
+3. Mở **Ngữ pháp → Động từ to be** và làm một lượt trắc nghiệm hoặc điền từ. Tra `hello` qua Cú EStudy, lưu từ, mở **Từ vựng của tôi → Ôn từ đến hạn**. Chọn **Quên** để kiểm thời hạn mới sau 10 phút.
+4. Chọn giáo trình **Tiếng Anh hằng ngày** ở **Lộ trình**, mở một bài thuộc khóa. Chọn **Tiếng Anh trong lớp học**, mở nhóm **Trong lớp học**, học hết hai thẻ rồi quay lại xem trạng thái **Đã học**. Kiểm tra **Phát âm → /iː/**, một bài **Đọc & Dịch** và **Video → English greetings**, bật phụ đề và phát một đoạn.
+5. Teacher mở **Học viên** và **Giao bài**. Tạo khóa, thêm bài học, thêm bài tập gõ câu rồi **Gửi duyệt**.
+6. Admin mở **Kiểm duyệt khóa**, xem nội dung, duyệt rồi xuất bản. Xem người dùng và hồ sơ ứng tuyển. Đăng xuất, mở danh mục Guest và thấy khóa mới. Đăng nhập lại bằng Learner để kiểm tra lịch sử, kho từ và kết quả đã lưu.
+
+## Phạm vi demo
+
+- V3 tiếp tục xử lý Identity, cookie/CSRF, ghi danh, phiên thuộc khóa, tiến độ và kiểm duyệt phiên bản. Phiên tự học có snapshot riêng trong SQL và ghi vào cùng ledger XP với V3. Kho V6.2 dùng ID của từ authored và chính sách SRS P-05/v1. Học liệu cố định và đáp án tham chiếu build từ catalog V6.2.
+- Xác nhận email của đăng ký `@estudy.test` được mô phỏng. Admin demo dùng tài khoản seed và quyền server trong cấu hình Development đã xác minh. Các endpoint governance/MFA gốc vẫn phục vụ thiết lập V3 riêng. Quy trình kích hoạt Teacher mới, gửi email, thanh toán, hoàn tiền, lịch dạy, hỏi đáp, cộng đồng và live classes nằm ngoài kịch bản này. CMS demo hỗ trợ thông báo website. Chấm điểm giao bài dùng kết quả bài tự học và hạn giao.
+- IPA và shadowing dùng ghi âm tại trình duyệt để học viên tự nghe lại. Các mục tự xác nhận và đánh giá nhớ từ có điểm rỗng. Giọng TTS và quyền micro do thiết bị quyết định. Ba MP4 và sáu phụ đề VTT dùng clip tổng hợp do nhóm EStudy tạo. [Nguồn học liệu](../estudy-demo-v6.2/docs/AGENT-INTEGRATION-V6.2.md)
+- Theme, hướng dẫn, nháp onboarding và nháp câu chưa gửi là trạng thái giao diện. Danh sách URL video cá nhân được đánh dấu cục bộ. Core data lưu qua API, và lỗi API được hiển thị trên màn hình.
+- Kết quả chạy và phạm vi đã kiểm chứng được ghi trong checkpoint. [Tiến độ tích hợp](IMPLEMENTATION-STATUS.md)
+
+## Kiểm tra nhanh
+
+Sau khi app sẵn sàng, nạp `.env` đã tạo theo mẫu vào Bash để smoke HTTP dùng thông tin đăng nhập fixture. Script tạo dữ liệu kiểm tra trong DB demo. Chạy lại với `--verify` sau restart API để kiểm dữ liệu còn nguyên.
+
+```bash
+set -a
+source ./.env
+set +a
+python3 tests/academic_demo_smoke.py --base "http://127.0.0.1:${GUEST_PORT:-5173}" --snapshot /tmp/estudy-v62-state.json
+# Sau khi dừng và khởi động lại API
+python3 tests/academic_demo_smoke.py --base "http://127.0.0.1:${GUEST_PORT:-5173}" --snapshot /tmp/estudy-v62-state.json --verify
+```
+
+Các workflow browser V3 cũ đã chuyển sang chạy tay vì chúng dùng route và UI trước tích hợp. Workflow Academic Demo build API và client rồi chạy unit reference tuần tự. Kết quả SQL và browser local được ghi riêng trong checkpoint.

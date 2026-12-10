@@ -1,0 +1,47 @@
+name: UC-09 SQL and Chromium
+# Historical tests target the V3 browser routes. Academic Demo has its own build workflow.
+on: workflow_dispatch
+jobs:
+  pause-resume:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: dotnet restore EStudy.slnx
+      - run: dotnet build EStudy.slnx -c Release --no-restore
+      - run: dotnet tool restore
+      - run: npm ci
+        working-directory: client
+      - run: npm run build
+        working-directory: client
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: UC-09 real SQL Server, HTTP and Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MSSQL_SA_PASSWORD="Aa1!$(openssl rand -hex 20)"
+          export ConnectionStrings__StudyDb="Server=localhost,1433;Database=EStudyM0UC09;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+          trap 'docker compose down -v' EXIT
+          docker compose up -d sqlserver mailpit
+          container="$(docker compose ps -q sqlserver)"
+          ready=0
+          for attempt in {1..60}; do
+            if docker exec "$container" sh -c 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SELECT 1"' >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          test "$ready" = 1
+          dotnet ef database update --project src/EStudy.Infrastructure --startup-project src/EStudy.Api --context StudyDbContext --configuration Release --no-build
+          python3 tests/uc09_pause_resume.py --sql-container "$container" --database EStudyM0UC09

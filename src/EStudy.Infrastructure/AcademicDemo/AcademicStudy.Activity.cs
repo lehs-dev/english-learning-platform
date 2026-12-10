@@ -1,0 +1,41 @@
+using EStudy.Domain.Learning;
+using EStudy.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace EStudy.Infrastructure.AcademicDemo;
+
+public sealed partial class AcademicStudy
+{
+    internal sealed record StudyActivity(Guid Id, Guid LearnerId, string Title, string Module, string Status,
+        DateTimeOffset UpdatedAt, DateTimeOffset? CompletedAt, decimal? Percent, string? ActivityId = null, bool IsRetry = false);
+
+    internal static async Task<StudyActivity[]> SelfStudyActivityAsync(StudyDbContext context, DateTimeOffset since,
+        Guid[]? learnerIds, CancellationToken ct)
+    {
+        var query = context.Set<AcademicSession>().AsNoTracking().Where(row => row.UpdatedAt >= since);
+        if (learnerIds is not null) query = query.Where(row => learnerIds.Contains(row.LearnerId));
+        var rows = await query.Select(row => new { row.LearnerId, row.Payload, row.UpdatedAt }).ToListAsync(ct);
+        return rows.Select(row =>
+        {
+            var state = Decode<State>(row.Payload);
+            return new StudyActivity(state.Id, row.LearnerId, state.Activity.Title, state.Activity.Module, state.Status,
+                row.UpdatedAt, state.CompletedAt, state.CompletedAt.HasValue ? Grade(state).Percent : null,
+                state.Activity.Id, state.IsRetry);
+        }).ToArray();
+    }
+
+    internal static Task<List<StudyActivity>> CourseActivityAsync(StudyDbContext context, DateTimeOffset since,
+        Guid? teacher, CancellationToken ct)
+    {
+        var courses = context.CourseVersions.AsNoTracking();
+        if (teacher.HasValue) courses = courses.Where(course => course.AuthorId == teacher.Value);
+        var query = from session in context.Sessions.AsNoTracking()
+                    join enrollment in context.Enrollments.AsNoTracking() on session.EnrollmentId equals enrollment.Id
+                    join course in courses on session.CourseVersionId equals course.Id
+                    where session.UpdatedAt >= since && (teacher == null || enrollment.Status != EnrollmentStatus.Withdrawn)
+                    select new StudyActivity(session.Id, enrollment.UserId, session.LessonTitle, "Course", session.Status.ToString(),
+                        session.UpdatedAt, session.CompletedAt, session.Completion == null ? null : session.Completion.ScorePercent,
+                        null, false);
+        return query.ToListAsync(ct);
+    }
+}

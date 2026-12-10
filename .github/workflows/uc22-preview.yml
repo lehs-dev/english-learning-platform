@@ -1,0 +1,59 @@
+name: UC22 preview acceptance
+# Historical tests target the V3 browser routes. Academic Demo has its own build workflow.
+on: workflow_dispatch
+jobs:
+  preview-sql-chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      DOTNET_ENVIRONMENT: Development
+      MSSQL_SA_PASSWORD: 'CI-Only-Estudy!4920'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: dotnet restore EStudy.slnx
+      - run: dotnet build EStudy.slnx -c Release --no-restore
+      - run: dotnet tool restore
+      - run: npm ci
+        working-directory: client
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - name: Start isolated SQL Server and Mailpit
+        run: |
+          docker compose up -d sqlserver mailpit
+          for i in $(seq 1 90); do
+            if docker compose exec -T sqlserver sh -c 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SELECT 1"' && curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Test preview with real API, SQL and Chromium
+        run: |
+          set -eu
+          database=EStudyM0UC22
+          container="$(docker compose ps -q sqlserver)"
+          export ConnectionStrings__StudyDb="Server=localhost,1433;Database=$database;User Id=sa;Password=$MSSQL_SA_PASSWORD;Encrypt=True;TrustServerCertificate=True"
+          dotnet ef database update --project src/EStudy.Infrastructure --startup-project src/EStudy.Api --context StudyDbContext --configuration Release --no-build
+          npm --prefix client run dev > "$RUNNER_TEMP/uc22-vite.log" 2>&1 &
+          vite_pid=$!
+          trap 'kill "$vite_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:5173/ >/dev/null
+          python tests/uc22_preview.py --sql-container "$container" --database "$database"
+      - name: Stop isolated services
+        if: always()
+        run: docker compose down -v

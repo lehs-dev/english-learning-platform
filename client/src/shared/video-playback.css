@@ -1,0 +1,6 @@
+.video-playback { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.video-playback video { display: block; width: 100%; max-width: 100%; height: auto; }
+.video-playback button, .video-playback summary { min-height: 44px; cursor: pointer; }
+.video-playback button:focus-visible, .video-playback summary:focus-visible,
+.video-playback video:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.video-playback .video-transcript { white-space: pre-wrap; }

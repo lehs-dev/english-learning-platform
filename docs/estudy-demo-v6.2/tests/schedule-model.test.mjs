@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DEFAULT_SCHEDULES,validateSchedule,scheduleLabel,visibleSchedules} from '../src/scheduleModel.js';
+const row=DEFAULT_SCHEDULES[0];
+const courses=[{id:row.courseId,state:'Đã xuất bản'},{id:'daily',state:'Đã ẩn'}];
+test('Lịch mẫu đúng ngày giờ và hiển thị UTC+7',()=>{assert.ok(DEFAULT_SCHEDULES.every(validateSchedule));assert.match(scheduleLabel(row),/Thứ 2, Thứ 4, Thứ 6 · 19:00–20:30 \(UTC\+7\)/)});
+test('Từ chối giờ kết thúc trước hoặc bằng giờ bắt đầu',()=>{assert.equal(validateSchedule({...row,end:'18:59'}),false);assert.equal(validateSchedule({...row,end:row.start}),false)});
+test('Từ chối ngày trống, trùng hoặc ngoài tuần',()=>{for(const days of [[],[1,1],[0],[8]])assert.equal(validateSchedule({...row,days}),false)});
+test('Liên kết buổi học chỉ nhận HTTPS',()=>{assert.equal(validateSchedule({...row,url:'https://meet.google.com/abc'}),true);assert.equal(validateSchedule({...row,url:'javascript:alert(1)'}),false);assert.equal(validateSchedule({...row,url:'http://example.com'}),false)});
+test('Lịch học riêng chỉ lấy khóa đã ghi danh và xuất bản',()=>{const es=[{email:'a',courseId:row.courseId},{email:'b',courseId:'daily'}];assert.deepEqual(visibleSchedules(DEFAULT_SCHEDULES,courses,es,'a'),[row]);assert.deepEqual(visibleSchedules(DEFAULT_SCHEDULES,courses,es,'b'),[]);assert.deepEqual(visibleSchedules(DEFAULT_SCHEDULES,courses,es,'c'),[])});

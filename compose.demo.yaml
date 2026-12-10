@@ -1,0 +1,8 @@
+# Optional local 16 GB workstation override; use with compose.yaml.
+# Do not apply to shared/remote containers or recreate a user's DB.
+services:
+  sqlserver:
+    mem_limit: 3g
+    cpus: 2.0
+    environment:
+      MSSQL_MEMORY_LIMIT_MB: "2048"

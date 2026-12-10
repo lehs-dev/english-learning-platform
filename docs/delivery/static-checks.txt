@@ -1,0 +1,9 @@
+PASS: 6 JSON files parse
+PASS: 10 MSBuild/solution XML files parse
+PASS: all solution/project reference paths resolve
+PASS: Compose and CI YAML parse (not executed)
+PASS: relative Markdown links in README/docs resolve
+PASS: 12 skill frontmatter names match directories
+PASS: 59 BR / 12 AUTH / 30 UC / 30 US IDs present
+PASS: all original archive files retained (guidance updated in place)
+PASS: 4 TypeScript/TSX files transpile with global TypeScript 5.8.3 (syntax only, no dependency resolution/typecheck/build)

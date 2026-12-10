@@ -1,0 +1,46 @@
+name: UC-06 SQL snapshot
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  uc06:
+    name: UC-06 SQL (${{ matrix.case }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [fresh, upgrade]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore EStudy.slnx
+      - run: dotnet build EStudy.slnx -c Release --no-restore
+      - run: dotnet tool restore
+      - name: Start isolated SQL Server and Mailpit
+        run: |
+          password="UC06!Aa1$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "MSSQL_SA_PASSWORD=$password" >> "$GITHUB_ENV"
+          export MSSQL_SA_PASSWORD="$password"
+          docker compose up -d sqlserver mailpit
+          container="$(docker compose ps -q sqlserver)"
+          for i in $(seq 1 90); do
+            if docker exec "$container" sh -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SELECT 1"' >/dev/null 2>&1 && curl -fsS http://127.0.0.1:8025/ >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo 'SQL Server or Mailpit failed readiness' >&2
+          exit 1
+      - name: Apply migrations and run UC-06 SQL/HTTP regression
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          export ConnectionStrings__StudyDb="Server=127.0.0.1,1433;Database=EStudyM0UC06${CASE};User Id=sa;Password=$MSSQL_SA_PASSWORD;Encrypt=True;TrustServerCertificate=True"
+          python3 tests/uc06_snapshot.py --case "$CASE" --sql-container "$(docker compose ps -q sqlserver)" --database "EStudyM0UC06${CASE}"
+      - name: Clean isolated services
+        if: always()
+        run: docker compose down -v

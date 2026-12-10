@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><UserSecretsId>EStudyV3-Local-Api</UserSecretsId></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../EStudy.Application/EStudy.Application.csproj" />
+    <ProjectReference Include="../EStudy.Infrastructure/EStudy.Infrastructure.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+</Project>
