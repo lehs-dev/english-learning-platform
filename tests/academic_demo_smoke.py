@@ -664,6 +664,23 @@ def check_discussion(base, version_id, lesson_id, learner, teacher, foreign_teac
     return root_id, reply_id
 
 
+def check_discussion_pages_and_limit(learner, student, course, lesson):
+    path = f"/lesson-discussions/{course}/{lesson}"
+    posted = [str(uuid4()) for _ in range(24)]
+    for index, comment_id in enumerate(posted):
+        student.request(path, {"requestId": comment_id, "text": f"Bình luận kiểm phân trang {index + 1}"}, expected=204)
+    blocked = str(uuid4())
+    student.request(path, {"requestId": blocked, "text": "Bình luận sau giới hạn"}, expected=429)
+    first = learner.request(path + "?page=1")
+    second = learner.request(path + "?page=2")
+    first_ids = [thread["comment"]["id"] for thread in first["items"]]
+    second_ids = [thread["comment"]["id"] for thread in second["items"]]
+    assert first["hasMore"] and len(first_ids) == 15 and second["page"] == 2 and not second["hasMore"]
+    assert not set(first_ids).intersection(second_ids)
+    assert set(posted).issubset(first_ids + second_ids) and blocked not in first_ids + second_ids
+    print("PASS Lesson discussion pages are disjoint and the 25th write is rate limited per account")
+
+
 def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher_id, moderated_comment):
     dashboard = teacher.request("/teacher/demo")
     enrollments = [row for row in dashboard["roster"] if row["learnerId"] == learner.account]
@@ -877,6 +894,38 @@ def check_batch_assignments(teacher, learner, student, course, lesson, quiz):
     print("PASS Atomic batch assignment for two Learners and two targets, on-time/late, passing score, feedback and revoke")
 
 
+def check_assignment_score_boundaries(teacher, learner, course, lesson, quiz):
+    title = "Nhiệm vụ kiểm điểm " + uuid4().hex[:8]
+    quiz_id = "quiz:" + quiz
+    payload = {"requestId": str(uuid4()), "courseVersionId": course, "learnerIds": [learner.account],
+        "activityIds": [ACTIVITY, quiz_id], "title": title, "instructions": "Luyện gõ và làm Quiz.",
+        "dueAt": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).isoformat(), "passPercent": None}
+    teacher.request("/teacher/demo/assignments/batch", payload | {"passPercent": 0}, expected=400)
+    teacher.request("/teacher/demo/assignments/batch", payload | {"learnerIds": [str(uuid4())]}, expected=404)
+    teacher.request("/teacher/demo/assignments/batch", payload, expected=204)
+
+    def assigned():
+        return {row["activityId"]: row for row in learner.request("/demo/assignments") if row["title"] == title}
+
+    initial = assigned()
+    assert initial.keys() == {ACTIVITY, quiz_id}
+    assert all(row["status"] == "Pending" and row["percent"] is None for row in initial.values())
+    enrollment = learner.request(f"/enrollments/{course}")["enrollment"]
+    session = learner.request("/sessions", {"enrollmentId": enrollment["id"], "lessonId": lesson,
+        "mode": "Study", "requestKey": str(uuid4()), "forceNew": True})
+    questions = next(row for row in session["activities"] if row["exerciseId"] == quiz)["payload"]["questions"]
+    wrong = [questions[0]["options"][1]["id"], questions[1]["options"][0]["id"]]
+    submission = learner.request(f"/sessions/{session['id']}/answers", {"revision": session["revision"],
+        "requestKey": str(uuid4()), "exerciseId": quiz, "answer": {"selectedOptionIds": wrong}})
+    assert submission["earnedPoints"] == 0
+    scored = assigned()[quiz_id]
+    assert scored["status"] == "OnTime" and scored["percent"] == 0 and scored["passed"] is False
+    assert study(learner, ACTIVITY, "copy")["session"]["result"]["percent"] == 100
+    self_study = assigned()[ACTIVITY]
+    assert self_study["status"] == "OnTime" and self_study["percent"] == 100
+    print("PASS Mixed self-study and Quiz assignment ignores old attempts and records 0% as not passed")
+
+
 def verify(base, snapshot):
     learner = Client(base)
     learner.login(snapshot["email"])
@@ -890,8 +939,16 @@ def verify(base, snapshot):
         assert teacher_state["teacherId"] == snapshot["teacherId"] and teacher_state["activationState"] == "Active"
     if "discussion" in snapshot:
         lesson, root = snapshot["discussion"]
-        rows = learner.request(f"/lesson-discussions/{snapshot['course']}/{lesson}")["items"]
-        assert any(row["comment"]["id"] == root and row["comment"]["removedAt"] and row["replies"] for row in rows)
+        discussion_path = f"/lesson-discussions/{snapshot['course']}/{lesson}"
+        page = 1
+        while True:
+            threads = learner.request(f"{discussion_path}?page={page}")
+            thread = next((row for row in threads["items"] if row["comment"]["id"] == root), None)
+            if thread:
+                assert thread["comment"]["removedAt"] and thread["replies"]
+                break
+            assert threads["hasMore"], "The persisted discussion thread was not found"
+            page += 1
     assert any(row["id"] == snapshot["course"] for row in Client(base).request("/catalog")["items"])
     teacher = Client(base)
     teacher.login(demo_setting("TeacherEmail"), role="Teacher")
@@ -926,6 +983,8 @@ def main():
     foreign_teacher.request(f"/teacher/demo/questions/{question_id}/archive", {"revision": str(uuid4())}, expected=404)
     discussion, moderated = check_discussion(args.base, course, lesson, learner, teacher, foreign_teacher, admin)
     check_staff_evidence(learner, teacher, foreign_teacher, admin, course, teacher_id, moderated)
+    check_assignment_score_boundaries(teacher, learner, course, lesson, quiz)
+    check_discussion_pages_and_limit(learner, student, course, lesson)
     snapshot = {"email": email, "session": session, "course": course, "assignment": assignment,
                 "teacherId": teacher_id, "discussion": [lesson, discussion],
                 "xp": learner.request("/demo/home")["xp"]}

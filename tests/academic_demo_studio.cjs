@@ -259,13 +259,14 @@ async function main() {
 
         const discussion = page.getByRole('region', { name: 'Thảo luận bài học' });
         const discussionPath = `/lesson-discussions/${course.id}/${lesson.id}`;
-        const comment = `Học viên Chromium ${mark}`;
+        const comment = `Học viên Chromium ${mark} <b>Xin chào</b>`;
         const reply = `Teacher Chromium ${mark}`;
         const reason = `Báo cáo Chromium ${mark}`;
         await button(discussion, 'Viết bình luận').click();
         await discussion.getByLabel('Nội dung bình luận').fill(comment);
         await submit(discussion, 'Gửi', discussionPath, 204);
         await discussion.getByText(comment, { exact: true }).waitFor();
+        assert.equal(await discussion.locator('.academic-comment-text b').count(), 0);
 
         await signIn('Learner', `/khoa-hoc/${course.id}`, 'Ha');
         await submit(page, 'Ghi danh miễn phí →', '/enrollments');
