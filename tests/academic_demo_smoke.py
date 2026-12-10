@@ -162,6 +162,17 @@ def learner_flow(base, suffix):
     second.login(demo_setting("HaEmail"))
     second.request("/demo/sessions/" + result["session"]["id"], {"action": "finish"}, expected=404)
     word = learner.request("/demo/dictionary?" + urlencode({"q": "hello"}))[0]
+    assert learner.request("/demo/dictionary?" + urlencode({"q": "travelling", "language": "en"}))[0]["en"] == "travel"
+    assert learner.request("/demo/dictionary?" + urlencode({"q": "xin chao", "language": "vi"}))[0]["id"] == word["id"]
+    assert learner.request("/demo/dictionary?" + urlencode({"q": "xin chao", "language": "en"})) == []
+    learner.request("/demo/dictionary?language=fr", expected=400)
+    words = learner.request("/demo/dictionary")
+    assert {entry["level"] for entry in words} == {"A1", "A2", "B1", "B2", "C1", "C2"}
+    advanced = next(entry for entry in words if entry["en"] == "ubiquitous")
+    level_review = {"activityId": "tu-vung/mo-rong-c2", "mode": "flash", "resume": False}
+    learner.request("/demo/sessions", level_review | {"wordIds": [word["id"]]}, expected=400)
+    practice = learner.request("/demo/sessions", level_review | {"wordIds": [advanced["id"]]})
+    assert [item["id"] for item in practice["items"]] == [advanced["id"]]
     learner.request("/demo/bank", {"saved": [word["en"]]}, expected=204)
     review = study(learner, "tu-vung/review", "review", words=[word["id"]], rating="Again")
     assert review["session"]["result"]["percent"] is None
@@ -242,6 +253,7 @@ def learner_flow(base, suffix):
         "motivation": "Kiểm tra luồng API", "qualificationSummary": "Chứng chỉ mẫu",
     })["application"]
     print("PASS Guest, account/CSRF boundary, onboarding, two graded modes, SRS and no double XP")
+    print("PASS Dictionary language filters, inflections, accent-insensitive lookup and CEFR vocabulary scope")
     print("PASS Paid catalog price, public metadata and server-denied free enrollment into a paid course")
     print("PASS curriculum select, V3 enrollment, server-graded course session and Teacher application")
     print("PASS exact curriculum vocabulary, path isolation, saved completion, XP deduplication and dashboard consistency")

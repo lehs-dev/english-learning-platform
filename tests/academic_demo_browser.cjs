@@ -96,6 +96,19 @@ async function main() {
       await page.getByRole('heading', { name: '100% chính xác' }).waitFor();
       console.log('PASS mobile Test advances in one action, pauses, reloads and resumes the draft');
 
+      await page.goto(new URL('/#/tu-vung', base).href);
+      await page.getByRole('heading', { name: 'Ôn theo trình độ CEFR' }).waitFor();
+      await page.getByRole('link', { name: /Từ vựng C2/ }).click();
+      await page.getByRole('heading', { name: 'Từ vựng C2', level: 1 }).waitFor();
+      await page.getByRole('button', { name: /ubiquitous/ }).click();
+      const dictionary = page.getByRole('dialog', { name: 'Tra từ nhanh' });
+      await dictionary.getByLabel('Ngôn ngữ tra cứu').selectOption('vi');
+      await dictionary.getByRole('textbox').fill('xin chao');
+      await dictionary.getByRole('button', { name: 'Tra từ', exact: true }).click();
+      await dictionary.getByRole('heading', { name: 'hello', exact: true }).waitFor();
+      await dictionary.getByRole('button', { name: 'Đóng tra từ', exact: true }).click();
+      console.log('PASS C2 vocabulary group and Vietnamese lookup in the same catalog');
+
       const courseId = process.env.ESTUDY_SMOKE_COURSE_ID;
       if (courseId) {
         await page.goto(new URL(`/#/khoa-hoc/${courseId}`, base).href);
@@ -117,11 +130,15 @@ async function main() {
         await discussion.getByRole('button', { name: 'Viết bình luận' }).click();
         const comment = `<b>Bình luận Chromium ${randomUUID().slice(0, 8)}</b>`;
         await discussion.getByLabel('Nội dung bình luận').fill(comment);
+        const posted = page.waitForResponse(response => response.request().method() === 'POST' &&
+          response.url().includes('/lesson-discussions/'));
         await discussion.getByRole('button', { name: 'Gửi', exact: true }).click();
-        await discussion.getByText(comment, { exact: true }).waitFor();
+        assert.equal((await posted).status(), 204);
+        const savedComment = discussion.locator('.academic-comment-text').filter({ hasText: comment });
+        await savedComment.waitFor();
         assert.equal(await discussion.locator('.academic-comment-text b').count(), 0);
         await page.reload();
-        await discussion.getByText(comment, { exact: true }).waitFor();
+        await savedComment.waitFor();
         const lessonNavigation = page.getByRole('navigation', { name: 'Điều hướng bài học' });
         await lessonNavigation.getByRole('link', { name: /Bài tiếp theo/ }).click();
         await page.getByRole('heading', { name: 'Bài ôn tiếp theo', exact: true }).waitFor();

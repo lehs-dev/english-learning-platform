@@ -4,7 +4,27 @@ export const MODULES=['Typing','Vocabulary','Grammar','Pronunciation','Reading',
 export const ITEM_TYPES=['choice','text','confirm','rating'];
 export const normalize=s=>String(s??'').normalize('NFC').toLowerCase().trim().replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[.!?,;:\s]+$/g,'').replace(/\s+/g,' ');
 export const searchKey=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase().trim();
-export function rankWords(words,query){const q=searchKey(query);if(!q)return [];return words.map(w=>({w,rank:searchKey(w.en)===q?0:(w.forms||[]).some(f=>searchKey(f)===q)?1:searchKey(w.en).startsWith(q)?2:searchKey(w.vi)===q?3:searchKey(w.en).includes(q)||searchKey(w.vi).includes(q)||searchKey(w.collocation).includes(q)||(w.senses||[]).some(s=>searchKey(s.vi).includes(q))?4:99})).filter(x=>x.rank<99).sort((a,b)=>a.rank-b.rank||a.w.en.localeCompare(b.w.en)).map(x=>x.w)}
+export function rankWords(words, query, language) {
+  const key = searchKey(query);
+  if (!key) return [];
+
+  function rank(word) {
+    if (language !== 'vi') {
+      const term = searchKey(word.en);
+      if (term === key) return 0;
+      if (word.forms?.some(form => searchKey(form) === key)) return 1;
+      if (term.startsWith(key)) return 2;
+      if (term.includes(key) || searchKey(word.collocation).includes(key)) return 4;
+    }
+    if (language === 'en') return Infinity;
+    const meaning = searchKey(word.vi);
+    if (meaning === key || word.senses?.some(sense => searchKey(sense.vi) === key)) return 3;
+    return meaning.includes(key) || word.senses?.some(sense => searchKey(sense.vi).includes(key)) ? 4 : Infinity;
+  }
+
+  return words.map(word => ({ word, rank: rank(word) })).filter(row => Number.isFinite(row.rank))
+    .sort((a, b) => a.rank - b.rank || a.word.en.localeCompare(b.word.en)).map(row => row.word);
+}
 export function nearWords(words,q){q=searchKey(q);if(q.length<3)return [];function dist(a,b){let row=Array.from({length:b.length+1},(_,i)=>i);for(let i=1;i<=a.length;i++){let next=[i];for(let j=1;j<=b.length;j++)next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));row=next}return row[b.length]}return words.map(w=>[w,dist(q,searchKey(w.en))]).filter(x=>x[1]<=Math.min(2,Math.floor(q.length/3))).sort((a,b)=>a[1]-b[1]).slice(0,5).map(x=>x[0])}
 const clone=x=>JSON.parse(JSON.stringify(x));
 const check=(ok,msg)=>{if(!ok)throw Error(msg)};

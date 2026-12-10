@@ -82,20 +82,32 @@ public sealed class AcademicCatalog
             yield return new("Từ vựng", $"Từ vựng {level}", $"tu-vung/mo-rong-{level.ToLowerInvariant()}", 5);
     }
 
-    public IReadOnlyList<Word> Dictionary(string? query)
+    public IReadOnlyList<Word> Dictionary(string? query, string? language = null)
     {
+        if (language is not (null or "en" or "vi") || query is { Length: > 160 })
+            throw AcademicStudy.Invalid("Chọn ngôn ngữ tra cứu hợp lệ và nhập không quá 160 ký tự.");
         var key = SearchKey(query ?? "");
         if (key.Length == 0) return fixture.Words;
-        return fixture.Words.Select(word => new
+        return fixture.Words.Select(word => (Word: word, Rank: DictionaryRank(word, key, language)))
+            .Where(row => row.Rank < int.MaxValue).OrderBy(row => row.Rank).ThenBy(row => row.Word.En, StringComparer.Ordinal)
+            .Select(row => row.Word).ToArray();
+    }
+
+    private static int DictionaryRank(Word word, string key, string? language)
+    {
+        if (language != "vi")
         {
-            Word = word, Rank = SearchKey(word.En) == key ? 0 : word.Forms?.Any(x => SearchKey(x) == key) == true ? 1
-                : SearchKey(word.En).StartsWith(key, StringComparison.Ordinal) ? 2
-                : SearchKey(word.En).Contains(key, StringComparison.Ordinal) ||
-                  SearchKey(word.Vi).Contains(key, StringComparison.Ordinal) ||
-                  word.Senses?.Any(x => SearchKey(x.Vi).Contains(key, StringComparison.Ordinal)) == true ||
-                  SearchKey(word.Collocation ?? "").Contains(key, StringComparison.Ordinal) ? 3 : 4
-        }).Where(x => x.Rank < 4).OrderBy(x => x.Rank).ThenBy(x => x.Word.En)
-            .Select(x => x.Word).ToArray();
+            var term = SearchKey(word.En);
+            if (term == key) return 0;
+            if (word.Forms?.Any(form => SearchKey(form) == key) == true) return 1;
+            if (term.StartsWith(key, StringComparison.Ordinal)) return 2;
+            if (term.Contains(key, StringComparison.Ordinal) || SearchKey(word.Collocation ?? "").Contains(key, StringComparison.Ordinal)) return 4;
+        }
+        if (language == "en") return int.MaxValue;
+        var meaning = SearchKey(word.Vi);
+        if (meaning == key || word.Senses?.Any(sense => SearchKey(sense.Vi) == key) == true) return 3;
+        return meaning.Contains(key, StringComparison.Ordinal) ||
+            word.Senses?.Any(sense => SearchKey(sense.Vi).Contains(key, StringComparison.Ordinal)) == true ? 4 : int.MaxValue;
     }
 
     internal static string SearchKey(string text) =>
