@@ -38,7 +38,8 @@ internal static class AcademicEndpoints
         Guard(learner, "Learner");
         learner.MapGet("/home", (HttpContext http, AcademicStudy study, CancellationToken ct) =>
             study.DashboardAsync(AccountId(http), ct));
-        learner.MapGet("/dictionary", (string? q, string? language, AcademicCatalog catalog) => catalog.Dictionary(q, language));
+        learner.MapGet("/dictionary", (string? q, string? language, AcademicVocabulary vocabulary, CancellationToken ct) =>
+            vocabulary.DictionaryAsync(q, language, ct));
         learner.MapGet("/curriculum-vocabulary/{groupId:guid}", (Guid groupId, HttpContext http,
             AcademicStudy study, CancellationToken ct) => study.CurriculumVocabularyAsync(AccountId(http), groupId, ct));
         learner.MapGet("/assignments", (HttpContext http, AcademicStaff staff, CancellationToken ct) =>

@@ -1,16 +1,18 @@
 using EStudy.Application.Retention;
 using EStudy.Domain.Retention;
+using EStudy.Infrastructure.AcademicDemo;
 using EStudy.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace EStudy.Infrastructure.Retention;
 
-internal sealed class SqlDictionaryCatalogue(StudyDbContext db) : IDictionaryCatalogue
+internal sealed class SqlDictionaryCatalogue(StudyDbContext db, IConfiguration configuration) : IDictionaryCatalogue
 {
     public async Task<IReadOnlyList<DictionarySense>> SearchAsync(string languageCode, string normalizedPrefix,
         int take, CancellationToken ct)
     {
-        var entries = await AuthoredVocabulary.Active(db)
+        var entries = await AuthoredVocabulary.Active(db, includeAcademic: AcademicBootstrap.IsTarget(configuration))
             .Where(entry => entry.LanguageCode == languageCode && entry.NormalizedTerm.StartsWith(normalizedPrefix))
             .OrderBy(entry => entry.NormalizedTerm).ThenBy(entry => entry.SenseKey).ThenBy(entry => entry.Id)
             .Take(take).ToListAsync(ct);
@@ -19,7 +21,7 @@ internal sealed class SqlDictionaryCatalogue(StudyDbContext db) : IDictionaryCat
 
     public async Task<DictionarySense?> FindAsync(Guid entryId, CancellationToken ct)
     {
-        var entry = await AuthoredVocabulary.Active(db)
+        var entry = await AuthoredVocabulary.Active(db, includeAcademic: AcademicBootstrap.IsTarget(configuration))
             .SingleOrDefaultAsync(item => item.Id == entryId && item.LanguageCode == "en", ct);
         return entry is null ? null : ToSense(entry);
     }

@@ -82,13 +82,13 @@ public sealed class AcademicCatalog
             yield return new("Từ vựng", $"Từ vựng {level}", $"tu-vung/mo-rong-{level.ToLowerInvariant()}", 5);
     }
 
-    public IReadOnlyList<Word> Dictionary(string? query, string? language = null)
+    internal static IReadOnlyList<Word> Dictionary(IReadOnlyList<Word> words, string? query, string? language)
     {
         if (language is not (null or "en" or "vi") || query is { Length: > 160 })
             throw AcademicStudy.Invalid("Chọn ngôn ngữ tra cứu hợp lệ và nhập không quá 160 ký tự.");
         var key = SearchKey(query ?? "");
-        if (key.Length == 0) return fixture.Words;
-        return fixture.Words.Select(word => (Word: word, Rank: DictionaryRank(word, key, language)))
+        if (key.Length == 0) return words;
+        return words.Select(word => (Word: word, Rank: DictionaryRank(word, key, language)))
             .Where(row => row.Rank < int.MaxValue).OrderBy(row => row.Rank).ThenBy(row => row.Word.En, StringComparer.Ordinal)
             .Select(row => row.Word).ToArray();
     }
@@ -126,7 +126,8 @@ public sealed class AcademicCatalog
         : id;
     public sealed record Word(string Id, string En, string Vi, string? Ipa, string? IpaUS, string? Type,
         string? Example, string? Trans, string? Topic, string? Level, string? Collocation, string[]? Forms,
-        string[]? Synonyms, Sense[]? Senses, bool Oxford3, bool Oxford5);
+        string[]? Synonyms, Sense[]? Senses, bool Oxford3, bool Oxford5,
+        Guid? EntryId = null, string? Source = null, string? Attribution = null);
     public sealed record Sense(string? Id, string Vi, string? Type, string? Example, string? Trans);
     internal sealed record Activity(string Id, string CompletionKey, string Module, string Title, string? Level,
         string Mode, int Version, Item[] Items);

@@ -39,6 +39,7 @@ if (builder.Configuration["AcademicDemo:SqlPassword"] is { Length: > 0 } sqlPass
 }
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton<AcademicCatalog>();
+builder.Services.AddScoped<AcademicVocabulary>();
 builder.Services.AddScoped<AcademicAccounts>();
 builder.Services.AddScoped<AcademicStudy>();
 builder.Services.AddScoped<AcademicStaff>();

@@ -16,7 +16,7 @@ using static EStudy.Infrastructure.AcademicDemo.AcademicCatalog;
 namespace EStudy.Infrastructure.AcademicDemo;
 
 public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog catalog, ICurriculumQueries curricula,
-    AcademicStaff assignments, IStudyPreferenceCommit studyPreferences, TimeProvider clock)
+    AcademicStaff assignments, AcademicVocabulary vocabulary, IStudyPreferenceCommit studyPreferences, TimeProvider clock)
 {
     private static readonly TimeSpan DemoOffset = TimeSpan.FromHours(7);
     private static readonly string[] Levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
@@ -60,6 +60,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     public async Task<object> DashboardAsync(Guid learner, CancellationToken ct)
     {
         var (_, profile) = await LoadAsync(learner, ct);
+        var words = (await vocabulary.WordsAsync(ct)).ToDictionary(word => word.Id);
         var learning = await db.LearningProfiles.AsNoTracking().SingleOrDefaultAsync(row => row.UserId == learner, ct);
         var preferences = DashboardPreferences(profile.Preferences, learning);
         var data = await db.Set<AcademicSession>().AsNoTracking().Where(x => x.LearnerId == learner)
@@ -125,8 +126,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             preferences, timeZoneId = learning?.TimeZoneId ?? "Asia/Ho_Chi_Minh", xp, streak,
             day = profile.CheckIns.Contains(today) ? today.ToString("yyyy-MM-dd") : "",
             done,
-            saved = profile.Bank.Keys.Select(id => catalog.Words[id].En),
-            srs = profile.Bank.ToDictionary(pair => catalog.Words[pair.Key].En,
+            saved = profile.Bank.Keys.Where(words.ContainsKey).Select(id => words[id].En),
+            srs = profile.Bank.Where(pair => words.ContainsKey(pair.Key)).ToDictionary(pair => words[pair.Key].En,
                 pair => new { pair.Value.Stage, pair.Value.DueAt, due = pair.Value.DueAt.ToOffset(DemoOffset).ToString("dd/MM HH:mm") }),
             customSets = profile.Sets,
             profile.DictionaryHistory,
@@ -140,7 +141,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             }),
             moduleProgress = catalog.ModuleProgress(done, completed.Where(s => s.Module == "Vocabulary" && s.CompletionKey != "tu-vung/review")
                 .Select(s => s.CompletionKey).Distinct(StringComparer.Ordinal).Count()),
-            dueWords = profile.Bank.Count(pair => pair.Value.DueAt <= now),
+            dueWords = profile.Bank.Count(pair => words.ContainsKey(pair.Key) && pair.Value.DueAt <= now),
             curriculum = await CurriculumProgressAsync(learner, now, ct),
             sessions = sessions.Select(Project)
         };
@@ -225,14 +226,16 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         await LockAsync(learner, ct);
         var (row, state) = await LoadAsync(learner, ct);
         RequireOnboarded(state);
+        var words = await vocabulary.WordsAsync(ct);
+        var byTerm = words.ToDictionary(word => word.En, StringComparer.OrdinalIgnoreCase);
         if (input.Saved is { } saved)
         {
-            var ids = WordIds(saved, 100);
+            var ids = BankWords(saved, 100, byTerm).Select(word => word.Id).ToArray();
             var now = clock.GetUtcNow();
             state.Bank = ids.ToDictionary(id => id, id => state.Bank.GetValueOrDefault(id) ?? new CardSchedule(0, now));
             state.Sets = state.Sets.Select(set => set with
             {
-                Words = set.Words.Where(w => state.Bank.ContainsKey(catalog.WordsByTerm[w].Id)).ToArray()
+                Words = set.Words.Where(term => byTerm.TryGetValue(term, out var word) && state.Bank.ContainsKey(word.Id)).ToArray()
             }).ToArray();
         }
         if (input.CustomSets is { } sets)
@@ -242,11 +245,11 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 sets.Select(set => set.Id).Distinct().Count() != sets.Length ||
                 sets.Select(set => SearchKey(set.Name)).Distinct().Count() != sets.Length)
                 throw Invalid("Bộ từ cần tên riêng từ 1 đến 50 ký tự.");
-            state.Sets = sets.Select(set => new WordSet(set.Id, set.Name.Trim(), WordIds(set.Words, 100)
-                .Where(state.Bank.ContainsKey).Select(id => catalog.Words[id].En).ToArray())).ToArray();
+            state.Sets = sets.Select(set => new WordSet(set.Id, set.Name.Trim(), BankWords(set.Words, 100, byTerm)
+                .Where(word => state.Bank.ContainsKey(word.Id)).Select(word => word.En).ToArray())).ToArray();
         }
         if (input.DictionaryHistory is { } history)
-            state.DictionaryHistory = WordIds(history, 20).Select(id => catalog.Words[id].En).ToArray();
+            state.DictionaryHistory = BankWords(history, 20, byTerm).Select(word => word.En).ToArray();
         Save(learner, row, state);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -412,7 +415,9 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var template = catalog.Find("tu-vung", input.Mode) ?? throw Missing();
         if (input.WordIds is not { Length: > 0 and <= 100 }) throw Missing();
         var requested = input.WordIds.ToHashSet();
-        if (requested.Any(string.IsNullOrWhiteSpace) || !requested.All(catalog.Words.ContainsKey)) throw Invalid("Có từ không thuộc kho học liệu.");
+        var words = await vocabulary.WordsAsync(ct);
+        var byId = words.ToDictionary(word => word.Id);
+        if (requested.Any(string.IsNullOrWhiteSpace) || !requested.All(byId.ContainsKey)) throw Invalid("Có từ không thuộc kho học liệu.");
         var source = input.ActivityId.Split('/')[1];
         var (_, state) = await LoadAsync(learner, ct);
         IEnumerable<string> allowed = source switch
@@ -420,19 +425,22 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             "review" when input.Mode == "review" => state.Bank.Where(x => x.Value.DueAt <= now).Select(x => x.Key),
             _ when input.Mode == "review" => [],
             "saved" => state.Bank.Keys,
-            "oxford-3000" => catalog.Words.Values.Where(w => w.Level is "A1" or "A2" or "B1").Select(w => w.Id),
-            "oxford-5000" => catalog.Words.Values.Where(w => w.Level is "B2" or "C1" or "C2").Select(w => w.Id),
+            "oxford-3000" => words.Where(w => w.Level is "A1" or "A2" or "B1").Select(w => w.Id),
+            "oxford-5000" => words.Where(w => w.Level is "B2" or "C1" or "C2").Select(w => w.Id),
             _ when Regex.IsMatch(source, @"^(ielts|toeic|mo-rong)-(a1|a2|b1|b2|c1|c2)$") =>
-                catalog.Words.Values.Where(w => w.Level == source.Split('-')[^1].ToUpperInvariant()).Select(w => w.Id),
+                words.Where(w => w.Level == source.Split('-')[^1].ToUpperInvariant()).Select(w => w.Id),
             _ when source.StartsWith("set-", StringComparison.Ordinal) =>
-                (state.Sets.FirstOrDefault(s => "set-" + s.Id == source)?.Words ?? []).Select(w => catalog.WordsByTerm[w].Id),
-            _ when source.StartsWith("chu-de-", StringComparison.Ordinal) => catalog.Words.Values
+                words.Where(word => state.Sets.Any(set => "set-" + set.Id == source && set.Words.Contains(word.En))).Select(word => word.Id),
+            _ when source.StartsWith("chu-de-", StringComparison.Ordinal) => words
                 .Where(w => "chu-de-" + SearchKey(w.Topic ?? "").Replace(' ', '-') == source).Select(w => w.Id),
             _ => [],
         };
         var ids = allowed.ToHashSet();
         if (!requested.IsSubsetOf(ids)) throw Invalid("Danh sách từ đã thay đổi. Hãy tải lại và chọn bài ôn.");
-        var items = template.Items.Where(i => requested.Contains(i.Id)).ToArray();
+        var authoredItems = template.Items.Where(item => requested.Contains(item.Id)).ToArray();
+        var authoredIds = authoredItems.Select(item => item.Id).ToHashSet();
+        var items = authoredItems.Concat(words.Where(word => requested.Contains(word.Id) && !authoredIds.Contains(word.Id))
+            .Select(word => AcademicVocabulary.PracticeItem(word, words, input.Mode))).ToArray();
         return template with { Id = input.ActivityId, CompletionKey = StudyKey(input.ActivityId), Items = items };
     }
 
@@ -542,11 +550,11 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             "Giao tiếp", Certificates[^1], "Anh-Mỹ", minutes, false, onboarded)))
     };
 
-    private string[] WordIds(string[] terms, int max)
+    private static IEnumerable<Word> BankWords(string[] terms, int max, IReadOnlyDictionary<string, Word> words)
     {
-        if (terms.Length > max || terms.Any(t => string.IsNullOrWhiteSpace(t) || !catalog.WordsByTerm.ContainsKey(t)))
+        if (terms.Length > max || terms.Any(term => string.IsNullOrWhiteSpace(term) || !words.ContainsKey(term)))
             throw Invalid("Danh sách từ chưa hợp lệ.");
-        return terms.Select(t => catalog.WordsByTerm[t].Id).Distinct().ToArray();
+        return terms.Select(term => words[term]).DistinctBy(word => word.Id);
     }
 
     private Task LockAsync(Guid id, CancellationToken ct)

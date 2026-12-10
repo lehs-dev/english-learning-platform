@@ -132,6 +132,7 @@ public static partial class AcademicBootstrap
         }
 
         await LocalDemoVocabulary.SeedAsync(services, ct);
+        await scope.ServiceProvider.GetRequiredService<AcademicVocabulary>().SeedAsync(ct);
         var curriculum = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DemoCurriculum:SentenceVersionId"] = SentenceCourse.ToString(),
@@ -259,6 +260,6 @@ public static partial class AcademicBootstrap
             string.Join(" ", result.Errors.Select(error => error.Description)));
     }
 
-    private static Guid Stable(string key) =>
+    internal static Guid Stable(string key) =>
         new(SHA256.HashData(Encoding.UTF8.GetBytes("estudy-v62:" + key)).AsSpan(0, 16));
 }
