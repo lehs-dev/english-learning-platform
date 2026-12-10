@@ -35,7 +35,7 @@ stack=(docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml)
 
 1. Guest lọc danh mục theo CEFR, kỹ năng, chủ đề, Teacher và học phí. Mở khóa có phí xem trạng thái. Đăng ký email giả và đăng nhập Learner.
 2. Admin chọn **Hồ sơ ứng tuyển**, duyệt Learner. Learner mở hồ sơ, đặt mật khẩu Teacher và dùng tên đăng nhập đã cấp ở cổng Teacher.
-3. Teacher vào **Khóa học**, tạo nháp, sửa CEFR và học phí, chuyển bài giữa các nhóm và sắp xếp Text, Video, Audio hoặc Quiz. Dùng **Ngân hàng câu hỏi** để tạo câu trắc nghiệm rồi thêm Quiz vào bài. Kiểm tra preview và gửi duyệt. Admin có thể yêu cầu sửa, xem đáp án, xuất bản, tạm ẩn hoặc khôi phục phiên bản hiện hành kèm lý do.
+3. Teacher vào **Khóa học**, tạo nháp, sửa CEFR và học phí, chuyển bài giữa các nhóm và sắp xếp Text, Video, Audio hoặc Quiz. Dùng **Ngân hàng câu hỏi** để tạo câu trắc nghiệm rồi thêm Quiz vào bài. Kiểm tra preview và gửi duyệt. Admin có thể yêu cầu sửa, xem đáp án, xuất bản, tạm ẩn hoặc khôi phục phiên bản hiện hành kèm lý do. Teacher chọn **Lưu trữ khóa** để ngừng nhận ghi danh mới. Học viên đã ghi danh giữ quyền học phiên bản của mình.
 4. Learner ghi danh khóa miễn phí, học và nộp bài, mở **Thảo luận bài học**. Teacher mở **Thảo luận** để phản hồi. Admin mở **Báo cáo bình luận** để xử lý một mục được báo cáo.
 5. Learner mở **Ngữ pháp → Động từ to be → Điền từ → Kiểm tra**. Trả lời để tiến câu, tạm dừng, reload, tiếp tục và nộp. Xem bài đã hoàn thành và câu trả lời đã nhập.
 6. Teacher vào **Nhiệm vụ**, chọn một hoặc nhiều Learner đã ghi danh, thêm bài học, Quiz hoặc hoạt động tự học, đặt hạn và ngưỡng đạt. Learner xem tại **Bài được giao** hoặc **Kế hoạch hôm nay**. Daily Plan cũng gợi ý bài tiếp theo của khóa đã ghi danh và mở lại phiên đang học. Teacher đọc trạng thái, thêm nhận xét và thu hồi khi cần.
@@ -46,7 +46,7 @@ Các giao diện Academic và V3 đọc cùng `LearningProfile` cho trình độ
 
 ## Migration và kiểm thử
 
-Seed áp dụng `AddCourseVersionPriceVnd`, `AddAcademicDiscussions`, `AddAcademicQuestionBank`, `AllowPartialQuizScores`, `AddAcademicAssignmentBatches` và `AddAcademicLearnerAvatars`. Giá của course version cũ mặc định bằng 0. Phần ghi danh, câu trả lời và lịch sử hiện hữu được giữ trong các migration đã chạy.
+Seed áp dụng `AddCourseVersionPriceVnd`, `AddAcademicDiscussions`, `AddAcademicQuestionBank`, `AllowPartialQuizScores`, `AddAcademicAssignmentBatches`, `AddAcademicLearnerAvatars` và `TrackArchivedCourseVersions`. Giá của course version cũ mặc định bằng 0. Phần ghi danh, câu trả lời và lịch sử hiện hữu được giữ trong các migration đã chạy.
 
 Smoke HTTP mặc định đi qua Vite/Nginx trên cổng 5173. Dùng `--base http://127.0.0.1:5080` khi chỉ chạy API local. Tệp snapshot có thể đặt trong `/tmp` để kiểm tra sau khi khởi động lại. Các lệnh đọc cấu hình tài khoản demo từ `.env` đang dùng.
 

@@ -96,6 +96,20 @@ Email__PublicOrigin=http://localhost:5183 bash scripts/academic-demo.sh api
 docker compose -f compose.yaml --profile mail stop mailpit
 ```
 
+### Video và audio riêng trong khóa học
+
+Để trình diễn upload, dùng API trên host có FFmpeg. Bật `DevelopmentMedia__Enabled=true` và chuẩn bị một WebM, một phụ đề VTT và một bản chép lời TXT. Mỗi tệp cần một mục `DevelopmentMedia__Approved__N__` với các trường sau.
+
+| Trường | Giá trị |
+| --- | --- |
+| `Sha256` | Digest từ `sha256sum` của đúng tệp |
+| `MimeType` | `video/webm`, `audio/webm`, `text/vtt` hoặc `text/plain` |
+| `RightsKind` | `EStudyOwned` hoặc `SyntheticFixture` |
+| `LanguageCode` | `en` |
+| `Evidence` và `Attribution` | Mô tả quyền và nguồn của tệp |
+
+Giữ cùng danh sách SHA và thông tin quyền giữa các lần chạy để phiên đã ghi danh tiếp tục đọc được nội dung. Media có sẵn của module tự học được phục vụ từ tài nguyên Vite.
+
 Nếu chạy từ Windows hoặc dùng setup khác, API nhận `ConnectionStrings__StudyDb` theo mẫu `Server=tcp:127.0.0.1,1433;Database=EStudyM0DemoV62;User Id=sa;Password=<mật khẩu SQL local>;Encrypt=True;TrustServerCertificate=True`. Chạy với `ASPNETCORE_ENVIRONMENT=Development` và launch profile `http`. Có thể đặt `DataProtection__KeysPath` đến một thư mục riêng tuyệt đối. Trên Linux thư mục phải có quyền `0700`, giữ cùng thư mục qua restart để dùng lại cookie.
 
 ## Seed lại và reset

@@ -36,6 +36,10 @@ Kiểm chứng trên SQL Server Developer cục bộ, API .NET 10 Development v�
 | Vòng đời tài khoản và báo cáo theo quyền | PASS HTTP. Admin tạo ba loại tài khoản, mở khóa và cấp lại Teacher activation. Chromium qua cổng Admin tạo/vô hiệu hóa Learner, lọc báo cáo Teacher theo khóa, bài và ngày, và mở Admin Analytics 30 ngày. |
 | Khôi phục mật khẩu cục bộ | PASS Chromium và Mailpit. Email tồn tại và email không đăng ký cùng nhận 204. Liên kết đổi mật khẩu dùng một lần. Cookie cũ hết hiệu lực, mật khẩu cũ bị từ chối và đăng nhập bằng mật khẩu mới thành công. |
 | Avatar Learner | PASS migration trên SQL có sẵn và Chromium. Nhận JPG, PNG và WebP, lưu thumbnail PNG. Trả 401 khi chưa đăng nhập, 409 với chủ hoặc revision không đúng, 400 khi định dạng giả hoặc ảnh hỏng, 413 với tệp vượt 2 MB. Tải lại vẫn thấy ảnh và gỡ được. |
+| Lưu trữ khóa | PASS migration trên SQL có sẵn và HTTP. Chủ khóa đóng công bố, danh mục và ghi danh mới trả 404. Học viên đã ghi danh vẫn mở giáo trình và media. Admin thấy trạng thái riêng và audit. Bản sửa mới công bố được sau duyệt và từ chối ID công bố cũ. |
+| Báo cáo nhiệm vụ Teacher | PASS HTTP và Chromium. Bộ lọc theo ngày, phiên bản và bài trả 4 nhiệm vụ thuộc kịch bản, gồm 2 đúng hạn, 1 muộn và 1 thu hồi. Ngày trước khi giao trả 0. Teacher khác nhận 404 với khóa ngoài phạm vi. |
+| Build hiện tại và EF | PASS API Release và Vite. `dotnet ef migrations has-pending-model-changes` báo model khớp migration mới nhất. Bộ smoke HTTP bốn vai trò chạy lại và đọc snapshot sau restart API. |
+| Compose sau hai migration mới | PASS. Build API và Nginx theo thứ tự trên project `estudy-completion-fresh`, cả ba service healthy. Chromium kiểm bốn hostname, hồ sơ Teacher, báo cáo, Admin Analytics và tài khoản. Đọc lại snapshot SQL qua Nginx, và tải/đọc/gỡ ảnh PNG ngay trong image API. |
 
 ## Phạm vi bằng chứng
 
