@@ -238,7 +238,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         var recent = selfStudy.Concat(courseActivity).ToArray();
         var courses = await db.CourseVersions.AsNoTracking().Select(course => new
         {
-            course.Id, course.CourseId, course.Title, course.Level, course.AuthorId, course.Number, course.Status, course.PublishedAt,
+            course.Id, course.CourseId, course.Title, course.Level, course.AuthorId, course.Number, course.Status, course.PublishedAt, course.ArchivedAt,
             blocked = db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == course.Id),
             active = db.Set<PublicationWindow>().Any(window => window.CourseVersionId == course.Id && window.EndedAt == null)
         }).ToListAsync(ct);
@@ -247,7 +247,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         {
             course.Id, course.CourseId, course.Title, level = course.Level.ToString(), course.AuthorId,
             author = names.GetValueOrDefault(course.AuthorId), course.Number, course.PublishedAt,
-            status = course.blocked ? "Hidden" : course.Status == PublicationStatus.Published && !course.active
+            status = course.blocked ? "Hidden" : course.ArchivedAt.HasValue ? "Archived" : course.Status == PublicationStatus.Published && !course.active
                 ? "Superseded" : course.Status.ToString()
         }).OrderBy(course => course.Title).ThenByDescending(course => course.Number).ToArray();
         var enrollmentRows = await (from enrollment in db.Enrollments.AsNoTracking()

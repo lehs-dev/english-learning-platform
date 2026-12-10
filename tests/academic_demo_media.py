@@ -118,6 +118,7 @@ def verify(base, directory, snapshot=None):
     learner.request(f"/enrollments/{version}/outline", expected=404)
     raw(learner, playback + "/content", expected=404)
     blocked = next(row for row in admin.request("/admin/courses/published")["items"] if row["id"] == version)
+    teacher.request(studio + "/archive", {"revision": blocked["revision"]}, expected=409)
     restore = {"expectedAccountId": admin.account, "revision": blocked["revision"],
                "blockId": blocked["blockId"], "reason": "Video mẫu đã được xác minh lại."}
     assert blocked["isBlocked"] and blocked["isActive"]
@@ -147,6 +148,38 @@ def verify(base, directory, snapshot=None):
     assert ids[0] not in json.dumps(outline)
     learner.request(f"/enrollments/{replacement_id}/outline", expected=404)
     assert learner.request(playback)["state"] == "Ready"
+    new_publication = next(row for row in teacher.request("/studio/courses") if row["id"] == replacement_id)
+    assert new_publication["canArchive"]
+    learner.request("/enrollments", {"courseVersionId": replacement_id, "expectedAccountId": learner.account})
+    archive = f"/studio/courses/{replacement_id}/archive"
+    learner.request(archive, {"revision": new_publication["revision"]}, expected=403)
+    teacher.request(archive, {"revision": str(uuid4())}, expected=409)
+    archived = teacher.request(archive, {"revision": new_publication["revision"]})
+    assert archived["status"] == "Archived" and not archived["canArchive"]
+    teacher.request(archive, {"revision": new_publication["revision"]}, expected=409)
+    Client(base).request("/catalog/" + replacement_id, expected=404)
+    trial = Client(base)
+    trial.login(demo_setting("HaEmail"))
+    trial.request("/enrollments", {"courseVersionId": replacement_id, "expectedAccountId": trial.account}, expected=404)
+    assert learner.request(f"/enrollments/{replacement_id}/outline")["id"] == replacement_id
+    rows = {row["id"]: row for row in admin.request("/admin/courses/published")["items"]}
+    assert rows[replacement_id]["isArchived"] and not rows[replacement_id]["isActive"] and not rows[replacement_id]["isBlocked"]
+    assert not rows[version]["isArchived"] and not rows[version]["isActive"]
+    archive_audit = admin.request("/admin/demo/audit?" + urlencode({"action": "content.archive", "targetId": replacement_id}))["items"]
+    assert len(archive_audit) == 1
+    assert learner.request(playback)["state"] == "Ready"
+    draft = teacher.request(f"/studio/courses/{replacement_id}/clone", {"revision": archived["revision"]}, expected=201)
+    assert draft["status"] == "Draft" and draft["basedOnVersionId"] == replacement_id
+    resumed = teacher.request(f"/studio/courses/{draft['id']}/submit", {"revision": draft["revision"]})
+    request = next(row for row in admin.request("/admin/courses/queue")["items"] if row["courseVersionId"] == draft["id"])
+    newest = f"/admin/courses/{draft['id']}"
+    decision = {"revision": resumed["revision"], "reviewRequestId": request["reviewRequestId"]}
+    approved = admin.request(newest + "/approve", decision)
+    decision["revision"] = approved["revision"]
+    admin.request(newest + "/publish", decision | {"expectedActiveVersionId": replacement_id}, expected=409)
+    admin.request(newest + "/publish", decision)
+    assert trial.request("/catalog/" + draft["id"])["id"] == draft["id"]
+    assert learner.request(f"/enrollments/{replacement_id}/outline")["id"] == replacement_id
     print("PASS approved upload, Ready scan, owner preview, reviewer video and enrollment-scoped playback with captions")
     if audio_block:
         print("PASS draft media replace and detach, audio owner preview, reviewer and enrollment-scoped audio")
@@ -155,6 +188,7 @@ def verify(base, directory, snapshot=None):
             snapshot.write_text(json.dumps({"audioPath": browser_path}) + "\n")
     print("PASS audited takedown and restore, stale command rejection and enrollment playback restored")
     print("PASS new publication preserves the enrolled course outline and media on the original version")
+    print("PASS archive closes new enrollment and keeps pinned lessons, audit and future draft available")
 
 
 if __name__ == "__main__":

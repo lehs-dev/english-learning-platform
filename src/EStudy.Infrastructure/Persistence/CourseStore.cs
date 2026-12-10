@@ -226,10 +226,18 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
             && db.Set<PublicationWindow>().Any(window => window.CourseVersionId == version.Id && window.EndedAt == null)
             && !db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == version.Id));
 
-    public Task<IReadOnlyList<CourseDto>> OwnAsync(Guid authorId, CancellationToken ct) => ReadAsync(db.CourseVersions.Where(c => c.AuthorId == authorId ||
-        (TeacherAccessQuery.EligibleTeachers(db, Permissions.ManageOwnTeacherProfile).Contains(authorId) &&
-         db.Set<TeacherCourseScope>().Any(scope => scope.TeacherId == authorId && scope.CourseId == c.CourseId && scope.Authoring) &&
-         !db.CourseVersions.Any(other => other.CourseId == c.CourseId && (other.AuthorId != c.AuthorId || !other.ContributorProvenanceComplete)))), ct);
+    public async Task<IReadOnlyList<CourseDto>> OwnAsync(Guid authorId, CancellationToken ct)
+    {
+        var rows = await ReadAsync(db.CourseVersions.Where(c => c.AuthorId == authorId ||
+            (TeacherAccessQuery.EligibleTeachers(db, Permissions.ManageOwnTeacherProfile).Contains(authorId) &&
+             db.Set<TeacherCourseScope>().Any(scope => scope.TeacherId == authorId && scope.CourseId == c.CourseId && scope.Authoring) &&
+             !db.CourseVersions.Any(other => other.CourseId == c.CourseId && (other.AuthorId != c.AuthorId || !other.ContributorProvenanceComplete)))), ct);
+        var publishedIds = rows.Where(version => version.Status == "Published").Select(version => version.Id).ToArray();
+        if (publishedIds.Length == 0) return rows;
+        var canArchive = (await ActivePublications().Where(version => version.AuthorId == authorId && publishedIds.Contains(version.Id))
+            .Select(version => version.Id).ToArrayAsync(ct)).ToHashSet();
+        return rows.Select(row => row with { CanArchive = canArchive.Contains(row.Id) }).ToArray();
+    }
     public Task<IReadOnlyList<CourseDto>> PendingAsync(CancellationToken ct) => ReadAsync(db.CourseVersions.Where(c => c.Status == PublicationStatus.InReview || c.Status == PublicationStatus.Approved), ct);
     private static async Task<IReadOnlyList<CourseDto>> ReadAsync(IQueryable<CourseVersion> source, CancellationToken ct)
     {

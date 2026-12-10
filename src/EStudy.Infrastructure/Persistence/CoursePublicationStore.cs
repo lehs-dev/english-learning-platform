@@ -16,7 +16,12 @@ internal sealed class CoursePublicationStore(StudyDbContext db) : ICoursePublica
         (from window in db.Set<PublicationWindow>()
          join version in db.CourseVersions on window.CourseVersionId equals version.Id
          where window.CourseId == courseId && window.EndedAt == null
-         select new ActivePublication(window, version.Number)).SingleOrDefaultAsync(ct);
+         select new ActivePublication(window, version.Number,
+             db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == version.Id))).SingleOrDefaultAsync(ct);
+
+    public Task<int?> FindLatestArchivedNumberAsync(Guid courseId, CancellationToken ct) =>
+        db.CourseVersions.Where(version => version.CourseId == courseId && version.ArchivedAt != null)
+            .MaxAsync(version => (int?)version.Number, ct);
 
     public void Add(PublicationWindow window) => db.Set<PublicationWindow>().Add(window);
 

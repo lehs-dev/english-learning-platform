@@ -521,6 +521,8 @@ studio.MapPost("/{id:guid}/lessons/{lessonId:guid}/scoring", async (Guid id, Gui
 });
 studio.MapPost("/{id:guid}/clone", async (Guid id, RevisionInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     Results.Json(await useCases.CloneAsync(await GetActor(user, identity, ct), id, input.Revision, ct), statusCode: StatusCodes.Status201Created));
+studio.MapPost("/{id:guid}/archive", async (Guid id, RevisionInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
+    await useCases.ArchiveAsync(await GetActor(user, identity, ct), id, input.Revision, ct));
 studio.MapPost("/{id:guid}/lessons", async (Guid id, AddLesson input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     await useCases.AddLessonAsync(await GetActor(user, identity, ct), id, input.Revision, input.Title, input.Instruction, ct, input.SectionId));
 studio.MapPost("/{id:guid}/sections", async (Guid id, AddSection input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>

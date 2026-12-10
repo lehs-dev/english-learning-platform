@@ -17,6 +17,7 @@ internal sealed class GovernanceAuditLog
             CourseReviewAction.Approve => "content.review.approve",
             CourseReviewAction.Return => "content.review.return",
             CourseReviewAction.Publish => "content.publish",
+            CourseReviewAction.Archive => "content.archive",
             _ => throw new ArgumentOutOfRangeException(nameof(audit))
         };
         TargetType = "CourseVersion";
@@ -24,7 +25,7 @@ internal sealed class GovernanceAuditLog
         Outcome = "Succeeded";
         OccurredAt = audit.OccurredAt;
         CorrelationId = audit.Revision.ToString("D");
-        SafeDetails = audit.Action == CourseReviewAction.Publish
+        SafeDetails = audit.Action is CourseReviewAction.Publish or CourseReviewAction.Archive
             ? JsonSerializer.Serialize(new
             {
                 reviewRequestId = audit.ReviewRequestId, expectedRevision = audit.ExpectedRevision, revision = audit.Revision,

@@ -31,6 +31,7 @@ public sealed class CourseVersion
     public string? ReviewNote { get; private set; }
     public Guid? ReviewerId { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
+    public DateTimeOffset? ArchivedAt { get; private set; }
     public Guid Revision { get; private set; }
     public decimal? PassThresholdOverride { get; private set; }
     public IReadOnlyList<Section> Sections => _sections.AsReadOnly();
@@ -527,6 +528,15 @@ public sealed class CourseVersion
         CheckRevision(revision);
         RequireReviewRequest(ApprovedReviewRequest, requestId);
         Status = PublicationStatus.Published; PublishedAt = now; Revision = revision;
+    }
+
+    public void Archive(DateTimeOffset now, Guid revision)
+    {
+        if (Status != PublicationStatus.Published || ArchivedAt.HasValue || PublishedAt > now)
+            throw new DomainException("content.invalid_transition", "Chỉ lưu trữ được phiên bản đang công bố.");
+        CheckRevision(revision);
+        ArchivedAt = now;
+        Revision = revision;
     }
 
     public void AttachVideo(Guid blockId, Guid videoId, Guid captionsId, Guid transcriptId, Guid revision,

@@ -9,7 +9,7 @@ public sealed record TakedownInput(Guid ExpectedAccountId, Guid Revision, string
 public sealed record TakedownResult(Guid CourseVersionId, DateTimeOffset BlockedAt);
 public sealed record RestorationInput(Guid ExpectedAccountId, Guid Revision, Guid BlockId, string? Reason);
 public sealed record PublishedVersionItem(Guid Id, string Title, int Number, Guid Revision, bool IsBlocked,
-    Guid? BlockId = null, bool IsActive = false);
+    Guid? BlockId = null, bool IsActive = false, bool IsArchived = false);
 public sealed record PublishedVersionPage(Guid AccountId, IReadOnlyList<PublishedVersionItem> Items, int Page, bool HasMore, bool CanRestore);
 
 public interface ICourseVersionAccess

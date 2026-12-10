@@ -250,8 +250,12 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
           {course.status === 'Draft' && <Button danger disabled={busy} onClick={() => {
             if (confirm('Xóa bản nháp này và nội dung của nó?')) edit('delete-course', {}, async () => { await finish(); location.hash = '/teacher/courses'; });
           }}>Xóa bản nháp</Button>}</>}
-        {course.status === 'Published' && <Button disabled={busy} onClick={() => run(path + '/clone', { revision: course.revision },
+        {['Published', 'Archived'].includes(course.status) && <Button disabled={busy} onClick={() => run(path + '/clone', { revision: course.revision },
           async value => { await finish(); select(value.id); }, 'Đã tạo bản sửa từ khóa công bố.')}>Tạo bản sửa</Button>}
+        {course.canArchive && <Button disabled={busy} onClick={() => {
+          if (confirm('Lưu trữ khóa và ngừng nhận ghi danh mới? Học viên đã ghi danh vẫn có thể học tiếp.'))
+            run(path + '/archive', { revision: course.revision }, review, 'Đã lưu trữ khóa học.');
+        }}>Lưu trữ khóa</Button>}
       </div></Card>
       <Card title="Giáo trình">
         {!course.lessons.length && <p>Chưa có bài học. Hãy thêm bài và bài tập trước khi gửi duyệt.</p>}
@@ -655,7 +659,7 @@ function ReviewCourses({ account, reloadDashboard }) {
       {takedownNotice && <p role="status" className="v6-notice">{takedownNotice}</p>}
       {published.value && <><Table rows={published.value.items || []} columns={[
         ['Khóa học', row => row.title], ['Phiên bản', row => 'v' + row.number],
-        ['Trạng thái', row => `${row.isActive ? 'Hiện hành' : 'Đã thay thế'}${row.isBlocked ? ' · Đã ẩn' : ''}`],
+        ['Trạng thái', row => `${row.isArchived ? 'Lưu trữ' : row.isActive ? 'Hiện hành' : 'Đã thay thế'}${row.isBlocked ? ' · Đã ẩn' : ''}`],
         ['Kiểm duyệt', row => (!row.isBlocked || row.isActive && published.value.canRestore) && <Button danger={!row.isBlocked} disabled={busy} onClick={() => {
           setTakedownError(''); setTakedownNotice('');
           setTakedown({ row, reason: '', requestKey: crypto.randomUUID() });

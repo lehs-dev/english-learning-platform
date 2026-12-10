@@ -12,7 +12,7 @@ public sealed record ContentBlockDto(Guid Id, string Type, int Position, string 
 public sealed record LessonDto(Guid Id, Guid SectionId, string Title, int Position, IReadOnlyList<ContentBlockDto> Blocks, decimal? PassThresholdOverride = null);
 public sealed record SectionDto(Guid Id, string Title, string? Objective, int Position, bool IsDefault, IReadOnlyList<LessonDto> Lessons);
 public sealed record TopicDto(string Slug, string Name);
-public sealed record CourseDto(Guid Id, Guid CourseId, string Title, string Level, string Status, Guid Revision, string? ReviewNote, IReadOnlyList<LessonDto> Lessons, string? Summary = null, string? Objective = null, IReadOnlyList<TopicDto>? Topics = null, IReadOnlyList<SectionDto>? Sections = null, int VersionNumber = 1, Guid? BasedOnVersionId = null, decimal? PassThresholdOverride = null, int PriceVnd = 0);
+public sealed record CourseDto(Guid Id, Guid CourseId, string Title, string Level, string Status, Guid Revision, string? ReviewNote, IReadOnlyList<LessonDto> Lessons, string? Summary = null, string? Objective = null, IReadOnlyList<TopicDto>? Topics = null, IReadOnlyList<SectionDto>? Sections = null, int VersionNumber = 1, Guid? BasedOnVersionId = null, decimal? PassThresholdOverride = null, int PriceVnd = 0, bool CanArchive = false);
 public sealed record CatalogItem(Guid Id, string Title, string Level, DateTimeOffset? PublishedAt, int PriceVnd = 0, string? TeacherName = null);
 public sealed record CatalogFilter(ProficiencyLevel? Level, string? Search, int Page, string? TopicSlug = null,
     Guid? TeacherId = null, bool? Paid = null, string? SkillSlug = null);
@@ -259,6 +259,37 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
         security.ExecuteAsync(actor, Permissions.Publish,
             current => PublishCoreAsync(current, id, revision, ct, requestId, expectedActiveVersionId), ct);
 
+    public Task<CourseDto> ArchiveAsync(Actor actor, Guid id, Guid revision, CancellationToken ct) =>
+        security.ExecuteAsync(actor, Permissions.Create, current => ArchiveCoreAsync(current, id, revision, ct), ct);
+
+    private async Task<CourseDto> ArchiveCoreAsync(Actor actor, Guid id, Guid revision, CancellationToken ct)
+    {
+        Require(actor, Permissions.Create);
+        var courseId = await publications.FindCourseIdAsync(id, ct)
+            ?? throw new UseCaseException(404, "content.not_found", "Không tìm thấy khóa học.");
+        return await publications.InTransactionAsync(courseId, PublicationLock.Exclusive, async () =>
+        {
+            var course = await repository.FindAsync(id, ct);
+            if (course is null || course.AuthorId != actor.Id)
+                throw new UseCaseException(404, "content.not_found", "Không tìm thấy khóa học.");
+            if (course.Revision != revision)
+                throw new UseCaseException(409, "content.stale_revision", "Khóa học đã thay đổi. Hãy tải lại.");
+            var active = await publications.FindActiveAsync(courseId, ct);
+            if (active is null || active.Window.CourseVersionId != id || active.IsBlocked)
+                throw new UseCaseException(409, "content.archive_unavailable", "Chỉ lưu trữ được khóa đang công bố và có thể truy cập.");
+            var now = clock.GetUtcNow();
+            try
+            {
+                course.Archive(now, Guid.NewGuid());
+                active.Window.End(now);
+            }
+            catch (DomainException error) { throw new UseCaseException(409, error.Code, error.Message); }
+            reviewAudit.Add(new(actor.Id, CourseReviewAction.Archive, id, null, revision, course.Revision, now, active.Window.Id));
+            await unitOfWork.CommitAsync(ct);
+            return ToDto(course);
+        }, ct);
+    }
+
     private async Task<CourseDto> PublishCoreAsync(Actor actor, Guid id, Guid revision, CancellationToken ct,
         Guid? requestId, Guid? expectedActiveVersionId)
     {
@@ -275,7 +306,8 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
             var current = await publications.FindActiveAsync(courseId, ct);
             if (current?.Window.CourseVersionId != expectedActiveVersionId)
                 throw new UseCaseException(409, "content.publication_changed", "Refresh the active publication and retry.");
-            if (current is not null && course.Number <= current.VersionNumber)
+            var latest = current?.VersionNumber ?? await publications.FindLatestArchivedNumberAsync(courseId, ct);
+            if (latest.HasValue && course.Number <= latest.Value)
                 throw new UseCaseException(409, "content.publication_order", "Supersession requires a newer course version.");
 
             await RequireLinkedIndependenceAsync(course, actor.Id, "content.self_publish", ct);
@@ -373,7 +405,8 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
             b.Exercise is null ? null : new ExerciseDto(b.Exercise.Id, b.SchemaVersion.Split('/')[0], b.Exercise.EvaluatorVersion,
                 Json(b.Exercise.AnswerJson), b.Exercise.Feedback, b.Exercise.Required, b.Exercise.MaxPoints, b.Exercise.Hint), b.RequiresAcknowledgment)).ToArray(), l.PassThresholdOverride);
     private static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement.Clone();
-    public static CourseDto ToDto(CourseVersion c) => new(c.Id, c.CourseId, c.Title, c.Level.ToString(), c.Status.ToString(), c.Revision, c.ReviewNote,
+    public static CourseDto ToDto(CourseVersion c) => new(c.Id, c.CourseId, c.Title, c.Level.ToString(),
+        c.ArchivedAt.HasValue ? PublicationStatus.Archived.ToString() : c.Status.ToString(), c.Revision, c.ReviewNote,
         c.Sections.OrderBy(s => s.Position).SelectMany(s => s.Lessons.OrderBy(l => l.Position)).Select(ToLessonDto).ToArray(),
         c.Summary, c.Objective, c.Topics.OrderBy(t => t.Slug).Select(t => new TopicDto(t.Slug, t.Name)).ToArray(),
         c.Sections.OrderBy(s => s.Position).Select(s => new SectionDto(s.Id, s.Title, s.Objective, s.Position, s.IsDefault,

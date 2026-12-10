@@ -21,7 +21,8 @@ internal sealed class CourseVersionAccessStore(StudyDbContext db, CoursePublicat
             .Select(version => new PublishedVersionItem(version.Id, version.Title, version.Number, version.Revision,
                 db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == version.Id),
                 db.Set<CourseVersionAccessBlock>().Where(block => block.CourseVersionId == version.Id).Select(block => (Guid?)block.Id).FirstOrDefault(),
-                db.Set<PublicationWindow>().Any(window => window.CourseVersionId == version.Id && window.EndedAt == null)))
+                db.Set<PublicationWindow>().Any(window => window.CourseVersionId == version.Id && window.EndedAt == null),
+                version.ArchivedAt != null))
             .ToListAsync(ct);
 
     public void AddWithAudit(CourseVersionAccessBlock block)
