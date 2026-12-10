@@ -499,8 +499,19 @@ def activate_teacher(base, learner, admin):
 
 def check_guided_score(learner, course_id):
     course = learner.request("/catalog/" + course_id)
+    preferences = learner.request("/demo/home")["preferences"]
+    learner.request("/demo/profile", preferences | {"minutes": 60}, expected=204)
     enrolled = learner.request("/enrollments", {"courseVersionId": course_id, "expectedAccountId": learner.account})
-    session = learner.request("/sessions", {"enrollmentId": enrolled["id"], "lessonId": course["lessons"][0]["id"],
+    lesson_id = course["lessons"][0]["id"]
+    lesson_link = f"khoa-hoc/{course_id}/{lesson_id}"
+
+    def planned_lesson():
+        return next(item for item in learner.request("/demo/home")["dailyPlan"]
+                    if item["type"] == "Bài trong khóa học" and item["id"].startswith(lesson_link))
+
+    suggestion = planned_lesson()
+    assert suggestion["id"] == lesson_link and suggestion["remainingMinutes"] == 5
+    session = learner.request("/sessions", {"enrollmentId": enrolled["id"], "lessonId": lesson_id,
                                            "mode": "Study", "requestKey": str(uuid4())})
     exercise = next(row for row in session["activities"] if row["type"] == "Exercise")
     assert exercise["evaluatorVersion"] == "typing/2"
@@ -509,6 +520,8 @@ def check_guided_score(learner, course_id):
                "answer": {"text": "  GOOD   morning! : "}}
     submission = learner.request(path + "/answers", command)
     assert submission["correct"] is True and submission["earnedPoints"] == 1
+    open_plan = planned_lesson()
+    assert open_plan["id"] == f"{lesson_link}/{session['id']}" and 1 <= open_plan["remainingMinutes"] < 5
     assert learner.request(path + "/answers", command) == submission
     row = next(row for row in learner.request(path)["activities"] if row["exerciseId"] == exercise["exerciseId"])
     assert row["canReveal"] is False and row["revealedAnswer"] is None
@@ -535,6 +548,11 @@ def check_guided_score(learner, course_id):
     assert result["finalAttempts"][0]["submittedAnswers"] == [command["answer"]["text"]]
     assert result["finalAttempts"][0]["referenceAnswers"] == ["Good morning."]
     assert learner.request(path + "/result") == result
+    dashboard = learner.request("/demo/home")
+    completed_task = planned_lesson()
+    assert completed_task["remainingMinutes"] == 0 and completed_task["completionKey"] in dashboard["todayDone"]
+    assert any(item["id"] == f"khoa-hoc/{course_id}/{course['lessons'][1]['id']}" for item in dashboard["dailyPlan"])
+    print("PASS Daily Plan suggests next course lesson, resumes open session and retains today's completion")
     print("PASS Guided typing normalization, reveal protection, submitted answer and reference readback")
     print("PASS Question Bank private snapshots, partial Quiz grading, no pre-submit rubric, replay, retake and history")
     return course["lessons"][0]["id"], quiz["exerciseId"]
@@ -688,6 +706,10 @@ def check_batch_assignments(teacher, learner, student, course, lesson, quiz):
     learner.request("/demo/profile", preferences | {"minutes": 60}, expected=204)
     planned = learner.request("/demo/home")["dailyPlan"]
     assert any(item["type"] == "Giảng viên giao" and item["title"] == payload["title"] and item["remainingMinutes"] == 5 for item in planned)
+    assert any(item["type"] == "Bài trong khóa học" and item["id"] == f"khoa-hoc/{course}/{lesson}"
+               and item["remainingMinutes"] == 0 for item in planned)
+    assert not any(item["type"] == "Bài trong khóa học" and item["id"].startswith(f"khoa-hoc/{course}/{lesson}")
+                   for item in student.request("/demo/home")["dailyPlan"])
 
     def assigned(client):
         return {row["activityId"]: row for row in client.request("/demo/assignments") if row["title"] == payload["title"]}

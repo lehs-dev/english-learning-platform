@@ -88,7 +88,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                                     session.CompletedAt != null && session.Completion != null
                                 select session;
         var courseTimes = await courseCompletions.Select(session => new
-            { session.StartedAt, CompletedAt = session.CompletedAt!.Value }).ToListAsync(ct);
+            { session.EnrollmentId, session.LessonId, session.StartedAt, CompletedAt = session.CompletedAt!.Value }).ToListAsync(ct);
         var courseHistory = await (from session in courseCompletions
                                    join course in db.CourseVersions.AsNoTracking() on session.CourseVersionId equals course.Id
                                    orderby session.CompletedAt descending, session.Id
@@ -110,14 +110,9 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             .GroupBy(session => session.Activity.CompletionKey, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Min(session => 1m - (decimal)session.Answers.Count / session.Activity.Items.Length),
                 StringComparer.Ordinal);
-        var guidedTasks = (await assignments.AssignmentsAsync(learner, ct)).Where(row => !row.RevokedAt.HasValue &&
-            (row.SubmittedAt is null || Day(row.SubmittedAt.Value) == today)).Select(row =>
-            {
-                var key = $"assignment:{row.Id:D}";
-                if (row.SubmittedAt.HasValue) todayDone.Add(key);
-                if (row.Status == "InProgress") active[key] = 1m;
-                return new PlanItem("Giảng viên giao", row.Title, row.LaunchPath, 5, key);
-            }).ToArray();
+        var lastCourseCompletions = courseTimes.GroupBy(session => (session.EnrollmentId, session.LessonId))
+            .ToDictionary(group => group.Key, group => group.Max(session => session.CompletedAt));
+        var guidedTasks = await GuidedPlanAsync(learner, today, lastCourseCompletions, todayDone, active, ct);
         var time = completed.Select(s => (s.CompletedAt, Seconds: DurationSeconds(s.StartedAt, s.CompletedAt, s.PausedMilliseconds)))
             .Concat(courseTimes.Select(s => (s.CompletedAt, Seconds: DurationSeconds(s.StartedAt, s.CompletedAt))))
             .ToLookup(s => Day(s.CompletedAt), s => s.Seconds);
@@ -150,6 +145,73 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             curriculum = await CurriculumProgressAsync(learner, now, ct),
             sessions = sessions.Select(Project)
         };
+    }
+
+    private async Task<IReadOnlyList<PlanItem>> GuidedPlanAsync(Guid learner, DateOnly today,
+        IReadOnlyDictionary<(Guid EnrollmentId, Guid LessonId), DateTimeOffset> lastCompletions,
+        HashSet<string> todayDone, Dictionary<string, decimal> active, CancellationToken ct)
+    {
+        const int defaultMinutes = 5;
+        var eligible = from enrollment in db.Enrollments.AsNoTracking()
+                       join version in db.CourseVersions.AsNoTracking() on enrollment.CourseVersionId equals version.Id
+                       where enrollment.UserId == learner && enrollment.Status != EnrollmentStatus.Withdrawn &&
+                           version.Status == PublicationStatus.Published &&
+                           !db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == version.Id)
+                       select enrollment;
+        var lessons = await (from enrollment in eligible
+                             join lesson in db.Set<Lesson>().AsNoTracking() on enrollment.CourseVersionId
+                                 equals EF.Property<Guid>(lesson, "CourseVersionId")
+                             join section in db.Set<Section>().AsNoTracking() on lesson.SectionId equals section.Id
+                             orderby enrollment.EnrolledAt descending, enrollment.Id, section.Position, lesson.Position, lesson.Id
+                             select new { EnrollmentId = enrollment.Id, enrollment.CourseVersionId, LessonId = lesson.Id, lesson.Title })
+            .ToListAsync(ct);
+        var openSessions = await (from enrollment in eligible
+                                  join session in db.Sessions.AsNoTracking()
+                                      on new { EnrollmentId = enrollment.Id, enrollment.CourseVersionId }
+                                      equals new { session.EnrollmentId, session.CourseVersionId }
+                                  where session.EndedAt == null &&
+                                      (session.Status == SessionStatus.Active || session.Status == SessionStatus.Paused)
+                                  let required = session.Activities.Where(item => item.Required || item.RequiresAcknowledgment)
+                                  select new
+                                  {
+                                      session.Id, session.EnrollmentId, session.LessonId,
+                                      Total = required.Count(),
+                                      Remaining = required.Count(item => item.AcknowledgedAt == null &&
+                                          !session.AnswerSubmissions.Any(answer => answer.ExerciseId == item.ExerciseId))
+                                  }).ToDictionaryAsync(row => (row.EnrollmentId, row.LessonId), ct);
+
+        var eligibleVersions = lessons.Select(lesson => lesson.CourseVersionId).ToHashSet();
+        var assignmentRows = (await assignments.AssignmentsAsync(learner, ct)).Where(row => row.RevokedAt is null &&
+            (row.SubmittedAt is null || Day(row.SubmittedAt.Value) == today) &&
+            (!row.LaunchPath.StartsWith("khoa-hoc/", StringComparison.Ordinal) || eligibleVersions.Contains(row.CourseVersionId)))
+            .ToArray();
+        var tasks = new List<PlanItem>();
+        foreach (var row in assignmentRows)
+        {
+            var key = $"assignment:{row.Id:D}";
+            if (row.SubmittedAt.HasValue) todayDone.Add(key);
+            if (row.Status == "InProgress") active[key] = 1m;
+            tasks.Add(new PlanItem("Giảng viên giao", row.Title, row.LaunchPath, defaultMinutes, key));
+        }
+        var assignedPaths = assignmentRows.Select(row => row.LaunchPath).ToHashSet(StringComparer.Ordinal);
+        var suggested = new HashSet<Guid>();
+        foreach (var lesson in lessons)
+        {
+            var path = $"khoa-hoc/{lesson.CourseVersionId:D}/{lesson.LessonId:D}";
+            var lessonKey = (lesson.EnrollmentId, lesson.LessonId);
+            var taskKey = $"course-lesson:{lesson.EnrollmentId:D}:{lesson.LessonId:D}";
+            var hasCompletion = lastCompletions.TryGetValue(lessonKey, out var completedAt);
+            if (hasCompletion && Day(completedAt) == today) todayDone.Add(taskKey);
+            else if (assignedPaths.Contains(path)) continue;
+            else if (openSessions.TryGetValue(lessonKey, out var open))
+            {
+                path += $"/{open.Id:D}";
+                active[taskKey] = open.Total == 0 ? 1m : (decimal)open.Remaining / open.Total;
+            }
+            else if (hasCompletion || !suggested.Add(lesson.EnrollmentId)) continue;
+            tasks.Add(new PlanItem("Bài trong khóa học", lesson.Title, path, defaultMinutes, taskKey));
+        }
+        return tasks;
     }
 
     public async Task SavePreferencesAsync(Guid learner, Preferences input, CancellationToken ct)
