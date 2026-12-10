@@ -59,6 +59,17 @@ public sealed class EnrollmentUseCaseTests
     }
 
     [Fact]
+    public async Task EnrollPaidVersionRejectsFreeEnrollmentWithoutWriting()
+    {
+        var store = new Store { Course = PublishedCourse(149_000) };
+        var ex = await Assert.ThrowsAsync<UseCaseException>(() =>
+            Service(store).EnrollAsync(Learner(), store.Course.Id, default));
+        Assert.Equal((409, "learning.paid_enrollment_unavailable"), (ex.Status, ex.Code));
+        Assert.Empty(store.Enrollments);
+        Assert.Equal(0, store.Commits);
+    }
+
+    [Fact]
     public async Task EnrollTwiceReturnsSameEnrollmentWithoutSecondCommit()
     {
         var store = new Store();
@@ -160,9 +171,10 @@ public sealed class EnrollmentUseCaseTests
 
     private static Actor Learner() => new(Guid.NewGuid(), new HashSet<string>());
 
-    private static CourseVersion PublishedCourse()
+    private static CourseVersion PublishedCourse(int priceVnd = 0)
     {
-        var course = CourseVersion.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Travel", ProficiencyLevel.A1, Guid.NewGuid());
+        var course = CourseVersion.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Travel", ProficiencyLevel.A1,
+            Guid.NewGuid(), priceVnd: priceVnd);
         course.AddLesson(Guid.NewGuid(), "Hello", "Say hello", Guid.NewGuid(), null, Guid.NewGuid(), Guid.NewGuid());
         course.SubmitForReview(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UnixEpoch);
         course.Approve(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UnixEpoch);

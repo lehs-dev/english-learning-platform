@@ -105,6 +105,19 @@ def learner_flow(base, suffix):
     prefs = {"name": "Học viên API Smoke", "level": "A1", "targetLevel": "B1", "goal": "Giao tiếp",
              "certificate": "Chưa rõ / Chỉ muốn học", "accent": "Anh-Anh", "minutes": 15, "privacy": False}
     learner.request("/demo/profile", prefs, expected=204)
+    paid = guest.request("/catalog?paid=true&topic=travel")["items"]
+    paid_course = next(row for row in paid if row["title"] == "Tiếng Anh khi đi du lịch")
+    assert paid_course["priceVnd"] == 149000 and paid_course["teacherName"]
+    assert all(row["priceVnd"] == 0 for row in guest.request("/catalog?paid=false")["items"])
+    paid_id = paid_course["id"]
+    preview = guest.request("/catalog/" + paid_id)
+    assert preview["priceVnd"] == paid_course["priceVnd"] and preview["summary"] and preview["objective"]
+    assert any(topic["slug"] == "travel" for topic in preview["topics"])
+    assert guest.request("/catalog?paid=true&teacher=" + preview["teacherId"])["total"] >= 1
+    error = learner.request("/enrollments", {"courseVersionId": paid_id, "expectedAccountId": learner.account,
+                             "priceVnd": 0}, expected=409)
+    assert error["code"] == "learning.paid_enrollment_unavailable"
+    assert learner.request("/enrollments/" + paid_id)["enrollment"] is None
     result = study(learner, ACTIVITY, "copy")
     assert result["xpGranted"] == 20 and result["session"]["result"]["percent"] == 100
     assert isinstance(result["session"]["durationSeconds"], int) and result["session"]["durationSeconds"] >= 0
@@ -195,6 +208,7 @@ def learner_flow(base, suffix):
         "motivation": "Kiểm tra luồng API", "qualificationSummary": "Chứng chỉ mẫu",
     })["application"]
     print("PASS Guest, account/CSRF boundary, onboarding, two graded modes, SRS and no double XP")
+    print("PASS Paid catalog price, public metadata and server-denied free enrollment into a paid course")
     print("PASS curriculum select, V3 enrollment, server-graded course session and Teacher application")
     print("PASS exact curriculum vocabulary, path isolation, saved completion, XP deduplication and dashboard consistency")
     return learner, email, result["session"]["id"], application
@@ -238,10 +252,21 @@ def teacher_flow(base, suffix):
         return teacher.request(route + "/lessons", {"revision": refresh()["revision"], "title": title,
                                                    "instruction": "Gõ câu mẫu theo hướng dẫn."})
 
-    edit("edit-course", title="Khóa API đã sửa " + suffix)
+    edit("edit-course", title="Khóa API đã sửa " + suffix, level="B2", priceVnd=180000, topics=["writing", "grammar"])
+    edited = refresh()
+    assert edited["level"] == "B2" and edited["priceVnd"] == 180000
+    assert {topic["slug"] for topic in edited["topics"]} == {"writing", "grammar"}
+    teacher.request(edit_route, {"revision": edited["revision"], "action": "edit-course", "title": edited["title"],
+                                "priceVnd": -1}, expected=400)
+    edit("edit-course", title=edited["title"], priceVnd=0, topics=["speaking"])
+    assert [topic["slug"] for topic in refresh()["topics"]] == ["speaking"]
     add_lesson("Bài gõ thử bỏ")
     course = add_lesson("Bài gõ chính")
-    edit("delete-lesson", lessonId=course["lessons"][0]["id"])
+    first, second = course["lessons"]
+    reordered = teacher.request(route + f"/sections/{first['sectionId']}/lessons/reorder",
+                                {"revision": course["revision"], "ids": [second["id"], first["id"]]})
+    assert [lesson["id"] for lesson in reordered["lessons"]] == [second["id"], first["id"]]
+    edit("delete-lesson", lessonId=first["id"])
     lesson = refresh()["lessons"][0]
     lesson_route = route + "/lessons/" + lesson["id"]
     teacher.request(lesson_route + "/edit", {"revision": refresh()["revision"], "title": "Bài gõ đã sửa", "instruction": "Gõ lại câu."})

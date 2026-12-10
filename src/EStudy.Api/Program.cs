@@ -247,7 +247,8 @@ mfa.MapPost("/challenge", (AdminMfaStartInput input, IAdminMfa service, Cancella
 mfa.MapPost("/verify", (AdminMfaVerifyInput input, IAdminMfa service, CancellationToken ct) => service.VerifyAsync(input, ct));
 mfa.MapGet("/workspace", (IAdminMfa service, CancellationToken ct) => service.RequireWorkspaceAsync(false, ct));
 mfa.MapGet("/sensitive-check", (IAdminMfa service, CancellationToken ct) => service.RequireWorkspaceAsync(true, ct));
-api.MapGet("/catalog", (string? level, string? q, string? topic, int? page, CourseUseCases useCases, CancellationToken ct) => useCases.CatalogAsync(level, q, page ?? 1, ct, topic));
+api.MapGet("/catalog", (string? level, string? q, string? topic, int? page, Guid? teacher, bool? paid, string? skill,
+    CourseUseCases useCases, CancellationToken ct) => useCases.CatalogAsync(level, q, page ?? 1, ct, topic, teacher, paid, skill));
 api.MapGet("/catalog/{id:guid}", (Guid id, string? topic, CourseUseCases useCases, CancellationToken ct) => useCases.PreviewAsync(id, ct, topic));
 var profile = api.MapGroup("/profile").RequireAuthorization();
 profile.MapGet("/options", async (HttpContext context, ClaimsPrincipal principal, IIdentityAccess identity, LearningProfileUseCases useCases, CancellationToken ct) =>
@@ -493,7 +494,7 @@ studio.AddEndpointFilter(async (context, next) =>
 });
 studio.MapGet("", async (ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) => await useCases.OwnAsync(await GetActor(user, identity, ct), ct));
 studio.MapPost("", async (CreateCourse input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
-    Results.Ok(await useCases.CreateAsync(await GetActor(user, identity, ct), input.Title, input.Level, ct, input.Summary, input.Objective, input.Topics)));
+    Results.Ok(await useCases.CreateAsync(await GetActor(user, identity, ct), input.Title, input.Level, ct, input.Summary, input.Objective, input.Topics, input.PriceVnd)));
 studio.MapPost("/{id:guid}/scoring", async (Guid id, JsonElement input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
 {
     var command = ScoringPolicyInput.ParseOverride(input);
@@ -597,7 +598,8 @@ record SubmitAnswerInput(Guid ExerciseId, Guid Revision, string RequestKey, Json
 record LearningCommandInput(Guid Revision, string RequestKey);
 record ConfirmEmailInput(Guid UserId, string? Token);
 record ResendConfirmationInput(string? Email);
-record CreateCourse(string Title, string Level, string? Summary = null, string? Objective = null, IReadOnlyList<string>? Topics = null);
+record CreateCourse(string Title, string Level, string? Summary = null, string? Objective = null,
+    IReadOnlyList<string>? Topics = null, int PriceVnd = 0);
 record AddLesson(Guid Revision, string Title, string Instruction, Guid? SectionId = null);
 record AddSection(Guid Revision, string Title, string? Objective = null);
 record RenameSection(Guid Revision, string Title, string? Objective = null);

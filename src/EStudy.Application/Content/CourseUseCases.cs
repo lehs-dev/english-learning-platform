@@ -12,12 +12,15 @@ public sealed record ContentBlockDto(Guid Id, string Type, int Position, string 
 public sealed record LessonDto(Guid Id, Guid SectionId, string Title, int Position, IReadOnlyList<ContentBlockDto> Blocks, decimal? PassThresholdOverride = null);
 public sealed record SectionDto(Guid Id, string Title, string? Objective, int Position, bool IsDefault, IReadOnlyList<LessonDto> Lessons);
 public sealed record TopicDto(string Slug, string Name);
-public sealed record CourseDto(Guid Id, Guid CourseId, string Title, string Level, string Status, Guid Revision, string? ReviewNote, IReadOnlyList<LessonDto> Lessons, string? Summary = null, string? Objective = null, IReadOnlyList<TopicDto>? Topics = null, IReadOnlyList<SectionDto>? Sections = null, int VersionNumber = 1, Guid? BasedOnVersionId = null, decimal? PassThresholdOverride = null);
-public sealed record CatalogItem(Guid Id, string Title, string Level, DateTimeOffset? PublishedAt);
-public sealed record CatalogFilter(ProficiencyLevel? Level, string? Search, int Page, string? TopicSlug = null);
+public sealed record CourseDto(Guid Id, Guid CourseId, string Title, string Level, string Status, Guid Revision, string? ReviewNote, IReadOnlyList<LessonDto> Lessons, string? Summary = null, string? Objective = null, IReadOnlyList<TopicDto>? Topics = null, IReadOnlyList<SectionDto>? Sections = null, int VersionNumber = 1, Guid? BasedOnVersionId = null, decimal? PassThresholdOverride = null, int PriceVnd = 0);
+public sealed record CatalogItem(Guid Id, string Title, string Level, DateTimeOffset? PublishedAt, int PriceVnd = 0, string? TeacherName = null);
+public sealed record CatalogFilter(ProficiencyLevel? Level, string? Search, int Page, string? TopicSlug = null,
+    Guid? TeacherId = null, bool? Paid = null, string? SkillSlug = null);
 public sealed record CatalogPage(IReadOnlyList<CatalogItem> Items, int Total, int Page, int PageSize, int TotalPages);
 public sealed record PreviewLessonDto(Guid Id, string Title, int Position);
-public sealed record CoursePreview(Guid Id, Guid CourseId, string Title, string Level, DateTimeOffset? PublishedAt, IReadOnlyList<PreviewLessonDto> Lessons);
+public sealed record CoursePreview(Guid Id, Guid CourseId, string Title, string Level, DateTimeOffset? PublishedAt,
+    IReadOnlyList<PreviewLessonDto> Lessons, int PriceVnd = 0, string? Summary = null, string? Objective = null,
+    Guid? TeacherId = null, string? TeacherName = null, IReadOnlyList<TopicDto>? Topics = null);
 public interface ICourseRepository
 {
     Task<CourseVersion?> FindAsync(Guid id, CancellationToken ct);
@@ -38,7 +41,8 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
 {
     // UC-04 (FR-03, BR-012): public catalog. Guest and Learner see the same
     // Published-only list. Optional filters combine using AND.
-    public async Task<CatalogPage> CatalogAsync(string? level, string? search, int page, CancellationToken ct, string? topic = null)
+    public async Task<CatalogPage> CatalogAsync(string? level, string? search, int page, CancellationToken ct, string? topic = null,
+        Guid? teacher = null, bool? paid = null, string? skill = null)
     {
         ProficiencyLevel? parsedLevel = null;
         if (!string.IsNullOrWhiteSpace(level))
@@ -50,7 +54,8 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
         var query = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
         if (query is { Length: > 160 })
             throw new UseCaseException(400, "content.invalid_search", "Search must contain 1 to 160 characters.");
-        return await queries.CatalogAsync(new CatalogFilter(parsedLevel, query, Math.Clamp(page, 1, 1000), NormalizeTopicSlug(topic)), ct);
+        return await queries.CatalogAsync(new CatalogFilter(parsedLevel, query, Math.Clamp(page, 1, 1000),
+            NormalizeTopicSlug(topic), teacher, paid, NormalizeTopicSlug(skill)), ct);
     }
 
     private static string? NormalizeTopicSlug(string? topic)
@@ -63,7 +68,7 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
     // Enum.TryParse alone also accepts numbers ("0" -> A1) and, for
     // comma-joined names, values outside the contract, so the name list
     // is checked first.
-    private static bool TryParseLevel(string? level, out ProficiencyLevel parsed)
+    public static bool TryParseLevel(string? level, out ProficiencyLevel parsed)
     {
         parsed = default;
         if (string.IsNullOrWhiteSpace(level)) return false;
@@ -85,18 +90,18 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
     public Task<IReadOnlyList<CourseDto>> PendingAsync(Actor actor, CancellationToken ct)
     { RequireAdmin(actor, Permissions.Review); return queries.PendingAsync(ct); }
     public Task<CourseDto> CreateAsync(Actor actor, string title, string level, CancellationToken ct,
-        string? summary = null, string? objective = null, IReadOnlyList<string>? topicSlugs = null) =>
-        security.ExecuteAsync(actor, Permissions.Create, current => CreateCoreAsync(current, title, level, ct, summary, objective, topicSlugs), ct);
+        string? summary = null, string? objective = null, IReadOnlyList<string>? topicSlugs = null, int priceVnd = 0) =>
+        security.ExecuteAsync(actor, Permissions.Create, current => CreateCoreAsync(current, title, level, ct, summary, objective, topicSlugs, priceVnd), ct);
 
     private async Task<CourseDto> CreateCoreAsync(Actor actor, string title, string level, CancellationToken ct,
-        string? summary, string? objective, IReadOnlyList<string>? topicSlugs)
+        string? summary, string? objective, IReadOnlyList<string>? topicSlugs, int priceVnd)
     {
         Require(actor, Permissions.Create);
         if (!TryParseLevel(level, out var parsed))
             throw new UseCaseException(400, "content.invalid_level", "Choose A1–C2.");
         var topics = ResolveTopics(topicSlugs);
         CourseVersion course;
-        try { course = CourseVersion.Create(Guid.NewGuid(), Guid.NewGuid(), actor.Id, title, parsed, Guid.NewGuid(), summary, objective, topics); }
+        try { course = CourseVersion.Create(Guid.NewGuid(), Guid.NewGuid(), actor.Id, title, parsed, Guid.NewGuid(), summary, objective, topics, priceVnd); }
         catch (DomainException ex) { throw new UseCaseException(400, ex.Code, ex.Message); }
         repository.Add(course); await unitOfWork.CommitAsync(ct); return ToDto(course);
     }
@@ -144,7 +149,7 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
             return ToDto(draft);
         }, ct);
     }
-    private static IReadOnlyList<Topic> ResolveTopics(IReadOnlyList<string>? topicSlugs)
+    public static IReadOnlyList<Topic> ResolveTopics(IReadOnlyList<string>? topicSlugs)
     {
         if (topicSlugs is null || topicSlugs.Count == 0) return [];
         var normalized = topicSlugs.Select(s => s?.Trim().ToLowerInvariant()).ToArray();
@@ -353,5 +358,5 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
         c.Sections.OrderBy(s => s.Position).SelectMany(s => s.Lessons.OrderBy(l => l.Position)).Select(ToLessonDto).ToArray(),
         c.Summary, c.Objective, c.Topics.OrderBy(t => t.Slug).Select(t => new TopicDto(t.Slug, t.Name)).ToArray(),
         c.Sections.OrderBy(s => s.Position).Select(s => new SectionDto(s.Id, s.Title, s.Objective, s.Position, s.IsDefault,
-            s.Lessons.OrderBy(l => l.Position).Select(ToLessonDto).ToArray())).ToArray(), c.Number, c.BasedOnVersionId, c.PassThresholdOverride);
+            s.Lessons.OrderBy(l => l.Position).Select(ToLessonDto).ToArray())).ToArray(), c.Number, c.BasedOnVersionId, c.PassThresholdOverride, c.PriceVnd);
 }

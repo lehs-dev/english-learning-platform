@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Brand } from './Landing51';
 import { academic, useRemote } from './academic';
+import { courseLevels, coursePrice, courseSkills, courseTopics } from './course-metadata';
 import { assignmentStatus, CountBars, dateTime, moduleName } from './academic-activity';
 import { LoadState } from './academic-courses';
 import { AccountFooter, Button, Card, Form, Metrics, Modal, NavIcon, Table, f } from './v6/ui';
@@ -22,7 +23,6 @@ const status = value => ({
   Archived: 'Lưu trữ', Unlisted: 'Đã gỡ công bố',
   Pending: 'Chờ xét duyệt', Rejected: 'Từ chối', Learner: 'Học viên', Teacher: 'Giảng viên', Admin: 'Quản trị viên',
 })[value] || value;
-const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 export function StaffPortal({ account, parts, logout, onRename }) {
   const admin = account.kind === 'Admin';
@@ -172,16 +172,28 @@ function CourseStudio({ remote, run, busy, error, courseId, reloadDashboard }) {
     { action, revision: course.revision, ...values }, after);
   const select = id => { location.hash = '/teacher/courses/' + id; };
   const courseFields = [f('Tên khóa học', 'title', 'text', null, true), f('Tóm tắt', 'summary', 'textarea'),
-    f('Mục tiêu', 'objective', 'textarea')];
+    f('Mục tiêu', 'objective', 'textarea'), f('Trình độ', 'level', 'select', courseLevels, true),
+    f('Kỹ năng và chủ đề (tối đa 3)', 'topics', 'multi', [...courseSkills, ...courseTopics]),
+    f('Học phí', 'feeType', 'select', [{ value: 'free', title: 'Miễn phí' }, { value: 'paid', title: 'Có phí' }], true)];
+
+  function moveLesson(lesson, offset) {
+    const ids = course.lessons.filter(row => row.sectionId === lesson.sectionId).map(row => row.id);
+    const index = ids.indexOf(lesson.id);
+    const adjacent = index + offset;
+    if (adjacent < 0 || adjacent >= ids.length) return;
+    [ids[index], ids[adjacent]] = [ids[adjacent], ids[index]];
+    run(`${path}/sections/${lesson.sectionId}/lessons/reorder`, { revision: course.revision, ids }, finish);
+  }
 
   return <><LoadState remote={remote}/>
     {remote.value && !course && <Card title="Khóa học của tôi" extra={<Button primary onClick={() => setForm({ type: 'course-new' })}>+ Tạo khóa học</Button>}>
       <Table rows={remote.value} columns={[
         ['Khóa học', row => row.title], ['Trình độ', row => row.level], ['Phiên bản', row => 'v' + row.versionNumber],
-        ['Trạng thái', row => status(row.status)], ['Giáo trình', row => <Button onClick={() => select(row.id)}>Mở →</Button>],
+        ['Học phí', row => coursePrice(row.priceVnd)], ['Trạng thái', row => status(row.status)],
+        ['Giáo trình', row => <Button onClick={() => select(row.id)}>Mở →</Button>],
       ]}/></Card>}
     {course && <><Card title={course.title} extra={<a href="#/teacher/courses" className="btn">← Danh sách khóa</a>}>
-      <p>{course.level} · {status(course.status)} · v{course.versionNumber}</p>
+      <p>{course.level} · {coursePrice(course.priceVnd)} · {status(course.status)} · v{course.versionNumber}</p>
       {course.summary && <p>{course.summary}</p>}{course.objective && <p>{course.objective}</p>}
       {course.reviewNote && <p className="v6-error">Góp ý duyệt: {course.reviewNote}</p>}
       <div className="v6-actions">
@@ -196,10 +208,12 @@ function CourseStudio({ remote, run, busy, error, courseId, reloadDashboard }) {
       </div></Card>
       <Card title="Giáo trình">
         {!course.lessons.length && <p>Chưa có bài học. Hãy thêm bài và bài tập trước khi gửi duyệt.</p>}
-        <div className="academic-list">{course.lessons.map(lesson => <details key={lesson.id}><summary>{lesson.title}</summary>
+        <div className="academic-list">{course.lessons.map((lesson, index) => <details key={lesson.id}><summary>Bài {index + 1} · {lesson.title}</summary>
           <p>{lesson.blocks.find(block => block.type === 'Instruction')?.payload.text}</p>
           {editable && <div className="v6-actions">
             <Button onClick={() => setForm({ type: 'lesson-edit', lesson })}>Sửa bài học</Button>
+            <Button disabled={busy || course.lessons[index - 1]?.sectionId !== lesson.sectionId} onClick={() => moveLesson(lesson, -1)}>↑ Chuyển lên</Button>
+            <Button disabled={busy || course.lessons[index + 1]?.sectionId !== lesson.sectionId} onClick={() => moveLesson(lesson, 1)}>↓ Chuyển xuống</Button>
             <Button onClick={() => setForm({ type: 'exercise-new', lesson })}>+ Thêm bài tập</Button>
             <Button danger disabled={busy} onClick={() => {
               if (confirm('Xóa bài học và các bài tập bên trong?')) edit('delete-lesson', { lessonId: lesson.id });
@@ -220,11 +234,19 @@ function CourseStudio({ remote, run, busy, error, courseId, reloadDashboard }) {
       'lesson-edit': 'Sửa bài học', 'exercise-new': 'Thêm bài tập gõ câu', 'exercise-edit': 'Sửa bài tập gõ câu',
     }[form.type]} close={() => { if (!busy) setForm(null); }}>
       {error && <p role="alert" className="v6-error">{error}</p>}
-      {form.type.startsWith('course') ? <Form busy={busy} key={form.type} initial={form.type === 'course-new' ? { level: 'A1' } : course}
-        fields={form.type === 'course-new' ? [...courseFields, f('Trình độ', 'level', 'select', levels, true)] : courseFields}
-        onSave={({ title, level, summary, objective }) => form.type === 'course-new'
-          ? run(root, { title, level, summary, objective }, async value => { await finish(); select(value.id); })
-          : edit('edit-course', { title, summary, objective })}/>
+      {form.type.startsWith('course') ? <Form busy={busy} key={form.type}
+        initial={form.type === 'course-new' ? { level: 'A1', feeType: 'free' } : {
+          ...course, feeType: course.priceVnd > 0 ? 'paid' : 'free', topics: course.topics?.map(topic => topic.slug),
+        }} fields={courseFields}
+        onSave={({ title, level, summary, objective, topics = [], feeType, priceVnd }) => {
+          const values = { title, level, summary, objective, topics, priceVnd: feeType === 'paid' ? Number(priceVnd) : 0 };
+          return form.type === 'course-new'
+            ? run(root, values, async value => { await finish(); select(value.id); })
+            : edit('edit-course', values);
+        }}>{(values, set) => values.feeType === 'paid' && <label>Giá khóa học (VND)
+          <input required type="number" min={1} max={2147483647} step={1} value={values.priceVnd ?? ''}
+            onChange={event => set('priceVnd', event.target.value)}/>
+        </label>}</Form>
         : form.type.startsWith('lesson') ? <Form busy={busy} key={form.type} initial={form.lesson && {
           title: form.lesson.title, instruction: form.lesson.blocks.find(block => block.type === 'Instruction')?.payload.text,
         }} fields={[f('Tên bài học', 'title', 'text', null, true), f('Hướng dẫn', 'instruction', 'textarea', null, true)]}

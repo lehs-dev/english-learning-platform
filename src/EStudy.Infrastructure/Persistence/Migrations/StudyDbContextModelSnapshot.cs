@@ -116,6 +116,9 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .HasPrecision(9, 6)
                         .HasColumnType("decimal(9,6)");
 
+                    b.Property<int>("PriceVnd")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -157,6 +160,8 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
                     b.ToTable("CourseVersions", "content", t =>
                         {
+                            t.HasCheckConstraint("CK_CourseVersions_PriceVnd", "[PriceVnd] >= 0");
+
                             t.HasCheckConstraint("CK_CourseVersions_Threshold", "[PassThresholdOverride] BETWEEN 0 AND 100");
                         });
                 });

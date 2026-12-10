@@ -54,6 +54,8 @@ public sealed class EnrollmentUseCases(
                 var active = await publications.FindActiveAsync(version.CourseId, ct);
                 if (active?.Window.CourseVersionId != courseVersionId)
                     throw new UseCaseException(404, "content.not_found", "Course not found.");
+                if (version.PriceVnd > 0)
+                    throw new UseCaseException(409, "learning.paid_enrollment_unavailable", "Khóa học có phí đang chờ mở đăng ký.");
 
                 var enrollment = Enrollment.Create(Guid.NewGuid(), actor.Id, courseVersionId, Guid.NewGuid(), clock.GetUtcNow());
                 repository.Add(enrollment);

@@ -39,11 +39,12 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
                           join account in db.AccountStates.AsNoTracking() on course.AuthorId equals account.UserId
                           where account.AccountKind == "Teacher" && !account.IsSuspended
                           orderby account.DisplayName, course.Title
-                          select new { TeacherId = account.UserId, Name = account.DisplayName, course.Id, course.Title, course.Level }).ToListAsync(ct);
+                          select new { TeacherId = account.UserId, Name = account.DisplayName, course.Id, course.Title,
+                              course.Level, course.PriceVnd }).ToListAsync(ct);
         return rows.GroupBy(row => (row.TeacherId, row.Name)).Select(group => new
         {
             id = group.Key.TeacherId, name = group.Key.Name,
-            courses = group.Select(course => new { course.Id, course.Title, level = course.Level.ToString() })
+            courses = group.Select(course => new { course.Id, course.Title, level = course.Level.ToString(), course.PriceVnd })
         });
     }
 
@@ -263,7 +264,8 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
     }
 
     public sealed record CourseEdit(Guid Revision, string Action, string? Title, string? Summary,
-        string? Objective, Guid? LessonId, Guid? BlockId, string? Prompt, string? Answer);
+        string? Objective, Guid? LessonId, Guid? BlockId, string? Prompt, string? Answer,
+        string? Level, int? PriceVnd, IReadOnlyList<string>? Topics);
 
     public async Task EditDraftAsync(Actor teacher, Guid id, CourseEdit input, CancellationToken ct)
     {
@@ -278,8 +280,24 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
             switch (input.Action)
             {
                 case "edit-course":
-                    course.EditDetails(input.Title ?? "", input.Summary, input.Objective, revision);
+                {
+                    ProficiencyLevel? level = null;
+                    if (input.Level is not null)
+                    {
+                        if (!CourseUseCases.TryParseLevel(input.Level, out var parsed))
+                            throw AcademicStudy.Invalid("Chọn trình độ A1–C2.");
+                        level = parsed;
+                    }
+                    Topic[]? topics = null;
+                    if (input.Topics is not null)
+                    {
+                        var ids = CourseUseCases.ResolveTopics(input.Topics).Select(topic => topic.Id).ToArray();
+                        topics = await db.Topics.Where(topic => ids.Contains(topic.Id)).ToArrayAsync(ct);
+                        if (topics.Length != ids.Length) throw AcademicStudy.Invalid("Danh mục chủ đề chưa sẵn sàng.");
+                    }
+                    course.EditDetails(input.Title ?? "", input.Summary, input.Objective, revision, level, input.PriceVnd, topics);
                     break;
+                }
                 case "delete-course" when course.Status == PublicationStatus.Draft && course.ReviewRequests.Count == 0:
                     db.RemoveRange(course.Contributors);
                     db.RemoveRange(course.Lessons);

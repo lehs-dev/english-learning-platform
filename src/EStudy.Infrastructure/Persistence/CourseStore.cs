@@ -158,23 +158,33 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
         // Filter the version's own topics (not other versions of its course).
         // Any translates to EXISTS, preserving one row per version.
         if (filter.TopicSlug is { } slug) query = query.Where(c => c.Topics.Any(t => t.Slug == slug));
+        if (filter.SkillSlug is { } skill) query = query.Where(c => c.Topics.Any(t => t.Slug == skill));
+        if (filter.TeacherId is Guid teacher) query = query.Where(c => c.AuthorId == teacher);
+        if (filter.Paid is bool paid) query = query.Where(c => (c.PriceVnd > 0) == paid);
         var total = await query.CountAsync(ct);
+        var totalPages = (total + pageSize - 1) / pageSize;
         var page = Math.Clamp(filter.Page, 1, 1000);
         var rows = await query.OrderByDescending(c => c.PublishedAt).ThenBy(c => c.Id).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(c => new { c.Id, c.Title, c.Level, c.PublishedAt }).ToListAsync(ct);
-        var totalPages = (total + pageSize - 1) / pageSize;
-        return new CatalogPage(rows.Select(c => new CatalogItem(c.Id, c.Title, c.Level.ToString(), c.PublishedAt)).ToArray(), total, page, pageSize, totalPages);
+            .Select(c => new { c.Id, c.Title, c.Level, c.PublishedAt, c.PriceVnd,
+                TeacherName = db.AccountStates.Where(a => a.UserId == c.AuthorId && !a.IsSuspended)
+                    .Select(a => a.DisplayName).FirstOrDefault() }).ToListAsync(ct);
+        return new CatalogPage(rows.Select(c => new CatalogItem(c.Id, c.Title, c.Level.ToString(), c.PublishedAt,
+            c.PriceVnd, c.TeacherName)).ToArray(), total, page, pageSize, totalPages);
     }
     public async Task<CoursePreview?> PreviewAsync(Guid id, string? topicSlug, CancellationToken ct)
     {
         var query = ActivePublications().Where(c => c.Id == id);
         if (topicSlug is not null) query = query.Where(c => c.Topics.Any(t => t.Slug == topicSlug));
-        var course = await query.Include(c => c.Sections).ThenInclude(s => s.Lessons).SingleOrDefaultAsync(ct);
+        var course = await query.Include(c => c.Sections).ThenInclude(s => s.Lessons).Include(c => c.Topics).SingleOrDefaultAsync(ct);
         if (course is null) return null;
         // Lesson titles only: block payloads and exercise answers must
         // never leave the server through this preview DTO.
+        var teacherName = await db.AccountStates.Where(a => a.UserId == course.AuthorId && !a.IsSuspended)
+            .Select(a => a.DisplayName).SingleOrDefaultAsync(ct);
         return new CoursePreview(course.Id, course.CourseId, course.Title, course.Level.ToString(), course.PublishedAt,
-            course.Sections.OrderBy(s => s.Position).SelectMany(s => s.Lessons.OrderBy(l => l.Position)).Select(l => new PreviewLessonDto(l.Id, l.Title, l.Position)).ToArray());
+            course.Sections.OrderBy(s => s.Position).SelectMany(s => s.Lessons.OrderBy(l => l.Position)).Select(l => new PreviewLessonDto(l.Id, l.Title, l.Position)).ToArray(),
+            course.PriceVnd, course.Summary, course.Objective, teacherName is null ? null : course.AuthorId, teacherName,
+            course.Topics.OrderBy(t => t.Slug).Select(t => new TopicDto(t.Slug, t.Name)).ToArray());
     }
     private IQueryable<CourseVersion> ActivePublications() =>
         db.CourseVersions.AsNoTracking().Where(version => version.Status == PublicationStatus.Published

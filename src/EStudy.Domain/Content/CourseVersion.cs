@@ -24,6 +24,7 @@ public sealed class CourseVersion
     public int Number { get; private set; }
     public string Title { get; private set; } = null!;
     public ProficiencyLevel Level { get; private set; }
+    public int PriceVnd { get; private set; }
     public string? Summary { get; private set; }
     public string? Objective { get; private set; }
     public PublicationStatus Status { get; private set; }
@@ -57,11 +58,12 @@ public sealed class CourseVersion
             ? request : null;
 
     public static CourseVersion Create(Guid courseId, Guid versionId, Guid authorId, string title, ProficiencyLevel level, Guid revision,
-        string? summary = null, string? objective = null, IReadOnlyList<Topic>? topics = null)
+        string? summary = null, string? objective = null, IReadOnlyList<Topic>? topics = null, int priceVnd = 0)
     {
         if (courseId == Guid.Empty || versionId == Guid.Empty || authorId == Guid.Empty || revision == Guid.Empty)
             throw new DomainException("content.invalid_id", "Identifiers are required.");
         if (!Enum.IsDefined(level)) throw new DomainException("content.invalid_level", "Invalid level.");
+        CheckPrice(priceVnd);
         var validatedTopics = ValidateTopics(topics);
         var version = new CourseVersion
         {
@@ -72,6 +74,7 @@ public sealed class CourseVersion
             Number = 1,
             Title = Required(title, 160),
             Level = level,
+            PriceVnd = priceVnd,
             Summary = Optional(summary, 2000),
             Objective = Optional(objective, 1000),
             Status = PublicationStatus.Draft,
@@ -130,6 +133,7 @@ public sealed class CourseVersion
             Number = number,
             Title = Title,
             Level = Level,
+            PriceVnd = PriceVnd,
             PassThresholdOverride = PassThresholdOverride,
             Summary = Summary,
             Objective = Objective,
@@ -255,17 +259,33 @@ public sealed class CourseVersion
         Revision = revision;
     }
 
-    public void EditDetails(string title, string? summary, string? objective, Guid revision)
+    public void EditDetails(string title, string? summary, string? objective, Guid revision,
+        ProficiencyLevel? level = null, int? priceVnd = null, IReadOnlyList<Topic>? topics = null)
     {
         RequireEditable();
         var validatedTitle = Required(title, 160);
         var validatedSummary = Optional(summary, 2000);
         var validatedObjective = Optional(objective, 1000);
+        if (level.HasValue && !Enum.IsDefined(level.Value)) throw new DomainException("content.invalid_level", "Chọn trình độ A1–C2.");
+        if (priceVnd.HasValue) CheckPrice(priceVnd.Value);
+        var validatedTopics = topics is null ? null : ValidateTopics(topics);
         CheckRevision(revision);
         Title = validatedTitle;
         Summary = validatedSummary;
         Objective = validatedObjective;
+        if (level.HasValue) Level = level.Value;
+        if (priceVnd.HasValue) PriceVnd = priceVnd.Value;
+        if (validatedTopics is not null)
+        {
+            _topics.RemoveAll(topic => !validatedTopics.Any(valid => valid.Id == topic.Id));
+            _topics.AddRange(validatedTopics.Where(topic => !_topics.Any(existing => existing.Id == topic.Id)).ToArray());
+        }
         Revision = revision;
+    }
+
+    private static void CheckPrice(int priceVnd)
+    {
+        if (priceVnd < 0) throw new DomainException("content.invalid_price", "Giá VND phải là số nguyên từ 0 trở lên.");
     }
 
     public Lesson RemoveLesson(Guid lessonId, Guid revision)

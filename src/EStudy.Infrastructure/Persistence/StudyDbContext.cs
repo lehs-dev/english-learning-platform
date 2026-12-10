@@ -145,7 +145,12 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
         });
         builder.Entity<CourseVersion>(b =>
         {
-            b.ToTable("CourseVersions", "content", t => t.HasCheckConstraint("CK_CourseVersions_Threshold", "[PassThresholdOverride] BETWEEN 0 AND 100")); b.HasKey(c => c.Id);
+            b.ToTable("CourseVersions", "content", t =>
+            {
+                t.HasCheckConstraint("CK_CourseVersions_Threshold", "[PassThresholdOverride] BETWEEN 0 AND 100");
+                t.HasCheckConstraint("CK_CourseVersions_PriceVnd", "[PriceVnd] >= 0");
+            });
+            b.HasKey(c => c.Id);
             b.Property(c => c.PassThresholdOverride).HasPrecision(9, 6);
             b.HasAlternateKey(c => new { c.CourseId, c.Id });
             b.HasOne<CourseVersion>().WithMany().HasForeignKey(c => new { c.CourseId, c.BasedOnVersionId })
