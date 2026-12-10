@@ -193,6 +193,9 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
         int questionCount, CancellationToken ct) => MutateAsync(actor, id, revision, Permissions.Create, true, course =>
             course.AddExercise(lessonId, ExerciseType.Quiz, prompt, rubric, null, questionCount, true,
                 Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()), ct);
+    public Task<CourseDto> EditQuizAsync(Actor actor, Guid id, Guid lessonId, Guid blockId, Guid revision,
+        string prompt, string rubric, CancellationToken ct) => MutateAsync(actor, id, revision, Permissions.Create, true,
+            course => course.EditQuiz(lessonId, blockId, prompt, rubric, Guid.NewGuid()), ct);
     private static ExerciseType ParseExerciseType(string? type) => type?.Trim().ToLowerInvariant() switch
     {
         "mcq" => ExerciseType.Mcq,

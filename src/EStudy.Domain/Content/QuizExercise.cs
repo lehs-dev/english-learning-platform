@@ -24,6 +24,8 @@ public sealed class QuizExercise
         this.answers = answers;
     }
 
+    public QuizKey AnswerFor(QuizQuestion question) => answers[question.Id];
+
     public static QuizExercise Read(string promptJson, string rubricJson)
     {
         var prompt = JsonSerializer.Deserialize<QuizPrompt>(promptJson, Json);

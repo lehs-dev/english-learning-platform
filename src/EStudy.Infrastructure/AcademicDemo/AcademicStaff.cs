@@ -351,7 +351,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
 
     public sealed record CourseEdit(Guid Revision, string Action, string? Title, string? Summary,
         string? Objective, Guid? LessonId, Guid? BlockId, string? Prompt, string? Answer,
-        string? Level, int? PriceVnd, IReadOnlyList<string>? Topics, bool RequiresAcknowledgment = false);
+        string? Level, int? PriceVnd, IReadOnlyList<string>? Topics, bool RequiresAcknowledgment = false, Guid? SectionId = null);
 
     public async Task EditDraftAsync(Actor teacher, Guid id, CourseEdit input, CancellationToken ct)
     {
@@ -395,6 +395,9 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                     db.RemoveRange(removedLesson.Blocks.Select(block => block.Video).OfType<VideoAttachment>());
                     db.Remove(removedLesson);
                     break;
+                case "delete-section" when input.SectionId is Guid section:
+                    db.Remove(course.RemoveEmptySection(section, revision));
+                    break;
                 case "delete-exercise" when input.LessonId is Guid lesson && input.BlockId is Guid block:
                     db.Remove(course.RemoveExercise(lesson, block, revision));
                     break;
@@ -413,8 +416,16 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                     throw AcademicStudy.Invalid("Không thể thực hiện thao tác này trên bản nháp.");
             }
         }
-        catch (DomainException error) { throw new UseCaseException(400, error.Code, error.Message); }
-        await db.SaveChangesAsync(ct);
+        catch (DomainException error)
+        {
+            var status = error.Code is "content.not_found" ? 404 : error.Code is "content.section_not_empty" ? 409 : 400;
+            throw new UseCaseException(status, error.Code, error.Message);
+        }
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new UseCaseException(409, "academic.course_changed", "Khóa học đã thay đổi. Hãy tải lại.");
+        }
     }
 
     private static bool MatchesAssignment(AcademicStudy.StudyActivity session, AcademicAssignment assignment) =>

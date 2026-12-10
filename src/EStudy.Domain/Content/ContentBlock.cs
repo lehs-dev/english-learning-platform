@@ -95,6 +95,12 @@ public sealed class ContentBlock
         Exercise!.ChangeTypingAnswer(answer);
     }
 
+    internal void EditQuiz(string payload, string rubric, int questionCount)
+    {
+        Payload = payload;
+        Exercise!.ChangeQuizRubric(rubric, questionCount);
+    }
+
     internal void ValidateForReview()
     {
         if (Type == BlockType.Instruction)
@@ -175,6 +181,11 @@ public sealed class Exercise
     {
         EvaluatorVersion = "typing/2";
         AnswerJson = answerJson;
+    }
+    internal void ChangeQuizRubric(string answerJson, int questionCount)
+    {
+        AnswerJson = answerJson;
+        MaxPoints = questionCount;
     }
     public int MaxPoints { get; private set; }
 }

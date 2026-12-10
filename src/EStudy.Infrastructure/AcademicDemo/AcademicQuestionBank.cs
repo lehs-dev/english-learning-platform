@@ -26,7 +26,7 @@ internal sealed class AcademicQuestion
     public Guid Revision { get; set; }
 }
 
-public sealed class AcademicQuestionBank(StudyDbContext db, CourseUseCases studio, TimeProvider clock)
+public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository courses, CourseUseCases studio, TimeProvider clock)
 {
     private static readonly string[] Skills = ["listening", "speaking", "reading", "writing", "grammar", "vocabulary", "pronunciation"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -35,7 +35,7 @@ public sealed class AcademicQuestionBank(StudyDbContext db, CourseUseCases studi
     public sealed record QuestionInput(string? Prompt, string? Level, string? Skill, string? Topic, string[]? Options,
         int CorrectIndex, string? Explanation, string? Passage, Guid? Revision);
     public sealed record QuestionCommand(Guid Revision);
-    public sealed record QuizInput(Guid Revision, string? Title, Guid[]? QuestionIds);
+    public sealed record QuizInput(Guid Revision, string? Title, Guid[]? QuestionIds, Guid[]? RefreshQuestionIds = null);
 
     public async Task<object> ListAsync(Actor actor, string? q, string? level, string? skill, string? topic, bool archived, int page, CancellationToken ct)
     {
@@ -108,29 +108,55 @@ public sealed class AcademicQuestionBank(StudyDbContext db, CourseUseCases studi
         await CommitAsync(ct);
     }
 
-    public async Task<CourseDto> AddQuizAsync(Actor actor, Guid versionId, Guid lessonId, QuizInput input, CancellationToken ct)
+    public async Task<CourseDto> SaveQuizAsync(Actor actor, Guid versionId, Guid lessonId, Guid? blockId, QuizInput input, CancellationToken ct)
     {
         RequireAuthor(actor);
         var title = Required(input.Title, 160);
         if (input.QuestionIds is not { Length: >= 1 and <= QuizExercise.MaxQuestions } ids ||
             ids.Distinct().Count() != ids.Length || ids.Contains(Guid.Empty))
             throw AcademicStudy.Invalid("Chọn các câu hỏi khác nhau cho Quiz.");
+        var saved = blockId is Guid existingBlock ? await ReadDraftQuizAsync(actor, versionId, lessonId, existingBlock, input.Revision, ct) : null;
+        var retained = saved?.Prompt.Questions.ToDictionary(question => question.Id, StringComparer.Ordinal) ?? [];
+        var refresh = input.RefreshQuestionIds ?? [];
+        if (refresh.Length > ids.Length || refresh.Distinct().Count() != refresh.Length ||
+            refresh.Any(id => !ids.Contains(id) || !retained.ContainsKey(id.ToString("N"))))
+            throw AcademicStudy.Invalid("Chỉ có thể cập nhật các câu hỏi đã có trong Quiz.");
+        var requested = ids.Where(id => !retained.ContainsKey(id.ToString("N")) || refresh.Contains(id)).ToArray();
         var source = await db.Set<AcademicQuestion>().AsNoTracking().Where(row => row.TeacherId == actor.Id &&
-            row.ArchivedAt == null && ids.Contains(row.Id)).ToDictionaryAsync(row => row.Id, ct);
-        if (source.Count != ids.Length) throw AcademicStudy.Missing();
+            row.ArchivedAt == null && requested.Contains(row.Id)).ToDictionaryAsync(row => row.Id, ct);
+        if (source.Count != requested.Length) throw AcademicStudy.Missing();
         var questions = new List<QuizQuestion>();
         var keys = new List<QuizKey>();
         foreach (var id in ids)
         {
-            var row = source[id];
             var questionId = id.ToString("N");
+            if (!source.TryGetValue(id, out var row))
+            {
+                var question = retained[questionId];
+                questions.Add(question);
+                keys.Add(saved!.AnswerFor(question));
+                continue;
+            }
             var options = Options(row).Select((text, index) => new QuizOption($"{questionId}-{index}", text)).ToArray();
             questions.Add(new(questionId, row.Prompt, options, row.Passage));
             keys.Add(new(questionId, options[row.CorrectIndex].Id, row.Explanation));
         }
-        return await studio.AddQuizAsync(actor, versionId, lessonId, input.Revision,
-            JsonSerializer.Serialize(new QuizPrompt(title, questions.ToArray()), Json),
-            JsonSerializer.Serialize(new QuizRubric(keys.ToArray()), Json), ids.Length, ct);
+        var prompt = JsonSerializer.Serialize(new QuizPrompt(title, questions.ToArray()), Json);
+        var rubric = JsonSerializer.Serialize(new QuizRubric(keys.ToArray()), Json);
+        return blockId is Guid block
+            ? await studio.EditQuizAsync(actor, versionId, lessonId, block, input.Revision, prompt, rubric, ct)
+            : await studio.AddQuizAsync(actor, versionId, lessonId, input.Revision, prompt, rubric, ids.Length, ct);
+    }
+
+    private async Task<QuizExercise> ReadDraftQuizAsync(Actor actor, Guid versionId, Guid lessonId, Guid blockId,
+        Guid revision, CancellationToken ct)
+    {
+        var version = await courses.FindAsync(versionId, ct);
+        if (version is null || !await courses.CanAuthorAsync(version, actor, ct)) throw AcademicStudy.Missing();
+        if (version.Revision != revision || version.Status is not (PublicationStatus.Draft or PublicationStatus.ChangesRequested))
+            throw new UseCaseException(409, "content.stale_revision", "Chỉ sửa được bản nháp hiện tại. Hãy tải lại khóa học.");
+        try { return version.ReadQuiz(lessonId, blockId); }
+        catch (EStudy.Domain.Common.DomainException error) when (error.Code == "content.not_found") { throw AcademicStudy.Missing(); }
     }
 
     private async Task<AcademicQuestion> FindOwnedAsync(Actor actor, Guid id, CancellationToken ct)

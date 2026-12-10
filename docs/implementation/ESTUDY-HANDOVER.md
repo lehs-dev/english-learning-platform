@@ -42,6 +42,8 @@ stack=(docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml)
 
 Lịch sử Quiz lưu điểm theo snapshot. Bài gõ authored mới trong bản Academic dùng `typing/2`. Bài đã xuất bản đang ghim `typing/1` giữ chính sách chấm lúc phát hành. Teacher có thể tạo bản sửa và gửi duyệt lại khi cần áp dụng rubric mới.
 
+Trong bản nháp, mở bài và chọn **Sửa Quiz** để sửa tên, thêm/bỏ hoặc sắp xếp câu hỏi. Các câu đã dùng giữ snapshot. Chọn **Cập nhật từ ngân hàng** để lấy bản hiện tại của câu còn hoạt động. Chương trống có nút **Xóa chương**. Khi còn bài, chuyển bài sang chương khác trước.
+
 Các giao diện Academic và V3 đọc cùng `LearningProfile` cho trình độ, mục tiêu, giọng đọc và thời lượng. Hai giao diện dùng cùng từ điển SQL và lịch ôn trong `retention.LearnerVocabulary`. Cài đặt Academic giữ timezone và quyền riêng tư hiện hành của V3. Báo cáo demo lấy ngày theo UTC+7.
 
 ## Migration và kiểm thử

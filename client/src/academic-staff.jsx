@@ -267,6 +267,9 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
               <Button disabled={busy || index === 0} onClick={() => reorder(`${path}/sections/reorder`, course.sections, section.id, -1)}>↑ Chuyển chương lên</Button>
               <Button disabled={busy || index === course.sections.length - 1}
                 onClick={() => reorder(`${path}/sections/reorder`, course.sections, section.id, 1)}>↓ Chuyển chương xuống</Button>
+              <Button danger disabled={busy || section.lessons.length > 0} onClick={() => {
+                if (confirm('Xóa chương trống này khỏi bản nháp?')) edit('delete-section', { sectionId: section.id });
+              }}>Xóa chương</Button>
             </div>}
           </article>)}</div>}
         <div className="academic-list">{course.lessons.map((lesson, index) => <details key={lesson.id}><summary>Bài {index + 1} · {lesson.title}</summary>
@@ -304,6 +307,8 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
                   { expectedAccountId: accountId, revision: course.revision }, finish)}>Gỡ tệp media</Button>}
               </>}
               {block.schemaVersion.startsWith('typing/') && <Button onClick={() => setForm({ type: 'exercise-edit', lesson, block })}>Sửa bài tập</Button>}
+              {block.schemaVersion === 'quiz/1' && <Button disabled={busy}
+                onClick={() => setForm({ type: 'quiz-edit', lesson, block, revision: course.revision })}>Sửa Quiz</Button>}
               <Button danger disabled={busy} onClick={() => {
                 if (confirm('Xóa nội dung này khỏi bản nháp?'))
                   edit(block.type === 'Instruction' ? 'delete-instruction' : 'delete-exercise', { lessonId: lesson.id, blockId: block.id });
@@ -314,7 +319,7 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
     {form && <Modal title={{
       'course-new': 'Tạo khóa học', 'course-edit': 'Sửa khóa học', 'lesson-new': 'Thêm bài học',
       'lesson-edit': 'Sửa bài học', 'exercise-new': 'Thêm bài tập gõ câu', 'exercise-edit': 'Sửa bài tập gõ câu',
-      'quiz-new': 'Tạo Quiz', 'text-new': 'Thêm văn bản', 'text-edit': 'Sửa văn bản', preview: 'Xem trước bài học',
+      'quiz-new': 'Tạo Quiz', 'quiz-edit': 'Sửa Quiz', 'text-new': 'Thêm văn bản', 'text-edit': 'Sửa văn bản', preview: 'Xem trước bài học',
       media: form.kind === 'audio' ? 'Gắn âm thanh và bản chép lời' : 'Gắn video và phụ đề',
       'section-new': 'Thêm chương', 'section-edit': 'Sửa chương', 'lesson-move': 'Chuyển bài giữa các chương',
     }[form.type]} close={() => { if (!busy) setForm(null); }}>
@@ -324,8 +329,9 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
         busy={busy} onAttach={(url, values) => run(url, values, finish)} showAvailability/>
         : form.type === 'preview' ? <DraftPreview target={{ courseId, lessonId: form.lesson.id, revision: course.revision }}
         onClose={() => setForm(null)} onUnauthorized={() => setForm(null)}/>
-        : form.type === 'quiz-new' ? <QuizComposer accountId={accountId} busy={busy} onSave={values =>
-          run(`/teacher/demo/courses/${courseId}/lessons/${form.lesson.id}/quiz`, { ...values, revision: course.revision }, finish)}/>
+        : form.type.startsWith('quiz-') ? <QuizComposer accountId={accountId} busy={busy} currentQuiz={form.block?.payload}
+          onSave={values => run(`/teacher/demo/courses/${courseId}/lessons/${form.lesson.id}/quiz${form.block ? '/' + form.block.id : ''}`,
+            { ...values, revision: form.revision ?? course.revision }, finish)}/>
         : form.type.startsWith('text-') ? <Form busy={busy} initial={form.block && {
           text: form.block.payload.text, requiresAcknowledgment: form.block.requiresAcknowledgment,
         }} fields={[{ ...f('Văn bản', 'text', 'textarea', null, true), maxLength: 4000 },

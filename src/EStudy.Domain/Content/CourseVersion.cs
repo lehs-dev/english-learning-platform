@@ -216,6 +216,20 @@ public sealed class CourseVersion
         Revision = revision;
     }
 
+    public Section RemoveEmptySection(Guid sectionId, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var section = FindSection(sectionId);
+        if (section.Lessons.Count > 0)
+            throw new DomainException("content.section_not_empty", "Chuyển hoặc xóa các bài học trước khi xóa chương.");
+        _sections.Remove(section);
+        _sections.Sort((left, right) => left.Position.CompareTo(right.Position));
+        for (var index = 0; index < _sections.Count; index++) _sections[index].SetPosition(index + 1);
+        Revision = revision;
+        return section;
+    }
+
     // defaultSectionId is required (no default value): a caller that adds a
     // lesson without a section must supply the id for the default section
     // that may have to be created. The revision is checked before the
@@ -325,6 +339,26 @@ public sealed class CourseVersion
         var answer = System.Text.Json.JsonSerializer.Serialize(new { expected });
         ExerciseSchema.Validate(ExerciseType.Typing, payload, answer);
         block.EditTyping(payload, answer);
+        Revision = revision;
+    }
+
+    public QuizExercise ReadQuiz(Guid lessonId, Guid blockId)
+    {
+        var block = ExerciseBlock(FindLesson(lessonId), blockId);
+        if (block.SchemaVersion != QuizExercise.Version)
+            throw new DomainException("content.not_found", "Không tìm thấy Quiz trong bài học.");
+        return QuizExercise.Read(block.Payload, block.Exercise!.AnswerJson);
+    }
+
+    public void EditQuiz(Guid lessonId, Guid blockId, string prompt, string rubric, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var block = ExerciseBlock(FindLesson(lessonId), blockId);
+        if (block.SchemaVersion != QuizExercise.Version)
+            throw new DomainException("content.not_found", "Không tìm thấy Quiz trong bài học.");
+        var quiz = QuizExercise.Read(prompt, rubric);
+        block.EditQuiz(prompt, rubric, quiz.Prompt.Questions.Length);
         Revision = revision;
     }
 

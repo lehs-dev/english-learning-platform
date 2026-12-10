@@ -108,7 +108,10 @@ internal static class AcademicEndpoints
         });
         teacher.MapPost("/courses/{versionId:guid}/lessons/{lessonId:guid}/quiz", (Guid versionId, Guid lessonId, HttpContext http,
             AcademicQuestionBank.QuizInput input, AcademicQuestionBank bank, CancellationToken ct) =>
-            bank.AddQuizAsync((Actor)http.Items[typeof(Actor)]!, versionId, lessonId, input, ct));
+            bank.SaveQuizAsync((Actor)http.Items[typeof(Actor)]!, versionId, lessonId, null, input, ct));
+        teacher.MapPost("/courses/{versionId:guid}/lessons/{lessonId:guid}/quiz/{blockId:guid}", (Guid versionId, Guid lessonId,
+            Guid blockId, HttpContext http, AcademicQuestionBank.QuizInput input, AcademicQuestionBank bank, CancellationToken ct) =>
+            bank.SaveQuizAsync((Actor)http.Items[typeof(Actor)]!, versionId, lessonId, blockId, input, ct));
         teacher.MapPost("/assignments", async (HttpContext http, AcademicStaff.AssignmentInput input,
             AcademicStaff staff, CancellationToken ct) =>
         {

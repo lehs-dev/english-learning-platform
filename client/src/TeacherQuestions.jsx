@@ -110,10 +110,13 @@ export function TeacherQuestionBank({ accountId }) {
   </Card>;
 }
 
-export function QuizComposer({ accountId, busy, onSave }) {
+const bankId = id => id.replace(/^(\w{8})(\w{4})(\w{4})(\w{4})(\w{12})$/, '$1-$2-$3-$4-$5');
+
+export function QuizComposer({ accountId, busy, currentQuiz, onSave }) {
   const bank = useQuestions(accountId);
-  const [title, setTitle] = useState('');
-  const [questions, setQuestions] = useState([]);
+  const [title, setTitle] = useState(currentQuiz?.prompt ?? '');
+  const [questions, setQuestions] = useState(() => currentQuiz?.questions.map(row => ({ ...row, id: bankId(row.id) })) ?? []);
+  const originalIds = new Set(currentQuiz?.questions.map(row => bankId(row.id)));
   const [create, setCreate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -139,13 +142,23 @@ export function QuizComposer({ accountId, busy, onSave }) {
     });
   }
 
+  function select(row) {
+    setQuestions(previous => {
+      const refreshed = { ...row, refresh: originalIds.has(row.id) };
+      return previous.some(question => question.id === row.id)
+        ? previous.map(question => question.id === row.id ? refreshed : question)
+        : [...previous, refreshed];
+    });
+  }
+
   if (create) return <><h3>Tạo nhanh câu hỏi</h3>
     {error && <p role="alert" className="academic-error">{error}</p>}
     <QuestionEditor busy={saving} onSave={quickCreate} onCancel={() => setCreate(false)}/></>;
 
   return <form className="academic-form" onSubmit={event => {
     event.preventDefault();
-    if (!busy && questions.length) onSave({ title: title.trim(), questionIds: questions.map(row => row.id) });
+    if (!busy && questions.length) onSave({ title: title.trim(), questionIds: questions.map(row => row.id),
+      refreshQuestionIds: questions.filter(row => row.refresh).map(row => row.id) });
   }}>
     <label>Tên Quiz<input value={title} maxLength={160} required onChange={event => setTitle(event.target.value)}/></label>
     <h3>Câu hỏi trong Quiz ({questions.length}/20)</h3>
@@ -157,11 +170,16 @@ export function QuizComposer({ accountId, busy, onSave }) {
     <div className="study-between"><h3>Chọn từ ngân hàng</h3>
       <Button disabled={questions.length >= 20 || busy} onClick={() => setCreate(true)}>Tạo nhanh</Button></div>
     <BankFilters bank={bank}/>
-    {bank.remote.value?.items.map(row => <div className="study-between" key={row.id}>
-      <span>{row.prompt} · {row.level}</span>
-      <Button disabled={questions.length >= 20 || questions.some(item => item.id === row.id) || busy}
-        onClick={() => setQuestions(previous => [...previous, row])}>Chọn</Button>
-    </div>)}
+    {bank.remote.value?.items.map(row => {
+      const selected = questions.find(question => question.id === row.id);
+      const canRefresh = selected && originalIds.has(row.id) && !selected.refresh;
+      return <div className="study-between" key={row.id}>
+        <span>{row.prompt} · {row.level}</span>
+        <Button disabled={busy || (selected ? !canRefresh : questions.length >= 20)}
+          aria-label={`${canRefresh ? 'Cập nhật từ ngân hàng' : 'Chọn'} ${row.prompt}`} onClick={() => select(row)}>
+          {canRefresh ? 'Cập nhật từ ngân hàng' : 'Chọn'}</Button>
+      </div>;
+    })}
     <BankPages bank={bank}/>
     <Button type="submit" primary disabled={!title.trim() || !questions.length || busy}>{busy ? 'Đang lưu…' : 'Lưu Quiz vào bài học'}</Button>
   </form>;

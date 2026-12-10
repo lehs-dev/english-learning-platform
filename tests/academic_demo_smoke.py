@@ -368,11 +368,25 @@ def teacher_flow(base, suffix):
     quiz_path = f"/teacher/demo/courses/{course['id']}/lessons/{lesson['id']}/quiz"
     quiz = {"revision": refresh()["revision"], "title": "Quiz lời chào", "questionIds": [first_question["id"], second_question["id"]]}
     teacher.request(quiz_path, quiz | {"questionIds": [first_question["id"]] * 2}, expected=400)
-    teacher.request(quiz_path, quiz)
+    created_quiz = teacher.request(quiz_path, quiz)
+    quiz_block = next(row for row in created_quiz["lessons"][0]["blocks"] if row["schemaVersion"] == "quiz/1")
+    update_quiz = f"{quiz_path}/{quiz_block['id']}"
     preview = teacher.request(lesson_route + "/preview?" + urlencode({"revision": refresh()["revision"]}))
     assert next(row for row in preview["activities"] if row["type"] == "quiz")["questions"][0]["prompt"] == first_input["prompt"]
     assert "Morning là buổi sáng." not in json.dumps(preview, ensure_ascii=False)
     teacher.request(f"{bank}/{first_question['id']}", first_input | {"revision": first_question["revision"], "correctIndex": 1})
+    third = teacher.request(bank, first_input | {"prompt": "Câu mới để thử bộ chọn " + suffix})
+    revised = teacher.request(update_quiz, quiz | {"revision": created_quiz["revision"], "title": "Quiz đang sửa",
+        "questionIds": [third["id"], first_question["id"], second_question["id"]]})
+    updated = next(row for row in revised["lessons"][0]["blocks"] if row["id"] == quiz_block["id"])
+    assert updated["exercise"]["id"] == quiz_block["exercise"]["id"] and updated["exercise"]["maxPoints"] == 3
+    assert [q["id"] for q in updated["payload"]["questions"]] == [
+        item["id"].replace("-", "") for item in [third, first_question, second_question]]
+    teacher.request(update_quiz, quiz | {"revision": created_quiz["revision"]}, expected=409)
+    teacher.request(update_quiz, quiz | {"revision": revised["revision"], "questionIds": [duplicate["id"]]}, expected=404)
+    final_quiz = teacher.request(update_quiz, quiz | {"revision": revised["revision"], "refreshQuestionIds": [second_question["id"]]})
+    final_block = next(row for row in final_quiz["lessons"][0]["blocks"] if row["id"] == quiz_block["id"])
+    assert final_block["exercise"]["maxPoints"] == 2 and final_block["exercise"]["answer"] == quiz_block["exercise"]["answer"]
     after = add_lesson("Bài ôn tiếp theo")
     second_id = after["lessons"][1]["id"]
     section = teacher.request(route + "/sections", {"revision": after["revision"], "title": "Chương ôn tập"})
@@ -383,6 +397,13 @@ def teacher_flow(base, suffix):
     moved = teacher.request(f"{route}/lessons/{second_id}/move", {"revision": renamed["revision"], "sectionId": section_id})
     assert moved["sections"][-1]["lessons"][0]["id"] == second_id
     section_ids = [row["id"] for row in moved["sections"]]
+    teacher.request(edit_route, {"revision": moved["revision"], "action": "delete-section", "sectionId": section_id}, expected=409)
+    spare_section = teacher.request(route + "/sections", {"revision": moved["revision"], "title": "Chương tạm để xóa"})
+    spare_id = spare_section["sections"][-1]["id"]
+    spare_first = teacher.request(route + "/sections/reorder", {"revision": spare_section["revision"], "ids": [spare_id, *section_ids]})
+    teacher.request(edit_route, {"revision": spare_first["revision"], "action": "delete-section", "sectionId": spare_id}, expected=204)
+    moved = refresh()
+    assert [row["id"] for row in moved["sections"]] == section_ids
     reordered_sections = teacher.request(route + "/sections/reorder", {"revision": moved["revision"], "ids": section_ids[::-1]})
     assert reordered_sections["lessons"][0]["id"] == second_id
     teacher.request(route + "/sections/reorder", {"revision": reordered_sections["revision"], "ids": section_ids})
@@ -405,7 +426,8 @@ def teacher_flow(base, suffix):
     teacher.request("/teacher/demo/courses/" + garbage["id"], {"action": "delete-course", "revision": garbage["revision"]}, expected=204)
     assert not any(row["id"] == garbage["id"] for row in teacher.request(studio))
     teacher.request(route + "/submit", {"revision": refresh()["revision"]})
-    print("PASS Teacher Studio ownership, section and lesson order, Text/Quiz ordering, preview and draft deletion")
+    teacher.request(update_quiz, quiz | {"revision": refresh()["revision"]}, expected=409)
+    print("PASS Teacher Studio section CRUD, ordered Text and Quiz, draft Quiz edit and retained question snapshots")
     return course["id"], assignment["requestId"], teacher, first_question["id"], student
 
 
