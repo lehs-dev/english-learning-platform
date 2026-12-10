@@ -6132,18 +6132,6 @@
             "never"
           ],
           "explanation": "Đặt sau be."
-        },
-        {
-          "id": "a1-trang-tu-tan-suat-q3",
-          "type": "choice",
-          "prompt": "Which is correct?",
-          "options": [
-            "I often read.",
-            "I read often am.",
-            "I often am read."
-          ],
-          "correct": "I often read.",
-          "explanation": "Often trước động từ thường."
         }
       ],
       "completionKey": "ngu-phap/a1-trang-tu-tan-suat",
@@ -9288,6 +9276,182 @@
     },
     {
       "module": "Reading",
+      "id": "luyen-dich-thuat/bai-doc/repair-cafe-pilot",
+      "title": "A repair café under scrutiny",
+      "level": "C1",
+      "mode": "read",
+      "items": [
+        {
+          "id": "repair-cafe-pilot-read",
+          "type": "confirm",
+          "prompt": "Tôi đã đọc và đối chiếu bản song ngữ."
+        }
+      ],
+      "completionKey": "luyen-dich-thuat/bai-doc/repair-cafe-pilot",
+      "version": 1
+    },
+    {
+      "module": "Reading",
+      "id": "luyen-dich-thuat/bai-doc/repair-cafe-pilot",
+      "title": "A repair café under scrutiny",
+      "level": "C1",
+      "mode": "comprehension",
+      "items": [
+        {
+          "id": "repair-cafe-pilot-q0",
+          "type": "choice",
+          "prompt": "What did the organisers want the second trial to establish?",
+          "options": [
+            "Whether repairs lasted",
+            "Whether the library was busier",
+            "Whether replacement items were cheaper"
+          ],
+          "correct": "Whether repairs lasted",
+          "explanation": "Ba tháng sau khi sửa mới đo được món đồ có còn được sử dụng."
+        },
+        {
+          "id": "repair-cafe-pilot-q1",
+          "type": "choice",
+          "prompt": "Why did the library distinguish between outcomes?",
+          "options": [
+            "They suggested different benefits",
+            "Some objects were recorded twice",
+            "Volunteers used different forms"
+          ],
+          "correct": "They suggested different benefits",
+          "explanation": "Các kết quả khác nhau mang lại lợi ích khác nhau."
+        }
+      ],
+      "completionKey": "luyen-dich-thuat/bai-doc/repair-cafe-pilot/comprehension",
+      "version": 1
+    },
+    {
+      "module": "Reading",
+      "id": "luyen-dich-thuat/bai-doc/repair-cafe-pilot",
+      "title": "A repair café under scrutiny",
+      "level": "C1",
+      "mode": "translate",
+      "items": [
+        {
+          "id": "repair-cafe-pilot-p0",
+          "type": "text",
+          "prompt": "Trước khi mở rộng chương trình sửa đồ tại thư viện, thư viện yêu cầu tình nguyện viên ghi rõ đồ nào được sửa, đồ nào được thay và đồ nào phải mang đi nơi khác. Các kết quả được ghi riêng vì mỗi loại mang lại một lợi ích khác nhau.",
+          "accepted": [
+            "Before extending the repair café programme, the library asked volunteers to record which objects were repaired, which were replaced and which had to be taken elsewhere. It kept these outcomes separate because each implied a different kind of benefit."
+          ],
+          "audio": "Before extending the repair café programme, the library asked volunteers to record which objects were repaired, which were replaced and which had to be taken elsewhere. It kept these outcomes separate because each implied a different kind of benefit.",
+          "reference": "Before extending the repair café programme, the library asked volunteers to record which objects were repaired, which were replaced and which had to be taken elsewhere. It kept these outcomes separate because each implied a different kind of benefit.",
+          "translation": "Trước khi mở rộng chương trình sửa đồ tại thư viện, thư viện yêu cầu tình nguyện viên ghi rõ đồ nào được sửa, đồ nào được thay và đồ nào phải mang đi nơi khác. Các kết quả được ghi riêng vì mỗi loại mang lại một lợi ích khác nhau.",
+          "explanation": "Đối chiếu câu tham chiếu. Dấu câu cuối, chữ hoa/thường và khoảng trắng được chuẩn hóa.",
+          "visible": false
+        },
+        {
+          "id": "repair-cafe-pilot-p1",
+          "type": "text",
+          "prompt": "Dù số người tham dự tăng mạnh trong đợt thí điểm, ban tổ chức lưu ý rằng mức độ được biết đến dễ đo hơn lượng rác tránh được. Họ đề xuất một đợt thử nghiệm nữa để theo dõi đồ được sửa có còn được sử dụng sau ba tháng hay không.",
+          "accepted": [
+            "Although attendance rose sharply during the pilot, the organisers cautioned that visibility was easier to measure than waste prevented. They recommended a second trial that would track whether repaired objects were still in use after three months."
+          ],
+          "audio": "Although attendance rose sharply during the pilot, the organisers cautioned that visibility was easier to measure than waste prevented. They recommended a second trial that would track whether repaired objects were still in use after three months.",
+          "reference": "Although attendance rose sharply during the pilot, the organisers cautioned that visibility was easier to measure than waste prevented. They recommended a second trial that would track whether repaired objects were still in use after three months.",
+          "translation": "Dù số người tham dự tăng mạnh trong đợt thí điểm, ban tổ chức lưu ý rằng mức độ được biết đến dễ đo hơn lượng rác tránh được. Họ đề xuất một đợt thử nghiệm nữa để theo dõi đồ được sửa có còn được sử dụng sau ba tháng hay không.",
+          "explanation": "Đối chiếu câu tham chiếu. Dấu câu cuối, chữ hoa/thường và khoảng trắng được chuẩn hóa.",
+          "visible": false
+        }
+      ],
+      "completionKey": "luyen-dich-thuat/bai-doc/repair-cafe-pilot/translate",
+      "version": 1
+    },
+    {
+      "module": "Reading",
+      "id": "luyen-dich-thuat/bai-doc/what-a-summary-omits",
+      "title": "What a summary omits",
+      "level": "C2",
+      "mode": "read",
+      "items": [
+        {
+          "id": "what-a-summary-omits-read",
+          "type": "confirm",
+          "prompt": "Tôi đã đọc và đối chiếu bản song ngữ."
+        }
+      ],
+      "completionKey": "luyen-dich-thuat/bai-doc/what-a-summary-omits",
+      "version": 1
+    },
+    {
+      "module": "Reading",
+      "id": "luyen-dich-thuat/bai-doc/what-a-summary-omits",
+      "title": "What a summary omits",
+      "level": "C2",
+      "mode": "comprehension",
+      "items": [
+        {
+          "id": "what-a-summary-omits-q0",
+          "type": "choice",
+          "prompt": "What distinction is central to the panel’s criticism?",
+          "options": [
+            "A correct average can hide unequal outcomes",
+            "An early departure always invalidates the result",
+            "A shorter report necessarily uses poorer evidence"
+          ],
+          "correct": "A correct average can hide unequal outcomes",
+          "explanation": "Vấn đề nằm ở suy diễn từ trung bình sang từng người, dù số trung bình có thể đúng."
+        },
+        {
+          "id": "what-a-summary-omits-q1",
+          "type": "choice",
+          "prompt": "Why was the revised conclusion narrower?",
+          "options": [
+            "It accounted for differences in attendance",
+            "It omitted most of the participants",
+            "It used a different definition of improvement"
+          ],
+          "correct": "It accounted for differences in attendance",
+          "explanation": "Báo cáo phân nhóm theo mức tham dự nên giới hạn điều có thể khẳng định."
+        }
+      ],
+      "completionKey": "luyen-dich-thuat/bai-doc/what-a-summary-omits/comprehension",
+      "version": 1
+    },
+    {
+      "module": "Reading",
+      "id": "luyen-dich-thuat/bai-doc/what-a-summary-omits",
+      "title": "What a summary omits",
+      "level": "C2",
+      "mode": "translate",
+      "items": [
+        {
+          "id": "what-a-summary-omits-p0",
+          "type": "text",
+          "prompt": "Hội đồng không bác bỏ hoàn toàn kết luận của đợt thí điểm. Họ phản đối bản tóm tắt vì trình bày một mức cải thiện khiêm tốn như thể mọi người tham gia đều cải thiện như nhau. Số trung bình có thể chính xác nhưng vẫn che khuất việc tình hình của ai đã thay đổi.",
+          "accepted": [
+            "The panel did not repudiate the pilot’s conclusions outright. It objected to the summary, which presented a modest improvement as if it were uniform across participants. An average can be accurate and yet obfuscate whose situation changed."
+          ],
+          "audio": "The panel did not repudiate the pilot’s conclusions outright. It objected to the summary, which presented a modest improvement as if it were uniform across participants. An average can be accurate and yet obfuscate whose situation changed.",
+          "reference": "The panel did not repudiate the pilot’s conclusions outright. It objected to the summary, which presented a modest improvement as if it were uniform across participants. An average can be accurate and yet obfuscate whose situation changed.",
+          "translation": "Hội đồng không bác bỏ hoàn toàn kết luận của đợt thí điểm. Họ phản đối bản tóm tắt vì trình bày một mức cải thiện khiêm tốn như thể mọi người tham gia đều cải thiện như nhau. Số trung bình có thể chính xác nhưng vẫn che khuất việc tình hình của ai đã thay đổi.",
+          "explanation": "Đối chiếu câu tham chiếu. Dấu câu cuối, chữ hoa/thường và khoảng trắng được chuẩn hóa.",
+          "visible": false
+        },
+        {
+          "id": "what-a-summary-omits-p1",
+          "type": "text",
+          "prompt": "Để giới hạn phạm vi khẳng định, bản báo cáo sửa đổi tách người tham dự thường xuyên khỏi người rời chương trình sớm. So sánh mới khó trích dẫn ngắn gọn hơn, nhưng thể hiện sự bất định và cho phép hội đồng chấp nhận một kết luận hẹp hơn.",
+          "accepted": [
+            "To circumscribe the claim, the revised report separated participants who attended regularly from those who left early. The resulting comparison was less convenient to quote, but it made the uncertainty visible and allowed the panel to endorse a narrower conclusion."
+          ],
+          "audio": "To circumscribe the claim, the revised report separated participants who attended regularly from those who left early. The resulting comparison was less convenient to quote, but it made the uncertainty visible and allowed the panel to endorse a narrower conclusion.",
+          "reference": "To circumscribe the claim, the revised report separated participants who attended regularly from those who left early. The resulting comparison was less convenient to quote, but it made the uncertainty visible and allowed the panel to endorse a narrower conclusion.",
+          "translation": "Để giới hạn phạm vi khẳng định, bản báo cáo sửa đổi tách người tham dự thường xuyên khỏi người rời chương trình sớm. So sánh mới khó trích dẫn ngắn gọn hơn, nhưng thể hiện sự bất định và cho phép hội đồng chấp nhận một kết luận hẹp hơn.",
+          "explanation": "Đối chiếu câu tham chiếu. Dấu câu cuối, chữ hoa/thường và khoảng trắng được chuẩn hóa.",
+          "visible": false
+        }
+      ],
+      "completionKey": "luyen-dich-thuat/bai-doc/what-a-summary-omits/translate",
+      "version": 1
+    },
+    {
+      "module": "Reading",
       "id": "luyen-dich-thuat/tung-cau/lo-trinh-a1",
       "title": "Luyện dịch từng câu",
       "level": null,
@@ -12320,6 +12484,438 @@
           "reference": "inadvertent — vô tình",
           "translation": "An inadvertent edit changed the meaning of the sentence.",
           "explanation": "Một chỉnh sửa vô tình đã làm thay đổi nghĩa của câu."
+        },
+        {
+          "id": "word-towel",
+          "type": "confirm",
+          "prompt": "towel",
+          "back": "khăn lau",
+          "ipa": null,
+          "audio": "towel",
+          "word": "towel",
+          "reference": "towel — khăn lau",
+          "translation": "Put the clean towel next to the sink.",
+          "explanation": "Hãy đặt khăn sạch cạnh bồn rửa."
+        },
+        {
+          "id": "word-bench",
+          "type": "confirm",
+          "prompt": "bench",
+          "back": "ghế dài",
+          "ipa": null,
+          "audio": "bench",
+          "word": "bench",
+          "reference": "bench — ghế dài",
+          "translation": "They are sitting on a bench by the pond.",
+          "explanation": "Họ đang ngồi trên ghế dài cạnh ao."
+        },
+        {
+          "id": "word-onion",
+          "type": "confirm",
+          "prompt": "onion",
+          "back": "củ hành tây",
+          "ipa": null,
+          "audio": "onion",
+          "word": "onion",
+          "reference": "onion — củ hành tây",
+          "translation": "Please cut one onion for the soup.",
+          "explanation": "Hãy cắt một củ hành tây để nấu súp."
+        },
+        {
+          "id": "word-umbrella",
+          "type": "confirm",
+          "prompt": "umbrella",
+          "back": "ô che mưa",
+          "ipa": null,
+          "audio": "umbrella",
+          "word": "umbrella",
+          "reference": "umbrella — ô che mưa",
+          "translation": "Take an umbrella when you go out.",
+          "explanation": "Hãy mang ô khi ra ngoài."
+        },
+        {
+          "id": "word-bottle",
+          "type": "confirm",
+          "prompt": "bottle",
+          "back": "chai",
+          "ipa": null,
+          "audio": "bottle",
+          "word": "bottle",
+          "reference": "bottle — chai",
+          "translation": "I have a bottle of water in my bag.",
+          "explanation": "Tôi có một chai nước trong túi."
+        },
+        {
+          "id": "word-market",
+          "type": "confirm",
+          "prompt": "market",
+          "back": "chợ",
+          "ipa": null,
+          "audio": "market",
+          "word": "market",
+          "reference": "market — chợ",
+          "translation": "The market opens at six.",
+          "explanation": "Chợ mở cửa lúc sáu giờ."
+        },
+        {
+          "id": "word-receipt",
+          "type": "confirm",
+          "prompt": "receipt",
+          "back": "biên lai",
+          "ipa": null,
+          "audio": "receipt",
+          "word": "receipt",
+          "reference": "receipt — biên lai",
+          "translation": "Keep the receipt if you want to return the shirt.",
+          "explanation": "Hãy giữ biên lai nếu bạn muốn trả lại chiếc áo."
+        },
+        {
+          "id": "word-entrance",
+          "type": "confirm",
+          "prompt": "entrance",
+          "back": "lối vào",
+          "ipa": null,
+          "audio": "entrance",
+          "word": "entrance",
+          "reference": "entrance — lối vào",
+          "translation": "Meet me at the main entrance.",
+          "explanation": "Hãy gặp tôi ở lối vào chính."
+        },
+        {
+          "id": "word-borrow",
+          "type": "confirm",
+          "prompt": "borrow",
+          "back": "mượn",
+          "ipa": null,
+          "audio": "borrow",
+          "word": "borrow",
+          "reference": "borrow — mượn",
+          "translation": "Can I borrow your ruler for a minute?",
+          "explanation": "Tôi có thể mượn thước của bạn một lát không?"
+        },
+        {
+          "id": "word-waiting room",
+          "type": "confirm",
+          "prompt": "waiting room",
+          "back": "phòng chờ",
+          "ipa": null,
+          "audio": "waiting room",
+          "word": "waiting room",
+          "reference": "waiting room — phòng chờ",
+          "translation": "There are three people in the waiting room.",
+          "explanation": "Có ba người trong phòng chờ."
+        },
+        {
+          "id": "word-journey",
+          "type": "confirm",
+          "prompt": "journey",
+          "back": "hành trình",
+          "ipa": null,
+          "audio": "journey",
+          "word": "journey",
+          "reference": "journey — hành trình",
+          "translation": "The journey by train takes about two hours.",
+          "explanation": "Hành trình bằng tàu mất khoảng hai giờ."
+        },
+        {
+          "id": "word-freezer",
+          "type": "confirm",
+          "prompt": "freezer",
+          "back": "ngăn đông",
+          "ipa": null,
+          "audio": "freezer",
+          "word": "freezer",
+          "reference": "freezer — ngăn đông",
+          "translation": "Put the leftover soup in the freezer.",
+          "explanation": "Hãy cất súp còn lại vào ngăn đông."
+        },
+        {
+          "id": "word-workload",
+          "type": "confirm",
+          "prompt": "workload",
+          "back": "khối lượng công việc",
+          "ipa": null,
+          "audio": "workload",
+          "word": "workload",
+          "reference": "workload — khối lượng công việc",
+          "translation": "We divided the workload so that everyone could finish on time.",
+          "explanation": "Chúng tôi chia khối lượng công việc để mọi người có thể hoàn thành đúng hạn."
+        },
+        {
+          "id": "word-commute",
+          "type": "confirm",
+          "prompt": "commute",
+          "back": "đi lại giữa nhà và nơi làm việc",
+          "ipa": null,
+          "audio": "commute",
+          "word": "commute",
+          "reference": "commute — đi lại giữa nhà và nơi làm việc",
+          "translation": "I commute by bus when the weather is bad.",
+          "explanation": "Tôi đi làm bằng xe buýt khi thời tiết xấu."
+        },
+        {
+          "id": "word-estimate",
+          "type": "confirm",
+          "prompt": "estimate",
+          "back": "ước tính",
+          "ipa": null,
+          "audio": "estimate",
+          "word": "estimate",
+          "reference": "estimate — ước tính",
+          "translation": "Can you estimate how much paint we will need?",
+          "explanation": "Bạn có thể ước tính lượng sơn cần dùng không?"
+        },
+        {
+          "id": "word-donate",
+          "type": "confirm",
+          "prompt": "donate",
+          "back": "quyên góp",
+          "ipa": null,
+          "audio": "donate",
+          "word": "donate",
+          "reference": "donate — quyên góp",
+          "translation": "The club donated coats to a local shelter.",
+          "explanation": "Câu lạc bộ đã quyên góp áo khoác cho một nơi tạm trú địa phương."
+        },
+        {
+          "id": "word-survey",
+          "type": "confirm",
+          "prompt": "survey",
+          "back": "cuộc khảo sát",
+          "ipa": null,
+          "audio": "survey",
+          "word": "survey",
+          "reference": "survey — cuộc khảo sát",
+          "translation": "Our class used a short survey to ask students how they travel to school.",
+          "explanation": "Lớp chúng tôi dùng một khảo sát ngắn để hỏi học sinh đi học bằng cách nào."
+        },
+        {
+          "id": "word-stretch",
+          "type": "confirm",
+          "prompt": "stretch",
+          "back": "giãn cơ",
+          "ipa": null,
+          "audio": "stretch",
+          "word": "stretch",
+          "reference": "stretch — giãn cơ",
+          "translation": "Stretch gently after you finish your run.",
+          "explanation": "Hãy giãn cơ nhẹ nhàng sau khi chạy xong."
+        },
+        {
+          "id": "word-trade-off",
+          "type": "confirm",
+          "prompt": "trade-off",
+          "back": "sự đánh đổi",
+          "ipa": null,
+          "audio": "trade-off",
+          "word": "trade-off",
+          "reference": "trade-off — sự đánh đổi",
+          "translation": "There is a trade-off between faster delivery and lower cost.",
+          "explanation": "Có sự đánh đổi giữa giao hàng nhanh hơn và chi phí thấp hơn."
+        },
+        {
+          "id": "word-feasible",
+          "type": "confirm",
+          "prompt": "feasible",
+          "back": "khả thi",
+          "ipa": null,
+          "audio": "feasible",
+          "word": "feasible",
+          "reference": "feasible — khả thi",
+          "translation": "The repair is feasible if we can reuse the existing parts.",
+          "explanation": "Việc sửa chữa khả thi nếu chúng ta có thể dùng lại các linh kiện hiện có."
+        },
+        {
+          "id": "word-subtle",
+          "type": "confirm",
+          "prompt": "subtle",
+          "back": "tinh tế, khó nhận ra",
+          "ipa": null,
+          "audio": "subtle",
+          "word": "subtle",
+          "reference": "subtle — tinh tế, khó nhận ra",
+          "translation": "There is a subtle difference between the two translations.",
+          "explanation": "Có một khác biệt tinh tế giữa hai bản dịch."
+        },
+        {
+          "id": "word-disruption",
+          "type": "confirm",
+          "prompt": "disruption",
+          "back": "sự gián đoạn",
+          "ipa": null,
+          "audio": "disruption",
+          "word": "disruption",
+          "reference": "disruption — sự gián đoạn",
+          "translation": "The flooding caused a brief disruption to ferry services.",
+          "explanation": "Lũ lụt làm dịch vụ phà gián đoạn trong thời gian ngắn."
+        },
+        {
+          "id": "word-conservation",
+          "type": "confirm",
+          "prompt": "conservation",
+          "back": "sự bảo tồn",
+          "ipa": null,
+          "audio": "conservation",
+          "word": "conservation",
+          "reference": "conservation — sự bảo tồn",
+          "translation": "The volunteers explained why wetland conservation matters.",
+          "explanation": "Các tình nguyện viên giải thích vì sao bảo tồn đất ngập nước lại quan trọng."
+        },
+        {
+          "id": "word-proportion",
+          "type": "confirm",
+          "prompt": "proportion",
+          "back": "tỷ lệ",
+          "ipa": null,
+          "audio": "proportion",
+          "word": "proportion",
+          "reference": "proportion — tỷ lệ",
+          "translation": "A larger proportion of respondents chose the second option.",
+          "explanation": "Một tỷ lệ lớn hơn người trả lời đã chọn phương án thứ hai."
+        },
+        {
+          "id": "word-corroborate",
+          "type": "confirm",
+          "prompt": "corroborate",
+          "back": "xác nhận bằng chứng bổ sung",
+          "ipa": null,
+          "audio": "corroborate",
+          "word": "corroborate",
+          "reference": "corroborate — xác nhận bằng chứng bổ sung",
+          "translation": "The second interview helped corroborate the witness account.",
+          "explanation": "Cuộc phỏng vấn thứ hai giúp xác nhận lời kể của nhân chứng."
+        },
+        {
+          "id": "word-discrepancy",
+          "type": "confirm",
+          "prompt": "discrepancy",
+          "back": "sự chênh lệch, sai khác",
+          "ipa": null,
+          "audio": "discrepancy",
+          "word": "discrepancy",
+          "reference": "discrepancy — sự chênh lệch, sai khác",
+          "translation": "The discrepancy between the invoices was caused by a duplicated entry.",
+          "explanation": "Sai khác giữa hai hóa đơn là do một mục bị nhập trùng."
+        },
+        {
+          "id": "word-scrutiny",
+          "type": "confirm",
+          "prompt": "scrutiny",
+          "back": "sự xem xét kỹ lưỡng",
+          "ipa": null,
+          "audio": "scrutiny",
+          "word": "scrutiny",
+          "reference": "scrutiny — sự xem xét kỹ lưỡng",
+          "translation": "The claim did not withstand scrutiny once the full results were published.",
+          "explanation": "Khẳng định đó không đứng vững khi toàn bộ kết quả được công bố và xem xét kỹ."
+        },
+        {
+          "id": "word-contingent",
+          "type": "confirm",
+          "prompt": "contingent",
+          "back": "phụ thuộc vào một điều kiện",
+          "ipa": null,
+          "audio": "contingent",
+          "word": "contingent",
+          "reference": "contingent — phụ thuộc vào một điều kiện",
+          "translation": "The final timetable is contingent on the venue being available.",
+          "explanation": "Lịch cuối cùng phụ thuộc vào việc địa điểm có còn trống hay không."
+        },
+        {
+          "id": "word-salient",
+          "type": "confirm",
+          "prompt": "salient",
+          "back": "nổi bật, quan trọng nhất",
+          "ipa": null,
+          "audio": "salient",
+          "word": "salient",
+          "reference": "salient — nổi bật, quan trọng nhất",
+          "translation": "The report highlights the salient differences between the proposals.",
+          "explanation": "Báo cáo nêu bật những khác biệt quan trọng nhất giữa các đề xuất."
+        },
+        {
+          "id": "word-precautionary",
+          "type": "confirm",
+          "prompt": "precautionary",
+          "back": "mang tính phòng ngừa",
+          "ipa": null,
+          "audio": "precautionary",
+          "word": "precautionary",
+          "reference": "precautionary — mang tính phòng ngừa",
+          "translation": "The clinic introduced a precautionary check before group visits.",
+          "explanation": "Phòng khám bổ sung một bước kiểm tra phòng ngừa trước các buổi khám theo nhóm."
+        },
+        {
+          "id": "word-obfuscate",
+          "type": "confirm",
+          "prompt": "obfuscate",
+          "back": "làm cho khó hiểu",
+          "ipa": null,
+          "audio": "obfuscate",
+          "word": "obfuscate",
+          "reference": "obfuscate — làm cho khó hiểu",
+          "translation": "Dense wording can obfuscate an otherwise simple policy.",
+          "explanation": "Câu chữ rườm rà có thể làm một chính sách vốn đơn giản trở nên khó hiểu."
+        },
+        {
+          "id": "word-intractable",
+          "type": "confirm",
+          "prompt": "intractable",
+          "back": "rất khó giải quyết",
+          "ipa": null,
+          "audio": "intractable",
+          "word": "intractable",
+          "reference": "intractable — rất khó giải quyết",
+          "translation": "The water dispute seemed intractable until both towns agreed to share the data.",
+          "explanation": "Tranh chấp nguồn nước có vẻ rất khó giải quyết cho tới khi hai thị trấn đồng ý chia sẻ dữ liệu."
+        },
+        {
+          "id": "word-equivocal",
+          "type": "confirm",
+          "prompt": "equivocal",
+          "back": "mơ hồ, không dứt khoát",
+          "ipa": null,
+          "audio": "equivocal",
+          "word": "equivocal",
+          "reference": "equivocal — mơ hồ, không dứt khoát",
+          "translation": "The researcher gave an equivocal answer because the trials pointed in different directions.",
+          "explanation": "Nhà nghiên cứu trả lời không dứt khoát vì các thử nghiệm cho kết quả khác nhau."
+        },
+        {
+          "id": "word-quintessential",
+          "type": "confirm",
+          "prompt": "quintessential",
+          "back": "tiêu biểu nhất",
+          "ipa": null,
+          "audio": "quintessential",
+          "word": "quintessential",
+          "reference": "quintessential — tiêu biểu nhất",
+          "translation": "To her, the rice dish was a quintessential example of home cooking.",
+          "explanation": "Với cô ấy, món cơm đó là ví dụ tiêu biểu nhất của món ăn gia đình."
+        },
+        {
+          "id": "word-repudiate",
+          "type": "confirm",
+          "prompt": "repudiate",
+          "back": "bác bỏ dứt khoát",
+          "ipa": null,
+          "audio": "repudiate",
+          "word": "repudiate",
+          "reference": "repudiate — bác bỏ dứt khoát",
+          "translation": "The committee repudiated the claim that it had endorsed the proposal.",
+          "explanation": "Ủy ban bác bỏ dứt khoát tuyên bố rằng họ đã tán thành đề xuất."
+        },
+        {
+          "id": "word-circumscribe",
+          "type": "confirm",
+          "prompt": "circumscribe",
+          "back": "giới hạn phạm vi",
+          "ipa": null,
+          "audio": "circumscribe",
+          "word": "circumscribe",
+          "reference": "circumscribe — giới hạn phạm vi",
+          "translation": "The agreement circumscribes the agency’s power to share personal information.",
+          "explanation": "Thỏa thuận giới hạn quyền chia sẻ thông tin cá nhân của cơ quan."
         }
       ],
       "completionKey": "tu-vung",
@@ -13368,6 +13964,618 @@
           "reference": "inadvertent — vô tình",
           "translation": "An inadvertent edit changed the meaning of the sentence.",
           "explanation": "Một chỉnh sửa vô tình đã làm thay đổi nghĩa của câu."
+        },
+        {
+          "id": "word-towel",
+          "type": "choice",
+          "prompt": "towel",
+          "options": [
+            "giày",
+            "khăn lau",
+            "thói quen hằng ngày",
+            "thức dậy"
+          ],
+          "correct": "khăn lau",
+          "audio": "towel",
+          "word": "towel",
+          "reference": "towel — khăn lau",
+          "translation": "Put the clean towel next to the sink.",
+          "explanation": "Hãy đặt khăn sạch cạnh bồn rửa."
+        },
+        {
+          "id": "word-bench",
+          "type": "choice",
+          "prompt": "bench",
+          "options": [
+            "giày",
+            "thói quen hằng ngày",
+            "ghế dài",
+            "thức dậy"
+          ],
+          "correct": "ghế dài",
+          "audio": "bench",
+          "word": "bench",
+          "reference": "bench — ghế dài",
+          "translation": "They are sitting on a bench by the pond.",
+          "explanation": "Họ đang ngồi trên ghế dài cạnh ao."
+        },
+        {
+          "id": "word-onion",
+          "type": "choice",
+          "prompt": "onion",
+          "options": [
+            "quả táo",
+            "thực đơn",
+            "bữa ăn",
+            "củ hành tây"
+          ],
+          "correct": "củ hành tây",
+          "audio": "onion",
+          "word": "onion",
+          "reference": "onion — củ hành tây",
+          "translation": "Please cut one onion for the soup.",
+          "explanation": "Hãy cắt một củ hành tây để nấu súp."
+        },
+        {
+          "id": "word-umbrella",
+          "type": "choice",
+          "prompt": "umbrella",
+          "options": [
+            "ô che mưa",
+            "du lịch",
+            "vé",
+            "nhà ga"
+          ],
+          "correct": "ô che mưa",
+          "audio": "umbrella",
+          "word": "umbrella",
+          "reference": "umbrella — ô che mưa",
+          "translation": "Take an umbrella when you go out.",
+          "explanation": "Hãy mang ô khi ra ngoài."
+        },
+        {
+          "id": "word-bottle",
+          "type": "choice",
+          "prompt": "bottle",
+          "options": [
+            "quả táo",
+            "chai",
+            "thực đơn",
+            "bữa ăn"
+          ],
+          "correct": "chai",
+          "audio": "bottle",
+          "word": "bottle",
+          "reference": "bottle — chai",
+          "translation": "I have a bottle of water in my bag.",
+          "explanation": "Tôi có một chai nước trong túi."
+        },
+        {
+          "id": "word-market",
+          "type": "choice",
+          "prompt": "market",
+          "options": [
+            "giày",
+            "thói quen hằng ngày",
+            "chợ",
+            "thức dậy"
+          ],
+          "correct": "chợ",
+          "audio": "market",
+          "word": "market",
+          "reference": "market — chợ",
+          "translation": "The market opens at six.",
+          "explanation": "Chợ mở cửa lúc sáu giờ."
+        },
+        {
+          "id": "word-receipt",
+          "type": "choice",
+          "prompt": "receipt",
+          "options": [
+            "giày",
+            "thói quen hằng ngày",
+            "thức dậy",
+            "biên lai"
+          ],
+          "correct": "biên lai",
+          "audio": "receipt",
+          "word": "receipt",
+          "reference": "receipt — biên lai",
+          "translation": "Keep the receipt if you want to return the shirt.",
+          "explanation": "Hãy giữ biên lai nếu bạn muốn trả lại chiếc áo."
+        },
+        {
+          "id": "word-entrance",
+          "type": "choice",
+          "prompt": "entrance",
+          "options": [
+            "lối vào",
+            "du lịch",
+            "vé",
+            "nhà ga"
+          ],
+          "correct": "lối vào",
+          "audio": "entrance",
+          "word": "entrance",
+          "reference": "entrance — lối vào",
+          "translation": "Meet me at the main entrance.",
+          "explanation": "Hãy gặp tôi ở lối vào chính."
+        },
+        {
+          "id": "word-borrow",
+          "type": "choice",
+          "prompt": "borrow",
+          "options": [
+            "sự cam kết",
+            "mượn",
+            "quyển sách",
+            "học"
+          ],
+          "correct": "mượn",
+          "audio": "borrow",
+          "word": "borrow",
+          "reference": "borrow — mượn",
+          "translation": "Can I borrow your ruler for a minute?",
+          "explanation": "Tôi có thể mượn thước của bạn một lát không?"
+        },
+        {
+          "id": "word-waiting room",
+          "type": "choice",
+          "prompt": "waiting room",
+          "options": [
+            "cuộc hẹn",
+            "đau đầu",
+            "phòng chờ",
+            "nghỉ ngơi"
+          ],
+          "correct": "phòng chờ",
+          "audio": "waiting room",
+          "word": "waiting room",
+          "reference": "waiting room — phòng chờ",
+          "translation": "There are three people in the waiting room.",
+          "explanation": "Có ba người trong phòng chờ."
+        },
+        {
+          "id": "word-journey",
+          "type": "choice",
+          "prompt": "journey",
+          "options": [
+            "du lịch",
+            "vé",
+            "nhà ga",
+            "hành trình"
+          ],
+          "correct": "hành trình",
+          "audio": "journey",
+          "word": "journey",
+          "reference": "journey — hành trình",
+          "translation": "The journey by train takes about two hours.",
+          "explanation": "Hành trình bằng tàu mất khoảng hai giờ."
+        },
+        {
+          "id": "word-freezer",
+          "type": "choice",
+          "prompt": "freezer",
+          "options": [
+            "ngăn đông",
+            "quả táo",
+            "thực đơn",
+            "bữa ăn"
+          ],
+          "correct": "ngăn đông",
+          "audio": "freezer",
+          "word": "freezer",
+          "reference": "freezer — ngăn đông",
+          "translation": "Put the leftover soup in the freezer.",
+          "explanation": "Hãy cất súp còn lại vào ngăn đông."
+        },
+        {
+          "id": "word-workload",
+          "type": "choice",
+          "prompt": "workload",
+          "options": [
+            "cuộc họp",
+            "khối lượng công việc",
+            "hạn chót",
+            "báo cáo"
+          ],
+          "correct": "khối lượng công việc",
+          "audio": "workload",
+          "word": "workload",
+          "reference": "workload — khối lượng công việc",
+          "translation": "We divided the workload so that everyone could finish on time.",
+          "explanation": "Chúng tôi chia khối lượng công việc để mọi người có thể hoàn thành đúng hạn."
+        },
+        {
+          "id": "word-commute",
+          "type": "choice",
+          "prompt": "commute",
+          "options": [
+            "du lịch",
+            "vé",
+            "đi lại giữa nhà và nơi làm việc",
+            "nhà ga"
+          ],
+          "correct": "đi lại giữa nhà và nơi làm việc",
+          "audio": "commute",
+          "word": "commute",
+          "reference": "commute — đi lại giữa nhà và nơi làm việc",
+          "translation": "I commute by bus when the weather is bad.",
+          "explanation": "Tôi đi làm bằng xe buýt khi thời tiết xấu."
+        },
+        {
+          "id": "word-estimate",
+          "type": "choice",
+          "prompt": "estimate",
+          "options": [
+            "cuộc họp",
+            "hạn chót",
+            "báo cáo",
+            "ước tính"
+          ],
+          "correct": "ước tính",
+          "audio": "estimate",
+          "word": "estimate",
+          "reference": "estimate — ước tính",
+          "translation": "Can you estimate how much paint we will need?",
+          "explanation": "Bạn có thể ước tính lượng sơn cần dùng không?"
+        },
+        {
+          "id": "word-donate",
+          "type": "choice",
+          "prompt": "donate",
+          "options": [
+            "quyên góp",
+            "xin chào",
+            "bạn bè",
+            "hàng xóm"
+          ],
+          "correct": "quyên góp",
+          "audio": "donate",
+          "word": "donate",
+          "reference": "donate — quyên góp",
+          "translation": "The club donated coats to a local shelter.",
+          "explanation": "Câu lạc bộ đã quyên góp áo khoác cho một nơi tạm trú địa phương."
+        },
+        {
+          "id": "word-survey",
+          "type": "choice",
+          "prompt": "survey",
+          "options": [
+            "sự cam kết",
+            "cuộc khảo sát",
+            "quyển sách",
+            "học"
+          ],
+          "correct": "cuộc khảo sát",
+          "audio": "survey",
+          "word": "survey",
+          "reference": "survey — cuộc khảo sát",
+          "translation": "Our class used a short survey to ask students how they travel to school.",
+          "explanation": "Lớp chúng tôi dùng một khảo sát ngắn để hỏi học sinh đi học bằng cách nào."
+        },
+        {
+          "id": "word-stretch",
+          "type": "choice",
+          "prompt": "stretch",
+          "options": [
+            "cuộc hẹn",
+            "đau đầu",
+            "giãn cơ",
+            "nghỉ ngơi"
+          ],
+          "correct": "giãn cơ",
+          "audio": "stretch",
+          "word": "stretch",
+          "reference": "stretch — giãn cơ",
+          "translation": "Stretch gently after you finish your run.",
+          "explanation": "Hãy giãn cơ nhẹ nhàng sau khi chạy xong."
+        },
+        {
+          "id": "word-trade-off",
+          "type": "choice",
+          "prompt": "trade-off",
+          "options": [
+            "cuộc họp",
+            "hạn chót",
+            "báo cáo",
+            "sự đánh đổi"
+          ],
+          "correct": "sự đánh đổi",
+          "audio": "trade-off",
+          "word": "trade-off",
+          "reference": "trade-off — sự đánh đổi",
+          "translation": "There is a trade-off between faster delivery and lower cost.",
+          "explanation": "Có sự đánh đổi giữa giao hàng nhanh hơn và chi phí thấp hơn."
+        },
+        {
+          "id": "word-feasible",
+          "type": "choice",
+          "prompt": "feasible",
+          "options": [
+            "khả thi",
+            "cuộc họp",
+            "hạn chót",
+            "báo cáo"
+          ],
+          "correct": "khả thi",
+          "audio": "feasible",
+          "word": "feasible",
+          "reference": "feasible — khả thi",
+          "translation": "The repair is feasible if we can reuse the existing parts.",
+          "explanation": "Việc sửa chữa khả thi nếu chúng ta có thể dùng lại các linh kiện hiện có."
+        },
+        {
+          "id": "word-subtle",
+          "type": "choice",
+          "prompt": "subtle",
+          "options": [
+            "sự cam kết",
+            "tinh tế, khó nhận ra",
+            "quyển sách",
+            "học"
+          ],
+          "correct": "tinh tế, khó nhận ra",
+          "audio": "subtle",
+          "word": "subtle",
+          "reference": "subtle — tinh tế, khó nhận ra",
+          "translation": "There is a subtle difference between the two translations.",
+          "explanation": "Có một khác biệt tinh tế giữa hai bản dịch."
+        },
+        {
+          "id": "word-disruption",
+          "type": "choice",
+          "prompt": "disruption",
+          "options": [
+            "du lịch",
+            "vé",
+            "sự gián đoạn",
+            "nhà ga"
+          ],
+          "correct": "sự gián đoạn",
+          "audio": "disruption",
+          "word": "disruption",
+          "reference": "disruption — sự gián đoạn",
+          "translation": "The flooding caused a brief disruption to ferry services.",
+          "explanation": "Lũ lụt làm dịch vụ phà gián đoạn trong thời gian ngắn."
+        },
+        {
+          "id": "word-conservation",
+          "type": "choice",
+          "prompt": "conservation",
+          "options": [
+            "xinh đẹp",
+            "rừng",
+            "sông",
+            "sự bảo tồn"
+          ],
+          "correct": "sự bảo tồn",
+          "audio": "conservation",
+          "word": "conservation",
+          "reference": "conservation — sự bảo tồn",
+          "translation": "The volunteers explained why wetland conservation matters.",
+          "explanation": "Các tình nguyện viên giải thích vì sao bảo tồn đất ngập nước lại quan trọng."
+        },
+        {
+          "id": "word-proportion",
+          "type": "choice",
+          "prompt": "proportion",
+          "options": [
+            "tỷ lệ",
+            "sự cam kết",
+            "quyển sách",
+            "học"
+          ],
+          "correct": "tỷ lệ",
+          "audio": "proportion",
+          "word": "proportion",
+          "reference": "proportion — tỷ lệ",
+          "translation": "A larger proportion of respondents chose the second option.",
+          "explanation": "Một tỷ lệ lớn hơn người trả lời đã chọn phương án thứ hai."
+        },
+        {
+          "id": "word-corroborate",
+          "type": "choice",
+          "prompt": "corroborate",
+          "options": [
+            "sự cam kết",
+            "xác nhận bằng chứng bổ sung",
+            "quyển sách",
+            "học"
+          ],
+          "correct": "xác nhận bằng chứng bổ sung",
+          "audio": "corroborate",
+          "word": "corroborate",
+          "reference": "corroborate — xác nhận bằng chứng bổ sung",
+          "translation": "The second interview helped corroborate the witness account.",
+          "explanation": "Cuộc phỏng vấn thứ hai giúp xác nhận lời kể của nhân chứng."
+        },
+        {
+          "id": "word-discrepancy",
+          "type": "choice",
+          "prompt": "discrepancy",
+          "options": [
+            "cuộc họp",
+            "hạn chót",
+            "sự chênh lệch, sai khác",
+            "báo cáo"
+          ],
+          "correct": "sự chênh lệch, sai khác",
+          "audio": "discrepancy",
+          "word": "discrepancy",
+          "reference": "discrepancy — sự chênh lệch, sai khác",
+          "translation": "The discrepancy between the invoices was caused by a duplicated entry.",
+          "explanation": "Sai khác giữa hai hóa đơn là do một mục bị nhập trùng."
+        },
+        {
+          "id": "word-scrutiny",
+          "type": "choice",
+          "prompt": "scrutiny",
+          "options": [
+            "sự cam kết",
+            "quyển sách",
+            "học",
+            "sự xem xét kỹ lưỡng"
+          ],
+          "correct": "sự xem xét kỹ lưỡng",
+          "audio": "scrutiny",
+          "word": "scrutiny",
+          "reference": "scrutiny — sự xem xét kỹ lưỡng",
+          "translation": "The claim did not withstand scrutiny once the full results were published.",
+          "explanation": "Khẳng định đó không đứng vững khi toàn bộ kết quả được công bố và xem xét kỹ."
+        },
+        {
+          "id": "word-contingent",
+          "type": "choice",
+          "prompt": "contingent",
+          "options": [
+            "phụ thuộc vào một điều kiện",
+            "cuộc họp",
+            "hạn chót",
+            "báo cáo"
+          ],
+          "correct": "phụ thuộc vào một điều kiện",
+          "audio": "contingent",
+          "word": "contingent",
+          "reference": "contingent — phụ thuộc vào một điều kiện",
+          "translation": "The final timetable is contingent on the venue being available.",
+          "explanation": "Lịch cuối cùng phụ thuộc vào việc địa điểm có còn trống hay không."
+        },
+        {
+          "id": "word-salient",
+          "type": "choice",
+          "prompt": "salient",
+          "options": [
+            "sự cam kết",
+            "nổi bật, quan trọng nhất",
+            "quyển sách",
+            "học"
+          ],
+          "correct": "nổi bật, quan trọng nhất",
+          "audio": "salient",
+          "word": "salient",
+          "reference": "salient — nổi bật, quan trọng nhất",
+          "translation": "The report highlights the salient differences between the proposals.",
+          "explanation": "Báo cáo nêu bật những khác biệt quan trọng nhất giữa các đề xuất."
+        },
+        {
+          "id": "word-precautionary",
+          "type": "choice",
+          "prompt": "precautionary",
+          "options": [
+            "cuộc hẹn",
+            "đau đầu",
+            "mang tính phòng ngừa",
+            "nghỉ ngơi"
+          ],
+          "correct": "mang tính phòng ngừa",
+          "audio": "precautionary",
+          "word": "precautionary",
+          "reference": "precautionary — mang tính phòng ngừa",
+          "translation": "The clinic introduced a precautionary check before group visits.",
+          "explanation": "Phòng khám bổ sung một bước kiểm tra phòng ngừa trước các buổi khám theo nhóm."
+        },
+        {
+          "id": "word-obfuscate",
+          "type": "choice",
+          "prompt": "obfuscate",
+          "options": [
+            "cuộc họp",
+            "hạn chót",
+            "báo cáo",
+            "làm cho khó hiểu"
+          ],
+          "correct": "làm cho khó hiểu",
+          "audio": "obfuscate",
+          "word": "obfuscate",
+          "reference": "obfuscate — làm cho khó hiểu",
+          "translation": "Dense wording can obfuscate an otherwise simple policy.",
+          "explanation": "Câu chữ rườm rà có thể làm một chính sách vốn đơn giản trở nên khó hiểu."
+        },
+        {
+          "id": "word-intractable",
+          "type": "choice",
+          "prompt": "intractable",
+          "options": [
+            "rất khó giải quyết",
+            "xinh đẹp",
+            "rừng",
+            "sông"
+          ],
+          "correct": "rất khó giải quyết",
+          "audio": "intractable",
+          "word": "intractable",
+          "reference": "intractable — rất khó giải quyết",
+          "translation": "The water dispute seemed intractable until both towns agreed to share the data.",
+          "explanation": "Tranh chấp nguồn nước có vẻ rất khó giải quyết cho tới khi hai thị trấn đồng ý chia sẻ dữ liệu."
+        },
+        {
+          "id": "word-equivocal",
+          "type": "choice",
+          "prompt": "equivocal",
+          "options": [
+            "sự cam kết",
+            "mơ hồ, không dứt khoát",
+            "quyển sách",
+            "học"
+          ],
+          "correct": "mơ hồ, không dứt khoát",
+          "audio": "equivocal",
+          "word": "equivocal",
+          "reference": "equivocal — mơ hồ, không dứt khoát",
+          "translation": "The researcher gave an equivocal answer because the trials pointed in different directions.",
+          "explanation": "Nhà nghiên cứu trả lời không dứt khoát vì các thử nghiệm cho kết quả khác nhau."
+        },
+        {
+          "id": "word-quintessential",
+          "type": "choice",
+          "prompt": "quintessential",
+          "options": [
+            "quả táo",
+            "thực đơn",
+            "tiêu biểu nhất",
+            "bữa ăn"
+          ],
+          "correct": "tiêu biểu nhất",
+          "audio": "quintessential",
+          "word": "quintessential",
+          "reference": "quintessential — tiêu biểu nhất",
+          "translation": "To her, the rice dish was a quintessential example of home cooking.",
+          "explanation": "Với cô ấy, món cơm đó là ví dụ tiêu biểu nhất của món ăn gia đình."
+        },
+        {
+          "id": "word-repudiate",
+          "type": "choice",
+          "prompt": "repudiate",
+          "options": [
+            "xin chào",
+            "bạn bè",
+            "hàng xóm",
+            "bác bỏ dứt khoát"
+          ],
+          "correct": "bác bỏ dứt khoát",
+          "audio": "repudiate",
+          "word": "repudiate",
+          "reference": "repudiate — bác bỏ dứt khoát",
+          "translation": "The committee repudiated the claim that it had endorsed the proposal.",
+          "explanation": "Ủy ban bác bỏ dứt khoát tuyên bố rằng họ đã tán thành đề xuất."
+        },
+        {
+          "id": "word-circumscribe",
+          "type": "choice",
+          "prompt": "circumscribe",
+          "options": [
+            "giới hạn phạm vi",
+            "cuộc họp",
+            "hạn chót",
+            "báo cáo"
+          ],
+          "correct": "giới hạn phạm vi",
+          "audio": "circumscribe",
+          "word": "circumscribe",
+          "reference": "circumscribe — giới hạn phạm vi",
+          "translation": "The agreement circumscribes the agency’s power to share personal information.",
+          "explanation": "Thỏa thuận giới hạn quyền chia sẻ thông tin cá nhân của cơ quan."
         }
       ],
       "completionKey": "tu-vung",
@@ -14172,6 +15380,474 @@
           "reference": "inadvertent — vô tình",
           "translation": "An inadvertent edit changed the meaning of the sentence.",
           "explanation": "Một chỉnh sửa vô tình đã làm thay đổi nghĩa của câu."
+        },
+        {
+          "id": "word-towel",
+          "type": "text",
+          "prompt": "khăn lau",
+          "accepted": [
+            "towel"
+          ],
+          "audio": "towel",
+          "word": "towel",
+          "reference": "towel — khăn lau",
+          "translation": "Put the clean towel next to the sink.",
+          "explanation": "Hãy đặt khăn sạch cạnh bồn rửa."
+        },
+        {
+          "id": "word-bench",
+          "type": "text",
+          "prompt": "ghế dài",
+          "accepted": [
+            "bench"
+          ],
+          "audio": "bench",
+          "word": "bench",
+          "reference": "bench — ghế dài",
+          "translation": "They are sitting on a bench by the pond.",
+          "explanation": "Họ đang ngồi trên ghế dài cạnh ao."
+        },
+        {
+          "id": "word-onion",
+          "type": "text",
+          "prompt": "củ hành tây",
+          "accepted": [
+            "onion"
+          ],
+          "audio": "onion",
+          "word": "onion",
+          "reference": "onion — củ hành tây",
+          "translation": "Please cut one onion for the soup.",
+          "explanation": "Hãy cắt một củ hành tây để nấu súp."
+        },
+        {
+          "id": "word-umbrella",
+          "type": "text",
+          "prompt": "ô che mưa",
+          "accepted": [
+            "umbrella"
+          ],
+          "audio": "umbrella",
+          "word": "umbrella",
+          "reference": "umbrella — ô che mưa",
+          "translation": "Take an umbrella when you go out.",
+          "explanation": "Hãy mang ô khi ra ngoài."
+        },
+        {
+          "id": "word-bottle",
+          "type": "text",
+          "prompt": "chai",
+          "accepted": [
+            "bottle"
+          ],
+          "audio": "bottle",
+          "word": "bottle",
+          "reference": "bottle — chai",
+          "translation": "I have a bottle of water in my bag.",
+          "explanation": "Tôi có một chai nước trong túi."
+        },
+        {
+          "id": "word-market",
+          "type": "text",
+          "prompt": "chợ",
+          "accepted": [
+            "market"
+          ],
+          "audio": "market",
+          "word": "market",
+          "reference": "market — chợ",
+          "translation": "The market opens at six.",
+          "explanation": "Chợ mở cửa lúc sáu giờ."
+        },
+        {
+          "id": "word-receipt",
+          "type": "text",
+          "prompt": "biên lai",
+          "accepted": [
+            "receipt"
+          ],
+          "audio": "receipt",
+          "word": "receipt",
+          "reference": "receipt — biên lai",
+          "translation": "Keep the receipt if you want to return the shirt.",
+          "explanation": "Hãy giữ biên lai nếu bạn muốn trả lại chiếc áo."
+        },
+        {
+          "id": "word-entrance",
+          "type": "text",
+          "prompt": "lối vào",
+          "accepted": [
+            "entrance"
+          ],
+          "audio": "entrance",
+          "word": "entrance",
+          "reference": "entrance — lối vào",
+          "translation": "Meet me at the main entrance.",
+          "explanation": "Hãy gặp tôi ở lối vào chính."
+        },
+        {
+          "id": "word-borrow",
+          "type": "text",
+          "prompt": "mượn",
+          "accepted": [
+            "borrow"
+          ],
+          "audio": "borrow",
+          "word": "borrow",
+          "reference": "borrow — mượn",
+          "translation": "Can I borrow your ruler for a minute?",
+          "explanation": "Tôi có thể mượn thước của bạn một lát không?"
+        },
+        {
+          "id": "word-waiting room",
+          "type": "text",
+          "prompt": "phòng chờ",
+          "accepted": [
+            "waiting room"
+          ],
+          "audio": "waiting room",
+          "word": "waiting room",
+          "reference": "waiting room — phòng chờ",
+          "translation": "There are three people in the waiting room.",
+          "explanation": "Có ba người trong phòng chờ."
+        },
+        {
+          "id": "word-journey",
+          "type": "text",
+          "prompt": "hành trình",
+          "accepted": [
+            "journey"
+          ],
+          "audio": "journey",
+          "word": "journey",
+          "reference": "journey — hành trình",
+          "translation": "The journey by train takes about two hours.",
+          "explanation": "Hành trình bằng tàu mất khoảng hai giờ."
+        },
+        {
+          "id": "word-freezer",
+          "type": "text",
+          "prompt": "ngăn đông",
+          "accepted": [
+            "freezer"
+          ],
+          "audio": "freezer",
+          "word": "freezer",
+          "reference": "freezer — ngăn đông",
+          "translation": "Put the leftover soup in the freezer.",
+          "explanation": "Hãy cất súp còn lại vào ngăn đông."
+        },
+        {
+          "id": "word-workload",
+          "type": "text",
+          "prompt": "khối lượng công việc",
+          "accepted": [
+            "workload"
+          ],
+          "audio": "workload",
+          "word": "workload",
+          "reference": "workload — khối lượng công việc",
+          "translation": "We divided the workload so that everyone could finish on time.",
+          "explanation": "Chúng tôi chia khối lượng công việc để mọi người có thể hoàn thành đúng hạn."
+        },
+        {
+          "id": "word-commute",
+          "type": "text",
+          "prompt": "đi lại giữa nhà và nơi làm việc",
+          "accepted": [
+            "commute"
+          ],
+          "audio": "commute",
+          "word": "commute",
+          "reference": "commute — đi lại giữa nhà và nơi làm việc",
+          "translation": "I commute by bus when the weather is bad.",
+          "explanation": "Tôi đi làm bằng xe buýt khi thời tiết xấu."
+        },
+        {
+          "id": "word-estimate",
+          "type": "text",
+          "prompt": "ước tính",
+          "accepted": [
+            "estimate"
+          ],
+          "audio": "estimate",
+          "word": "estimate",
+          "reference": "estimate — ước tính",
+          "translation": "Can you estimate how much paint we will need?",
+          "explanation": "Bạn có thể ước tính lượng sơn cần dùng không?"
+        },
+        {
+          "id": "word-donate",
+          "type": "text",
+          "prompt": "quyên góp",
+          "accepted": [
+            "donate"
+          ],
+          "audio": "donate",
+          "word": "donate",
+          "reference": "donate — quyên góp",
+          "translation": "The club donated coats to a local shelter.",
+          "explanation": "Câu lạc bộ đã quyên góp áo khoác cho một nơi tạm trú địa phương."
+        },
+        {
+          "id": "word-survey",
+          "type": "text",
+          "prompt": "cuộc khảo sát",
+          "accepted": [
+            "survey"
+          ],
+          "audio": "survey",
+          "word": "survey",
+          "reference": "survey — cuộc khảo sát",
+          "translation": "Our class used a short survey to ask students how they travel to school.",
+          "explanation": "Lớp chúng tôi dùng một khảo sát ngắn để hỏi học sinh đi học bằng cách nào."
+        },
+        {
+          "id": "word-stretch",
+          "type": "text",
+          "prompt": "giãn cơ",
+          "accepted": [
+            "stretch"
+          ],
+          "audio": "stretch",
+          "word": "stretch",
+          "reference": "stretch — giãn cơ",
+          "translation": "Stretch gently after you finish your run.",
+          "explanation": "Hãy giãn cơ nhẹ nhàng sau khi chạy xong."
+        },
+        {
+          "id": "word-trade-off",
+          "type": "text",
+          "prompt": "sự đánh đổi",
+          "accepted": [
+            "trade-off"
+          ],
+          "audio": "trade-off",
+          "word": "trade-off",
+          "reference": "trade-off — sự đánh đổi",
+          "translation": "There is a trade-off between faster delivery and lower cost.",
+          "explanation": "Có sự đánh đổi giữa giao hàng nhanh hơn và chi phí thấp hơn."
+        },
+        {
+          "id": "word-feasible",
+          "type": "text",
+          "prompt": "khả thi",
+          "accepted": [
+            "feasible"
+          ],
+          "audio": "feasible",
+          "word": "feasible",
+          "reference": "feasible — khả thi",
+          "translation": "The repair is feasible if we can reuse the existing parts.",
+          "explanation": "Việc sửa chữa khả thi nếu chúng ta có thể dùng lại các linh kiện hiện có."
+        },
+        {
+          "id": "word-subtle",
+          "type": "text",
+          "prompt": "tinh tế, khó nhận ra",
+          "accepted": [
+            "subtle"
+          ],
+          "audio": "subtle",
+          "word": "subtle",
+          "reference": "subtle — tinh tế, khó nhận ra",
+          "translation": "There is a subtle difference between the two translations.",
+          "explanation": "Có một khác biệt tinh tế giữa hai bản dịch."
+        },
+        {
+          "id": "word-disruption",
+          "type": "text",
+          "prompt": "sự gián đoạn",
+          "accepted": [
+            "disruption"
+          ],
+          "audio": "disruption",
+          "word": "disruption",
+          "reference": "disruption — sự gián đoạn",
+          "translation": "The flooding caused a brief disruption to ferry services.",
+          "explanation": "Lũ lụt làm dịch vụ phà gián đoạn trong thời gian ngắn."
+        },
+        {
+          "id": "word-conservation",
+          "type": "text",
+          "prompt": "sự bảo tồn",
+          "accepted": [
+            "conservation"
+          ],
+          "audio": "conservation",
+          "word": "conservation",
+          "reference": "conservation — sự bảo tồn",
+          "translation": "The volunteers explained why wetland conservation matters.",
+          "explanation": "Các tình nguyện viên giải thích vì sao bảo tồn đất ngập nước lại quan trọng."
+        },
+        {
+          "id": "word-proportion",
+          "type": "text",
+          "prompt": "tỷ lệ",
+          "accepted": [
+            "proportion"
+          ],
+          "audio": "proportion",
+          "word": "proportion",
+          "reference": "proportion — tỷ lệ",
+          "translation": "A larger proportion of respondents chose the second option.",
+          "explanation": "Một tỷ lệ lớn hơn người trả lời đã chọn phương án thứ hai."
+        },
+        {
+          "id": "word-corroborate",
+          "type": "text",
+          "prompt": "xác nhận bằng chứng bổ sung",
+          "accepted": [
+            "corroborate"
+          ],
+          "audio": "corroborate",
+          "word": "corroborate",
+          "reference": "corroborate — xác nhận bằng chứng bổ sung",
+          "translation": "The second interview helped corroborate the witness account.",
+          "explanation": "Cuộc phỏng vấn thứ hai giúp xác nhận lời kể của nhân chứng."
+        },
+        {
+          "id": "word-discrepancy",
+          "type": "text",
+          "prompt": "sự chênh lệch, sai khác",
+          "accepted": [
+            "discrepancy"
+          ],
+          "audio": "discrepancy",
+          "word": "discrepancy",
+          "reference": "discrepancy — sự chênh lệch, sai khác",
+          "translation": "The discrepancy between the invoices was caused by a duplicated entry.",
+          "explanation": "Sai khác giữa hai hóa đơn là do một mục bị nhập trùng."
+        },
+        {
+          "id": "word-scrutiny",
+          "type": "text",
+          "prompt": "sự xem xét kỹ lưỡng",
+          "accepted": [
+            "scrutiny"
+          ],
+          "audio": "scrutiny",
+          "word": "scrutiny",
+          "reference": "scrutiny — sự xem xét kỹ lưỡng",
+          "translation": "The claim did not withstand scrutiny once the full results were published.",
+          "explanation": "Khẳng định đó không đứng vững khi toàn bộ kết quả được công bố và xem xét kỹ."
+        },
+        {
+          "id": "word-contingent",
+          "type": "text",
+          "prompt": "phụ thuộc vào một điều kiện",
+          "accepted": [
+            "contingent"
+          ],
+          "audio": "contingent",
+          "word": "contingent",
+          "reference": "contingent — phụ thuộc vào một điều kiện",
+          "translation": "The final timetable is contingent on the venue being available.",
+          "explanation": "Lịch cuối cùng phụ thuộc vào việc địa điểm có còn trống hay không."
+        },
+        {
+          "id": "word-salient",
+          "type": "text",
+          "prompt": "nổi bật, quan trọng nhất",
+          "accepted": [
+            "salient"
+          ],
+          "audio": "salient",
+          "word": "salient",
+          "reference": "salient — nổi bật, quan trọng nhất",
+          "translation": "The report highlights the salient differences between the proposals.",
+          "explanation": "Báo cáo nêu bật những khác biệt quan trọng nhất giữa các đề xuất."
+        },
+        {
+          "id": "word-precautionary",
+          "type": "text",
+          "prompt": "mang tính phòng ngừa",
+          "accepted": [
+            "precautionary"
+          ],
+          "audio": "precautionary",
+          "word": "precautionary",
+          "reference": "precautionary — mang tính phòng ngừa",
+          "translation": "The clinic introduced a precautionary check before group visits.",
+          "explanation": "Phòng khám bổ sung một bước kiểm tra phòng ngừa trước các buổi khám theo nhóm."
+        },
+        {
+          "id": "word-obfuscate",
+          "type": "text",
+          "prompt": "làm cho khó hiểu",
+          "accepted": [
+            "obfuscate"
+          ],
+          "audio": "obfuscate",
+          "word": "obfuscate",
+          "reference": "obfuscate — làm cho khó hiểu",
+          "translation": "Dense wording can obfuscate an otherwise simple policy.",
+          "explanation": "Câu chữ rườm rà có thể làm một chính sách vốn đơn giản trở nên khó hiểu."
+        },
+        {
+          "id": "word-intractable",
+          "type": "text",
+          "prompt": "rất khó giải quyết",
+          "accepted": [
+            "intractable"
+          ],
+          "audio": "intractable",
+          "word": "intractable",
+          "reference": "intractable — rất khó giải quyết",
+          "translation": "The water dispute seemed intractable until both towns agreed to share the data.",
+          "explanation": "Tranh chấp nguồn nước có vẻ rất khó giải quyết cho tới khi hai thị trấn đồng ý chia sẻ dữ liệu."
+        },
+        {
+          "id": "word-equivocal",
+          "type": "text",
+          "prompt": "mơ hồ, không dứt khoát",
+          "accepted": [
+            "equivocal"
+          ],
+          "audio": "equivocal",
+          "word": "equivocal",
+          "reference": "equivocal — mơ hồ, không dứt khoát",
+          "translation": "The researcher gave an equivocal answer because the trials pointed in different directions.",
+          "explanation": "Nhà nghiên cứu trả lời không dứt khoát vì các thử nghiệm cho kết quả khác nhau."
+        },
+        {
+          "id": "word-quintessential",
+          "type": "text",
+          "prompt": "tiêu biểu nhất",
+          "accepted": [
+            "quintessential"
+          ],
+          "audio": "quintessential",
+          "word": "quintessential",
+          "reference": "quintessential — tiêu biểu nhất",
+          "translation": "To her, the rice dish was a quintessential example of home cooking.",
+          "explanation": "Với cô ấy, món cơm đó là ví dụ tiêu biểu nhất của món ăn gia đình."
+        },
+        {
+          "id": "word-repudiate",
+          "type": "text",
+          "prompt": "bác bỏ dứt khoát",
+          "accepted": [
+            "repudiate"
+          ],
+          "audio": "repudiate",
+          "word": "repudiate",
+          "reference": "repudiate — bác bỏ dứt khoát",
+          "translation": "The committee repudiated the claim that it had endorsed the proposal.",
+          "explanation": "Ủy ban bác bỏ dứt khoát tuyên bố rằng họ đã tán thành đề xuất."
+        },
+        {
+          "id": "word-circumscribe",
+          "type": "text",
+          "prompt": "giới hạn phạm vi",
+          "accepted": [
+            "circumscribe"
+          ],
+          "audio": "circumscribe",
+          "word": "circumscribe",
+          "reference": "circumscribe — giới hạn phạm vi",
+          "translation": "The agreement circumscribes the agency’s power to share personal information.",
+          "explanation": "Thỏa thuận giới hạn quyền chia sẻ thông tin cá nhân của cơ quan."
         }
       ],
       "completionKey": "tu-vung",
@@ -14915,6 +16591,438 @@
           "reference": "inadvertent — vô tình",
           "translation": "An inadvertent edit changed the meaning of the sentence.",
           "explanation": "Một chỉnh sửa vô tình đã làm thay đổi nghĩa của câu."
+        },
+        {
+          "id": "word-towel",
+          "type": "rating",
+          "prompt": "towel",
+          "back": "khăn lau",
+          "ipa": null,
+          "audio": "towel",
+          "word": "towel",
+          "reference": "towel — khăn lau",
+          "translation": "Put the clean towel next to the sink.",
+          "explanation": "Hãy đặt khăn sạch cạnh bồn rửa."
+        },
+        {
+          "id": "word-bench",
+          "type": "rating",
+          "prompt": "bench",
+          "back": "ghế dài",
+          "ipa": null,
+          "audio": "bench",
+          "word": "bench",
+          "reference": "bench — ghế dài",
+          "translation": "They are sitting on a bench by the pond.",
+          "explanation": "Họ đang ngồi trên ghế dài cạnh ao."
+        },
+        {
+          "id": "word-onion",
+          "type": "rating",
+          "prompt": "onion",
+          "back": "củ hành tây",
+          "ipa": null,
+          "audio": "onion",
+          "word": "onion",
+          "reference": "onion — củ hành tây",
+          "translation": "Please cut one onion for the soup.",
+          "explanation": "Hãy cắt một củ hành tây để nấu súp."
+        },
+        {
+          "id": "word-umbrella",
+          "type": "rating",
+          "prompt": "umbrella",
+          "back": "ô che mưa",
+          "ipa": null,
+          "audio": "umbrella",
+          "word": "umbrella",
+          "reference": "umbrella — ô che mưa",
+          "translation": "Take an umbrella when you go out.",
+          "explanation": "Hãy mang ô khi ra ngoài."
+        },
+        {
+          "id": "word-bottle",
+          "type": "rating",
+          "prompt": "bottle",
+          "back": "chai",
+          "ipa": null,
+          "audio": "bottle",
+          "word": "bottle",
+          "reference": "bottle — chai",
+          "translation": "I have a bottle of water in my bag.",
+          "explanation": "Tôi có một chai nước trong túi."
+        },
+        {
+          "id": "word-market",
+          "type": "rating",
+          "prompt": "market",
+          "back": "chợ",
+          "ipa": null,
+          "audio": "market",
+          "word": "market",
+          "reference": "market — chợ",
+          "translation": "The market opens at six.",
+          "explanation": "Chợ mở cửa lúc sáu giờ."
+        },
+        {
+          "id": "word-receipt",
+          "type": "rating",
+          "prompt": "receipt",
+          "back": "biên lai",
+          "ipa": null,
+          "audio": "receipt",
+          "word": "receipt",
+          "reference": "receipt — biên lai",
+          "translation": "Keep the receipt if you want to return the shirt.",
+          "explanation": "Hãy giữ biên lai nếu bạn muốn trả lại chiếc áo."
+        },
+        {
+          "id": "word-entrance",
+          "type": "rating",
+          "prompt": "entrance",
+          "back": "lối vào",
+          "ipa": null,
+          "audio": "entrance",
+          "word": "entrance",
+          "reference": "entrance — lối vào",
+          "translation": "Meet me at the main entrance.",
+          "explanation": "Hãy gặp tôi ở lối vào chính."
+        },
+        {
+          "id": "word-borrow",
+          "type": "rating",
+          "prompt": "borrow",
+          "back": "mượn",
+          "ipa": null,
+          "audio": "borrow",
+          "word": "borrow",
+          "reference": "borrow — mượn",
+          "translation": "Can I borrow your ruler for a minute?",
+          "explanation": "Tôi có thể mượn thước của bạn một lát không?"
+        },
+        {
+          "id": "word-waiting room",
+          "type": "rating",
+          "prompt": "waiting room",
+          "back": "phòng chờ",
+          "ipa": null,
+          "audio": "waiting room",
+          "word": "waiting room",
+          "reference": "waiting room — phòng chờ",
+          "translation": "There are three people in the waiting room.",
+          "explanation": "Có ba người trong phòng chờ."
+        },
+        {
+          "id": "word-journey",
+          "type": "rating",
+          "prompt": "journey",
+          "back": "hành trình",
+          "ipa": null,
+          "audio": "journey",
+          "word": "journey",
+          "reference": "journey — hành trình",
+          "translation": "The journey by train takes about two hours.",
+          "explanation": "Hành trình bằng tàu mất khoảng hai giờ."
+        },
+        {
+          "id": "word-freezer",
+          "type": "rating",
+          "prompt": "freezer",
+          "back": "ngăn đông",
+          "ipa": null,
+          "audio": "freezer",
+          "word": "freezer",
+          "reference": "freezer — ngăn đông",
+          "translation": "Put the leftover soup in the freezer.",
+          "explanation": "Hãy cất súp còn lại vào ngăn đông."
+        },
+        {
+          "id": "word-workload",
+          "type": "rating",
+          "prompt": "workload",
+          "back": "khối lượng công việc",
+          "ipa": null,
+          "audio": "workload",
+          "word": "workload",
+          "reference": "workload — khối lượng công việc",
+          "translation": "We divided the workload so that everyone could finish on time.",
+          "explanation": "Chúng tôi chia khối lượng công việc để mọi người có thể hoàn thành đúng hạn."
+        },
+        {
+          "id": "word-commute",
+          "type": "rating",
+          "prompt": "commute",
+          "back": "đi lại giữa nhà và nơi làm việc",
+          "ipa": null,
+          "audio": "commute",
+          "word": "commute",
+          "reference": "commute — đi lại giữa nhà và nơi làm việc",
+          "translation": "I commute by bus when the weather is bad.",
+          "explanation": "Tôi đi làm bằng xe buýt khi thời tiết xấu."
+        },
+        {
+          "id": "word-estimate",
+          "type": "rating",
+          "prompt": "estimate",
+          "back": "ước tính",
+          "ipa": null,
+          "audio": "estimate",
+          "word": "estimate",
+          "reference": "estimate — ước tính",
+          "translation": "Can you estimate how much paint we will need?",
+          "explanation": "Bạn có thể ước tính lượng sơn cần dùng không?"
+        },
+        {
+          "id": "word-donate",
+          "type": "rating",
+          "prompt": "donate",
+          "back": "quyên góp",
+          "ipa": null,
+          "audio": "donate",
+          "word": "donate",
+          "reference": "donate — quyên góp",
+          "translation": "The club donated coats to a local shelter.",
+          "explanation": "Câu lạc bộ đã quyên góp áo khoác cho một nơi tạm trú địa phương."
+        },
+        {
+          "id": "word-survey",
+          "type": "rating",
+          "prompt": "survey",
+          "back": "cuộc khảo sát",
+          "ipa": null,
+          "audio": "survey",
+          "word": "survey",
+          "reference": "survey — cuộc khảo sát",
+          "translation": "Our class used a short survey to ask students how they travel to school.",
+          "explanation": "Lớp chúng tôi dùng một khảo sát ngắn để hỏi học sinh đi học bằng cách nào."
+        },
+        {
+          "id": "word-stretch",
+          "type": "rating",
+          "prompt": "stretch",
+          "back": "giãn cơ",
+          "ipa": null,
+          "audio": "stretch",
+          "word": "stretch",
+          "reference": "stretch — giãn cơ",
+          "translation": "Stretch gently after you finish your run.",
+          "explanation": "Hãy giãn cơ nhẹ nhàng sau khi chạy xong."
+        },
+        {
+          "id": "word-trade-off",
+          "type": "rating",
+          "prompt": "trade-off",
+          "back": "sự đánh đổi",
+          "ipa": null,
+          "audio": "trade-off",
+          "word": "trade-off",
+          "reference": "trade-off — sự đánh đổi",
+          "translation": "There is a trade-off between faster delivery and lower cost.",
+          "explanation": "Có sự đánh đổi giữa giao hàng nhanh hơn và chi phí thấp hơn."
+        },
+        {
+          "id": "word-feasible",
+          "type": "rating",
+          "prompt": "feasible",
+          "back": "khả thi",
+          "ipa": null,
+          "audio": "feasible",
+          "word": "feasible",
+          "reference": "feasible — khả thi",
+          "translation": "The repair is feasible if we can reuse the existing parts.",
+          "explanation": "Việc sửa chữa khả thi nếu chúng ta có thể dùng lại các linh kiện hiện có."
+        },
+        {
+          "id": "word-subtle",
+          "type": "rating",
+          "prompt": "subtle",
+          "back": "tinh tế, khó nhận ra",
+          "ipa": null,
+          "audio": "subtle",
+          "word": "subtle",
+          "reference": "subtle — tinh tế, khó nhận ra",
+          "translation": "There is a subtle difference between the two translations.",
+          "explanation": "Có một khác biệt tinh tế giữa hai bản dịch."
+        },
+        {
+          "id": "word-disruption",
+          "type": "rating",
+          "prompt": "disruption",
+          "back": "sự gián đoạn",
+          "ipa": null,
+          "audio": "disruption",
+          "word": "disruption",
+          "reference": "disruption — sự gián đoạn",
+          "translation": "The flooding caused a brief disruption to ferry services.",
+          "explanation": "Lũ lụt làm dịch vụ phà gián đoạn trong thời gian ngắn."
+        },
+        {
+          "id": "word-conservation",
+          "type": "rating",
+          "prompt": "conservation",
+          "back": "sự bảo tồn",
+          "ipa": null,
+          "audio": "conservation",
+          "word": "conservation",
+          "reference": "conservation — sự bảo tồn",
+          "translation": "The volunteers explained why wetland conservation matters.",
+          "explanation": "Các tình nguyện viên giải thích vì sao bảo tồn đất ngập nước lại quan trọng."
+        },
+        {
+          "id": "word-proportion",
+          "type": "rating",
+          "prompt": "proportion",
+          "back": "tỷ lệ",
+          "ipa": null,
+          "audio": "proportion",
+          "word": "proportion",
+          "reference": "proportion — tỷ lệ",
+          "translation": "A larger proportion of respondents chose the second option.",
+          "explanation": "Một tỷ lệ lớn hơn người trả lời đã chọn phương án thứ hai."
+        },
+        {
+          "id": "word-corroborate",
+          "type": "rating",
+          "prompt": "corroborate",
+          "back": "xác nhận bằng chứng bổ sung",
+          "ipa": null,
+          "audio": "corroborate",
+          "word": "corroborate",
+          "reference": "corroborate — xác nhận bằng chứng bổ sung",
+          "translation": "The second interview helped corroborate the witness account.",
+          "explanation": "Cuộc phỏng vấn thứ hai giúp xác nhận lời kể của nhân chứng."
+        },
+        {
+          "id": "word-discrepancy",
+          "type": "rating",
+          "prompt": "discrepancy",
+          "back": "sự chênh lệch, sai khác",
+          "ipa": null,
+          "audio": "discrepancy",
+          "word": "discrepancy",
+          "reference": "discrepancy — sự chênh lệch, sai khác",
+          "translation": "The discrepancy between the invoices was caused by a duplicated entry.",
+          "explanation": "Sai khác giữa hai hóa đơn là do một mục bị nhập trùng."
+        },
+        {
+          "id": "word-scrutiny",
+          "type": "rating",
+          "prompt": "scrutiny",
+          "back": "sự xem xét kỹ lưỡng",
+          "ipa": null,
+          "audio": "scrutiny",
+          "word": "scrutiny",
+          "reference": "scrutiny — sự xem xét kỹ lưỡng",
+          "translation": "The claim did not withstand scrutiny once the full results were published.",
+          "explanation": "Khẳng định đó không đứng vững khi toàn bộ kết quả được công bố và xem xét kỹ."
+        },
+        {
+          "id": "word-contingent",
+          "type": "rating",
+          "prompt": "contingent",
+          "back": "phụ thuộc vào một điều kiện",
+          "ipa": null,
+          "audio": "contingent",
+          "word": "contingent",
+          "reference": "contingent — phụ thuộc vào một điều kiện",
+          "translation": "The final timetable is contingent on the venue being available.",
+          "explanation": "Lịch cuối cùng phụ thuộc vào việc địa điểm có còn trống hay không."
+        },
+        {
+          "id": "word-salient",
+          "type": "rating",
+          "prompt": "salient",
+          "back": "nổi bật, quan trọng nhất",
+          "ipa": null,
+          "audio": "salient",
+          "word": "salient",
+          "reference": "salient — nổi bật, quan trọng nhất",
+          "translation": "The report highlights the salient differences between the proposals.",
+          "explanation": "Báo cáo nêu bật những khác biệt quan trọng nhất giữa các đề xuất."
+        },
+        {
+          "id": "word-precautionary",
+          "type": "rating",
+          "prompt": "precautionary",
+          "back": "mang tính phòng ngừa",
+          "ipa": null,
+          "audio": "precautionary",
+          "word": "precautionary",
+          "reference": "precautionary — mang tính phòng ngừa",
+          "translation": "The clinic introduced a precautionary check before group visits.",
+          "explanation": "Phòng khám bổ sung một bước kiểm tra phòng ngừa trước các buổi khám theo nhóm."
+        },
+        {
+          "id": "word-obfuscate",
+          "type": "rating",
+          "prompt": "obfuscate",
+          "back": "làm cho khó hiểu",
+          "ipa": null,
+          "audio": "obfuscate",
+          "word": "obfuscate",
+          "reference": "obfuscate — làm cho khó hiểu",
+          "translation": "Dense wording can obfuscate an otherwise simple policy.",
+          "explanation": "Câu chữ rườm rà có thể làm một chính sách vốn đơn giản trở nên khó hiểu."
+        },
+        {
+          "id": "word-intractable",
+          "type": "rating",
+          "prompt": "intractable",
+          "back": "rất khó giải quyết",
+          "ipa": null,
+          "audio": "intractable",
+          "word": "intractable",
+          "reference": "intractable — rất khó giải quyết",
+          "translation": "The water dispute seemed intractable until both towns agreed to share the data.",
+          "explanation": "Tranh chấp nguồn nước có vẻ rất khó giải quyết cho tới khi hai thị trấn đồng ý chia sẻ dữ liệu."
+        },
+        {
+          "id": "word-equivocal",
+          "type": "rating",
+          "prompt": "equivocal",
+          "back": "mơ hồ, không dứt khoát",
+          "ipa": null,
+          "audio": "equivocal",
+          "word": "equivocal",
+          "reference": "equivocal — mơ hồ, không dứt khoát",
+          "translation": "The researcher gave an equivocal answer because the trials pointed in different directions.",
+          "explanation": "Nhà nghiên cứu trả lời không dứt khoát vì các thử nghiệm cho kết quả khác nhau."
+        },
+        {
+          "id": "word-quintessential",
+          "type": "rating",
+          "prompt": "quintessential",
+          "back": "tiêu biểu nhất",
+          "ipa": null,
+          "audio": "quintessential",
+          "word": "quintessential",
+          "reference": "quintessential — tiêu biểu nhất",
+          "translation": "To her, the rice dish was a quintessential example of home cooking.",
+          "explanation": "Với cô ấy, món cơm đó là ví dụ tiêu biểu nhất của món ăn gia đình."
+        },
+        {
+          "id": "word-repudiate",
+          "type": "rating",
+          "prompt": "repudiate",
+          "back": "bác bỏ dứt khoát",
+          "ipa": null,
+          "audio": "repudiate",
+          "word": "repudiate",
+          "reference": "repudiate — bác bỏ dứt khoát",
+          "translation": "The committee repudiated the claim that it had endorsed the proposal.",
+          "explanation": "Ủy ban bác bỏ dứt khoát tuyên bố rằng họ đã tán thành đề xuất."
+        },
+        {
+          "id": "word-circumscribe",
+          "type": "rating",
+          "prompt": "circumscribe",
+          "back": "giới hạn phạm vi",
+          "ipa": null,
+          "audio": "circumscribe",
+          "word": "circumscribe",
+          "reference": "circumscribe — giới hạn phạm vi",
+          "translation": "The agreement circumscribes the agency’s power to share personal information.",
+          "explanation": "Thỏa thuận giới hạn quyền chia sẻ thông tin cá nhân của cơ quan."
         }
       ],
       "completionKey": "tu-vung/review",
@@ -16086,6 +18194,652 @@
       "trans": "Một chỉnh sửa vô tình đã làm thay đổi nghĩa của câu.",
       "collocation": "an inadvertent error",
       "forms": [],
+      "senses": []
+    },
+    {
+      "id": "word-towel",
+      "version": 1,
+      "en": "towel",
+      "vi": "khăn lau",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Daily life",
+      "level": "A1",
+      "example": "Put the clean towel next to the sink.",
+      "trans": "Hãy đặt khăn sạch cạnh bồn rửa.",
+      "collocation": "a clean towel",
+      "forms": [
+        "towels"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-bench",
+      "version": 1,
+      "en": "bench",
+      "vi": "ghế dài",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Daily life",
+      "level": "A1",
+      "example": "They are sitting on a bench by the pond.",
+      "trans": "Họ đang ngồi trên ghế dài cạnh ao.",
+      "collocation": "sit on a bench",
+      "forms": [
+        "benches"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-onion",
+      "version": 1,
+      "en": "onion",
+      "vi": "củ hành tây",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Food and drink",
+      "level": "A1",
+      "example": "Please cut one onion for the soup.",
+      "trans": "Hãy cắt một củ hành tây để nấu súp.",
+      "collocation": "cut an onion",
+      "forms": [
+        "onions"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-umbrella",
+      "version": 1,
+      "en": "umbrella",
+      "vi": "ô che mưa",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Travel",
+      "level": "A1",
+      "example": "Take an umbrella when you go out.",
+      "trans": "Hãy mang ô khi ra ngoài.",
+      "collocation": "take an umbrella",
+      "forms": [
+        "umbrellas"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-bottle",
+      "version": 1,
+      "en": "bottle",
+      "vi": "chai",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Food and drink",
+      "level": "A1",
+      "example": "I have a bottle of water in my bag.",
+      "trans": "Tôi có một chai nước trong túi.",
+      "collocation": "a bottle of water",
+      "forms": [
+        "bottles"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-market",
+      "version": 1,
+      "en": "market",
+      "vi": "chợ",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Daily life",
+      "level": "A1",
+      "example": "The market opens at six.",
+      "trans": "Chợ mở cửa lúc sáu giờ.",
+      "collocation": "go to the market",
+      "forms": [
+        "markets"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-receipt",
+      "version": 1,
+      "en": "receipt",
+      "vi": "biên lai",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Daily life",
+      "level": "A2",
+      "example": "Keep the receipt if you want to return the shirt.",
+      "trans": "Hãy giữ biên lai nếu bạn muốn trả lại chiếc áo.",
+      "collocation": "keep the receipt",
+      "forms": [
+        "receipts"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-entrance",
+      "version": 1,
+      "en": "entrance",
+      "vi": "lối vào",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Travel",
+      "level": "A2",
+      "example": "Meet me at the main entrance.",
+      "trans": "Hãy gặp tôi ở lối vào chính.",
+      "collocation": "the main entrance",
+      "forms": [
+        "entrances"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-borrow",
+      "version": 1,
+      "en": "borrow",
+      "vi": "mượn",
+      "type": "verb",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Education",
+      "level": "A2",
+      "example": "Can I borrow your ruler for a minute?",
+      "trans": "Tôi có thể mượn thước của bạn một lát không?",
+      "collocation": "borrow a ruler",
+      "forms": [
+        "borrows",
+        "borrowed",
+        "borrowing"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-waiting room",
+      "version": 1,
+      "en": "waiting room",
+      "vi": "phòng chờ",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Health",
+      "level": "A2",
+      "example": "There are three people in the waiting room.",
+      "trans": "Có ba người trong phòng chờ.",
+      "collocation": "sit in the waiting room",
+      "forms": [
+        "waiting rooms"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-journey",
+      "version": 1,
+      "en": "journey",
+      "vi": "hành trình",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Travel",
+      "level": "A2",
+      "example": "The journey by train takes about two hours.",
+      "trans": "Hành trình bằng tàu mất khoảng hai giờ.",
+      "collocation": "a train journey",
+      "forms": [
+        "journeys"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-freezer",
+      "version": 1,
+      "en": "freezer",
+      "vi": "ngăn đông",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Food and drink",
+      "level": "A2",
+      "example": "Put the leftover soup in the freezer.",
+      "trans": "Hãy cất súp còn lại vào ngăn đông.",
+      "collocation": "put something in the freezer",
+      "forms": [
+        "freezers"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-workload",
+      "version": 1,
+      "en": "workload",
+      "vi": "khối lượng công việc",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Work",
+      "level": "B1",
+      "example": "We divided the workload so that everyone could finish on time.",
+      "trans": "Chúng tôi chia khối lượng công việc để mọi người có thể hoàn thành đúng hạn.",
+      "collocation": "divide the workload",
+      "forms": [
+        "workloads"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-commute",
+      "version": 1,
+      "en": "commute",
+      "vi": "đi lại giữa nhà và nơi làm việc",
+      "type": "verb",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Travel",
+      "level": "B1",
+      "example": "I commute by bus when the weather is bad.",
+      "trans": "Tôi đi làm bằng xe buýt khi thời tiết xấu.",
+      "collocation": "commute by bus",
+      "forms": [
+        "commutes",
+        "commuted",
+        "commuting"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-estimate",
+      "version": 1,
+      "en": "estimate",
+      "vi": "ước tính",
+      "type": "verb",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Work",
+      "level": "B1",
+      "example": "Can you estimate how much paint we will need?",
+      "trans": "Bạn có thể ước tính lượng sơn cần dùng không?",
+      "collocation": "estimate the cost",
+      "forms": [
+        "estimates",
+        "estimated",
+        "estimating"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-donate",
+      "version": 1,
+      "en": "donate",
+      "vi": "quyên góp",
+      "type": "verb",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "People",
+      "level": "B1",
+      "example": "The club donated coats to a local shelter.",
+      "trans": "Câu lạc bộ đã quyên góp áo khoác cho một nơi tạm trú địa phương.",
+      "collocation": "donate clothes",
+      "forms": [
+        "donates",
+        "donated",
+        "donating"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-survey",
+      "version": 1,
+      "en": "survey",
+      "vi": "cuộc khảo sát",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Education",
+      "level": "B1",
+      "example": "Our class used a short survey to ask students how they travel to school.",
+      "trans": "Lớp chúng tôi dùng một khảo sát ngắn để hỏi học sinh đi học bằng cách nào.",
+      "collocation": "conduct a survey",
+      "forms": [
+        "surveys"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-stretch",
+      "version": 1,
+      "en": "stretch",
+      "vi": "giãn cơ",
+      "type": "verb",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Health",
+      "level": "B1",
+      "example": "Stretch gently after you finish your run.",
+      "trans": "Hãy giãn cơ nhẹ nhàng sau khi chạy xong.",
+      "collocation": "stretch gently",
+      "forms": [
+        "stretches",
+        "stretched",
+        "stretching"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-trade-off",
+      "version": 1,
+      "en": "trade-off",
+      "vi": "sự đánh đổi",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Work",
+      "level": "B2",
+      "example": "There is a trade-off between faster delivery and lower cost.",
+      "trans": "Có sự đánh đổi giữa giao hàng nhanh hơn và chi phí thấp hơn.",
+      "collocation": "a trade-off between",
+      "forms": [
+        "trade-offs"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-feasible",
+      "version": 1,
+      "en": "feasible",
+      "vi": "khả thi",
+      "type": "adjective",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Work",
+      "level": "B2",
+      "example": "The repair is feasible if we can reuse the existing parts.",
+      "trans": "Việc sửa chữa khả thi nếu chúng ta có thể dùng lại các linh kiện hiện có.",
+      "collocation": "a feasible solution",
+      "forms": [],
+      "senses": []
+    },
+    {
+      "id": "word-subtle",
+      "version": 1,
+      "en": "subtle",
+      "vi": "tinh tế, khó nhận ra",
+      "type": "adjective",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Education",
+      "level": "B2",
+      "example": "There is a subtle difference between the two translations.",
+      "trans": "Có một khác biệt tinh tế giữa hai bản dịch.",
+      "collocation": "a subtle difference",
+      "forms": [],
+      "senses": []
+    },
+    {
+      "id": "word-disruption",
+      "version": 1,
+      "en": "disruption",
+      "vi": "sự gián đoạn",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Travel",
+      "level": "B2",
+      "example": "The flooding caused a brief disruption to ferry services.",
+      "trans": "Lũ lụt làm dịch vụ phà gián đoạn trong thời gian ngắn.",
+      "collocation": "cause disruption",
+      "forms": [
+        "disruptions"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-conservation",
+      "version": 1,
+      "en": "conservation",
+      "vi": "sự bảo tồn",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Nature",
+      "level": "B2",
+      "example": "The volunteers explained why wetland conservation matters.",
+      "trans": "Các tình nguyện viên giải thích vì sao bảo tồn đất ngập nước lại quan trọng.",
+      "collocation": "wetland conservation",
+      "forms": [],
+      "senses": []
+    },
+    {
+      "id": "word-proportion",
+      "version": 1,
+      "en": "proportion",
+      "vi": "tỷ lệ",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Education",
+      "level": "B2",
+      "example": "A larger proportion of respondents chose the second option.",
+      "trans": "Một tỷ lệ lớn hơn người trả lời đã chọn phương án thứ hai.",
+      "collocation": "a large proportion of",
+      "forms": [
+        "proportions"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-corroborate",
+      "version": 1,
+      "en": "corroborate",
+      "vi": "xác nhận bằng chứng bổ sung",
+      "type": "verb",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Education",
+      "level": "C1",
+      "example": "The second interview helped corroborate the witness account.",
+      "trans": "Cuộc phỏng vấn thứ hai giúp xác nhận lời kể của nhân chứng.",
+      "collocation": "corroborate an account",
+      "forms": [
+        "corroborates",
+        "corroborated",
+        "corroborating"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-discrepancy",
+      "version": 1,
+      "en": "discrepancy",
+      "vi": "sự chênh lệch, sai khác",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Work",
+      "level": "C1",
+      "example": "The discrepancy between the invoices was caused by a duplicated entry.",
+      "trans": "Sai khác giữa hai hóa đơn là do một mục bị nhập trùng.",
+      "collocation": "resolve a discrepancy",
+      "forms": [
+        "discrepancies"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-scrutiny",
+      "version": 1,
+      "en": "scrutiny",
+      "vi": "sự xem xét kỹ lưỡng",
+      "type": "noun",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Education",
+      "level": "C1",
+      "example": "The claim did not withstand scrutiny once the full results were published.",
+      "trans": "Khẳng định đó không đứng vững khi toàn bộ kết quả được công bố và xem xét kỹ.",
+      "collocation": "withstand scrutiny",
+      "forms": [],
+      "senses": []
+    },
+    {
+      "id": "word-contingent",
+      "version": 1,
+      "en": "contingent",
+      "vi": "phụ thuộc vào một điều kiện",
+      "type": "adjective",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Work",
+      "level": "C1",
+      "example": "The final timetable is contingent on the venue being available.",
+      "trans": "Lịch cuối cùng phụ thuộc vào việc địa điểm có còn trống hay không.",
+      "collocation": "contingent on",
+      "forms": [],
+      "senses": []
+    },
+    {
+      "id": "word-salient",
+      "version": 1,
+      "en": "salient",
+      "vi": "nổi bật, quan trọng nhất",
+      "type": "adjective",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Education",
+      "level": "C1",
+      "example": "The report highlights the salient differences between the proposals.",
+      "trans": "Báo cáo nêu bật những khác biệt quan trọng nhất giữa các đề xuất.",
+      "collocation": "salient differences",
+      "forms": [],
+      "senses": []
+    },
+    {
+      "id": "word-precautionary",
+      "version": 1,
+      "en": "precautionary",
+      "vi": "mang tính phòng ngừa",
+      "type": "adjective",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Health",
+      "level": "C1",
+      "example": "The clinic introduced a precautionary check before group visits.",
+      "trans": "Phòng khám bổ sung một bước kiểm tra phòng ngừa trước các buổi khám theo nhóm.",
+      "collocation": "a precautionary measure",
+      "forms": [],
+      "senses": []
+    },
+    {
+      "id": "word-obfuscate",
+      "version": 1,
+      "en": "obfuscate",
+      "vi": "làm cho khó hiểu",
+      "type": "verb",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Work",
+      "level": "C2",
+      "example": "Dense wording can obfuscate an otherwise simple policy.",
+      "trans": "Câu chữ rườm rà có thể làm một chính sách vốn đơn giản trở nên khó hiểu.",
+      "collocation": "obfuscate the issue",
+      "forms": [
+        "obfuscates",
+        "obfuscated",
+        "obfuscating"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-intractable",
+      "version": 1,
+      "en": "intractable",
+      "vi": "rất khó giải quyết",
+      "type": "adjective",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Nature",
+      "level": "C2",
+      "example": "The water dispute seemed intractable until both towns agreed to share the data.",
+      "trans": "Tranh chấp nguồn nước có vẻ rất khó giải quyết cho tới khi hai thị trấn đồng ý chia sẻ dữ liệu.",
+      "collocation": "an intractable dispute",
+      "forms": [],
+      "senses": []
+    },
+    {
+      "id": "word-equivocal",
+      "version": 1,
+      "en": "equivocal",
+      "vi": "mơ hồ, không dứt khoát",
+      "type": "adjective",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Education",
+      "level": "C2",
+      "example": "The researcher gave an equivocal answer because the trials pointed in different directions.",
+      "trans": "Nhà nghiên cứu trả lời không dứt khoát vì các thử nghiệm cho kết quả khác nhau.",
+      "collocation": "an equivocal answer",
+      "forms": [],
+      "senses": []
+    },
+    {
+      "id": "word-quintessential",
+      "version": 1,
+      "en": "quintessential",
+      "vi": "tiêu biểu nhất",
+      "type": "adjective",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Food and drink",
+      "level": "C2",
+      "example": "To her, the rice dish was a quintessential example of home cooking.",
+      "trans": "Với cô ấy, món cơm đó là ví dụ tiêu biểu nhất của món ăn gia đình.",
+      "collocation": "a quintessential example",
+      "forms": [],
+      "senses": []
+    },
+    {
+      "id": "word-repudiate",
+      "version": 1,
+      "en": "repudiate",
+      "vi": "bác bỏ dứt khoát",
+      "type": "verb",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "People",
+      "level": "C2",
+      "example": "The committee repudiated the claim that it had endorsed the proposal.",
+      "trans": "Ủy ban bác bỏ dứt khoát tuyên bố rằng họ đã tán thành đề xuất.",
+      "collocation": "repudiate a claim",
+      "forms": [
+        "repudiates",
+        "repudiated",
+        "repudiating"
+      ],
+      "senses": []
+    },
+    {
+      "id": "word-circumscribe",
+      "version": 1,
+      "en": "circumscribe",
+      "vi": "giới hạn phạm vi",
+      "type": "verb",
+      "ipa": null,
+      "ipaUS": null,
+      "topic": "Work",
+      "level": "C2",
+      "example": "The agreement circumscribes the agency’s power to share personal information.",
+      "trans": "Thỏa thuận giới hạn quyền chia sẻ thông tin cá nhân của cơ quan.",
+      "collocation": "circumscribe the scope",
+      "forms": [
+        "circumscribes",
+        "circumscribed",
+        "circumscribing"
+      ],
       "senses": []
     }
   ],

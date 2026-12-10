@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using EStudy.Application.Common;
 using EStudy.Application.Content;
@@ -32,7 +33,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     public sealed record BankInput(string[]? Saved, WordSet[]? CustomSets, string[]? DictionaryHistory);
     public sealed record StartInput(string ActivityId, string Mode, string? Intent, bool? Resume, Guid? RetrySessionId,
         string[]? WordIds);
-    public sealed record SessionInput(string Action, string? ItemId, string? Value, bool Skip, int? Index);
+    public sealed record SessionInput(string Action, string? ItemId, string? Value, bool Skip, int? Index,
+        Guid? ExpectedRevision = null, Guid? RequestKey = null);
     internal sealed record CardSchedule(int Stage, DateTimeOffset DueAt);
     internal sealed record Profile(Preferences Preferences)
     {
@@ -60,6 +62,9 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         public DateTimeOffset? PausedAt { get; set; }
         public long PausedMilliseconds { get; set; }
         public bool IsRetry { get; set; }
+        public Guid Revision { get; set; }
+        public Guid? LastRequestKey { get; set; }
+        public string? LastRequestFingerprint { get; set; }
     }
 
     public async Task<object> DashboardAsync(Guid learner, CancellationToken ct)
@@ -101,6 +106,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var courseTimes = await courseCompletions.Select(session => new
             { session.EnrollmentId, session.LessonId, session.StartedAt, CompletedAt = session.CompletedAt!.Value }).ToListAsync(ct);
         var history = (await ReadHistoryAsync(learner, 0, 150, true, "", "", "", "", ct)).Select(Summarize).ToArray();
+        var moduleStatistics = await ReadModuleStatisticsAsync(learner, ct);
         var now = clock.GetUtcNow();
         var today = Day(now);
         var done = completed.Select(s => s.CompletionKey).ToHashSet(StringComparer.Ordinal);
@@ -132,7 +138,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             customSets = profile.Sets,
             profile.DictionaryHistory,
             dailyPlan = catalog.DailyPlan(preferences.Level, preferences.Minutes, done, todayDone, active, guidedTasks),
-            todayDone, history, calculatedAt = now,
+            todayDone, history, moduleStatistics, calculatedAt = now,
             durationSeconds = time.SelectMany(day => day).Sum(),
             weeklyActivity = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).Select(date => new
             {
@@ -375,7 +381,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         }
         if (intent == "Test" && (activity.Mode == "copy" || activity.Items.All(item => item.Type is "confirm" or "rating")))
             throw Invalid("Chế độ kiểm tra chỉ dành cho hoạt động có thể chấm điểm.");
-        var state = new State(Guid.NewGuid(), activity, intent, now) { IsRetry = input.RetrySessionId.HasValue };
+        var state = new State(Guid.NewGuid(), activity, intent, now)
+            { IsRetry = input.RetrySessionId.HasValue, Revision = Guid.NewGuid() };
         db.Set<AcademicSession>().Add(new()
         {
             Id = state.Id, LearnerId = learner, UpdatedAt = now, Payload = Encode(state)
@@ -392,6 +399,19 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var row = await db.Set<AcademicSession>().SingleOrDefaultAsync(x => x.Id == id && x.LearnerId == learner, ct)
             ?? throw Missing();
         var state = Decode<State>(row.Payload);
+        if (input.ExpectedRevision.HasValue != input.RequestKey.HasValue || input.RequestKey == Guid.Empty)
+            throw Invalid("Gửi cùng phiên bản và mã yêu cầu của thao tác.");
+        var fingerprint = input.RequestKey.HasValue
+            ? Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(input with { RequestKey = null }, Json)))
+            : null;
+        if (input.RequestKey.HasValue && input.RequestKey == state.LastRequestKey)
+        {
+            if (!string.Equals(fingerprint, state.LastRequestFingerprint, StringComparison.Ordinal))
+                throw new UseCaseException(409, "academic.request_changed", "Mã yêu cầu này đã dùng cho thao tác khác.");
+            return new { session = Project(state), changed = false, xpGranted = 0 };
+        }
+        if (input.ExpectedRevision.HasValue && input.ExpectedRevision != state.Revision)
+            throw new UseCaseException(409, "academic.session_changed", "Phiên đã thay đổi ở cửa sổ khác. Hãy tải lại.");
         var now = clock.GetUtcNow();
         if (state.Status != "InProgress")
             return new { session = Project(state), changed = false, xpGranted = 0 };
@@ -462,6 +482,9 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             default:
                 throw Invalid("Thao tác không hợp lệ cho phiên này.");
         }
+        state.Revision = Guid.NewGuid();
+        state.LastRequestKey = input.RequestKey;
+        state.LastRequestFingerprint = fingerprint;
         row.Payload = Encode(state);
         row.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
@@ -569,7 +592,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         return new
         {
             s.Id, activityId = s.Activity.Id, s.Activity.CompletionKey, s.Activity.Module, s.Activity.Mode,
-            s.Activity.Title, s.Activity.Level, s.Intent, s.Index, s.Status, s.StartedAt, s.CompletedAt, s.IsRetry, s.PausedAt,
+            s.Activity.Title, s.Activity.Level, s.Intent, s.Index, s.Status, s.StartedAt, s.CompletedAt, s.IsRetry, s.PausedAt, s.Revision,
             durationSeconds = s.CompletedAt is { } end ? SessionDurationSeconds(s, end) : (long?)null,
             result = showFeedback ? Grade(s) : new Result(s.Answers.Count, s.Activity.Items.Length, null, null, null, 0, []),
             answers = showFeedback ? s.Answers : s.Answers.ToDictionary(pair => pair.Key,

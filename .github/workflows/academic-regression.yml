@@ -67,6 +67,8 @@ jobs:
           python3 -u tests/academic_demo_history.py --base "$ESTUDY_SMOKE_URL" \
             --sql-container "$(docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml ps -q sqlserver)" \
             --snapshot "$RUNNER_TEMP/estudy-history.json"
+          python3 -u tests/academic_demo_study_matrix.py --base "$ESTUDY_SMOKE_URL" \
+            --sql-container "$(docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml ps -q sqlserver)"
       - name: Exercise authoring, moderation, study history and recovery in Chromium
         shell: bash
         run: |

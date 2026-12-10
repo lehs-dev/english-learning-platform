@@ -54,6 +54,43 @@ export const wordRows=[
 ['reconcile','dung hòa','verb','/ˈrekənsaɪl/','/ˈrekənsaɪl/','Work','C2','The team tried to reconcile two competing priorities.','Nhóm cố gắng dung hòa hai ưu tiên mâu thuẫn.','reconcile differences','reconciles,reconciled,reconciling'],
 ['tenuous','mong manh; thiếu vững chắc','adjective','/ˈtenjuəs/','/ˈtenjuəs/','Education','C2','The link between the two findings is tenuous.','Mối liên hệ giữa hai phát hiện thiếu vững chắc.','a tenuous link',''],
 ['inadvertent','vô tình','adjective','/ˌɪnədˈvɜːtənt/','/ˌɪnədˈvɜːrtənt/','Work','C2','An inadvertent edit changed the meaning of the sentence.','Một chỉnh sửa vô tình đã làm thay đổi nghĩa của câu.','an inadvertent error',''],
+// Examples and Vietnamese glosses written for the EStudy Academic catalogue.
+['towel','khăn lau','noun',null,null,'Daily life','A1','Put the clean towel next to the sink.','Hãy đặt khăn sạch cạnh bồn rửa.','a clean towel','towels'],
+['bench','ghế dài','noun',null,null,'Daily life','A1','They are sitting on a bench by the pond.','Họ đang ngồi trên ghế dài cạnh ao.','sit on a bench','benches'],
+['onion','củ hành tây','noun',null,null,'Food and drink','A1','Please cut one onion for the soup.','Hãy cắt một củ hành tây để nấu súp.','cut an onion','onions'],
+['umbrella','ô che mưa','noun',null,null,'Travel','A1','Take an umbrella when you go out.','Hãy mang ô khi ra ngoài.','take an umbrella','umbrellas'],
+['bottle','chai','noun',null,null,'Food and drink','A1','I have a bottle of water in my bag.','Tôi có một chai nước trong túi.','a bottle of water','bottles'],
+['market','chợ','noun',null,null,'Daily life','A1','The market opens at six.','Chợ mở cửa lúc sáu giờ.','go to the market','markets'],
+['receipt','biên lai','noun',null,null,'Daily life','A2','Keep the receipt if you want to return the shirt.','Hãy giữ biên lai nếu bạn muốn trả lại chiếc áo.','keep the receipt','receipts'],
+['entrance','lối vào','noun',null,null,'Travel','A2','Meet me at the main entrance.','Hãy gặp tôi ở lối vào chính.','the main entrance','entrances'],
+['borrow','mượn','verb',null,null,'Education','A2','Can I borrow your ruler for a minute?','Tôi có thể mượn thước của bạn một lát không?','borrow a ruler','borrows,borrowed,borrowing'],
+['waiting room','phòng chờ','noun',null,null,'Health','A2','There are three people in the waiting room.','Có ba người trong phòng chờ.','sit in the waiting room','waiting rooms'],
+['journey','hành trình','noun',null,null,'Travel','A2','The journey by train takes about two hours.','Hành trình bằng tàu mất khoảng hai giờ.','a train journey','journeys'],
+['freezer','ngăn đông','noun',null,null,'Food and drink','A2','Put the leftover soup in the freezer.','Hãy cất súp còn lại vào ngăn đông.','put something in the freezer','freezers'],
+['workload','khối lượng công việc','noun',null,null,'Work','B1','We divided the workload so that everyone could finish on time.','Chúng tôi chia khối lượng công việc để mọi người có thể hoàn thành đúng hạn.','divide the workload','workloads'],
+['commute','đi lại giữa nhà và nơi làm việc','verb',null,null,'Travel','B1','I commute by bus when the weather is bad.','Tôi đi làm bằng xe buýt khi thời tiết xấu.','commute by bus','commutes,commuted,commuting'],
+['estimate','ước tính','verb',null,null,'Work','B1','Can you estimate how much paint we will need?','Bạn có thể ước tính lượng sơn cần dùng không?','estimate the cost','estimates,estimated,estimating'],
+['donate','quyên góp','verb',null,null,'People','B1','The club donated coats to a local shelter.','Câu lạc bộ đã quyên góp áo khoác cho một nơi tạm trú địa phương.','donate clothes','donates,donated,donating'],
+['survey','cuộc khảo sát','noun',null,null,'Education','B1','Our class used a short survey to ask students how they travel to school.','Lớp chúng tôi dùng một khảo sát ngắn để hỏi học sinh đi học bằng cách nào.','conduct a survey','surveys'],
+['stretch','giãn cơ','verb',null,null,'Health','B1','Stretch gently after you finish your run.','Hãy giãn cơ nhẹ nhàng sau khi chạy xong.','stretch gently','stretches,stretched,stretching'],
+['trade-off','sự đánh đổi','noun',null,null,'Work','B2','There is a trade-off between faster delivery and lower cost.','Có sự đánh đổi giữa giao hàng nhanh hơn và chi phí thấp hơn.','a trade-off between','trade-offs'],
+['feasible','khả thi','adjective',null,null,'Work','B2','The repair is feasible if we can reuse the existing parts.','Việc sửa chữa khả thi nếu chúng ta có thể dùng lại các linh kiện hiện có.','a feasible solution',''],
+['subtle','tinh tế, khó nhận ra','adjective',null,null,'Education','B2','There is a subtle difference between the two translations.','Có một khác biệt tinh tế giữa hai bản dịch.','a subtle difference',''],
+['disruption','sự gián đoạn','noun',null,null,'Travel','B2','The flooding caused a brief disruption to ferry services.','Lũ lụt làm dịch vụ phà gián đoạn trong thời gian ngắn.','cause disruption','disruptions'],
+['conservation','sự bảo tồn','noun',null,null,'Nature','B2','The volunteers explained why wetland conservation matters.','Các tình nguyện viên giải thích vì sao bảo tồn đất ngập nước lại quan trọng.','wetland conservation',''],
+['proportion','tỷ lệ','noun',null,null,'Education','B2','A larger proportion of respondents chose the second option.','Một tỷ lệ lớn hơn người trả lời đã chọn phương án thứ hai.','a large proportion of','proportions'],
+['corroborate','xác nhận bằng chứng bổ sung','verb',null,null,'Education','C1','The second interview helped corroborate the witness account.','Cuộc phỏng vấn thứ hai giúp xác nhận lời kể của nhân chứng.','corroborate an account','corroborates,corroborated,corroborating'],
+['discrepancy','sự chênh lệch, sai khác','noun',null,null,'Work','C1','The discrepancy between the invoices was caused by a duplicated entry.','Sai khác giữa hai hóa đơn là do một mục bị nhập trùng.','resolve a discrepancy','discrepancies'],
+['scrutiny','sự xem xét kỹ lưỡng','noun',null,null,'Education','C1','The claim did not withstand scrutiny once the full results were published.','Khẳng định đó không đứng vững khi toàn bộ kết quả được công bố và xem xét kỹ.','withstand scrutiny',''],
+['contingent','phụ thuộc vào một điều kiện','adjective',null,null,'Work','C1','The final timetable is contingent on the venue being available.','Lịch cuối cùng phụ thuộc vào việc địa điểm có còn trống hay không.','contingent on',''],
+['salient','nổi bật, quan trọng nhất','adjective',null,null,'Education','C1','The report highlights the salient differences between the proposals.','Báo cáo nêu bật những khác biệt quan trọng nhất giữa các đề xuất.','salient differences',''],
+['precautionary','mang tính phòng ngừa','adjective',null,null,'Health','C1','The clinic introduced a precautionary check before group visits.','Phòng khám bổ sung một bước kiểm tra phòng ngừa trước các buổi khám theo nhóm.','a precautionary measure',''],
+['obfuscate','làm cho khó hiểu','verb',null,null,'Work','C2','Dense wording can obfuscate an otherwise simple policy.','Câu chữ rườm rà có thể làm một chính sách vốn đơn giản trở nên khó hiểu.','obfuscate the issue','obfuscates,obfuscated,obfuscating'],
+['intractable','rất khó giải quyết','adjective',null,null,'Nature','C2','The water dispute seemed intractable until both towns agreed to share the data.','Tranh chấp nguồn nước có vẻ rất khó giải quyết cho tới khi hai thị trấn đồng ý chia sẻ dữ liệu.','an intractable dispute',''],
+['equivocal','mơ hồ, không dứt khoát','adjective',null,null,'Education','C2','The researcher gave an equivocal answer because the trials pointed in different directions.','Nhà nghiên cứu trả lời không dứt khoát vì các thử nghiệm cho kết quả khác nhau.','an equivocal answer',''],
+['quintessential','tiêu biểu nhất','adjective',null,null,'Food and drink','C2','To her, the rice dish was a quintessential example of home cooking.','Với cô ấy, món cơm đó là ví dụ tiêu biểu nhất của món ăn gia đình.','a quintessential example',''],
+['repudiate','bác bỏ dứt khoát','verb',null,null,'People','C2','The committee repudiated the claim that it had endorsed the proposal.','Ủy ban bác bỏ dứt khoát tuyên bố rằng họ đã tán thành đề xuất.','repudiate a claim','repudiates,repudiated,repudiating'],
+['circumscribe','giới hạn phạm vi','verb',null,null,'Work','C2','The agreement circumscribes the agency’s power to share personal information.','Thỏa thuận giới hạn quyền chia sẻ thông tin cá nhân của cơ quan.','circumscribe the scope','circumscribes,circumscribed,circumscribing'],
 ];
 const extra={commitment:{topic:'Education',level:'B2',collocation:'make a commitment',forms:['commitments'],synonyms:['dedication']},hello:{topic:'People',level:'A1',collocation:'say hello'},shoe:{topic:'Daily life',level:'A1',forms:['shoes'],collocation:'a pair of shoes'},apple:{topic:'Food and drink',level:'A1',forms:['apples'],collocation:'eat an apple'},travel:{topic:'Travel',level:'A1',forms:['travels','travelled','traveled','travelling','traveling'],collocation:'travel abroad'},beautiful:{topic:'Nature',level:'A1',synonyms:['lovely'],collocation:'beautiful scenery'},book:{topic:'Education',level:'A1',forms:['books','booked','booking'],collocation:'read a book'},learn:{topic:'Education',level:'A1',forms:['learns','learned','learnt','learning'],collocation:'learn a language'},friend:{topic:'People',level:'A1',forms:['friends'],collocation:'best friend'}};
 export const addedWords=wordRows.map(([en,vi,type,ipa,ipaUS,topic,level,example,trans,collocation,forms])=>({id:'word-'+en,version:1,en,vi,type,ipa,ipaUS,topic,level,example,trans,collocation,forms:forms?forms.split(','):[]}));
@@ -120,6 +157,40 @@ export const readingLessons=[
 {id:'a-change-at-work',title:'A change at work',level:'B1',topic:'Work',paragraphs:[['Our team used to have long meetings every Monday.','Nhóm chúng tôi từng có các cuộc họp dài vào mỗi thứ Hai.'],['Last month, we introduced a short written report before each meeting.','Tháng trước, chúng tôi đưa vào sử dụng một báo cáo ngắn bằng văn bản trước mỗi cuộc họp.'],['Now everyone can focus on the most important decisions.','Giờ đây mọi người có thể tập trung vào những quyết định quan trọng nhất.'],['The change has made our schedule more efficient.','Sự thay đổi đã khiến lịch trình của chúng tôi hiệu quả hơn.']],words:['meeting','report','schedule','efficient'],questions:[['What changed last month?',['Reports before meetings','No meetings at all','A new office'],'Reports before meetings','Câu thứ hai.'],['What is the result?',['More efficient schedule','Longer meetings','Less communication'],'More efficient schedule','Câu cuối mô tả kết quả.']]},
 {id:'small-actions',title:'Small actions, lasting change',level:'B2',topic:'Nature',paragraphs:[['Protecting the environment does not always require expensive technology.','Bảo vệ môi trường không phải lúc nào cũng cần công nghệ đắt tiền.'],['People can reduce waste by repairing objects and reusing materials.','Mọi người có thể giảm rác thải bằng cách sửa đồ vật và tái sử dụng vật liệu.'],['When these habits become widespread, individual efforts can support sustainable development.','Khi những thói quen này trở nên phổ biến, nỗ lực cá nhân có thể hỗ trợ phát triển bền vững.']],words:['environment','recycle','sustainable','habit'],questions:[['Which idea is supported?',['Repair and reuse','Replace everything','Ignore waste'],'Repair and reuse','Đoạn hai mô tả sửa chữa và tái sử dụng.'],['What makes individual efforts more useful?',['Widespread habits','Expensive phones','Less participation'],'Widespread habits','Đoạn ba nói tới thói quen phổ biến.']]}
 ];
+readingLessons.push(
+  {
+    id: 'repair-cafe-pilot', title: 'A repair café under scrutiny', level: 'C1', topic: 'Nature',
+    paragraphs: [
+      ['Before extending the repair café programme, the library asked volunteers to record which objects were repaired, which were replaced and which had to be taken elsewhere. It kept these outcomes separate because each implied a different kind of benefit.',
+        'Trước khi mở rộng chương trình sửa đồ tại thư viện, thư viện yêu cầu tình nguyện viên ghi rõ đồ nào được sửa, đồ nào được thay và đồ nào phải mang đi nơi khác. Các kết quả được ghi riêng vì mỗi loại mang lại một lợi ích khác nhau.'],
+      ['Although attendance rose sharply during the pilot, the organisers cautioned that visibility was easier to measure than waste prevented. They recommended a second trial that would track whether repaired objects were still in use after three months.',
+        'Dù số người tham dự tăng mạnh trong đợt thí điểm, ban tổ chức lưu ý rằng mức độ được biết đến dễ đo hơn lượng rác tránh được. Họ đề xuất một đợt thử nghiệm nữa để theo dõi đồ được sửa có còn được sử dụng sau ba tháng hay không.'],
+    ],
+    words: ['scrutiny', 'conservation', 'discrepancy'],
+    questions: [
+      ['What did the organisers want the second trial to establish?', ['Whether repairs lasted', 'Whether the library was busier', 'Whether replacement items were cheaper'],
+        'Whether repairs lasted', 'Ba tháng sau khi sửa mới đo được món đồ có còn được sử dụng.'],
+      ['Why did the library distinguish between outcomes?', ['They suggested different benefits', 'Some objects were recorded twice', 'Volunteers used different forms'],
+        'They suggested different benefits', 'Các kết quả khác nhau mang lại lợi ích khác nhau.'],
+    ],
+  },
+  {
+    id: 'what-a-summary-omits', title: 'What a summary omits', level: 'C2', topic: 'Education',
+    paragraphs: [
+      ['The panel did not repudiate the pilot’s conclusions outright. It objected to the summary, which presented a modest improvement as if it were uniform across participants. An average can be accurate and yet obfuscate whose situation changed.',
+        'Hội đồng không bác bỏ hoàn toàn kết luận của đợt thí điểm. Họ phản đối bản tóm tắt vì trình bày một mức cải thiện khiêm tốn như thể mọi người tham gia đều cải thiện như nhau. Số trung bình có thể chính xác nhưng vẫn che khuất việc tình hình của ai đã thay đổi.'],
+      ['To circumscribe the claim, the revised report separated participants who attended regularly from those who left early. The resulting comparison was less convenient to quote, but it made the uncertainty visible and allowed the panel to endorse a narrower conclusion.',
+        'Để giới hạn phạm vi khẳng định, bản báo cáo sửa đổi tách người tham dự thường xuyên khỏi người rời chương trình sớm. So sánh mới khó trích dẫn ngắn gọn hơn, nhưng thể hiện sự bất định và cho phép hội đồng chấp nhận một kết luận hẹp hơn.'],
+    ],
+    words: ['repudiate', 'obfuscate', 'circumscribe'],
+    questions: [
+      ['What distinction is central to the panel’s criticism?', ['A correct average can hide unequal outcomes', 'An early departure always invalidates the result', 'A shorter report necessarily uses poorer evidence'],
+        'A correct average can hide unequal outcomes', 'Vấn đề nằm ở suy diễn từ trung bình sang từng người, dù số trung bình có thể đúng.'],
+      ['Why was the revised conclusion narrower?', ['It accounted for differences in attendance', 'It omitted most of the participants', 'It used a different definition of improvement'],
+        'It accounted for differences in attendance', 'Báo cáo phân nhóm theo mức tham dự nên giới hạn điều có thể khẳng định.'],
+    ],
+  },
+);
 export const pronunciationDetails={
 'iː':['Lưỡi cao và hướng về trước; môi hơi kéo ngang. Giữ âm dài.','sheep,seat,leave','ship,sit,live'], 'ɪ':['Lưỡi hơi thấp hơn /iː/, âm ngắn và thư giãn.','ship,sit,live','sheep,seat,leave'], 'æ':['Mở hàm rộng, lưỡi trước và thấp.','cat,bat,man','cut,but,men'], 'ʌ':['Lưỡi ở giữa, môi thả lỏng, âm ngắn.','cut,but, luck','cat,bat,lock'], 'θ':['Đặt đầu lưỡi nhẹ giữa răng, thổi hơi, không rung thanh quản.','think,thin,three','sink,sin,tree'], 'ð':['Đặt đầu lưỡi nhẹ giữa răng, để thanh quản rung.','then,they,those','den,day,doze'], 'ʃ':['Môi hơi tròn, lưỡi nâng gần vòm miệng, thổi hơi.','ship,she,shop','sip,see,sop'], 's':['Lưỡi gần lợi trên, luồng hơi hẹp, không rung.','sip,see,sock','ship,she,shock'], 'v':['Răng trên chạm nhẹ môi dưới, rung thanh quản.','van,vest,very','fan,fest,ferry'], 'f':['Răng trên chạm nhẹ môi dưới, thổi hơi, không rung.','fan,fast,fine','van,vast,vine'], 'l':['Đầu lưỡi chạm lợi trên, hơi thoát hai bên.','light,lead,load','right,read,road'], 'r':['Đầu lưỡi hướng lên nhưng không chạm lợi (giọng Anh-Mỹ thường phát âm r cuối).','right,read,road','light,lead,load'], 't/d':['Đuôi -ed: /t/ sau âm vô thanh trừ /t/; /d/ sau âm hữu thanh trừ /d/; /ɪd/ sau /t,d/.','worked,played,wanted',''], 's/z':['Đuôi -s: /s/ sau âm vô thanh không xuýt; /z/ sau âm hữu thanh không xuýt; /ɪz/ sau âm xuýt.','cats,dogs,boxes','']};
 export const videoLessons=[

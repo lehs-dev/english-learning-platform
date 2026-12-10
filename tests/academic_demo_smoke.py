@@ -452,8 +452,10 @@ def admin_flow(base, course, application, teacher):
             all_ids.extend(row["id"] for row in current["items"])
         assert len(all_ids) == len(set(all_ids)) == total
     assert sum(row["count"] for row in dashboard["courseStatuses"]) == dashboard["courses"]
-    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()
     records = "/admin/demo/courses?"
+    record = admin.request(records + urlencode({"q": course}))["items"][0]
+    assert record["id"] == course and record["dateKind"] == "Created"
+    today = dt.datetime.fromisoformat(record["recordedAt"]).astimezone(dt.timezone(dt.timedelta(hours=7))).date()
     date_filter = {"q": course, "start": today.isoformat(), "end": today.isoformat(), "sort": "earliest"}
     current = admin.request(records + urlencode(date_filter | {"status": "InReview"}))
     assert [(row["id"], row["dateKind"]) for row in current["items"]] == [(course, "Created")]
@@ -573,6 +575,10 @@ def check_guided_score(learner, course_id):
     path = "/sessions/" + session["id"]
     command = {"revision": session["revision"], "requestKey": str(uuid4()), "exerciseId": exercise["exerciseId"],
                "answer": {"text": "  GOOD   morning! : "}}
+    learner.request(path + "/answers", command | {"answer": {"text": " "}}, expected=400)
+    wrong = learner.request(path + "/answers", command | {"answer": {"text": "Good night."}})
+    assert wrong["correct"] is False and wrong["earnedPoints"] == 0
+    command = command | {"revision": wrong["revision"], "requestKey": str(uuid4())}
     submission = learner.request(path + "/answers", command)
     assert submission["correct"] is True and submission["earnedPoints"] == 1
     open_plan = planned_lesson()
@@ -602,6 +608,7 @@ def check_guided_score(learner, course_id):
     assert result["scorePercent"] == 100 and result["finalAttempts"][0]["earnedPoints"] == 1
     assert result["finalAttempts"][0]["submittedAnswers"] == [command["answer"]["text"]]
     assert result["finalAttempts"][0]["referenceAnswers"] == ["Good morning."]
+    assert result["finalAttempts"][0]["typingComparison"] == {"submitted": "good morning", "reference": "good morning"}
     assert learner.request(path + "/result") == result
     dashboard = learner.request("/demo/home")
     completed_task = planned_lesson()

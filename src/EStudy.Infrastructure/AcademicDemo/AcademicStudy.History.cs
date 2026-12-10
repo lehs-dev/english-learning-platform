@@ -6,6 +6,26 @@ public sealed partial class AcademicStudy
 {
     private sealed record StoredHistory(Guid Id, string? Payload, string? Title, string? CourseTitle,
         DateTimeOffset? StartedAt, DateTimeOffset CompletedAt, decimal? Percent);
+    private sealed record ModuleStatistics(string Module, int Completed, int InProgress, int Earned, int Total);
+
+    private async Task<Dictionary<string, ModuleStatistics>> ReadModuleStatisticsAsync(Guid learner, CancellationToken ct) =>
+        await db.Database.SqlQuery<ModuleStatistics>($"""
+            SELECT fact.Module,
+                SUM(CASE WHEN fact.Status = N'Completed' THEN 1 ELSE 0 END) AS Completed,
+                SUM(CASE WHEN fact.Status = N'InProgress' THEN 1 ELSE 0 END) AS InProgress,
+                SUM(COALESCE(scores.Earned, 0)) AS Earned, SUM(scores.Total) AS Total
+            FROM academic.Sessions s
+            CROSS APPLY (SELECT JSON_VALUE(s.Payload, '$.activity.module') AS Module,
+                JSON_VALUE(s.Payload, '$.status') AS Status) fact
+            OUTER APPLY (
+                SELECT COUNT(*) AS Total, SUM(TRY_CONVERT(int, JSON_VALUE(answer.[value], '$.earned'))) AS Earned
+                FROM OPENJSON(s.Payload, '$.activity.items') item
+                LEFT JOIN OPENJSON(s.Payload, '$.answers') answer ON answer.[key] = JSON_VALUE(item.[value], '$.id')
+                WHERE fact.Status = N'Completed' AND JSON_VALUE(item.[value], '$.type') IN (N'text', N'choice')
+            ) scores
+            WHERE s.LearnerId = {learner} AND fact.Status IN (N'Completed', N'InProgress') AND fact.Module IS NOT NULL
+            GROUP BY fact.Module
+            """).ToDictionaryAsync(row => row.Module, ct);
 
     public async Task<object> HistoryAsync(Guid learner, int page, int pageSize, bool details,
         string? module, string? scope, string? activity, string? mode, CancellationToken ct)

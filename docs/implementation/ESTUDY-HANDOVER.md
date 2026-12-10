@@ -73,7 +73,7 @@ python3 tests/academic_demo_smoke.py --base http://127.0.0.1:5080 --snapshot /tm
 
 Sau khi chạy stack Compose, dùng `node tests/academic_demo_portals.cjs` với Playwright và Chromium có sẵn để kiểm tra bốn hostname. Dùng `ESTUDY_SMOKE_COURSE_ID` lấy từ khóa do smoke HTTP tạo khi chạy `tests/academic_demo_browser.cjs` có kiểm bước Quiz và thảo luận. [Kết quả kiểm thử](ESTUDY-TEST-REPORT.md)
 
-Kiểm lịch sử dài bằng `python3 tests/academic_demo_history.py --sql-container estudy-completion-fresh-sqlserver-1 --snapshot /tmp/estudy-history.json`. Script dùng database demo `EStudyM0DemoV62` và một tài khoản thử tạo riêng. Truyền `ESTUDY_SMOKE_HISTORY_SNAPSHOT=/tmp/estudy-history.json` cho `tests/academic_demo_browser.cjs` để kiểm phân trang và khôi phục bản nháp. Trang lịch sử dùng `/demo/history`, với kết quả khóa học và tự học trên cùng trục thời gian. Thống kê tổng hợp trên trang module vẫn lấy từ dữ liệu gần đây của dashboard.
+Kiểm lịch sử dài bằng `python3 tests/academic_demo_history.py --sql-container estudy-completion-fresh-sqlserver-1 --snapshot /tmp/estudy-history.json`. Script dùng database demo `EStudyM0DemoV62` và một tài khoản thử tạo riêng. Truyền `ESTUDY_SMOKE_HISTORY_SNAPSHOT=/tmp/estudy-history.json` cho `tests/academic_demo_browser.cjs` để kiểm phân trang và khôi phục bản nháp. Trang lịch sử dùng `/demo/history`, với kết quả khóa học và tự học trên cùng trục thời gian. Thống kê module đếm toàn bộ phiên đã lưu trên SQL. Dashboard giữ danh sách tóm tắt gần đây.
 
 Workflow **Academic demo SQL and Chromium** khởi động Compose trên database mới và chạy bằng chứng SQL/browser theo thứ tự. Có thể chạy lại cùng khóa qua bốn vai trò với `ESTUDY_SMOKE_STUDIO_E2E=1` và `ESTUDY_SMOKE_STUDIO_MEDIA_DIR` trỏ tới thư mục fixture MP4/MP3/WAV tổng hợp khi gọi `tests/academic_demo_studio.cjs`.
 
@@ -103,4 +103,4 @@ Vòng này giữ tiến độ trên phiên bản đã ghi danh. Chuyển tiến 
 
 Streak giữ BR-16 Academic. Đếm các ngày UTC+7 liên tiếp có điểm danh hoặc hoàn thành phiên, bắt đầu hôm nay nếu có hoạt động, nếu không thì từ hôm qua. Điểm danh không cấp XP. Ngưỡng đạt nhiệm vụ do Teacher chọn khi giao. Thanh toán #100 tiếp tục DEFERRED. [Quy tắc Academic](../academic-release/BUSINESS-RULES.md#xp-và-streak) · [Phương án thanh toán](PAYMENT-OPTIONS.md)
 
-Kiến trúc đang chạy là ASP.NET Core Minimal API và React/Vite. Việc đáp ứng yêu cầu MVC của môn học cần chủ dự án xác nhận trong biên bản.
+Kiến trúc đang chạy là ASP.NET Core Minimal API và React/Vite. Việc đáp ứng yêu cầu MVC của môn học cần chủ dự án xác nhận trong biên bản. Checklist có các bước kiểm giọng và microphone thật. [Checklist nghiệm thu vòng 3](ESTUDY-ROUND3-ACCEPTANCE.md)

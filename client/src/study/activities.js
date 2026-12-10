@@ -4,7 +4,13 @@ export const slug=s=>searchKey(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''
 const activity=(module,id,title,level,mode,items,completionKey=id,version=1)=>({module,id,title,level,mode,items,completionKey,version});
 const pairItems=(pairs,mode)=>pairs.map(p=>textItem(p.id,mode==='listen'?'Nghe rồi viết lại câu tiếng Anh':mode==='copy'?p.en:p.vi,p.en,{audio:p.en,reference:p.en,translation:p.vi,explanation:'Đối chiếu câu tham chiếu. Dấu câu cuối, chữ hoa/thường và khoảng trắng được chuẩn hóa.',visible:mode==='copy'}));
 export function typingActivity(pack,lesson,mode){return activity('Typing','go-cau/'+pack.id+'/'+lesson.id,lesson.title,pack.level,mode,pairItems(lesson.items,mode));}
-export function grammarActivity(g,mode){return activity('Grammar','ngu-phap/'+g.id,g.title,g.level,mode,g.items.map((i,n)=>mode==='fill'&&i.prompt.includes('___')?textItem(i.id,i.prompt,i.correct,{explanation:i.explanation}):i));}
+export function grammarActivity(topic, mode) {
+  const items = mode === 'fill'
+    ? topic.items.filter(item => (item.prompt.match(/_{3,}/g) || []).length === 1)
+      .map(item => textItem(item.id, item.prompt, item.correct, { explanation: item.explanation }))
+    : topic.items;
+  return activity('Grammar', 'ngu-phap/' + topic.id, topic.title, topic.level, mode, items);
+}
 export function grammarCatalog(content){const names=content.grammar||[];const result=names.map(title=>{const g=grammarLessons.find(g=>g.title===title);const note=content.grammarNotes?.find(x=>x[0]===title)?.[1];return g?{...g,rule:note||g.rule}: {id:'a1-'+slug(title),title,level:'A1',rule:note||'',examples:[],errors:[],items:[],version:1}});return [...result,...grammarLessons.filter(g=>g.level!=='A1'&&!names.includes(g.title))]}
 export function readingCatalog(content){return (content.articles||[]).map(a=>{const curated=readingLessons.find(r=>r.title===a[0]);const en=String(a[1]||'').split('\n'),vi=String(a[2]||'').split('\n');const same=curated&&curated.paragraphs.map(p=>p[0]).join('\n')===a[1]&&curated.paragraphs.map(p=>p[1]).join('\n')===a[2];return same?curated:{id:slug(a[0]),title:a[0],level:curated?.level||'—',topic:curated?.topic||'Khác',paragraphs:en.map((p,i)=>[p,vi[i]||'']),words:[],questions:[]}})}
 export function readingActivity(a,mode){const id='luyen-dich-thuat/bai-doc/'+a.id;return activity('Reading',id,a.title,a.level,mode,mode==='comprehension'?a.questions.map(([p,o,c,e],i)=>choiceItem(a.id+'-q'+i,p,o,c,{explanation:e})):mode==='read'?[{id:a.id+'-read',type:'confirm',prompt:'Tôi đã đọc và đối chiếu bản song ngữ.'}]:pairItems(a.paragraphs.filter(p=>p[0]&&p[1]).map(([en,vi],i)=>({id:a.id+'-p'+i,en,vi})),mode),mode==='read'?id:id+'/'+mode);}

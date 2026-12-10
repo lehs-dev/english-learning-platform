@@ -6,7 +6,7 @@ const modeLabels = {
   translate: 'Dịch', copy: 'Gõ lại', listen: 'Nghe chép', flash: 'Thẻ từ',
   choice: 'Trắc nghiệm', fill: 'Điền từ', imitate: 'Nghe và nhại', contrast: 'Phân biệt từ',
   comprehension: 'Đọc hiểu', read: 'Đọc', dictation: 'Nghe chép', shadowing: 'Nghe và nhại',
-  quiz: 'Chọn nghĩa', review: 'Ôn từ đến hạn', typing: 'Gõ từ', type: 'Gõ từ',
+  quiz: 'Chọn nghĩa', meaning: 'Chọn nghĩa', review: 'Ôn từ đến hạn', spell: 'Gõ từ', typing: 'Gõ từ', type: 'Gõ từ',
 };
 
 export function HistoryPager({ page, hasMore, onChange }) {
@@ -19,6 +19,11 @@ export function HistoryPager({ page, hasMore, onChange }) {
 }
 
 export function StudyHistory({ accountId, module, scope, activity, mode, hideWhenEmpty }) {
+  return <ScopedHistory key={JSON.stringify([accountId, module, scope, activity, mode])}
+    {...{ accountId, module, scope, activity, mode, hideWhenEmpty }}/>;
+}
+
+function ScopedHistory({ accountId, module, scope, activity, mode, hideWhenEmpty }) {
   const [page, setPage] = useState(1);
   const params = new URLSearchParams({ details: 'true', page: String(page), pageSize: '4' });
   if (module) params.set('module', module);

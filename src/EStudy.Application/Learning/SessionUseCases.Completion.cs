@@ -15,7 +15,8 @@ public interface ILessonCompletionUnitOfWork
 
 public sealed record CompletionExerciseResultDto(Guid ExerciseId, bool Correct, int EarnedPoints, int MaxPoints, string? Feedback,
     IReadOnlyList<string>? SubmittedAnswers = null, IReadOnlyList<string>? ReferenceAnswers = null,
-    IReadOnlyList<QuizReview>? QuizReview = null);
+    IReadOnlyList<QuizReview>? QuizReview = null, TypingComparisonDto? TypingComparison = null);
+public sealed record TypingComparisonDto(string Submitted, string Reference);
 
 public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid CourseVersionId, Guid LessonId,
     string LessonTitle, string Mode, string Status, DateTimeOffset CompletedAt, decimal EffectivePassThreshold,
@@ -38,8 +39,13 @@ public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid
             }
             var references = includeFeedback && activity.EvaluatorVersion is { } evaluator && activity.AnswerJson is { } rubric
                 ? ExerciseEvaluator.RevealAnswer(evaluator, activity.Payload, rubric) : null;
+            var submitted = includeFeedback ? ReadSubmission(attempt, activity) : null;
+            var comparison = attempt.EvaluatorVersion is "typing/1" or "typing/2" && submitted is { Count: 1 } && references is { Count: 1 }
+                ? new TypingComparisonDto(ExerciseEvaluator.NormalizeTypingComparison(attempt.EvaluatorVersion, submitted[0]),
+                    ExerciseEvaluator.NormalizeTypingComparison(attempt.EvaluatorVersion, references[0]))
+                : null;
             attempts.Add(new(id, attempt.IsCorrect, session.EffectiveEarnedPoints(attempt), attempt.MaxPoints,
-                includeFeedback ? attempt.Feedback : null, includeFeedback ? ReadSubmission(attempt, activity) : null, references));
+                includeFeedback ? attempt.Feedback : null, submitted, references, TypingComparison: comparison));
         }
         return new(session.Id, session.EnrollmentId, session.CourseVersionId, session.LessonId,
             session.LessonTitle, session.Mode.ToString(), session.Status.ToString(), session.CompletedAt!.Value,

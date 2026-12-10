@@ -133,6 +133,9 @@ public static class ExerciseEvaluator
             : Normalize(submitted) == NormalizeRubric(expected);
     }
 
+    public static string NormalizeTypingComparison(string version, string value) =>
+        version == "typing/2" ? NormalizeTypingAnswer(value) : NormalizeRubric(value);
+
     public static string NormalizeTypingAnswer(string value) => Normalize(value)
         .ToLowerInvariant().Replace('’', '\'').Replace('‘', '\'').Replace('“', '"').Replace('”', '"')
         .TrimEnd(' ', '.', '!', '?', ',', ';', ':');

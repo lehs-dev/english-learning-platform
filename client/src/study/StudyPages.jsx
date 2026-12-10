@@ -13,7 +13,15 @@ function Head({title,kind,sub,back}){return <header className={'study-head study
 function History({ctx,kind,scope}) {
   return <StudyHistory accountId={ctx.data.id} module={kind} scope={scope}/>;
 }
-function Stats({ctx,kind}){const s=(ctx.data.sessions||[]).filter(x=>x.module===kind),done=s.filter(x=>x.status==='Completed'),graded=done.filter(x=>x.result.total!==null);const total=graded.reduce((n,x)=>n+x.result.total,0),earned=graded.reduce((n,x)=>n+x.result.earned,0);return <div className="study-stats"><div><small>Phiên hoàn thành</small><strong>{done.length}</strong></div><div><small>Phiên đang học</small><strong>{s.filter(x=>x.status==='InProgress').length}</strong></div><div><small>Đúng không hỗ trợ</small><strong>{total?Math.round(earned/total*100)+'%':'—'}</strong></div></div>}
+function Stats({ ctx, kind }) {
+  const values = ctx.data.moduleStatistics?.[kind];
+  const accuracy = values?.total ? Math.round(100 * values.earned / values.total) + '%' : '—';
+  return <div className="study-stats">
+    <div><small>Phiên hoàn thành</small><strong>{values?.completed ?? 0}</strong></div>
+    <div><small>Phiên đang học</small><strong>{values?.inProgress ?? 0}</strong></div>
+    <div><small>Đúng không hỗ trợ</small><strong>{accuracy}</strong></div>
+  </div>;
+}
 function Empty({back,msg='Không tìm thấy học liệu này.'}){return <section className="study-card study-empty"><h2>{msg}</h2><p>Chọn nội dung đang có trong danh mục để tiếp tục.</p><Link to={back}>← Về danh sách</Link></section>}
 function Filter({query,Q,level,L,levels=['A1','A2','B1','B2','C1','C2'],extra,count}){return <div className="study-filter"><div className="study-search"><span aria-hidden="true">⌕</span><input aria-label="Tìm học liệu" placeholder="Tìm học liệu…" value={query} onChange={e=>Q(e.target.value)}/></div>{L&&<select aria-label="Trình độ" value={level} onChange={e=>L(e.target.value)}><option value="">Mọi trình độ</option>{levels.map(l=><option key={l}>{l}</option>)}</select>}{extra}{(query||level)&&<Button onClick={()=>{Q('');L?.('')}}>× Xóa lọc</Button>}<small>{count} kết quả</small></div>}
 function CardLink({title,sub,tag,to,icon='📘'}){return <a className="study-tile" href={'#'+to}><span className="study-tile-icon">{icon}</span><div><b>{title}</b><small>{sub}</small></div>{tag&&<span className="study-tag">{tag}</span>}<span aria-hidden="true">›</span></a>}

@@ -372,9 +372,13 @@ async function main() {
         await page.getByLabel('Mã đối tượng').fill(course.id);
         await button(page, 'Lọc nhật ký').click();
         await page.locator('summary').filter({ hasText: /publish/i }).first().waitFor();
-        const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
         for (const tab of ['courses', 'enrollments']) {
           await page.goto(new URL('/admin#/' + tab, base).href);
+          const records = await page.request.get(new URL('/api/v1/admin/demo/' + tab + '?q=' + course.id, base).href);
+          assert.equal(records.status(), 200);
+          const [first] = (await records.json()).items;
+          const recordedAt = tab === 'courses' ? first.recordedAt : first.enrolledAt;
+          const today = new Date(Date.parse(recordedAt) + 7 * 3600 * 1000).toISOString().slice(0, 10);
           await page.getByLabel('Tìm theo tên hoặc mã').fill(course.id);
           await page.getByLabel('Từ ngày (UTC+7)').fill(today);
           await page.getByLabel('Đến ngày (UTC+7)').fill(today);

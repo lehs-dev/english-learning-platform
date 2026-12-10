@@ -3,6 +3,7 @@ import { api, ApiError } from '../shared/api';
 import type { Actor } from '../shared/api';
 import { QuizReviewList } from '../shared/ActivityRenderer';
 import type { QuizReview } from '../shared/ActivityRenderer';
+import { answerDiff } from '../study/model.js';
 
 export type CompletionResultData = Readonly<{
   earnedPoints: number;
@@ -10,7 +11,8 @@ export type CompletionResultData = Readonly<{
   scorePercent: number | null;
   passed: boolean | null;
   finalAttempts: { exerciseId: string; correct: boolean; earnedPoints: number; maxPoints: number; feedback: string | null;
-    submittedAnswers?: string[] | null; referenceAnswers?: string[] | null; quizReview?: QuizReview[] | null }[];
+    submittedAnswers?: string[] | null; referenceAnswers?: string[] | null; quizReview?: QuizReview[] | null;
+    typingComparison?: { submitted: string; reference: string } | null }[];
 }>;
 
 export function CompletionResult({ result }: { result: CompletionResultData }) {
@@ -29,6 +31,10 @@ export function CompletionResult({ result }: { result: CompletionResultData }) {
         {attempt.correct ? 'Chính xác' : 'Chưa chính xác'} · {attempt.earnedPoints}/{attempt.maxPoints} điểm
         {attempt.submittedAnswers?.length ? <p className="breakable">Bạn trả lời · {attempt.submittedAnswers.join(' / ')}</p> : null}
         {attempt.referenceAnswers?.length ? <p className="breakable">Đáp án tham chiếu · {attempt.referenceAnswers.join(' / ')}</p> : null}
+        {!attempt.correct && attempt.typingComparison && <div className="study-diff" aria-label="Đối chiếu theo cách chấm">
+          {answerDiff(attempt.typingComparison.submitted, attempt.typingComparison.reference, value => value)
+            .map((segment, index) => <span key={index} className={segment.kind}>{segment.text}</span>)}
+        </div>}
         {attempt.quizReview && <QuizReviewList review={attempt.quizReview}/>}
         {attempt.feedback && <p className="breakable">{attempt.feedback}</p>}
       </li>)}</ol>

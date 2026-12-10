@@ -60,6 +60,9 @@ export function Runner({activity,ctx,back,onPlay,onComplete}){
  const [answer,A]=useState(''),[busy,B]=useState(false);
  const [intent,I]=useState(()=>history.find(entry=>sameActivity(entry)&&entry.status==='InProgress')?.intent??'Study');
  const pending=useRef(false);
+ const sessionRef=useRef(null);
+ const draftWrite=useRef(Promise.resolve());
+ const retry=useRef(null);
  const active=history.find(x=>sameActivity(x)&&x.intent===intent&&x.status==='InProgress');
  const item=s?.items[s.index],graded=item&&s.answers[item.id],r=s?.result;
  const expected=item?.type==='choice'?item.correct:item?.accepted?.[0];
@@ -74,21 +77,34 @@ export function Runner({activity,ctx,back,onPlay,onComplete}){
  async function request(act){
    if(pending.current)return null;
    pending.current=true;B(true);E('');
-   try{return await act()}catch(e){E(e.message);return null}
+   try{await draftWrite.current;return await act()}catch(e){
+     E(e.message);
+     if(e.code==='academic.session_changed'){show(null);await refresh().catch(()=>{})}
+     return null;
+   }
    finally{pending.current=false;B(false)}
+ }
+ function show(session){sessionRef.current=session;S(session)}
+ async function write(session,action,p={}){
+   const input={...p,expectedRevision:session.revision};
+   const key=JSON.stringify([session.id,action,input]);
+   if(retry.current?.key!==key)retry.current={key,requestKey:crypto.randomUUID()};
+   const result=await update(data.id,session.id,action,{...input,requestKey:retry.current.requestKey});
+   retry.current=null;
+   return result;
  }
  function begin(resume=true,retrySessionId){
    return request(async()=>{
      let session=await start(data.id,activity,intent,resume,retrySessionId);
-     if(session.pausedAt)session=(await update(data.id,session.id,'resume')).session;
-     S(session);
+     if(session.pausedAt)session=(await write(session,'resume')).session;
+     show(session);
      await refresh();
    });
  }
  function command(action,p={}){
    return request(async()=>{
-     const out=await update(data.id,s.id,action,p);
-     S(out.session);
+     const out=await write(sessionRef.current,action,p);
+     show(out.session);
      if(action==='answer'||action==='answer-next'){
        sessionStorage.removeItem(draftKey);
        if(item.type==='rating')await refresh();
@@ -104,13 +120,16 @@ export function Runner({activity,ctx,back,onPlay,onComplete}){
  function draft(value){A(value);sessionStorage.setItem(draftKey,value)}
  function saveDraft(){
    if(!item||graded||pending.current||answer===(s.drafts[item.id]??'')||s.pausedAt)return;
-   update(data.id,s.id,'draft',{itemId:item.id,value:answer}).catch(e=>E(e.message));
+   draftWrite.current=draftWrite.current.then(async()=>{
+     const out=await write(sessionRef.current,'draft',{itemId:item.id,value:answer});
+     show(out.session);
+   }).catch(e=>E(e.message));
  }
  function pause(){
    return request(async()=>{
-     await update(data.id,s.id,'pause',graded?{}:{itemId:item.id,value:answer});
+     await write(sessionRef.current,'pause',graded?{}:{itemId:item.id,value:answer});
      await refresh();
-     S(null);
+     show(null);
    });
  }
  function play(){if(onPlay&&item.cue!==null&&item.cue!==undefined)onPlay(item.cue,rate);else if(item.audio)speak(item.audio,data.accent,rate,notify)}
@@ -127,7 +146,7 @@ export function Runner({activity,ctx,back,onPlay,onComplete}){
  const errorView=error&&<p role="alert" className="study-error">{error}</p>;
  const submitLabel=graded?'Tiếp tục →':s?.intent==='Test'?(r.answered===r.totalItems-1?'Nộp bài':'Tiếp tục →'):'Kiểm tra';
  if(!activity.items.length&&!active&&!s)return <p className="study-empty">Chưa có học liệu phù hợp. Hãy chọn bài khác.</p>;
- if(!s)return <><section className="study-card"><div className="study-between"><div><span className="study-kicker">PHIÊN LUYỆN TẬP</span><h2>{activity.title}</h2><p className="muted">{active?.items.length||activity.items.length} mục · {activity.level||'Luyện tập cá nhân'} · Lưu tự động theo tài khoản</p></div><div className="study-actions">{activity.mode!=='review'&&<label>Hình thức <select value={intent} disabled={busy} onChange={e=>I(e.target.value)}><option value="Study">Học</option><option value="Practice">Luyện tập</option>{activity.mode!=='copy'&&activity.items.some(i=>i.type==='choice'||i.type==='text')&&<option value="Test">Kiểm tra</option>}</select></label>}<Button primary disabled={busy} onClick={()=>begin()}>{active?'Tiếp tục phiên đang học':'Bắt đầu luyện →'}</Button></div></div>{active&&<p>Đã trả lời {Object.keys(active.answers).length}/{active.items.length}. <Button disabled={busy} onClick={()=>{if(confirm('Dừng phiên cũ và bắt đầu lại?'))request(async()=>{await update(data.id,active.id,'abandon');S(await start(data.id,activity,intent,false));await refresh()})}}>Bắt đầu lại</Button></p>}{errorView}</section><StudyHistory accountId={data.id} activity={activity.id} mode={activity.mode} hideWhenEmpty/></>;
+ if(!s)return <><section className="study-card"><div className="study-between"><div><span className="study-kicker">PHIÊN LUYỆN TẬP</span><h2>{activity.title}</h2><p className="muted">{active?.items.length||activity.items.length} mục · {activity.level||'Luyện tập cá nhân'} · Lưu tự động theo tài khoản</p></div><div className="study-actions">{activity.mode!=='review'&&<label>Hình thức <select value={intent} disabled={busy} onChange={e=>I(e.target.value)}><option value="Study">Học</option><option value="Practice">Luyện tập</option>{activity.mode!=='copy'&&activity.items.some(i=>i.type==='choice'||i.type==='text')&&<option value="Test">Kiểm tra</option>}</select></label>}<Button primary disabled={busy} onClick={()=>begin()}>{active?'Tiếp tục phiên đang học':'Bắt đầu luyện →'}</Button></div></div>{active&&<p>Đã trả lời {Object.keys(active.answers).length}/{active.items.length}. <Button disabled={busy} onClick={()=>{if(confirm('Dừng phiên cũ và bắt đầu lại?'))request(async()=>{await write(active,'abandon');show(await start(data.id,activity,intent,false));await refresh()})}}>Bắt đầu lại</Button></p>}{errorView}</section><StudyHistory accountId={data.id} activity={activity.id} mode={activity.mode} hideWhenEmpty/></>;
  if(s.status==='Abandoned')return <section className="study-card"><p>Phiên đã dừng.</p><Button onClick={()=>S(null)}>Về thiết lập</Button></section>;
  if(s.status==='Completed')return <section className="study-card study-result"><span className="study-kicker">ĐÃ LƯU KẾT QUẢ</span><h2>{s.result.percent===null?'Bạn đã hoàn thành!':s.result.percent+'% chính xác'}</h2><p>{s.result.percent===null?`${s.result.answered} mục tự xác nhận/ôn nhớ, không tính điểm tự động.`:`${s.result.earned}/${s.result.total} câu đúng không dùng đáp án hỗ trợ · ${s.result.assisted} câu có hỗ trợ`}</p><div className="study-actions"><Button primary onClick={()=>{S(null)}}>Luyện lại</Button>{s.result.missedIds.length>0&&!s.isRetry&&<Button disabled={busy} onClick={()=>begin(false,s.id)}>Ôn {s.result.missedIds.length} câu sai/hỗ trợ</Button>}{back&&<Link to={back}>Về danh sách</Link>}</div>{errorView}<h3>Chi tiết từng câu</h3>{s.items.map(i=><details key={i.id} className="study-review"><summary>{s.answers[i.id]?.earned===1?'✓':s.answers[i.id]?.earned===0?'○':'•'} {i.prompt}</summary><p>Bạn trả lời: {s.answers[i.id]?.value||'(Bỏ qua)'}</p>{i.reference&&<p>{i.reference}</p>}{i.correct&&<p>Đáp án: {i.correct}</p>}{i.accepted&&<p>Đáp án tham chiếu: {i.accepted.join(' / ')}</p>}{i.explanation&&<small>{i.explanation}</small>}</details>)}</section>;
  const hint=Boolean(s.hints[item.id]),showCard=(item.type==='confirm'||item.type==='rating')&&item.back;

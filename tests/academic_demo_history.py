@@ -62,6 +62,8 @@ def verify(base, container):
     home = learner.request("/demo/home")
     assert any(row["id"] == opened["id"] and row["drafts"][first] == "am" for row in home["sessions"])
     assert not any(row["id"] == old["id"] for row in home["history"])
+    assert home["moduleStatistics"]["Grammar"] == {"module": "Grammar", "completed": 152, "inProgress": 1,
+                                                   "earned": 0, "total": 152 * 3}
     resumed = learner.request("/demo/sessions", command)
     assert resumed["id"] == opened["id"] and resumed["drafts"][first] == "am"
     first_page = learner.request("/demo/history?page=1&pageSize=20")
