@@ -59,6 +59,7 @@ Kiểm chứng trên SQL Server Developer cục bộ, API .NET 10 Development v�
 | Vòng 3 — Ma trận tự học và SQL | PASS 51 tổ hợp mode, intent và loại câu hỏi đại diện. SQL kiểm thống kê 152 phiên, lịch sử trang 8 và chi tiết trang 38, nháp pause, hai tab cùng revision, replay và stale. Đối chiếu XP ledger, BR-16, ngày học và thẻ SRS Again +10 phút. |
 | Vòng 3 — Học liệu và media | PASS cấu trúc 257 tổ hợp hoạt động/mode, 97 mục từ, 36 mục mới, hai bài đọc C1/C2. SQL kiểm mục từ mới và chế độ luyện ở sáu trình độ. Chromium kiểm bảy module, Test mobile, lịch sử dài, giọng thông báo tải muộn, mic mô phỏng, video và phụ đề. Thiết bị thật chờ checklist. |
 | Vòng 3 — Điểm và ngày hoàn thành khóa | PASS 66/66 unit evaluator/assistance/Quiz, 25/25 Enrollment/Progress và năm tệp unit Node của giao diện tham chiếu. Chromium kiểm câu thực tế, đáp án mẫu và tô từ thừa/thiếu ở bài đã hoàn thành sau reload. Studio qua bốn vai và hiển thị ngày hoàn thành theo ghi danh. |
+| Vòng 3 — Toàn bộ CI tại `604d955` | PASS 9/9 checks. 322 Domain, 299 Application, 24 Infrastructure và 80 test JavaScript tham chiếu. SQL Server hiện có qua migrate, restart và đọc lại. CI chạy SQL fresh/upgrade, Chromium bốn cổng qua Nginx, ma trận tự học, media, phân quyền, Quiz, báo cáo và audit đối chiếu SQL. [Unit và build](https://github.com/lehs-dev/english-learning-platform/actions/runs/48601454439) · [SQL và Chromium](https://github.com/lehs-dev/english-learning-platform/actions/runs/48601454246) |
 
 ## Phạm vi bằng chứng
 

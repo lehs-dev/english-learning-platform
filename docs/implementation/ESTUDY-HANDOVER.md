@@ -104,3 +104,5 @@ Vòng này giữ tiến độ trên phiên bản đã ghi danh. Chuyển tiến 
 Streak giữ BR-16 Academic. Đếm các ngày UTC+7 liên tiếp có điểm danh hoặc hoàn thành phiên, bắt đầu hôm nay nếu có hoạt động, nếu không thì từ hôm qua. Điểm danh không cấp XP. Ngưỡng đạt nhiệm vụ do Teacher chọn khi giao. Thanh toán #100 tiếp tục DEFERRED. [Quy tắc Academic](../academic-release/BUSINESS-RULES.md#xp-và-streak) · [Phương án thanh toán](PAYMENT-OPTIONS.md)
 
 Kiến trúc đang chạy là ASP.NET Core Minimal API và React/Vite. Việc đáp ứng yêu cầu MVC của môn học cần chủ dự án xác nhận trong biên bản. Checklist có các bước kiểm giọng và microphone thật. [Checklist nghiệm thu vòng 3](ESTUDY-ROUND3-ACCEPTANCE.md)
+
+Checkpoint kiểm thử `604d955` xanh 9/9. PR giữ Draft với #97 và #99 đang mở. Video tự học có audio đóng gói, phụ đề và lời thoại. Mẫu từ và IPA riêng dùng giọng hệ điều hành và hiện thông báo khi không phát được. [CI SQL và Chromium](https://github.com/lehs-dev/english-learning-platform/actions/runs/48601454246)
