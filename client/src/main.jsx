@@ -261,6 +261,7 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   const current = useRef(null);
   const queue = useRef(Promise.resolve());
   const data = { ...home.value, ...home.value?.preferences, id: account.id, email: account.email, dark,
+    joinedAt: account.joinedAt, accountStatus: account.isSuspended ? 'Tạm khóa' : account.activationState === 'Active' ? 'Đang hoạt động' : 'Chờ kích hoạt',
     onboardingDraft: draft, words: dictionary.value, saved: home.value?.saved || [] };
   current.current = data;
   const setup = home.value && (!data.onboarded || base === 'chao-mung');
@@ -314,7 +315,7 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   }
 
   async function finishOnboarding(values) {
-    await academic('/demo/profile', { ...values, name: data.name }, account.id);
+    await academic('/demo/profile', { ...values, name: data.name, revision: data.preferences.revision }, account.id);
     localStorage.removeItem(draftKey);
     setDraft(null);
     await home.reload();
@@ -366,7 +367,7 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     <LearningActivity data={data}/><div className="split"><History data={data}/><Ranking account={account}/></div>
   </>;
   else if (base === 'cai-dat' && params.get('tab') === 'activity') page = <History data={data}/>;
-  else if (base === 'cai-dat' && params.get('tab') === 'payments') page = <Panel title="Lịch sử giao dịch"><p>Các khóa trong bản demo được ghi danh miễn phí.</p></Panel>;
+  else if (base === 'cai-dat' && params.get('tab') === 'payments') page = <Panel title="Lịch sử giao dịch"><p>Thanh toán chưa mở trong bản demo.</p></Panel>;
   else if (base === 'cai-dat') page = <Profile data={data} refresh={home.reload} notify={notify} setDark={setDark}/>;
   else if (base === 'phap-ly') page = <Panel title="Thông tin bản demo"><p>{contentDefault.site.legal}</p></Panel>;
   else page = <Panel title="Không tìm thấy trang"><a href="#/">Về trang chủ →</a></Panel>;
@@ -514,7 +515,10 @@ function Profile({ data, refresh, notify, setDark }) {
   return <><header className="study-head study-grammar"><div><h1>⚙ Cài đặt</h1><p>Quản lý hồ sơ và tùy chọn học tập.</p></div></header>
   <Panel title="Hồ sơ học viên"><form className="academic-form" onSubmit={save}>
     <label>Tên hiển thị<input required minLength={2} maxLength={40} value={name} onChange={e => setName(e.target.value)}/></label>
-    <label>Email<input value={data.email} readOnly/></label><p>Trình độ {data.level} · {data.minutes} phút/ngày · {data.accent}</p>
+    <label>Email<input value={data.email} readOnly/></label>
+    <dl><dt>Trạng thái tài khoản</dt><dd>{data.accountStatus}</dd>
+      {data.joinedAt && <><dt>Ngày tham gia</dt><dd>{dateTime.format(new Date(data.joinedAt))}</dd></>}</dl>
+    <p>Trình độ {data.level} · {data.minutes} phút/ngày · {data.accent}</p>
     <button className="btn dark" type="submit" disabled={busy}>Lưu hồ sơ</button>
     <a className="btn" href="#/chao-mung">Thiết lập lại hành trình học →</a>
     <label className="academic-checkbox"><input type="checkbox" checked={data.dark} onChange={e => {

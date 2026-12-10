@@ -68,11 +68,12 @@ internal sealed class StudyDayStore(StudyDbContext db, IUnitOfWork unitOfWork)
 
     async Task IStudyPreferenceCommit.CommitAsync(Guid learnerId, DateTimeOffset changedAt, CancellationToken ct)
     {
-        await using var transaction = await BeginAsync(learnerId, ct);
+        await using var transaction = db.Database.CurrentTransaction is null ? await BeginAsync(learnerId, ct) : null;
+        if (transaction is null) await AcquireAsync(learnerId, ct);
         // AsNoTracking reads the original persisted settings before their tracked edits are saved.
         await StageDayAsync(learnerId, changedAt, ct);
         await unitOfWork.CommitAsync(ct);
-        await transaction.CommitAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
     }
 
     internal void StageSessionObservation(Session session, ObservedStudyInterval interval, DateTimeOffset observedAt) =>

@@ -132,12 +132,26 @@ def learner_flow(base, suffix):
     learner = Client(base)
     account = learner.login(email, remember_me=True)
     assert account["kind"] == "Learner" and account["name"] == registration["name"]
+    assert account["activationState"] == "Active" and not account["isSuspended"] and account["joinedAt"]
     assert any(cookie.name == ".AspNetCore.Identity.Application" and not cookie.discard for cookie in learner.cookies)
     learner.request("/admin/demo", expected=403)
     learner.request("/demo/sessions", {"activityId": ACTIVITY, "mode": "copy"}, expected=403)
     prefs = {"name": "Học viên API Smoke", "level": "A1", "targetLevel": "B1", "goal": "Giao tiếp",
              "certificate": "Chưa rõ / Chỉ muốn học", "accent": "Anh-Anh", "minutes": 15, "privacy": False}
     learner.request("/demo/profile", prefs, expected=204)
+    academic_profile = learner.request("/demo/home")["preferences"]
+    learning_profile = learner.request("/profile/me")["profile"]
+    assert academic_profile["revision"] == learning_profile["revision"] and learning_profile["leaderboardDisplayMode"] == "Anonymous"
+    changed = learner.request("/profile/me", learning_profile | {"expectedAccountId": learner.account, "level": "A2",
+        "goal": "Luyện tiếng Anh để đi công tác", "dailyMinutes": 10, "accent": "US", "timeZoneId": "UTC"})["profile"]
+    synchronized = learner.request("/demo/home")
+    assert synchronized["timeZoneId"] == "UTC" and synchronized["preferences"]["revision"] == changed["revision"]
+    assert synchronized["preferences"]["level"] == "A2" and synchronized["preferences"]["goal"] == changed["goal"]
+    assert synchronized["preferences"]["minutes"] == 10 and synchronized["preferences"]["accent"] == "Anh-Mỹ"
+    learner.request("/demo/profile", academic_profile, expected=409)
+    learner.request("/demo/profile", prefs | {"revision": changed["revision"]}, expected=204)
+    committed = learner.request("/profile/me")["profile"]
+    assert committed["dailyMinutes"] == 15 and committed["timeZoneId"] == "UTC" and committed["leaderboardDisplayMode"] == "Anonymous"
     paid = guest.request("/catalog?paid=true&topic=travel")["items"]
     paid_course = next(row for row in paid if row["title"] == "Tiếng Anh khi đi du lịch")
     assert paid_course["priceVnd"] == 149000 and paid_course["teacherName"]
@@ -253,6 +267,7 @@ def learner_flow(base, suffix):
         "motivation": "Kiểm tra luồng API", "qualificationSummary": "Chứng chỉ mẫu",
     })["application"]
     print("PASS Guest, account/CSRF boundary, onboarding, two graded modes, SRS and no double XP")
+    print("PASS LearningProfile synchronization, stale edit rejection and preserved timezone and privacy")
     print("PASS Dictionary language filters, inflections, accent-insensitive lookup and CEFR vocabulary scope")
     print("PASS Paid catalog price, public metadata and server-denied free enrollment into a paid course")
     print("PASS curriculum select, V3 enrollment, server-graded course session and Teacher application")

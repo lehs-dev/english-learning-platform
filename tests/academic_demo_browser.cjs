@@ -71,6 +71,11 @@ async function main() {
       await dialog.getByLabel('Mật khẩu', { exact: true }).fill(process.env.AcademicDemo__LearnerPassword);
       await dialog.getByRole('button', { name: 'Đăng nhập →', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });
+      await page.goto(new URL('/#/cai-dat', base).href);
+      await page.getByText('Đang hoạt động', { exact: true }).waitFor();
+      await page.getByText('Ngày tham gia', { exact: true }).waitFor();
+      assert.equal(await page.getByLabel('Email', { exact: true }).inputValue(), process.env.AcademicDemo__StudentEmail);
+      console.log('PASS self-owned Learner email, account status and join time');
       await page.goto(new URL('/#/ngu-phap/a1-to-be', base).href);
       await page.getByRole('button', { name: 'Điền từ', exact: true }).click();
       await page.getByLabel('Hình thức').selectOption('Test');

@@ -1,28 +1,29 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using EStudy.Application.Common;
+using EStudy.Application.Engagement;
 using EStudy.Application.Learning;
+using EStudy.Domain.Common;
 using EStudy.Domain.Engagement;
 using EStudy.Domain.Content;
 using EStudy.Domain.Learning;
 using EStudy.Domain.Retention;
 using EStudy.Infrastructure.Persistence;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using static EStudy.Infrastructure.AcademicDemo.AcademicCatalog;
 
 namespace EStudy.Infrastructure.AcademicDemo;
 
 public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog catalog, ICurriculumQueries curricula,
-    AcademicStaff assignments, TimeProvider clock)
+    AcademicStaff assignments, IStudyPreferenceCommit studyPreferences, TimeProvider clock)
 {
     private static readonly TimeSpan DemoOffset = TimeSpan.FromHours(7);
     private static readonly string[] Levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
-    private static readonly string[] Goals = ["Giao tiếp", "IELTS", "TOEIC", "Công việc", "Du lịch"];
     private static readonly string[] Certificates = ["IELTS", "TOEIC", "Chưa rõ / Chỉ muốn học"];
-    private static readonly int[] Minutes = [5, 10, 15, 30, 45, 60, 180];
 
     public sealed record Preferences(string? Name, string Level, string TargetLevel, string Goal, string Certificate,
-        string Accent, int Minutes, bool Privacy, bool Onboarded);
+        string Accent, int Minutes, bool Privacy, bool Onboarded, Guid? Revision = null);
     public sealed record WordSet(string Id, string Name, string[] Words);
     public sealed record BankInput(string[]? Saved, WordSet[]? CustomSets, string[]? DictionaryHistory);
     public sealed record StartInput(string ActivityId, string Mode, string? Intent, bool? Resume, Guid? RetrySessionId,
@@ -59,6 +60,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     public async Task<object> DashboardAsync(Guid learner, CancellationToken ct)
     {
         var (_, profile) = await LoadAsync(learner, ct);
+        var learning = await db.LearningProfiles.AsNoTracking().SingleOrDefaultAsync(row => row.UserId == learner, ct);
+        var preferences = DashboardPreferences(profile.Preferences, learning);
         var data = await db.Set<AcademicSession>().AsNoTracking().Where(x => x.LearnerId == learner)
             .OrderByDescending(x => x.UpdatedAt).Take(150).ToListAsync(ct);
         var sessions = data.Select(x => Decode<State>(x.Payload)).ToArray();
@@ -119,14 +122,15 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var xp = await db.Set<XpLedgerEntry>().Where(x => x.LearnerId == learner).SumAsync(x => (long)x.Delta, ct);
         return new
         {
-            profile.Preferences, xp, streak, day = profile.CheckIns.Contains(today) ? today.ToString("yyyy-MM-dd") : "",
+            preferences, timeZoneId = learning?.TimeZoneId ?? "Asia/Ho_Chi_Minh", xp, streak,
+            day = profile.CheckIns.Contains(today) ? today.ToString("yyyy-MM-dd") : "",
             done,
             saved = profile.Bank.Keys.Select(id => catalog.Words[id].En),
             srs = profile.Bank.ToDictionary(pair => catalog.Words[pair.Key].En,
                 pair => new { pair.Value.Stage, pair.Value.DueAt, due = pair.Value.DueAt.ToOffset(DemoOffset).ToString("dd/MM HH:mm") }),
             customSets = profile.Sets,
             profile.DictionaryHistory,
-            dailyPlan = catalog.DailyPlan(profile.Preferences.Level, profile.Preferences.Minutes, done, todayDone, active, guidedTasks),
+            dailyPlan = catalog.DailyPlan(preferences.Level, preferences.Minutes, done, todayDone, active, guidedTasks),
             todayDone, history, calculatedAt = now,
             durationSeconds = time.SelectMany(day => day).Sum(),
             weeklyActivity = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).Select(date => new
@@ -146,31 +150,61 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     {
         if (!Levels.Contains(input.Level) || !Levels.Contains(input.TargetLevel) ||
             Array.IndexOf(Levels, input.TargetLevel) < Array.IndexOf(Levels, input.Level) ||
-            !Goals.Contains(input.Goal) || !Certificates.Contains(input.Certificate) ||
-            input.Accent is not ("Anh-Anh" or "Anh-Mỹ") || !Minutes.Contains(input.Minutes) ||
-            input.Name?.Trim().Length is not (>= 2 and <= 40))
+            !Certificates.Contains(input.Certificate) || input.Accent is not ("Anh-Anh" or "Anh-Mỹ") ||
+            input.Name?.Trim().Length is not (>= 2 and <= 40) || input.Name.Any(char.IsControl))
             throw Invalid("Lựa chọn hồ sơ chưa hợp lệ.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockAsync(learner, ct);
-        var (row, state) = await LoadAsync(learner, ct);
-        var preferences = input with { Name = input.Name.Trim(), Onboarded = true };
-        Save(learner, row, state with { Preferences = preferences });
-        var account = await db.AccountStates.FindAsync([learner], ct);
-        if (account is not null && account.DisplayName != preferences.Name)
-            account.ChangeAcademicDisplayName(preferences.Name, clock.GetUtcNow());
         var learning = await db.LearningProfiles.FindAsync([learner], ct);
+        if (learning?.Rev != input.Revision) throw PreferenceConflict();
+        var minutesChanged = learning is not null && learning.DailyMinutes != input.Minutes;
+        var (row, state) = await LoadAsync(learner, ct);
+        var preferences = input with { Name = input.Name.Trim(), Onboarded = true, Revision = null };
         var level = Enum.Parse<ProficiencyLevel>(preferences.Level);
         var accent = preferences.Accent == "Anh-Anh" ? "UK" : "US";
         var now = clock.GetUtcNow();
-        if (learning is null)
-            db.LearningProfiles.Add(LearningProfile.Create(learner, level, preferences.Goal, accent,
-                preferences.Minutes, "Asia/Ho_Chi_Minh", "Anonymous", null, Guid.NewGuid(), now));
-        else
-            learning.ChangePreferences(level, preferences.Goal, accent, preferences.Minutes, "Asia/Ho_Chi_Minh",
-                learning.LeaderboardDisplayMode, learning.LeaderboardDisplayName, Guid.NewGuid(), now);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            if (learning is null)
+                db.LearningProfiles.Add(LearningProfile.Create(learner, level, preferences.Goal, accent,
+                    preferences.Minutes, "Asia/Ho_Chi_Minh", "Anonymous", null, Guid.NewGuid(), now));
+            else
+                learning.ChangePreferences(level, preferences.Goal, accent, preferences.Minutes, learning.TimeZoneId,
+                    learning.LeaderboardDisplayMode, learning.LeaderboardDisplayName, Guid.NewGuid(), now);
+            var account = await db.AccountStates.FindAsync([learner], ct);
+            if (account is not null && account.DisplayName != preferences.Name)
+                account.ChangeAcademicDisplayName(preferences.Name, now);
+        }
+        catch (DomainException)
+        {
+            throw Invalid("Kiểm tra lại mục tiêu, thời lượng học và thông tin hiển thị.");
+        }
+        Save(learner, row, state with { Preferences = preferences });
+        try
+        {
+            if (minutesChanged) await studyPreferences.CommitAsync(learner, now, ct);
+            else await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException) { throw PreferenceConflict(); }
+        catch (DbUpdateException error) when (learning is null && error.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            throw PreferenceConflict();
+        }
         await tx.CommitAsync(ct);
     }
+
+    private static Preferences DashboardPreferences(Preferences saved, LearningProfile? learning)
+    {
+        if (learning is null) return saved;
+        var level = learning.Level.ToString();
+        var target = Array.IndexOf(Levels, saved.TargetLevel) < Array.IndexOf(Levels, level) ? level : saved.TargetLevel;
+        return saved with { Level = level, TargetLevel = target, Goal = learning.Goal, Minutes = learning.DailyMinutes,
+            Accent = learning.Accent switch { "UK" => "Anh-Anh", "US" => "Anh-Mỹ", _ => saved.Accent },
+            Onboarded = true, Revision = learning.Rev };
+    }
+
+    private static UseCaseException PreferenceConflict() =>
+        new(409, "profile.concurrent_update", "Hồ sơ đã thay đổi. Hãy tải lại và lưu lần nữa.");
 
     public async Task CheckInAsync(Guid learner, CancellationToken ct)
     {
@@ -476,9 +510,16 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     private async Task<(AcademicLearner? Row, Profile Data)> LoadAsync(Guid learner, CancellationToken ct)
     {
         var row = await db.Set<AcademicLearner>().FindAsync([learner], ct);
-        if (row is not null) return (row, Decode<Profile>(row.Payload));
-        var name = await db.AccountStates.Where(s => s.UserId == learner).Select(s => s.DisplayName).SingleOrDefaultAsync(ct);
-        return (null, new(new(name ?? "Học viên", "A1", "B1", "Giao tiếp", Certificates[^1], "Anh-Mỹ", 15, false, false)));
+        Profile state;
+        if (row is not null) state = Decode<Profile>(row.Payload);
+        else
+        {
+            var name = await db.AccountStates.Where(s => s.UserId == learner).Select(s => s.DisplayName).SingleOrDefaultAsync(ct);
+            state = new(new(name ?? "Học viên", "A1", "B1", "Giao tiếp", Certificates[^1], "Anh-Mỹ", 15, false, false));
+        }
+        if (!state.Preferences.Onboarded && await db.LearningProfiles.AnyAsync(profile => profile.UserId == learner, ct))
+            state = state with { Preferences = state.Preferences with { Onboarded = true } };
+        return (row, state);
     }
 
     private void Save(Guid learner, AcademicLearner? row, Profile state)

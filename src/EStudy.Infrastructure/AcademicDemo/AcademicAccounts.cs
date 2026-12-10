@@ -96,7 +96,8 @@ public sealed class AcademicAccounts(StudyDbContext db, UserManager<IdentityUser
         return await (from user in db.Users.AsNoTracking()
                       join state in db.AccountStates.AsNoTracking() on user.Id equals state.UserId
                       where user.Id == id
-                      select new { id, user.Email, name = state.DisplayName, kind = state.AccountKind })
+                      select new { id, user.Email, name = state.DisplayName, kind = state.AccountKind,
+                          state.ActivationState, state.IsSuspended, joinedAt = state.ActivatedAt })
             .SingleOrDefaultAsync(ct) ?? throw InvalidLogin();
     }
 
