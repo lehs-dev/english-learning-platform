@@ -34,6 +34,7 @@ public sealed partial class AcademicStaff
             title, instructions, due = input.DueAt.ToUniversalTime(), input.PassPercent
         })));
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        await RequireCurrentAssignmentAuthorityAsync(actor.Id, ct);
         var prior = await db.Set<AcademicAssignmentBatch>().AsNoTracking().SingleOrDefaultAsync(row => row.Id == input.RequestId, ct);
         if (prior is not null)
         {
@@ -73,6 +74,7 @@ public sealed partial class AcademicStaff
     {
         RequireAssignmentAuthority(actor);
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        await RequireCurrentAssignmentAuthorityAsync(actor.Id, ct);
         var row = await db.Set<AcademicAssignment>().SingleOrDefaultAsync(assignment => assignment.Id == id && assignment.AuthorId == actor.Id, ct)
             ?? throw AcademicStudy.Missing();
         if (row.Revision != input.Revision) throw AssignmentConflict();
@@ -169,6 +171,13 @@ public sealed partial class AcademicStaff
     {
         if (actor.AccountKind != "Teacher" || !actor.Has(Permissions.Create))
             throw new UseCaseException(403, "academic.assignment_forbidden", "Bạn không có quyền giao nhiệm vụ.");
+    }
+
+    private async Task RequireCurrentAssignmentAuthorityAsync(Guid actorId, CancellationToken ct)
+    {
+        var current = await identity.GetActorAsync(actorId, ct)
+            ?? throw new UseCaseException(401, "identity.account_unavailable", "Tài khoản hiện không thể giao bài.");
+        RequireAssignmentAuthority(current);
     }
 
     private static UseCaseException AssignmentConflict() =>

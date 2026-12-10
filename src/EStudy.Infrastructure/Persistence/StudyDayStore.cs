@@ -1,5 +1,7 @@
 using EStudy.Application.Common;
+using EStudy.Application.Content;
 using EStudy.Application.Engagement;
+using EStudy.Domain.Content;
 using EStudy.Domain.Engagement;
 using EStudy.Domain.Learning;
 using Microsoft.Data.SqlClient;
@@ -54,16 +56,41 @@ internal sealed class StudyDayStore(StudyDbContext db, IUnitOfWork unitOfWork)
 
     public async Task CommitAsync(Guid learnerId, Session session, ObservedStudyInterval? interval, DateTimeOffset observedAt, CancellationToken ct)
     {
-        if (interval is null)
+        await using var transaction = await BeginCourseActivityAsync(learnerId, session, observedAt, ct);
+        if (interval is not null)
         {
-            await unitOfWork.CommitAsync(ct);
-            return;
+            StageSessionObservation(session, interval, observedAt);
+            await StageIntervalAsync(learnerId, interval, observedAt, ct);
         }
-        await using var transaction = await BeginAsync(learnerId, ct);
-        StageSessionObservation(session, interval, observedAt);
-        await StageIntervalAsync(learnerId, interval, observedAt, ct);
         await unitOfWork.CommitAsync(ct);
         await transaction.CommitAsync(ct);
+    }
+
+    internal async Task<IDbContextTransaction> BeginCourseActivityAsync(Guid learnerId, Session session,
+        DateTimeOffset observedAt, CancellationToken ct)
+    {
+        // Serialize the commit decision with account suspension and course takedown.
+        var transaction = await GovernanceSecurityTransaction.BeginAsync(db, ct, shared: true);
+        try
+        {
+            var eligible = await db.Users.AnyAsync(user => user.Id == learnerId && user.EmailConfirmed &&
+                (!user.LockoutEnabled || user.LockoutEnd == null || user.LockoutEnd <= observedAt) &&
+                !db.AccountStates.Any(state => state.UserId == learnerId &&
+                    (state.IsSuspended || state.ActivationState != "Active" || state.AccountKind != "Learner")), ct);
+            if (!eligible)
+                throw new UseCaseException(401, "identity.account_unavailable", "Tài khoản hiện không thể tiếp tục học.");
+            await AcquireAsync(learnerId, ct);
+            if (!await db.Enrollments.AnyAsync(row => row.Id == session.EnrollmentId && row.UserId == learnerId &&
+                    row.CourseVersionId == session.CourseVersionId && row.Status != EnrollmentStatus.Withdrawn, ct) ||
+                await db.Set<CourseVersionAccessBlock>().AnyAsync(row => row.CourseVersionId == session.CourseVersionId, ct))
+                throw CourseVersionAccess.Denied();
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
     }
 
     async Task IStudyPreferenceCommit.CommitAsync(Guid learnerId, DateTimeOffset changedAt, CancellationToken ct)

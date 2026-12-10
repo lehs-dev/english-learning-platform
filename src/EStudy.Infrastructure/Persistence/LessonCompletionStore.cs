@@ -15,7 +15,7 @@ internal sealed class LessonCompletionStore(StudyDbContext db, IUnitOfWork unitO
         if (completed.Status != SessionStatus.Completed || completed.CompletedAt is not { } at || completed.Completion is null)
             throw new InvalidOperationException("A finalized session is required.");
 
-        await using var transaction = await studyDays.BeginAsync(learnerId, ct);
+        await using var transaction = await studyDays.BeginCourseActivityAsync(learnerId, completed, at, ct);
         if (interval is not null)
         {
             studyDays.StageSessionObservation(completed, interval, at);

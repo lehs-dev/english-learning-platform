@@ -393,6 +393,8 @@ progress.MapGet("", async (ClaimsPrincipal user, IIdentityAccess identity, Progr
 progress.MapGet("/{id:guid}/lessons", async (Guid id, ClaimsPrincipal user, IIdentityAccess identity,
     ProgressUseCases useCases, CancellationToken ct, int page = 1, int pageSize = ProgressUseCases.DefaultPageSize) =>
     await useCases.LessonsAsync(await GetActor(user, identity, ct), id, page, pageSize, ct));
+progress.MapGet("/{id:guid}/summary", async (Guid id, ClaimsPrincipal user, IIdentityAccess identity, ProgressUseCases useCases,
+    CancellationToken ct) => await useCases.CourseSummaryAsync(await GetActor(user, identity, ct), id, ct));
 progress.MapGet("/{id:guid}/activity", async (Guid id, ClaimsPrincipal user, IIdentityAccess identity,
     ProgressUseCases useCases, CancellationToken ct, int page = 1, int pageSize = ProgressUseCases.DefaultPageSize) =>
     await useCases.ActivityAsync(await GetActor(user, identity, ct), id, page, pageSize, ct));

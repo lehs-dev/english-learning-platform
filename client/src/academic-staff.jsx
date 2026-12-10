@@ -478,6 +478,16 @@ function TeacherReports({ accountId }) {
         <p>Trong các nhiệm vụ đã nộp · {report.value.assignedPassed} đạt · {report.value.assignedFailed} chưa đạt</p>
       </>}
     </Card>}
+    {report.value && <Card title="Kết quả theo nội dung được giao">
+      <Table rows={report.value.assignmentActivities} search={row => row.title + ' ' + (courses.get(row.courseVersionId)?.title || '')}
+        columns={[
+          ['Nội dung', row => <><b>{row.title}</b><small>{courses.get(row.courseVersionId)?.title}</small></>],
+          ['Đã giao', row => row.assigned], ['Còn hiệu lực', row => row.eligible], ['Thu hồi', row => row.revoked],
+          ['Đúng hạn', row => row.onTime], ['Muộn', row => row.late],
+          ['Tỷ lệ nộp', row => percent(row.onTime + row.late, row.eligible)],
+          ['Đạt', row => row.passed], ['Chưa đạt', row => row.failed],
+        ]}/>
+    </Card>}
     {report.value && <Card title="Hoàn thành theo khóa"><Table rows={report.value.courseRows} search={row => row.title}
       columns={[
         ['Phiên bản khóa', row => <a href={`#/teacher/courses/${row.id}`}>{row.title} · v{row.number}</a>],

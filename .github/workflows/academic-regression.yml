@@ -56,6 +56,7 @@ jobs:
           docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml restart backend
           docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml up -d --no-build --wait
           python3 -u tests/academic_demo_smoke.py --snapshot "$RUNNER_TEMP/estudy-smoke.json" --verify
+          python3 -u tests/academic_demo_smoke.py --snapshot "$RUNNER_TEMP/estudy-smoke.json" --access-races
       - name: Validate live upload, pinned enrollment and Quiz audio on SQL
         shell: bash
         run: |
@@ -88,6 +89,8 @@ jobs:
           docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml restart backend
           docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml up -d --no-build --wait
           python3 -u tests/academic_demo_accounts.py --base "$ESTUDY_SMOKE_URL" --concurrency
+          python3 -u tests/academic_demo_sql_audit.py --base "$ESTUDY_SMOKE_URL" \
+            --sql-container "$(docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml ps -q sqlserver)"
       - name: Stop the demo stack
         if: always()
         run: docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml down

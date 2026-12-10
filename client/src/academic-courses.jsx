@@ -139,7 +139,10 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
   const coursePath = enrollmentId ? `/enrollments/${id}/outline` : `/catalog/${id}`;
   const course = useRemote(account && !enrollment.value && !enrollment.error ? null : coursePath, account?.id);
   const sessionOpen = Boolean(account && guid(sessionId));
-  const progress = useRemote(enrollmentId && !sessionOpen ? `/progress/${enrollmentId}/lessons?pageSize=50` : null, account?.id);
+  const currentLesson = course.value?.lessons.findIndex(lesson => lesson.id === lessonId) ?? -1;
+  const progressPage = 1 + Math.floor(Math.max(0, currentLesson) / 50);
+  const progress = useRemote(enrollmentId && !sessionOpen ? `/progress/${enrollmentId}/lessons?pageSize=50&page=${progressPage}` : null, account?.id);
+  const summary = useRemote(enrollmentId && !sessionOpen ? `/progress/${enrollmentId}/summary` : null, account?.id);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState('Study');
@@ -185,6 +188,9 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
       {course.value.estimatedMinutes > 0 && <p><strong>Thời lượng dự kiến</strong> · {course.value.estimatedMinutes} phút</p>}
       {course.value.teacherId && <p>Giảng viên <a href={href('/giao-vien?tab=courses&teacher=' + course.value.teacherId)}>{course.value.teacherName || 'Xem hồ sơ'}</a></p>}
       <h2>{selected?.title || 'Giáo trình khóa học'}</h2>
+      <LoadState remote={summary}/>
+      {summary.value && <p>{summary.value.completedLessons}/{summary.value.totalLessons} bài hoàn thành · {summary.value.passedLessons} bài đạt
+        {summary.value.firstCompletedAt && ` · Hoàn thành khóa ngày ${dateTime.format(new Date(summary.value.firstCompletedAt))}`}</p>}
       {pinned && <a className="btn dark" href={href('/khoa-hoc/' + pinned.courseVersionId)}>Mở khóa đã ghi danh →</a>}
       {currentEnrollment?.status === 'Withdrawn' && !pinned && <p>Ghi danh này đã được hủy.</p>}
       {paidCourse && !enrollmentId && !pinned && <p>Khóa học có phí đang chờ mở đăng ký.</p>}

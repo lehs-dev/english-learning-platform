@@ -85,7 +85,7 @@ Admin dùng **Kiểm duyệt khóa** để lọc hàng chờ và phân công rev
 
 Admin dùng **Khóa học** và **Ghi danh** để tra cứu theo mã hoặc tên, trạng thái, ngày UTC+7 và thứ tự. Ghi danh phân loại nguồn tự ghi danh, dữ liệu mẫu mới và dữ liệu cũ chưa ghi nhận nguồn. Ngày hồ sơ khóa ưu tiên ngày tạo, tiếp theo là lần gửi duyệt đầu tiên và ngày xuất bản. UI ghi rõ loại mốc đang hiển thị. SQL lọc trước khi đếm và cắt trang.
 
-Teacher mở **Học viên** để xem một dòng theo Learner, có thể mở các lượt ghi danh và lọc theo phiên bản khóa. **Báo cáo** lọc ngày, bài và trạng thái khóa. Bảng hoàn thành lấy mốc lần đầu học xong các bài. Mẫu số là lượt ghi danh đến cuối kỳ. Kết quả nhiệm vụ tách thời hạn nộp và kết quả đạt ngưỡng.
+Teacher mở **Học viên** để xem một dòng theo Learner, có thể mở các lượt ghi danh và lọc theo phiên bản khóa. **Báo cáo** lọc ngày, bài và trạng thái khóa. Bảng hoàn thành lấy mốc lần đầu học xong các bài. Mẫu số là lượt ghi danh đến cuối kỳ. Bảng nội dung được giao tính tỷ lệ nộp trên nhiệm vụ còn hiệu lực. Nộp đúng/muộn và kết quả đạt ngưỡng được hiển thị riêng.
 
 Khi demo **Bài được giao**, chỉ phiên bắt đầu sau lúc giao được tính. Quiz 0% hiển thị chưa đạt. Mở thảo luận để xem cả luồng đã gỡ nội dung và phản hồi còn được giữ. Bộ smoke xác nhận hai trang và giới hạn 24 lượt ghi bình luận mỗi phút theo tài khoản. Chromium kiểm thảo luận hai Learner, Teacher và Admin, gồm hiển thị ký tự đánh dấu như văn bản.
 
@@ -101,6 +101,6 @@ Kịch bản hosted `tests/uc06_snapshot.py` dùng hai Learner để kiểm cả
 
 Vòng này giữ tiến độ trên phiên bản đã ghi danh. Chuyển tiến độ giữa các phiên bản, học thử, yêu thích, đánh giá khóa và ghim bình luận nằm ngoài phạm vi đã duyệt.
 
-Streak giữ BR-16 Academic. Đếm các ngày UTC+7 liên tiếp có điểm danh hoặc hoàn thành phiên, bắt đầu hôm nay nếu có hoạt động, nếu không thì từ hôm qua. Điểm danh không cấp XP. Ngưỡng đạt nhiệm vụ do Teacher chọn khi giao. Thanh toán #100 tiếp tục DEFERRED. [Quy tắc Academic](../academic-release/BUSINESS-RULES.md#engagement-và-hồ-sơ) · [Phương án thanh toán](PAYMENT-OPTIONS.md)
+Streak giữ BR-16 Academic. Đếm các ngày UTC+7 liên tiếp có điểm danh hoặc hoàn thành phiên, bắt đầu hôm nay nếu có hoạt động, nếu không thì từ hôm qua. Điểm danh không cấp XP. Ngưỡng đạt nhiệm vụ do Teacher chọn khi giao. Thanh toán #100 tiếp tục DEFERRED. [Quy tắc Academic](../academic-release/BUSINESS-RULES.md#xp-và-streak) · [Phương án thanh toán](PAYMENT-OPTIONS.md)
 
 Kiến trúc đang chạy là ASP.NET Core Minimal API và React/Vite. Việc đáp ứng yêu cầu MVC của môn học cần chủ dự án xác nhận trong biên bản.

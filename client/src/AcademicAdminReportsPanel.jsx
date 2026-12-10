@@ -45,7 +45,12 @@ export function AcademicAnalytics({ accountId }) {
     ]}/></Card>
     <Card title="Phiên bản khóa hiện tại theo trạng thái"><Table rows={value.courses} columns={[
       ['Trạng thái', row => states[row.status] || row.status], ['Số phiên bản', row => row.count],
-    ]}/></Card></>}
+    ]}/></Card>
+    <Card title="Khóa học theo giảng viên"><Table rows={value.teacherCourses} search={row => row.teacher || ''}
+      columns={[
+        ['Giảng viên', row => row.teacher || '—'], ['Khóa', row => row.courses], ['Phiên bản', row => row.versions],
+        ['Đang công bố', row => row.published],
+      ]}/></Card></>}
   </>;
 }
 

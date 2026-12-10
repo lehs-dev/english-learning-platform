@@ -65,6 +65,22 @@ public sealed class AcademicAdminReports(StudyDbContext db, TimeProvider clock)
                               select new { kind = grouped.Key.AccountKind, status = grouped.Key.state, count = grouped.Count() }).ToArrayAsync(ct);
         var courses = await db.CourseVersions.AsNoTracking().GroupBy(version => version.Status)
             .Select(group => new { status = group.Key.ToString(), count = group.Count() }).ToArrayAsync(ct);
+        var versions = db.CourseVersions.AsNoTracking();
+        var activePublications = await versions.Where(version => version.ArchivedAt == null &&
+                db.Set<PublicationWindow>().Any(window => window.CourseVersionId == version.Id && window.EndedAt == null) &&
+                !db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == version.Id))
+            .GroupBy(version => version.AuthorId).Select(group => new { id = group.Key, count = group.Count() })
+            .ToDictionaryAsync(row => row.id, row => row.count, ct);
+        var byTeacher = await versions.GroupBy(version => version.AuthorId)
+            .Select(group => new
+            {
+                id = group.Key,
+                teacher = db.AccountStates.Where(row => row.UserId == group.Key).Select(row => row.DisplayName).FirstOrDefault(),
+                courses = group.Select(version => version.CourseId).Distinct().Count(),
+                versions = group.Count()
+            }).OrderByDescending(row => row.versions).ThenBy(row => row.id).ToArrayAsync(ct);
+        var teacherCourses = byTeacher.Select(row => new { row.id, row.teacher, row.courses, row.versions,
+            published = activePublications.GetValueOrDefault(row.id) });
         var enrollmentDays = enrollments.ToLookup(row => LocalDay(row.EnrolledAt));
         var selfDays = self.Where(row => row.CompletedAt.HasValue).ToLookup(row => LocalDay(row.CompletedAt!.Value));
         var guidedDays = guided.Where(row => row.CompletedAt.HasValue).ToLookup(row => LocalDay(row.CompletedAt!.Value));
@@ -75,7 +91,7 @@ public sealed class AcademicAdminReports(StudyDbContext db, TimeProvider clock)
             day, enrollments = enrollmentDays[day].Count(), selfStudyCompletions = selfDays[day].Count(),
             guidedCompletions = guidedDays[day].Count(), quizAttempts = quizDays[day].Count(), discussionReports = reportDays[day].Count()
         }).ToArray();
-        return new { accounts, courses, timeline, distinctLearners = enrollments.Select(row => row.UserId).Distinct().Count() };
+        return new { accounts, courses, teacherCourses, timeline, distinctLearners = enrollments.Select(row => row.UserId).Distinct().Count() };
     }
 
     private static DateOnly LocalDay(DateTimeOffset value) => DateOnly.FromDateTime(value.ToOffset(Vietnam).DateTime);

@@ -8,6 +8,7 @@ import os
 import struct
 import time
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
@@ -705,6 +706,8 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     assert dashboard["learnerCount"] == len({row["learnerId"] for row in dashboard["roster"]})
     row = next(row for row in enrollments if row["versionId"] == course)
     assert row["completedLessons"] == 1 and row["totalLessons"] == 2 and not row["completedAt"] and row["bestQuizPercent"] == 100
+    progress_path = f"/progress/{row['id']}/summary"
+    assert learner.request(progress_path) == {"totalLessons": 2, "completedLessons": 1, "passedLessons": 1, "firstCompletedAt": None}
     outline = learner.request(f"/enrollments/{course}/outline")
     assert len(outline["lessons"]) == 2 and outline["lessons"][1]["title"] == "Bài ôn tiếp theo"
     final_lesson = learner.request("/sessions", {"enrollmentId": row["id"], "lessonId": outline["lessons"][1]["id"],
@@ -714,6 +717,8 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     })
     completed = next(entry for entry in teacher.request("/teacher/demo")["roster"] if entry["id"] == row["id"])
     assert completed["completedLessons"] == completed["totalLessons"] == 2 and completed["completedAt"]
+    completed_summary = learner.request(progress_path)
+    assert completed_summary["completedLessons"] == 2 and completed_summary["firstCompletedAt"] == completed["completedAt"]
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date().isoformat()
     lesson_report = teacher.request("/teacher/demo/report?" + urlencode({
         "courseVersionId": course, "lessonId": outline["lessons"][0]["id"], "start": today, "end": today,
@@ -727,13 +732,24 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     assert lesson_report["assignments"] == 4
     statuses = {row["status"]: row["count"] for row in lesson_report["assignmentStatuses"]}
     assert statuses == {"OnTime": 2, "Late": 1, "Revoked": 1}
+    details = {row["activityId"].split(":")[0]: row for row in lesson_report["assignmentActivities"]}
+    assert set(details) == {"lesson", "quiz"}
+    assert all(row["assigned"] == 2 for row in details.values())
+    assert (details["lesson"]["eligible"], details["lesson"]["onTime"], details["lesson"]["passed"]) == (2, 2, 2)
+    assert (details["quiz"]["eligible"], details["quiz"]["late"], details["quiz"]["revoked"], details["quiz"]["passed"]) == (1, 1, 1, 1)
+    lesson_only = teacher.request("/teacher/demo/report?" + urlencode({"lessonId": outline["lessons"][0]["id"]}))
+    assert lesson_only["courseRows"] == lesson_report["courseRows"] and lesson_only["enrollments"] == 2 and lesson_only["learners"] == 2
+    other_lesson = teacher.request("/teacher/demo/report?" + urlencode({"courseVersionId": course, "lessonId": outline["lessons"][1]["id"]}))
+    assert other_lesson["assignmentActivities"] == [] and other_lesson["rows"][0]["enrollments"] == 2
     yesterday = (dt.date.fromisoformat(today) - dt.timedelta(days=1)).isoformat()
     earlier = teacher.request("/teacher/demo/report?" + urlencode({"courseVersionId": course,
         "lessonId": outline["lessons"][0]["id"], "start": yesterday, "end": yesterday}))
     assert earlier["assignments"] == 0 and earlier["assignmentStatuses"] == []
+    assert earlier["assignmentActivities"] == []
     assert earlier["courseRows"][0]["completed"] == 0
     unmatched = teacher.request("/teacher/demo/report?" + urlencode({"courseVersionId": course, "courseStatus": "Draft"}))
     assert unmatched["courseRows"] == [] and unmatched["rows"] == []
+    assert unmatched["assignmentActivities"] == [] and unmatched["enrollments"] == unmatched["learners"] == 0
     other_teacher.request(f"/teacher/demo/report?courseVersionId={course}", expected=404)
     teacher.request("/teacher/demo/report?start=2026-12-10&end=0001-01-01", expected=400)
     assert other_teacher.request("/teacher/demo")["roster"] == []
@@ -983,11 +999,90 @@ def verify(base, snapshot):
     print("PASS persisted profile, XP, session, vocabulary, assignment, application and catalog readback")
 
 
+def check_course_access_races(base, snapshot):
+    admin = Client(base)
+    admin.login(demo_setting("AdminEmail"), role="Admin")
+    learner = Client(base)
+    learner.login(snapshot["email"])
+    course, lesson = snapshot["course"], snapshot["discussion"][0]
+    enrollment = learner.request(f"/enrollments/{course}")["enrollment"]
+
+    def prepare():
+        session = learner.request("/sessions", {"enrollmentId": enrollment["id"], "lessonId": lesson,
+            "mode": "Study", "requestKey": str(uuid4()), "forceNew": True})
+        quiz = next(row for row in session["activities"] if row["schemaVersion"] == "quiz/1")
+        options = [question["options"][0]["id"] for question in quiz["payload"]["questions"]]
+        return f"/sessions/{session['id']}", {"exerciseId": quiz["exerciseId"], "revision": session["revision"],
+            "requestKey": str(uuid4()), "answer": {"selectedOptionIds": options}}
+
+    def compete(path, payload, restrict, denial):
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            submitted = workers.submit(learner.request, path + "/answers", payload, expected=(200, denial))
+            changed = workers.submit(restrict)
+            changed.result()
+            result = submitted.result()
+        learner.request(path + "/answers", payload, expected=denial)
+        return result if result and "earnedPoints" in result else None
+
+    def verify_submission(path, result):
+        session = learner.request(path)
+        attempts = session.get("quizAttempts") or []
+        assert len(attempts) == int(result is not None)
+        if result is not None:
+            assert attempts[0]["earnedPoints"] == result["earnedPoints"]
+
+    def account_row():
+        return next(row for row in admin.request("/admin/demo")["accounts"] if row["id"] == learner.account)
+
+    state_path = f"/admin/demo/users/{learner.account}/suspension"
+    revision = account_row()["revision"]
+    path, payload = prepare()
+    try:
+        outcome = compete(path, payload, lambda: admin.request(state_path, {"revision": revision, "suspend": True,
+            "reason": "Kiểm thử cạnh tranh với nộp Quiz."}, expected=204), 401)
+    finally:
+        current = account_row()
+        if current["isSuspended"]:
+            admin.request(state_path, {"revision": current["revision"], "suspend": False,
+                "reason": "Khôi phục tài khoản kiểm thử."}, expected=204)
+    learner.login(snapshot["email"])
+    verify_submission(path, outcome)
+
+    decision = f"/admin/courses/{course}"
+
+    def publication():
+        page = 1
+        while True:
+            published = admin.request(f"/admin/courses/published?page={page}")
+            match = next((item for item in published["items"] if item["id"] == course), None)
+            if match:
+                return match
+            assert published["hasMore"], "Published smoke course not found"
+            page += 1
+
+    current = publication()
+    path, payload = prepare()
+    summary_path = f"/progress/{enrollment['id']}/summary"
+    before = learner.request(summary_path)
+    try:
+        outcome = compete(path, payload, lambda: admin.request(decision + "/takedown", {"expectedAccountId": admin.account,
+            "revision": current["revision"], "reason": "Kiểm thử ẩn khóa khi học viên nộp Quiz.", "requestKey": str(uuid4())}), 404)
+    finally:
+        blocked = publication()
+        if blocked["isBlocked"]:
+            admin.request(decision + "/restore", {"expectedAccountId": admin.account, "revision": blocked["revision"],
+                "blockId": blocked["blockId"], "reason": "Khôi phục khóa kiểm thử."}, expected=204)
+    verify_submission(path, outcome)
+    assert learner.request(summary_path) == before
+    print("PASS Quiz submission races account suspension and course takedown, denied writes are absent and prior commits remain")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="http://localhost:5173")
     parser.add_argument("--snapshot", type=Path, required=True)
     parser.add_argument("--verify", action="store_true", help="Read only after a demo API restart")
+    parser.add_argument("--access-races", action="store_true", help="Race Quiz writes using the dedicated demo smoke snapshot")
     args = parser.parse_args()
     for name in ("StudentEmail", "HaEmail", "TeacherEmail", "AdminEmail", "LearnerPassword", "TeacherPassword", "AdminPassword"):
         if not os.getenv(f"AcademicDemo__{name}"):
@@ -995,8 +1090,8 @@ def main():
     address = urlsplit(args.base)
     if address.scheme != "http" or address.hostname not in {"localhost", "127.0.0.1", "::1"}:
         parser.error("Use the dedicated loopback Academic Demo stack.")
-    if args.verify:
-        verify(args.base, json.loads(args.snapshot.read_text()))
+    if args.verify or args.access_races:
+        (check_course_access_races if args.access_races else verify)(args.base, json.loads(args.snapshot.read_text()))
         return
     suffix = uuid4().hex[:7]
     learner, email, session, application = learner_flow(args.base, suffix)

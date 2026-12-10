@@ -43,15 +43,17 @@ public sealed partial class AcademicStaff
             status = Enum.Parse<PublicationStatus>(courseStatus);
         }
         if (courseVersionId.HasValue && !courses.Any(course => course.Id == courseVersionId)) throw AcademicStudy.Missing();
-        var scoped = versions.Where(version => (!courseVersionId.HasValue || version.Id == courseVersionId) &&
-            (!status.HasValue || version.Status == status.Value));
         var lessons = await (from version in versions
                              from lesson in version.Lessons
                              orderby version.Title, version.Number descending, lesson.Position, lesson.Id
                              select new { lesson.Id, lesson.Title, versionId = version.Id }).ToArrayAsync(ct);
-        if (lessonId.HasValue && !lessons.Any(lesson => lesson.Id == lessonId && (!courseVersionId.HasValue || lesson.versionId == courseVersionId)))
+        var selectedLesson = lessons.SingleOrDefault(lesson => lesson.Id == lessonId);
+        if (lessonId.HasValue && (selectedLesson is null || courseVersionId.HasValue && selectedLesson.versionId != courseVersionId))
             throw AcademicStudy.Missing();
-        var selectedCourses = courses.Where(course => (!courseVersionId.HasValue || course.Id == courseVersionId) &&
+        var selectedVersion = courseVersionId ?? selectedLesson?.versionId;
+        var scoped = versions.Where(version => (!selectedVersion.HasValue || version.Id == selectedVersion) &&
+            (!status.HasValue || version.Status == status.Value));
+        var selectedCourses = courses.Where(course => (!selectedVersion.HasValue || course.Id == selectedVersion) &&
             (!status.HasValue || course.status == courseStatus)).ToArray();
         var selectedCourseIds = selectedCourses.Select(course => course.Id).ToHashSet();
         var selectedLessons = lessons.Where(lesson => selectedCourseIds.Contains(lesson.versionId));
@@ -105,16 +107,36 @@ public sealed partial class AcademicStaff
         var assignmentResults = assignments.Select(assignment => ProjectAssignment(assignment, activity, now)).ToArray();
         var assignmentStatuses = assignmentResults.GroupBy(row => row.Status)
             .Select(group => new { Status = group.Key, Count = group.Count() }).ToArray();
+        var assignmentVersions = assignments.Where(row => row.LessonId.HasValue).Select(row => row.CourseVersionId).Distinct().ToArray();
+        var guided = assignmentVersions.Length == 0 ? [] : await scoped.Where(version => assignmentVersions.Contains(version.Id))
+            .Include(version => version.Lessons).ThenInclude(lesson => lesson.Blocks).ThenInclude(block => block.Exercise).ToArrayAsync(ct);
+        var targetNames = guided.SelectMany(GuidedTargets).Select(target => (target.Id, target.Title))
+            .Concat(catalog.AssignmentOptions.Select(target => (target.Id, target.Title)))
+            .ToDictionary(target => target.Id, target => target.Title, StringComparer.Ordinal);
+        var assignmentActivities = assignmentResults.GroupBy(row => new { row.CourseVersionId, row.ActivityId }).Select(group =>
+        {
+            var rows = group.ToArray();
+            var eligible = rows.Count(row => row.Status != "Revoked");
+            var onTime = rows.Count(row => row.Status == "OnTime");
+            var late = rows.Count(row => row.Status == "Late");
+            return new
+            {
+                group.Key.CourseVersionId, group.Key.ActivityId,
+                title = targetNames.GetValueOrDefault(group.Key.ActivityId) ?? rows[0].Title,
+                assigned = rows.Length, eligible, onTime, late, revoked = rows.Length - eligible,
+                passed = rows.Count(row => (row.Status is "OnTime" or "Late") && row.Passed == true),
+                failed = rows.Count(row => (row.Status is "OnTime" or "Late") && row.Passed == false),
+            };
+        }).OrderBy(row => row.title).ThenBy(row => row.CourseVersionId).ThenBy(row => row.ActivityId).ToArray();
 
         return new
         {
             first, last, courses, lessons,
             enrollments = enrollments.Length, learners = enrollments.Distinct().Count(),
-            assignments = assignments.Length, assignmentStatuses,
-            assignedPassed = assignmentResults.Count(row => row.Status is "OnTime" or "Late" && row.Passed == true),
-            assignedFailed = assignmentResults.Count(row => row.Status is "OnTime" or "Late" && row.Passed == false),
-            courseRows = selectedCourses.Where(course => !lessonId.HasValue || selectedLessons.Any(lesson => lesson.Id == lessonId && lesson.versionId == course.Id))
-                .Select(course => new { course.Id, course.Title, course.Number, course.status,
+            assignments = assignments.Length, assignmentStatuses, assignmentActivities,
+            assignedPassed = assignmentActivities.Sum(row => row.passed),
+            assignedFailed = assignmentActivities.Sum(row => row.failed),
+            courseRows = selectedCourses.Select(course => new { course.Id, course.Title, course.Number, course.status,
                     enrollments = eligibleByCourse.GetValueOrDefault(course.Id), completed = graduated[course.Id].Count() }),
             rows = selectedLessons.Where(lesson => !lessonId.HasValue || lesson.Id == lessonId).Select(lesson => new
             {

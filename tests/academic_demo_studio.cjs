@@ -329,8 +329,16 @@ async function main() {
         assert.equal(teacherReport.assignments, 4);
         assert.ok(teacherReport.rows.some(row => row.completed === 1 && row.quizAttempts === 1 && row.averageQuiz === 100));
         assert.deepEqual(teacherReport.courseRows.map(row => [row.id, row.completed, row.enrollments]), [[course.id, 1, 2]]);
+        const byActivity = page.locator('.v6-card').filter({ has: page.getByRole('heading', { name: 'Kết quả theo nội dung được giao' }) });
+        const quizReport = byActivity.getByRole('row').filter({ hasText: 'Quiz · Quiz chỉnh sửa' });
+        await quizReport.waitFor();
+        assert.deepEqual((await quizReport.getByRole('cell').allInnerTexts()).slice(1), ['2', '2', '0', '0', '0', '0%', '0', '0']);
+        await byActivity.getByRole('searchbox', { name: 'Tìm kiếm' }).fill('Quiz · Quiz chỉnh sửa');
+        assert.equal(await byActivity.getByRole('row').count(), 2);
+        await page.getByText('Trạng thái hiện tại của 4 nhiệm vụ.', { exact: true }).waitFor();
 
         await signIn('Learner', `/khoa-hoc/${course.id}/${lesson.id}`);
+        await page.getByText(/1\/1 bài hoàn thành.*Hoàn thành khóa ngày/).waitFor();
         const teacherReply = discussion.locator('.academic-comment-replies article').filter({ hasText: reply });
         await button(teacherReply, 'Báo cáo').click();
         await discussion.getByLabel('Lý do báo cáo').fill(reason);
