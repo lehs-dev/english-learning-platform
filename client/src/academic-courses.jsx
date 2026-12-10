@@ -129,9 +129,12 @@ function CourseTile({ course }) {
 }
 
 function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
-  const course = useRemote('/catalog/' + id);
   const enrollment = useRemote(account ? '/enrollments/' + id : null, account?.id);
-  const progress = useRemote(account && enrollment.value?.enrollment ? '/progress/' + enrollment.value.enrollment.id + '/lessons' : null, account?.id);
+  const enrollmentId = enrollment.value?.enrollment?.id;
+  const coursePath = enrollmentId ? `/enrollments/${id}/outline` : `/catalog/${id}`;
+  const course = useRemote(account && !enrollment.value && !enrollment.error ? null : coursePath, account?.id);
+  const sessionOpen = Boolean(account && guid(sessionId));
+  const progress = useRemote(enrollmentId && !sessionOpen ? `/progress/${enrollmentId}/lessons?pageSize=50` : null, account?.id);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState('Study');
@@ -148,17 +151,18 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
     setBusy(true);
     setError('');
     try {
-      const session = await academic('/sessions', { enrollmentId: enrollment.value.enrollment.id, lessonId,
-        mode, forceNew, requestKey: crypto.randomUUID() });
+      const session = await academic('/sessions', { enrollmentId, lessonId,
+        mode, forceNew, requestKey: crypto.randomUUID() }, account.id);
       open('/khoa-hoc/' + id + '/' + lessonId + '/' + session.id);
     } catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
 
-  if (account && guid(sessionId)) return <CourseSession key={sessionId} id={sessionId} account={account} refresh={refresh}
-    back={'/khoa-hoc/' + id}/>;
+  if (sessionOpen) return <CourseSession key={sessionId} id={sessionId} account={account} refresh={refresh}
+    courseId={id} lessons={course.value?.lessons}/>;
 
   const selected = course.value?.lessons.find(lesson => lesson.id === lessonId);
+  const openLessonSession = progress.value?.items.find(item => item.lessonId === lessonId)?.openSessionId;
   const paidCourse = course.value?.priceVnd > 0;
   return <>
     <header className="study-head study-reading"><div><h1>{course.value?.title || 'Khóa học'}</h1>
@@ -169,7 +173,7 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
     {course.value && <section className="study-card">
       {course.value.summary && <p>{course.value.summary}</p>}
       {course.value.objective && <p><strong>Mục tiêu học tập</strong> · {course.value.objective}</p>}
-      {course.value.teacherName && <p>Giảng viên <a href={href('/giao-vien?tab=courses&teacher=' + course.value.teacherId)}>{course.value.teacherName}</a></p>}
+      {course.value.teacherId && <p>Giảng viên <a href={href('/giao-vien?tab=courses&teacher=' + course.value.teacherId)}>{course.value.teacherName || 'Xem hồ sơ'}</a></p>}
       <h2>{selected?.title || 'Giáo trình khóa học'}</h2>
       {paidCourse && !enrollment.value?.enrollment && <p>Khóa học có phí đang chờ mở đăng ký.</p>}
       {!account && !paidCourse && <button className="btn dark" onClick={onLogin}>Đăng nhập để ghi danh →</button>}
@@ -179,9 +183,11 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
         <label>Hình thức <select value={mode} disabled={busy} onChange={e => setMode(e.target.value)}>
           <option value="Study">Học</option><option value="Practice">Luyện tập</option><option value="Test">Kiểm tra</option>
         </select></label>
-        <button className="btn dark" onClick={() => start()} disabled={busy}>Mở bài học →</button>
+        {openLessonSession ? <a className="btn dark" href={href(`/khoa-hoc/${id}/${lessonId}/${openLessonSession}`)}>Tiếp tục bài học →</a>
+          : <button className="btn dark" onClick={() => start()} disabled={busy}>Mở bài học →</button>}
         {error && <button className="btn" onClick={() => start(true)} disabled={busy}>Bắt đầu lại</button>}
       </div>}
+      {selected && enrollmentId && <LessonNavigation versionId={id} lessonId={lessonId} lessons={course.value.lessons}/>}
       <div className="study-grid">{course.value.lessons.map((lesson, index) => {
         const completed = progress.value?.items?.some(item => item.lessonId === lesson.id && item.isCompleted);
         const title = `Bài ${index + 1} · ${lesson.title}`;
@@ -194,7 +200,19 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
   </>;
 }
 
-function CourseSession({ id, account, back, refresh }) {
+function LessonNavigation({ versionId, lessonId, lessons }) {
+  const index = lessons?.findIndex(lesson => lesson.id === lessonId) ?? -1;
+  if (index < 0 || lessons.length < 2) return null;
+  const previous = lessons[index - 1];
+  const next = lessons[index + 1];
+  const path = item => href(`/khoa-hoc/${versionId}/${item.id}`);
+  return <nav className="study-actions" aria-label="Điều hướng bài học">
+    {previous && <a className="btn" href={path(previous)}>← Bài trước · {previous.title}</a>}
+    {next && <a className="btn" href={path(next)}>Bài tiếp theo · {next.title} →</a>}
+  </nav>;
+}
+
+function CourseSession({ id, account, courseId, lessons, refresh }) {
   const remote = useRemote('/sessions/' + id, account.id);
   const [session, setSession] = useState(null);
   const current = session || remote.value;
@@ -226,7 +244,7 @@ function CourseSession({ id, account, back, refresh }) {
   const issue = (...args) => command(...args).catch(() => {});
 
   return <>
-    <header className="study-head study-typing"><div><h1>{current?.lessonTitle || 'Bài học'}</h1></div><a href={href(back)} className="btn">← Về khóa học</a></header>
+    <header className="study-head study-typing"><div><h1>{current?.lessonTitle || 'Bài học'}</h1></div><a href={href(`/khoa-hoc/${courseId}`)} className="btn">← Về khóa học</a></header>
     <LoadState remote={remote}/>{error && <p className="study-error" role="alert">{error}</p>}
     {current && <section className="study-card">
       {current.status === 'Completed' ? <><LoadState remote={result}/>{result.value && <CompletionResult result={result.value}/>}</>
@@ -241,6 +259,7 @@ function CourseSession({ id, account, back, refresh }) {
             <button className="btn dark" onClick={() => issue('complete')} disabled={busy}>Hoàn thành bài học</button>
           </div></> : <p>Phiên học đã kết thúc.</p>}
     </section>}
+    {current?.courseVersionId === courseId && <LessonNavigation versionId={courseId} lessonId={current.lessonId} lessons={lessons}/>}
     {current?.lessonId && current.courseVersionId && <CourseDiscussion versionId={current.courseVersionId}
       lessonId={current.lessonId} accountId={account.id}/>}
   </>;

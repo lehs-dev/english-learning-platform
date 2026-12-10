@@ -60,6 +60,8 @@ export function CourseDiscussion({ versionId, lessonId, accountId }) {
       run(`${root}/${comment.id}/change`, { revision: comment.revision, text: form.text }, 'Đã lưu bình luận.');
     } else if (form.kind === 'report') {
       run(`${root}/${comment.id}/report`, { requestId: request.current, reason: form.text }, 'Đã gửi báo cáo.');
+    } else if (form.kind === 'hide') {
+      run(`${root}/${comment.id}/hide`, { revision: comment.revision, reason: form.text }, 'Đã ẩn bình luận.');
     } else {
       run(root, { requestId: request.current, parentId: comment?.id, text: form.text }, 'Đã gửi bình luận.', form.kind === 'new');
     }
@@ -81,7 +83,10 @@ export function CourseDiscussion({ versionId, lessonId, accountId }) {
             if (window.confirm('Gỡ bình luận này? Các phản hồi sẽ vẫn hiển thị.'))
               run(`${root}/${comment.id}/change`, { revision: comment.revision, remove: true }, 'Đã gỡ bình luận.');
           }}>Gỡ bình luận</button>
-        </> : <button type="button" className="btn" disabled={busy} onClick={() => open('report', comment)}>Báo cáo</button>}
+        </> : <>
+          <button type="button" className="btn" disabled={busy} onClick={() => open('report', comment)}>Báo cáo</button>
+          {remote.value?.canModerate && <button type="button" className="btn" disabled={busy} onClick={() => open('hide', comment)}>Ẩn bình luận</button>}
+        </>}
       </div>
     </>;
   }
@@ -94,11 +99,11 @@ export function CourseDiscussion({ versionId, lessonId, accountId }) {
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert" className="academic-error">{error}</p>}
     {form && <form className="academic-form" onSubmit={submit}>
-      <label>{form.kind === 'report' ? 'Lý do báo cáo' : form.kind === 'reply' ? 'Nội dung trả lời' : 'Nội dung bình luận'}
-        <textarea ref={editor} value={form.text} rows={3} maxLength={form.kind === 'report' ? 500 : 2000} required disabled={busy}
+      <label>{{ report: 'Lý do báo cáo', reply: 'Nội dung trả lời', hide: 'Lý do ẩn bình luận' }[form.kind] || 'Nội dung bình luận'}
+        <textarea ref={editor} value={form.text} rows={3} maxLength={['report', 'hide'].includes(form.kind) ? 500 : 2000} required disabled={busy}
           onChange={event => { request.current = null; setForm({ ...form, text: event.target.value }); }}/>
       </label>
-      <div className="study-actions"><button className="btn dark" type="submit" disabled={busy}>{busy ? 'Đang gửi…' : 'Gửi'}</button>
+      <div className="study-actions"><button className="btn dark" type="submit" disabled={busy}>{busy ? 'Đang gửi…' : form.kind === 'hide' ? 'Xác nhận ẩn' : 'Gửi'}</button>
         <button className="btn" type="button" disabled={busy} onClick={() => setForm(null)}>Hủy</button></div>
     </form>}
     {remote.value?.items.length === 0 && <p className="muted">Chưa có bình luận trên trang này.</p>}

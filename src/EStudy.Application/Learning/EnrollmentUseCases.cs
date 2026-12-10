@@ -87,6 +87,25 @@ public sealed class EnrollmentUseCases(
         return new(actor.Id, enrollment);
     }
 
+    public async Task<CoursePreview> OutlineAsync(Actor actor, Guid courseVersionId, CancellationToken ct)
+    {
+        await onboarding.RequireEligibleAsync(actor, ct);
+        var enrollment = await repository.FindAsync(actor.Id, courseVersionId, ct);
+        if (enrollment is null || enrollment.Status == EnrollmentStatus.Withdrawn)
+            throw CourseVersionAccess.Denied();
+        await access.RequireAsync(courseVersionId, ct);
+        var version = await courses.FindAsync(courseVersionId, ct);
+        if (version is null || version.Status != PublicationStatus.Published)
+            throw CourseVersionAccess.Denied();
+
+        var lessons = version.Sections.OrderBy(section => section.Position)
+            .SelectMany(section => section.Lessons.OrderBy(lesson => lesson.Position))
+            .Select(lesson => new PreviewLessonDto(lesson.Id, lesson.Title, lesson.Position)).ToArray();
+        return new CoursePreview(version.Id, version.CourseId, version.Title, version.Level.ToString(), version.PublishedAt,
+            lessons, version.PriceVnd, version.Summary, version.Objective, version.AuthorId,
+            Topics: version.Topics.Select(topic => new TopicDto(topic.Slug, topic.Name)).ToArray());
+    }
+
     private static EnrollmentDto ToDto(Enrollment enrollment, CourseVersion version) => new(
         enrollment.Id, enrollment.CourseVersionId, version.CourseId, version.Title,
         version.Level.ToString(), enrollment.Status.ToString(), enrollment.EnrolledAt);

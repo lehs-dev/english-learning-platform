@@ -122,7 +122,13 @@ async function main() {
         assert.equal(await discussion.locator('.academic-comment-text b').count(), 0);
         await page.reload();
         await discussion.getByText(comment, { exact: true }).waitFor();
-        console.log('PASS published Quiz, post-submit explanation and discussion persisted after browser reload');
+        const lessonNavigation = page.getByRole('navigation', { name: 'Điều hướng bài học' });
+        await lessonNavigation.getByRole('link', { name: /Bài tiếp theo/ }).click();
+        await page.getByRole('heading', { name: 'Bài ôn tiếp theo', exact: true }).waitFor();
+        await lessonNavigation.getByRole('link', { name: /Bài trước/ }).click();
+        await page.getByRole('link', { name: /Tiếp tục bài học/ }).click();
+        await page.getByText('2/2 điểm · 100%', { exact: true }).waitFor();
+        console.log('PASS published Quiz, persistent discussion and previous/next navigation with session resume');
       }
 
       await page.goto(new URL('/#/video/english-greetings-estudy', base).href);

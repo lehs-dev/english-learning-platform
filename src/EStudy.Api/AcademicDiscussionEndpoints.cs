@@ -29,6 +29,12 @@ internal static class AcademicDiscussionEndpoints
             await service.ReportAsync(await CurrentAsync(http, identity, ct), versionId, lessonId, id, input, ct);
             return Results.NoContent();
         }).RequireRateLimiting("report-intake");
+        discussion.MapPost("/{id:guid}/hide", async (Guid versionId, Guid lessonId, Guid id,
+            AcademicDiscussions.CommentModeration input, HttpContext http, IIdentityAccess identity, AcademicDiscussions service, CancellationToken ct) =>
+        {
+            await service.HideAsync(await CurrentAsync(http, identity, ct), versionId, lessonId, id, input, ct);
+            return Results.NoContent();
+        }).RequireRateLimiting("academic-comments");
         api.MapGet("/teacher/demo/discussions", async (int? page, HttpContext http, IIdentityAccess identity,
             AcademicDiscussions service, CancellationToken ct) =>
             await service.InboxAsync(await CurrentAsync(http, identity, ct), page ?? 1, ct)).RequireAuthorization();

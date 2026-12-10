@@ -15,6 +15,7 @@ public sealed class AcademicDiscussions(StudyDbContext db, ICoursePublications p
     private const int PageSize = 15;
     public sealed record NewComment(Guid RequestId, Guid? ParentId, string? Text);
     public sealed record CommentChange(Guid Revision, string? Text, bool Remove);
+    public sealed record CommentModeration(Guid Revision, string? Reason);
     public sealed record NewReport(Guid RequestId, string? Reason);
     public sealed record ReportDecision(Guid Revision, bool Hide, string? Reason);
 
@@ -36,7 +37,7 @@ public sealed class AcademicDiscussions(StudyDbContext db, ICoursePublications p
         var names = await db.AccountStates.AsNoTracking().Where(account => authorIds.Contains(account.UserId))
             .ToDictionaryAsync(account => account.UserId, account => account.DisplayName, ct);
         var grouped = replies.ToLookup(reply => reply.ParentId);
-        return new { page, hasMore = roots.Length > PageSize, items = roots.Take(PageSize).Select(root =>
+        return new { page, hasMore = roots.Length > PageSize, canModerate = CanModerate(actor), items = roots.Take(PageSize).Select(root =>
             new { comment = Project(root, actor.Id, names), replies = grouped[root.Id].Select(reply => Project(reply, actor.Id, names)) }) };
     }
 
@@ -84,10 +85,32 @@ public sealed class AcademicDiscussions(StudyDbContext db, ICoursePublications p
                 comment.Id == id && comment.AuthorId == actor.Id, ct) ?? throw AcademicStudy.Missing();
             if (row.Revision != input.Revision || row.RemovedAt.HasValue) throw Conflict();
             var at = clock.GetUtcNow();
-            row.Text = text;
             row.EditedAt = at;
             row.Revision = Guid.NewGuid();
             if (input.Remove) row.RemovedAt = at;
+            else row.Text = text;
+            await SaveAsync(ct);
+            return true;
+        }, ct);
+    }
+
+    public async Task HideAsync(Actor actor, Guid versionId, Guid lessonId, Guid id, CommentModeration input, CancellationToken ct)
+    {
+        if (!CanModerate(actor)) throw new UseCaseException(403, "academic.moderation_forbidden", "Bạn không có quyền ẩn bình luận.");
+        var reason = Required(input.Reason, 500);
+        var courseId = await RequireAccessAsync(actor, versionId, lessonId, ct);
+        await publications.InTransactionAsync(courseId, PublicationLock.Shared, async () =>
+        {
+            var current = await identity.GetActorAsync(actor.Id, ct);
+            if (current is null || !CanModerate(current)) throw new UseCaseException(403, "academic.moderation_forbidden", "Bạn không có quyền ẩn bình luận.");
+            await RequireAccessAsync(current, versionId, lessonId, ct);
+            var row = await ScopedComments(versionId, lessonId).SingleOrDefaultAsync(comment => comment.Id == id &&
+                comment.AuthorId != actor.Id, ct) ?? throw AcademicStudy.Missing();
+            if (row.Revision != input.Revision || row.RemovedAt.HasValue) throw Conflict();
+            var at = clock.GetUtcNow();
+            Hide(row, at);
+            db.Set<GovernanceAuditLog>().Add(new(actor.Id, "discussions.hide", "DiscussionComment", row.Id, at, input.Revision,
+                new { reason, visibleBefore = true, visibleAfter = false }));
             await SaveAsync(ct);
             return true;
         }, ct);
@@ -168,12 +191,7 @@ public sealed class AcademicDiscussions(StudyDbContext db, ICoursePublications p
         row.ResolvedAt = at;
         row.Revision = Guid.NewGuid();
         var wasVisible = !comment.RemovedAt.HasValue;
-        if (input.Hide && wasVisible)
-        {
-            comment.Text = "";
-            comment.RemovedAt = at;
-            comment.Revision = Guid.NewGuid();
-        }
+        if (input.Hide && wasVisible) Hide(comment, at);
         db.Set<GovernanceAuditLog>().Add(new(admin.Id, input.Hide ? "discussions.hide" : "discussions.dismiss_report",
             "DiscussionComment", comment.Id, at, row.Id, new { reason, visibleBefore = wasVisible, visibleAfter = !comment.RemovedAt.HasValue }));
         await SaveAsync(ct);
@@ -201,8 +219,16 @@ public sealed class AcademicDiscussions(StudyDbContext db, ICoursePublications p
     private static object Project(AcademicDiscussionComment comment, Guid actor, IReadOnlyDictionary<Guid, string?> names) => new
     {
         comment.Id, name = comment.RemovedAt.HasValue ? null : names.GetValueOrDefault(comment.AuthorId), comment.AuthorKind,
-        comment.Text, comment.CreatedAt, comment.EditedAt, comment.RemovedAt, comment.Revision, own = comment.AuthorId == actor
+        text = comment.RemovedAt.HasValue ? "" : comment.Text, comment.CreatedAt, comment.EditedAt, comment.RemovedAt, comment.Revision, own = comment.AuthorId == actor
     };
+
+    private static bool CanModerate(Actor actor) => actor.AccountKind == "Teacher" && actor.Has(Permissions.Create);
+
+    private static void Hide(AcademicDiscussionComment comment, DateTimeOffset at)
+    {
+        comment.RemovedAt = at;
+        comment.Revision = Guid.NewGuid();
+    }
 
     private static void CheckReplay(AcademicDiscussionComment earlier, Actor actor, Guid versionId, Guid lessonId,
         NewComment input, string text)

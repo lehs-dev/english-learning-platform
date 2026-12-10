@@ -335,6 +335,7 @@ def teacher_flow(base, suffix):
     assert next(row for row in preview["activities"] if row["type"] == "quiz")["questions"][0]["prompt"] == first_input["prompt"]
     assert "Morning là buổi sáng." not in json.dumps(preview, ensure_ascii=False)
     teacher.request(f"{bank}/{first_question['id']}", first_input | {"revision": first_question["revision"], "correctIndex": 1})
+    add_lesson("Bài ôn tiếp theo")
     garbage = teacher.request(studio, {"title": "Bản nháp xóa " + suffix, "level": "A1"})
     teacher.request(studio + f"/{garbage['id']}/lessons", {"revision": garbage["revision"], "title": "Bài thử", "instruction": "Hướng dẫn."})
     garbage = next(row for row in teacher.request(studio) if row["id"] == garbage["id"])
@@ -345,7 +346,7 @@ def teacher_flow(base, suffix):
     return course["id"], assignment["requestId"], teacher, first_question["id"], student
 
 
-def admin_flow(base, course, application):
+def admin_flow(base, course, application, teacher):
     admin = Client(base)
     assert admin.login(demo_setting("AdminEmail"), role="Admin")["kind"] == "Admin"
     dashboard = admin.request("/admin/demo")
@@ -371,6 +372,18 @@ def admin_flow(base, course, application):
     }))
     review_quiz = next(row for row in detail["content"]["lessons"][0]["blocks"] if row["schemaVersion"] == "quiz/1")
     assert review_quiz["exercise"]["answer"]["answers"][0]["explanation"] == "Morning là buổi sáng."
+    payload = {"revision": item["revision"], "reviewRequestId": item["reviewRequestId"]}
+    teacher.request(prefix + "/approve", payload, expected=403)
+    returned = admin.request(prefix + "/return", payload | {"note": "Bổ sung mục tiêu ôn tập."})
+    studio = "/studio/courses/" + course
+    teacher.request("/teacher/demo/courses/" + course, {
+        "revision": returned["revision"], "action": "edit-course", "title": returned["title"],
+        "objective": "Ôn lại cách chào và tạm biệt.",
+    }, expected=204)
+    changed = next(row for row in teacher.request("/studio/courses") if row["id"] == course)
+    teacher.request(studio + "/submit", {"revision": changed["revision"]})
+    admin.request(prefix + "/approve", payload, expected=409)
+    item = queue_item()
     admin.request(prefix + "/approve", {"revision": item["revision"], "reviewRequestId": item["reviewRequestId"]})
     item = queue_item()
     detail = admin.request(prefix + "/review-detail?" + urlencode({
@@ -383,7 +396,7 @@ def admin_flow(base, course, application):
     admin.request("/admin/demo/announcement", {"announcement": "Thông báo smoke"}, expected=204)
     assert guest.request("/catalog/demo-site")["announcement"] == "Thông báo smoke"
     admin.request("/admin/demo/announcement", {"announcement": dashboard["announcement"]}, expected=204)
-    print("PASS Admin application decision, course review/publication and CMS visible as Guest")
+    print("PASS Admin return, edit and resubmission, stale review, Teacher denial, publication and public CMS")
     return admin
 
 
@@ -487,7 +500,22 @@ def check_discussion(base, version_id, lesson_id, learner, teacher, foreign_teac
     learner.request(f"{path}/{root_id}/change", {"revision": thread["comment"]["revision"], "remove": True}, expected=204)
     thread = next(thread for thread in learner.request(path)["items"] if thread["comment"]["id"] == root_id)
     assert thread["comment"]["removedAt"] and len(thread["replies"]) == 1
-    print("PASS Lesson discussion access, author edits, Teacher reply, report decision and soft deletion")
+    hidden_id = str(uuid4())
+    learner.request(path, {"requestId": hidden_id, "text": "Nội dung chỉ để kiểm thử ẩn bình luận."}, expected=204)
+    threads = teacher.request(path)
+    assert threads["canModerate"] and not learner.request(path)["canModerate"]
+    row = next(thread["comment"] for thread in threads["items"] if thread["comment"]["id"] == hidden_id)
+    hide_path = f"{path}/{hidden_id}/hide"
+    hide = {"revision": row["revision"], "reason": "Kiểm tra quyền ẩn của giảng viên phụ trách."}
+    learner.request(hide_path, hide, expected=403)
+    foreign_teacher.request(hide_path, hide, expected=404)
+    teacher.request(hide_path, hide, expected=204)
+    teacher.request(hide_path, hide, expected=409)
+    hidden = next(thread["comment"] for thread in learner.request(path)["items"] if thread["comment"]["id"] == hidden_id)
+    assert hidden["removedAt"] and not hidden["text"] and hidden["name"] is None
+    audit = admin.request("/admin/demo/audit?" + urlencode({"action": "discussions.hide", "targetId": hidden_id}))["items"]
+    assert len(audit) == 1 and audit[0]["actorId"] == teacher.account
+    print("PASS Lesson discussion access, author edits, Teacher reply and scoped hide, Admin report decision and soft deletion")
     return root_id, reply_id
 
 
@@ -497,7 +525,16 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     assert len(enrollments) >= 2 and dashboard["enrollmentCount"] == len(dashboard["roster"])
     assert dashboard["learnerCount"] == len({row["learnerId"] for row in dashboard["roster"]})
     row = next(row for row in enrollments if row["versionId"] == course)
-    assert row["completedLessons"] == row["totalLessons"] == 1 and row["completedAt"] and row["bestQuizPercent"] == 100
+    assert row["completedLessons"] == 1 and row["totalLessons"] == 2 and not row["completedAt"] and row["bestQuizPercent"] == 100
+    outline = learner.request(f"/enrollments/{course}/outline")
+    assert len(outline["lessons"]) == 2 and outline["lessons"][1]["title"] == "Bài ôn tiếp theo"
+    final_lesson = learner.request("/sessions", {"enrollmentId": row["id"], "lessonId": outline["lessons"][1]["id"],
+                                                "mode": "Study", "requestKey": str(uuid4())})
+    learner.request(f"/sessions/{final_lesson['id']}/complete", {
+        "revision": final_lesson["revision"], "requestKey": str(uuid4()),
+    })
+    completed = next(entry for entry in teacher.request("/teacher/demo")["roster"] if entry["id"] == row["id"])
+    assert completed["completedLessons"] == completed["totalLessons"] == 2 and completed["completedAt"]
     assert other_teacher.request("/teacher/demo")["roster"] == []
     learner.request("/admin/demo/audit", expected=403)
     moderation = admin.request("/admin/demo/audit?" + urlencode({"action": "discussions.hide", "targetId": moderated_comment}))["items"]
@@ -617,7 +654,7 @@ def main():
     suffix = uuid4().hex[:7]
     learner, email, session, application = learner_flow(args.base, suffix)
     course, assignment, teacher, question_id, student = teacher_flow(args.base, suffix)
-    admin = admin_flow(args.base, course, application)
+    admin = admin_flow(args.base, course, application, teacher)
     lesson, quiz = check_guided_score(learner, course)
     check_batch_assignments(teacher, learner, student, course, lesson, quiz)
     teacher_id, foreign_teacher = activate_teacher(args.base, learner)

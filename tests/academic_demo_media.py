@@ -82,7 +82,25 @@ def verify(base, directory):
     assert learner.request(playback)["state"] == "Ready"
     assert raw(learner, playback + "/content", expected=206, byte_range="bytes=0-15")[1] == "video/webm"
     assert raw(learner, playback + "/captions")[1] == "text/vtt"
+    current = next(row for row in teacher.request("/studio/courses") if row["id"] == version)
+    replacement = teacher.request(studio + "/clone", {"revision": current["revision"]}, expected=201)
+    replacement_id = replacement["id"]
+    revised = teacher.request(f"/studio/courses/{replacement_id}/submit", {"revision": replacement["revision"]})
+    replacement_review = next(row for row in admin.request("/admin/courses/queue")["items"]
+                              if row["courseVersionId"] == replacement_id)
+    replacement_decision = f"/admin/courses/{replacement_id}"
+    approved = admin.request(replacement_decision + "/approve", {
+        "revision": revised["revision"], "reviewRequestId": replacement_review["reviewRequestId"]})
+    admin.request(replacement_decision + "/publish", {"revision": approved["revision"],
+        "reviewRequestId": replacement_review["reviewRequestId"], "expectedActiveVersionId": version})
+    learner.request("/catalog/" + version, expected=404)
+    outline = learner.request(f"/enrollments/{version}/outline")
+    assert outline["id"] == version and outline["lessons"][0]["id"] == lesson["id"]
+    assert ids[0] not in json.dumps(outline)
+    learner.request(f"/enrollments/{replacement_id}/outline", expected=404)
+    assert learner.request(playback)["state"] == "Ready"
     print("PASS approved upload, Ready scan, owner preview, reviewer video and enrollment-scoped playback with captions")
+    print("PASS new publication preserves the enrolled course outline and media on the original version")
 
 
 if __name__ == "__main__":

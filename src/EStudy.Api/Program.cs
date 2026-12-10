@@ -328,6 +328,12 @@ enrollments.MapGet("/{courseVersionId:guid}", async (Guid courseVersionId, HttpC
     context.Response.Headers.CacheControl = "no-store";
     return await useCases.GetForVersionAsync(await GetActor(user, identity, ct), courseVersionId, ct);
 });
+enrollments.MapGet("/{courseVersionId:guid}/outline", async (Guid courseVersionId, HttpContext context, ClaimsPrincipal user,
+    IIdentityAccess identity, EnrollmentUseCases useCases, CancellationToken ct) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return await useCases.OutlineAsync(await GetActor(user, identity, ct), courseVersionId, ct);
+});
 var sessions = api.MapGroup("/sessions").RequireAuthorization();
 sessions.AddEndpointFilter(async (ctx, next) =>
 {
