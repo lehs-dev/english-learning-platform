@@ -301,16 +301,16 @@ function Applications({ rows, reload, run, busy }) {
     <div className="academic-list">{rows.map(row => <details key={row.id}><summary>{row.name} · {status(row.status)}</summary>
       <p>{row.bio}</p><p>{row.teachingExperience}</p><p>{row.motivation}</p><p>{row.qualificationSummary}</p>
       {row.decisionReason && <p>{row.decisionReason}</p>}
-      {row.status === 'Pending' && <div className="v6-actions">
+      {row.needsProvisioning && <p>Hồ sơ đã duyệt. Hãy cấp tài khoản để ứng viên có thể kích hoạt.</p>}
+      {(row.status === 'Pending' || row.needsProvisioning) && <div className="v6-actions">
         <Button primary disabled={busy} onClick={() => run('/admin/demo/applications/' + row.id,
-          { revision: row.revision, approve: true }, reload, 'Đã duyệt hồ sơ.')}>Duyệt hồ sơ</Button>
-        <Button danger disabled={busy} onClick={() => {
+          { revision: row.revision, approve: true }, reload, 'Đã cấp tài khoản giảng viên. Ứng viên có thể kích hoạt trong hồ sơ học viên.')}>{row.needsProvisioning ? 'Cấp tài khoản' : 'Duyệt hồ sơ'}</Button>
+        {row.status === 'Pending' && <Button danger disabled={busy} onClick={() => {
           const reason = prompt('Lý do từ chối');
           if (reason?.trim()) run('/admin/demo/applications/' + row.id, { revision: row.revision, approve: false, reason }, reload);
-        }}>Từ chối</Button>
+        }}>Từ chối</Button>}
       </div>}
     </details>)}</div>{!rows.length && <p>Chưa có hồ sơ.</p>}
-    <p className="muted">Luồng demo lưu quyết định xét hồ sơ. Kích hoạt tài khoản giảng viên mới dùng luồng V3 riêng.</p>
   </Card>;
 }
 

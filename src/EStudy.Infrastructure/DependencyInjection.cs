@@ -7,6 +7,7 @@ using EStudy.Application.Governance;
 using EStudy.Application.Learning;
 using EStudy.Application.Media;
 using EStudy.Application.Retention;
+using EStudy.Infrastructure.AcademicDemo;
 using EStudy.Infrastructure.Identity;
 using EStudy.Infrastructure.Persistence;
 using EStudy.Infrastructure.Retention;
@@ -97,7 +98,9 @@ public static class DependencyInjection
         services.AddScoped<ITeacherApplicationStore, TeacherApplicationStore>();
         services.AddScoped<ITeacherPublicProfiles, TeacherPublicProfileStore>();
         services.AddScoped<TeacherPublicProfileUseCases>();
-        services.AddScoped<ITeacherPartnershipStore, TeacherPartnershipStore>();
+        services.AddScoped<TeacherPartnershipStore>();
+        services.AddScoped<ITeacherPartnershipStore>(sp => sp.GetRequiredService<TeacherPartnershipStore>());
+        services.AddScoped<IAcademicTeacherDecisions>(sp => sp.GetRequiredService<TeacherPartnershipStore>());
         services.AddScoped<TeacherPartnershipUseCases>();
         services.AddScoped<ITeacherRecoveryStore, TeacherRecoveryStore>();
         services.AddScoped<ITeacherRecoveryDelivery>(s => s.GetRequiredService<SmtpConfirmationDelivery>());

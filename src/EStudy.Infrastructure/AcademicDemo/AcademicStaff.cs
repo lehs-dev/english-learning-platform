@@ -12,14 +12,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EStudy.Infrastructure.AcademicDemo;
 
+public interface IAcademicTeacherDecisions
+{
+    Task DecideAcademicAsync(Guid applicationId, TeacherDecisionInput input, bool approve, CancellationToken ct);
+}
+
 public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
-    UserManager<IdentityUser<Guid>> users, ICourseRepository courses, TimeProvider clock)
+    UserManager<IdentityUser<Guid>> users, ICourseRepository courses, TimeProvider clock,
+    IAcademicTeacherDecisions teacherDecisions)
 {
     public sealed record AssignmentInput(Guid CourseVersionId, Guid LearnerId, string Title,
         string Instructions, string ActivityId, DateTimeOffset DueAt, Guid RequestId);
     public sealed record SuspensionInput(Guid Revision, bool Suspend, string Reason);
     public sealed record RoleInput(bool? CanCreateCourses);
-    public sealed record DecisionInput(Guid Revision, bool Approve, string? Reason);
+    public sealed record DecisionInput(Guid Revision, bool Approve, string? Reason, Guid? RequestId);
     public sealed record AnnouncementInput(string Announcement);
 
     private IQueryable<CourseVersion> PublishedCourses => db.CourseVersions.AsNoTracking().Where(course =>
@@ -160,7 +166,10 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
             .OrderByDescending(a => a.SubmittedAt).Select(a => new
             {
                 a.Id, name = a.Form.FullName, a.Form.Bio, a.Form.TeachingExperience, a.Form.Motivation,
-                a.Form.QualificationSummary, status = a.Status.ToString(), revision = a.Rev, a.DecisionReason
+                a.Form.QualificationSummary, status = a.Status.ToString(), revision = a.Rev, a.DecisionReason,
+                needsProvisioning = a.Status == TeacherApplicationStatus.Approved &&
+                    !db.Set<TeacherDecisionReceipt>().Any(receipt => receipt.ApplicationId == a.Id) &&
+                    !db.Set<TeacherAccountLink>().Any(link => link.LearnerId == a.ApplicantLearnerId)
             }).ToListAsync(ct);
         var since = clock.GetUtcNow().AddDays(-30);
         var selfStudy = await AcademicStudy.SelfStudyActivityAsync(db, since, null, ct);
@@ -231,14 +240,13 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
 
     public async Task DecideAsync(Guid admin, Guid id, DecisionInput input, CancellationToken ct)
     {
-        var application = await db.Set<TeacherApplication>().FindAsync([id], ct) ?? throw AcademicStudy.Missing();
-        if (application.Status != TeacherApplicationStatus.Pending || application.Rev != input.Revision)
-            throw new UseCaseException(409, "academic.application_changed", "Hồ sơ đã thay đổi. Hãy tải lại.");
-        if (!input.Approve && (string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Length > 1000))
-            throw AcademicStudy.Invalid("Cần lý do từ chối.");
-        if (input.Approve) application.Approve(admin, input.Revision, Guid.NewGuid(), clock.GetUtcNow());
-        else application.Reject(admin, input.Revision, Guid.NewGuid(), input.Reason, clock.GetUtcNow());
-        await db.SaveChangesAsync(ct);
+        var reason = input.Approve ? null : input.Reason?.Trim();
+        var requestId = input.RequestId ?? input.Revision;
+        if (input.Revision == Guid.Empty || requestId == Guid.Empty)
+            throw AcademicStudy.Invalid("Thiếu phiên bản hồ sơ hoặc mã yêu cầu.");
+        if (!input.Approve && reason is not { Length: >= 1 and <= 1000 })
+            throw AcademicStudy.Invalid("Lý do từ chối phải có từ 1 đến 1.000 ký tự.");
+        await teacherDecisions.DecideAcademicAsync(id, new(admin, input.Revision, requestId, reason), input.Approve, ct);
     }
 
     public async Task<string> AnnouncementAsync(CancellationToken ct) =>

@@ -21,7 +21,8 @@ def demo_setting(name):
 class Client:
     def __init__(self, base):
         self.base = base.rstrip("/") + "/api/v1"
-        self.opener = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
+        self.cookies = http.cookiejar.CookieJar()
+        self.opener = build_opener(HTTPCookieProcessor(self.cookies))
         self.account = None
 
     def request(self, path, body=None, expected=200, csrf=True):
@@ -42,10 +43,10 @@ class Client:
             assert response.status == expected, (path, response.status, expected, data)
         return json.loads(data) if data else None
 
-    def login(self, email, role="Learner"):
+    def login(self, email, role="Learner", password=None, remember_me=False):
         portal = "admin" if role == "Admin" else "web"
-        self.request("/auth/demo-login", {"email": email, "password": demo_setting(f"{role}Password"),
-                                          "portal": portal}, expected=204)
+        self.request("/auth/demo-login", {"email": email, "password": password or demo_setting(f"{role}Password"),
+                                          "portal": portal, "rememberMe": remember_me}, expected=204)
         account = self.request("/auth/demo-account")
         self.account = account["id"]
         return account
@@ -84,9 +85,21 @@ def learner_flow(base, suffix):
     registration = {"name": "Học viên API Smoke", "email": email, "password": password,
                     "confirmPassword": password}
     guest.request("/auth/demo-register", registration, expected=400, csrf=False)
-    guest.request("/auth/demo-register", registration, expected=204)
+    weak = guest.request("/auth/demo-register", registration | {"password": "baitap123", "confirmPassword": "baitap123"}, expected=400)
+    assert weak["code"] == "academic.invalid_password" and "chữ hoa" in weak["title"]
+    mismatch = guest.request("/auth/demo-register", registration | {"confirmPassword": "KhongKhop1!"}, expected=400)
+    assert mismatch["code"] == "academic.password_mismatch"
+    invalid_email = guest.request("/auth/demo-register", registration | {"email": "@estudy.test"}, expected=400)
+    assert invalid_email["code"] == "academic.invalid_email"
+    assert guest.request("/auth/demo-register", registration | {"role": "Admin"}, expected=204) is None
+    different_password = uuid4().hex + "Aa1!"
+    assert guest.request("/auth/demo-register", registration | {"name": "Không ghi đè",
+                         "password": different_password, "confirmPassword": different_password}, expected=204) is None
+    guest.request("/auth/demo-login", {"email": email, "password": different_password, "portal": "web"}, expected=401)
     learner = Client(base)
-    assert learner.login(email)["kind"] == "Learner"
+    account = learner.login(email, remember_me=True)
+    assert account["kind"] == "Learner" and account["name"] == registration["name"]
+    assert any(cookie.name == ".AspNetCore.Identity.Application" and not cookie.discard for cookie in learner.cookies)
     learner.request("/admin/demo", expected=403)
     learner.request("/demo/sessions", {"activityId": ACTIVITY, "mode": "copy"}, expected=403)
     prefs = {"name": "Học viên API Smoke", "level": "A1", "targetLevel": "B1", "goal": "Giao tiếp",
@@ -259,9 +272,11 @@ def admin_flow(base, course, application):
     assert sum(row["count"] for row in dashboard["moduleUsage"]) <= dashboard["studySessions"] + dashboard["courseSessions"]
     assert any(row["module"] == "Course" and row["percent"] == 100 for row in dashboard["results"])
     assert any(row["id"] == application["id"] for row in dashboard["applications"])
-    admin.request("/admin/demo/applications/" + application["id"], {
-        "revision": application["revision"], "approve": True,
-    }, expected=204)
+    decision_path = "/admin/demo/applications/" + application["id"]
+    decision = {"revision": application["revision"], "approve": True, "requestId": str(uuid4())}
+    admin.request(decision_path, decision, expected=204)
+    admin.request(decision_path, decision, expected=204)
+    admin.request(decision_path, decision | {"requestId": str(uuid4())}, expected=409)
     prefix = "/admin/courses/" + course
 
     def queue_item():
@@ -283,6 +298,28 @@ def admin_flow(base, course, application):
     print("PASS Admin application decision, course review/publication and CMS visible as Guest")
 
 
+def activate_teacher(base, learner):
+    partnership = learner.request("/teacher/partnership")
+    assert partnership["accountId"] == learner.account
+    teacher = partnership["teacher"]
+    assert teacher["activationState"] == "PendingActivation" and teacher["teacherId"] != learner.account
+    assert any(notice["kind"] == "Approved" for notice in partnership["notices"])
+    password = uuid4().hex + "Aa1!"
+    command = {"expectedAccountId": learner.account, "grantId": partnership["grant"]["grantId"],
+               "requestId": str(uuid4()), "learnerPassword": demo_setting("LearnerPassword"),
+               "newPassword": password, "confirmPassword": password}
+    path = "/teacher/activate"
+    assert learner.request(path, command)["activationState"] == "Active"
+    assert learner.request(path, command)["teacherId"] == teacher["teacherId"]
+    assert learner.request("/auth/demo-account")["kind"] == "Learner"
+    new_teacher = Client(base)
+    assert new_teacher.login(teacher["username"], role="Teacher", password=password)["id"] == teacher["teacherId"]
+    assert new_teacher.request("/teacher/demo")["canCreateCourses"] is True
+    new_teacher.request("/admin/demo", expected=403)
+    print("PASS Teacher approval notice, linked activation, replay and role-scoped login")
+    return teacher["teacherId"]
+
+
 def verify(base, snapshot):
     learner = Client(base)
     learner.login(snapshot["email"])
@@ -291,6 +328,9 @@ def verify(base, snapshot):
     assert profile["curriculum"]["title"] == "Tiếng Anh trong lớp học"
     assert any(row["id"] == snapshot["session"] and row["status"] == "Completed" for row in profile["sessions"])
     assert learner.request("/teacher-applications/me")["application"]["status"] == "Approved"
+    if "teacherId" in snapshot:
+        teacher_state = learner.request("/teacher/partnership")["teacher"]
+        assert teacher_state["teacherId"] == snapshot["teacherId"] and teacher_state["activationState"] == "Active"
     assert any(row["id"] == snapshot["course"] for row in Client(base).request("/catalog")["items"])
     teacher = Client(base)
     teacher.login(demo_setting("TeacherEmail"), role="Teacher")
@@ -318,6 +358,7 @@ def main():
     course, assignment = teacher_flow(args.base, suffix)
     admin_flow(args.base, course, application)
     snapshot = {"email": email, "session": session, "course": course, "assignment": assignment,
+                "teacherId": activate_teacher(args.base, learner),
                 "xp": learner.request("/demo/home")["xp"]}
     args.snapshot.write_text(json.dumps(snapshot) + "\n")
     verify(args.base, snapshot)

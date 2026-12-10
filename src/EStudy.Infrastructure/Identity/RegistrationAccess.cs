@@ -19,17 +19,11 @@ internal sealed class RegistrationAccess(StudyDbContext db, UserManager<Identity
         try
         {
             await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-            var learnerRole = await roles.FindByNameAsync("Learner");
-            if (learnerRole is null ||
-                (await roles.GetClaimsAsync(learnerRole)).Count != 0 ||
-                await db.Set<RoleGovernanceState>().AnyAsync(s => s.RoleId == learnerRole.Id && s.ArchivedAt != null, ct) ||
-                await db.Set<GovernedRoleGrant>().AnyAsync(g => g.RoleId == learnerRole.Id, ct))
-                throw new InvalidOperationException("Learner role is not safely initialized.");
-
+            await RequireLearnerRoleAsync(db, roles, ct);
             var created = await users.CreateAsync(user, input.Password);
             if (!created.Succeeded)
             {
-                if (created.Errors.All(e => e.Code is "DuplicateEmail" or "DuplicateUserName")) return null;
+                if (IsDuplicateIdentity(created)) return null;
                 if (created.Errors.Any(e => e.Code is "InvalidUserName" or "InvalidEmail"))
                     throw new UseCaseException(400, "identity.invalid_email", "Provide a supported email address.");
                 if (created.Errors.Any(e => e.Code.StartsWith("Password", StringComparison.Ordinal)))
@@ -87,7 +81,19 @@ internal sealed class RegistrationAccess(StudyDbContext db, UserManager<Identity
         return new(user.Id, user.Email!, WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token)));
     }
 
-    private static bool IsDuplicateIdentity(DbUpdateException ex) =>
+    internal static async Task RequireLearnerRoleAsync(StudyDbContext db, RoleManager<IdentityRole<Guid>> roles, CancellationToken ct)
+    {
+        var learner = await roles.FindByNameAsync("Learner");
+        if (learner is null || (await roles.GetClaimsAsync(learner)).Count != 0 ||
+            await db.Set<RoleGovernanceState>().AnyAsync(s => s.RoleId == learner.Id && s.ArchivedAt != null, ct) ||
+            await db.Set<GovernedRoleGrant>().AnyAsync(g => g.RoleId == learner.Id, ct))
+            throw new InvalidOperationException("Learner role is not safely initialized.");
+    }
+
+    internal static bool IsDuplicateIdentity(IdentityResult result) =>
+        result.Errors.Any() && result.Errors.All(e => e.Code is "DuplicateEmail" or "DuplicateUserName");
+
+    internal static bool IsDuplicateIdentity(DbUpdateException ex) =>
         ex.InnerException is SqlException sql && sql.Errors.Cast<SqlError>().Any(e =>
             e.Number is 2601 or 2627 && (e.Message.Contains("'EmailIndex'", StringComparison.Ordinal) ||
                 e.Message.Contains("'UserNameIndex'", StringComparison.Ordinal)));
