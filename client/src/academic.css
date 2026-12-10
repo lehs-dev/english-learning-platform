@@ -60,6 +60,11 @@
 .academic-auth-input input{width:100%;min-width:0}
 .auth-upgrade label.academic-auth-remember{display:flex;align-items:center;gap:.5rem}
 .auth-upgrade label.academic-auth-remember input{width:auto}
+.academic-comment{padding:1rem 0;border-bottom:1px solid var(--ws-border,#dce4e6)}
+.academic-comment header{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap}
+.academic-comment-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.academic-comment-replies{border-inline-start:2px solid var(--ws-border,#dce4e6);margin:.75rem 0 0 .5rem;padding-inline-start:1rem}
+.academic-comment-replies article+article{margin-top:1rem}
 [data-dark=yes] .academic-week-track i,[data-dark=yes] .academic-count-bars progress::-webkit-progress-value{background:#8ec7ad}
 [data-dark=yes] .academic-count-bars progress::-moz-progress-bar{background:#8ec7ad}
 @media (max-width:768px){

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { academic, useRemote } from './academic';
 import { courseLevels, coursePrice, courseSkills, courseTopics } from './course-metadata';
+import { CourseDiscussion } from './CourseDiscussion';
 import { assignmentStatus, dateTime } from './academic-activity';
 import { LearningActivities } from './app/LearningActivities';
 import { CompletionResult } from './app/CompletionResult';
@@ -180,6 +181,7 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
           : <div className="study-tile" key={lesson.id}><span className="study-tile-icon">📖</span><b>{title}</b></div>;
       })}</div>
     </section>}
+    {selected && enrollment.value?.enrollment && <CourseDiscussion key={selected.id} versionId={id} lessonId={selected.id} accountId={account.id}/>}
   </>;
 }
 
@@ -226,6 +228,8 @@ function CourseSession({ id, account, back, refresh }) {
             <button className="btn dark" onClick={() => issue('complete')} disabled={busy}>Hoàn thành bài học</button>
           </div></> : <p>Phiên học đã kết thúc.</p>}
     </section>}
+    {current?.lessonId && current.courseVersionId && <CourseDiscussion versionId={current.courseVersionId}
+      lessonId={current.lessonId} accountId={account.id}/>}
   </>;
 }
 

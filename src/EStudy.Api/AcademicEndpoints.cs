@@ -8,6 +8,7 @@ internal static class AcademicEndpoints
 {
     internal static void MapAcademicDemo(this RouteGroupBuilder api)
     {
+        api.MapAcademicDiscussions();
         api.MapPost("/auth/demo-register", async (AcademicAccounts.Registration input, AcademicAccounts service, CancellationToken ct) =>
         {
             await service.RegisterAsync(input, ct);

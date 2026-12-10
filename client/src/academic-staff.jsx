@@ -2,18 +2,19 @@ import React, { useRef, useState } from 'react';
 import { Brand } from './Landing51';
 import { academic, useRemote } from './academic';
 import { courseLevels, coursePrice, courseSkills, courseTopics } from './course-metadata';
+import { DiscussionReportQueue, TeacherDiscussionInbox } from './CourseDiscussion';
 import { assignmentStatus, CountBars, dateTime, moduleName } from './academic-activity';
 import { LoadState } from './academic-courses';
 import { AccountFooter, Button, Card, Form, Metrics, Modal, NavIcon, Table, f } from './v6/ui';
 
 const teacherNav = [
   ['overview', 'Tổng quan'], ['courses', 'Khóa học'], ['students', 'Học viên'],
-  ['assignments', 'Giao bài'], ['reports', 'Báo cáo'], ['profile', 'Hồ sơ'],
+  ['assignments', 'Giao bài'], ['discussion', 'Thảo luận'], ['reports', 'Báo cáo'], ['profile', 'Hồ sơ'],
 ];
 const adminNav = [
   ['overview', 'Tổng quan'], ['users', 'Người dùng'], ['roles', 'Vai trò & quyền'],
   ['accounts', 'Hồ sơ ứng tuyển'], ['review', 'Kiểm duyệt khóa'], ['courses', 'Khóa học'],
-  ['enrollments', 'Ghi danh'], ['results', 'Kết quả học tập'], ['cms', 'Nội dung website'], ['reports', 'Thống kê'],
+  ['enrollments', 'Ghi danh'], ['results', 'Kết quả học tập'], ['discussion-reports', 'Báo cáo bình luận'], ['cms', 'Nội dung website'], ['reports', 'Thống kê'],
   ['profile', 'Hồ sơ'],
 ];
 const status = value => ({
@@ -77,6 +78,10 @@ export function StaffPortal({ account, parts, logout, onRename }) {
     panel = data && <Roster rows={data.roster}/>;
   } else if (!admin && tab === 'assignments') {
     panel = data && <Assignments data={data} reload={dashboard.reload} run={run} busy={busy} error={error}/>;
+  } else if (!admin && tab === 'discussion') {
+    panel = <TeacherDiscussionInbox accountId={account.id} versionId={parts[2]} lessonId={parts[3]}/>;
+  } else if (admin && tab === 'discussion-reports') {
+    panel = <DiscussionReportQueue accountId={account.id}/>;
   } else if (tab === 'profile') {
     panel = admin ? <Card title="Hồ sơ quản trị viên"><p><b>{account.name}</b></p><p>{account.email}</p></Card> :
       <Card title="Hồ sơ giảng viên"><p>{account.email}</p>

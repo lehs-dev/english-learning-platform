@@ -76,6 +76,7 @@ async function main() {
       await page.getByLabel('Hình thức').selectOption('Test');
       await page.getByRole('button', { name: /Bắt đầu luyện|Tiếp tục phiên đang học/ }).click();
       const runner = page.locator('.study-runner');
+      await runner.getByRole('heading', { name: 'Câu 1/3' }).waitFor();
       assert.equal(await page.getByRole('heading', { name: 'Lịch sử luyện tập' }).count(), 0);
       const answer = runner.getByRole('textbox', { name: 'Đáp án của bạn' });
       await answer.fill('am');

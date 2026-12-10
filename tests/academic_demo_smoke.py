@@ -317,7 +317,7 @@ def teacher_flow(base, suffix):
     assert not any(row["id"] == garbage["id"] for row in teacher.request(studio))
     teacher.request(route + "/submit", {"revision": refresh()["revision"]})
     print("PASS Teacher ownership, roster, assignment idempotency and draft course/lesson/exercise CRUD")
-    return course["id"], assignment["requestId"]
+    return course["id"], assignment["requestId"], teacher
 
 
 def admin_flow(base, course, application):
@@ -354,6 +354,7 @@ def admin_flow(base, course, application):
     assert guest.request("/catalog/demo-site")["announcement"] == "Thông báo smoke"
     admin.request("/admin/demo/announcement", {"announcement": dashboard["announcement"]}, expected=204)
     print("PASS Admin application decision, course review/publication and CMS visible as Guest")
+    return admin
 
 
 def activate_teacher(base, learner):
@@ -375,7 +376,7 @@ def activate_teacher(base, learner):
     assert new_teacher.request("/teacher/demo")["canCreateCourses"] is True
     new_teacher.request("/admin/demo", expected=403)
     print("PASS Teacher approval notice, linked activation, replay and role-scoped login")
-    return teacher["teacherId"]
+    return teacher["teacherId"], new_teacher
 
 
 def check_guided_score(learner, course_id):
@@ -402,6 +403,46 @@ def check_guided_score(learner, course_id):
     assert result["finalAttempts"][0]["referenceAnswers"] == ["Good morning."]
     assert learner.request(path + "/result") == result
     print("PASS Guided typing normalization, reveal protection, submitted answer and reference readback")
+    return course["lessons"][0]["id"]
+
+
+def check_discussion(base, version_id, lesson_id, learner, teacher, foreign_teacher, admin):
+    path = f"/lesson-discussions/{version_id}/{lesson_id}"
+    Client(base).request(path, expected=401)
+    foreign_teacher.request(path, expected=404)
+    learner.request("/admin/demo/discussion-reports", expected=403)
+    other = learner.request("/catalog?paid=true")["items"][0]["id"]
+    other_lesson = learner.request("/catalog/" + other)["lessons"][0]["id"]
+    learner.request(f"/lesson-discussions/{other}/{other_lesson}", expected=404)
+
+    root_id = str(uuid4())
+    draft = {"requestId": root_id, "text": "Cho em hỏi cách chào buổi sáng? <b>Xin chào</b>"}
+    learner.request(path, draft, expected=204)
+    learner.request(path, draft, expected=204)
+    learner.request(path, draft | {"text": "Khác"}, expected=409)
+    row = next(thread["comment"] for thread in learner.request(path)["items"] if thread["comment"]["id"] == root_id)
+    assert row["text"] == draft["text"] and row["own"] is True and "email" not in row
+    assert any(item["id"] == root_id for item in teacher.request("/teacher/demo/discussions")["items"])
+    teacher.request(f"{path}/{root_id}/change", {"revision": row["revision"], "text": "Không phải chủ"}, expected=404)
+    learner.request(f"{path}/{root_id}/change", {"revision": row["revision"], "text": "Chào buổi sáng thế nào?"}, expected=204)
+    learner.request(f"{path}/{root_id}/change", {"revision": row["revision"], "text": "Tab cũ"}, expected=409)
+    reply_id = str(uuid4())
+    teacher.request(path, {"requestId": reply_id, "parentId": root_id, "text": "Dùng Good morning."}, expected=204)
+    assert not any(item["id"] == root_id for item in teacher.request("/teacher/demo/discussions")["items"])
+
+    report_id = str(uuid4())
+    learner.request(f"{path}/{reply_id}/report", {"requestId": report_id, "reason": "Kiểm tra xử lý báo cáo demo"}, expected=204)
+    report = next(row for row in admin.request("/admin/demo/discussion-reports")["items"] if row["id"] == report_id)
+    command = {"revision": report["revision"], "hide": True, "reason": "Ẩn theo kịch bản smoke"}
+    admin.request(f"/admin/demo/discussion-reports/{report_id}", command, expected=204)
+    admin.request(f"/admin/demo/discussion-reports/{report_id}", command, expected=409)
+    thread = next(thread for thread in learner.request(path)["items"] if thread["comment"]["id"] == root_id)
+    assert thread["replies"][0]["authorKind"] == "Teacher" and thread["replies"][0]["removedAt"] and not thread["replies"][0]["text"]
+    learner.request(f"{path}/{root_id}/change", {"revision": thread["comment"]["revision"], "remove": True}, expected=204)
+    thread = next(thread for thread in learner.request(path)["items"] if thread["comment"]["id"] == root_id)
+    assert thread["comment"]["removedAt"] and len(thread["replies"]) == 1
+    print("PASS Lesson discussion access, author edits, Teacher reply, report decision and soft deletion")
+    return root_id
 
 
 def verify(base, snapshot):
@@ -415,6 +456,10 @@ def verify(base, snapshot):
     if "teacherId" in snapshot:
         teacher_state = learner.request("/teacher/partnership")["teacher"]
         assert teacher_state["teacherId"] == snapshot["teacherId"] and teacher_state["activationState"] == "Active"
+    if "discussion" in snapshot:
+        lesson, root = snapshot["discussion"]
+        rows = learner.request(f"/lesson-discussions/{snapshot['course']}/{lesson}")["items"]
+        assert any(row["comment"]["id"] == root and row["comment"]["removedAt"] and row["replies"] for row in rows)
     assert any(row["id"] == snapshot["course"] for row in Client(base).request("/catalog")["items"])
     teacher = Client(base)
     teacher.login(demo_setting("TeacherEmail"), role="Teacher")
@@ -439,11 +484,13 @@ def main():
         return
     suffix = uuid4().hex[:7]
     learner, email, session, application = learner_flow(args.base, suffix)
-    course, assignment = teacher_flow(args.base, suffix)
-    admin_flow(args.base, course, application)
-    check_guided_score(learner, course)
+    course, assignment, teacher = teacher_flow(args.base, suffix)
+    admin = admin_flow(args.base, course, application)
+    lesson = check_guided_score(learner, course)
+    teacher_id, foreign_teacher = activate_teacher(args.base, learner)
+    discussion = check_discussion(args.base, course, lesson, learner, teacher, foreign_teacher, admin)
     snapshot = {"email": email, "session": session, "course": course, "assignment": assignment,
-                "teacherId": activate_teacher(args.base, learner),
+                "teacherId": teacher_id, "discussion": [lesson, discussion],
                 "xp": learner.request("/demo/home")["xp"]}
     args.snapshot.write_text(json.dumps(snapshot) + "\n")
     verify(args.base, snapshot)

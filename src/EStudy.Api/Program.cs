@@ -42,6 +42,7 @@ builder.Services.AddSingleton<AcademicCatalog>();
 builder.Services.AddScoped<AcademicAccounts>();
 builder.Services.AddScoped<AcademicStudy>();
 builder.Services.AddScoped<AcademicStaff>();
+builder.Services.AddScoped<AcademicDiscussions>();
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
@@ -78,6 +79,9 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("report-intake", context => RateLimitPartition.GetSlidingWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new SlidingWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), SegmentsPerWindow = 10, QueueLimit = 0 }));
+    o.AddPolicy("academic-comments", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 24, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy("confirmation-resend", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 }));
     o.AddPolicy("registration", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -185,6 +189,7 @@ api.AddEndpointFilter(async (context, next) =>
     if (http.User.Identity?.IsAuthenticated == true &&
         !path.StartsWithSegments("/api/v1/auth") && !path.StartsWithSegments("/api/v1/teacher") &&
         !path.StartsWithSegments("/api/v1/studio") && !path.StartsWithSegments("/api/v1/catalog") &&
+        !(academicDemo && path.StartsWithSegments("/api/v1/lesson-discussions")) &&
         Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var currentId))
     {
         var identity = http.RequestServices.GetRequiredService<IIdentityAccess>();

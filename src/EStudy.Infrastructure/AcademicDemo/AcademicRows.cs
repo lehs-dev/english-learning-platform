@@ -41,6 +41,7 @@ internal static class AcademicMapping
 {
     public static void ConfigureAcademicDemo(this ModelBuilder builder)
     {
+        builder.ConfigureAcademicDiscussion();
         builder.Entity<AcademicLearner>(b =>
         {
             b.ToTable("Learners", "academic");
