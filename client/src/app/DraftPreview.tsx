@@ -52,7 +52,8 @@ export function DraftPreview({ target, onClose, onUnauthorized }: {
     {error && <p role="alert">{error}</p>}
     {!lesson && !error && <p role="status">Đang tải preview…</p>}
     {lesson && !blocked && <ol>{lesson.activities.map(a => <li key={a.id}>
-      <ActivityRenderer activity={a} onSubmit={submit} />
+      <ActivityRenderer activity={a} onSubmit={submit}
+        questionAudioUrl={questionId => `/api/v1${path}/quiz/${a.id}/${encodeURIComponent(questionId)}/audio?revision=${target.revision}`} />
       {a.media?.kind === 'audio' && <audio controls preload="metadata" aria-label="Âm thanh bản nháp"
         src={`/api/v1/studio/media/${a.media.videoAssetId}/content`}/>}
       {a.media && a.media.kind !== 'audio' && <video controls preload="metadata" playsInline src={`/api/v1/studio/media/${a.media.videoAssetId}/content`}>

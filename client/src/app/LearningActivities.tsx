@@ -28,7 +28,8 @@ export function LearningActivities({ session, busy, onSubmit, onAcknowledge, onA
     return <section key={activity.blockId ?? 'legacy'} aria-label={`Hoạt động ${activity.position}`}>
       <p className="muted">Hoạt động {activity.position}/{session.activityCount ?? activities.length}</p>
       <ActivityRenderer activity={viewOf(activity)} locked={finalized} scoreCapped={!!revealed} onSubmit={busy ? undefined : onSubmit}
-        previousResult={attempt?.quizReview ? attempt : undefined} />
+        previousResult={attempt?.quizReview ? attempt : undefined}
+        questionAudioUrl={questionId => `/api/v1/sessions/${session.id}/quiz/${activity.blockId}/${encodeURIComponent(questionId)}/audio`} />
       {activity.type === 'Instruction' && activity.blockId && activity.payload.hasVideo && <SessionVideo key={session.id + ':' + activity.blockId} sessionId={session.id} blockId={activity.blockId} />}
       {blockId && (activity.acknowledgedAt
         ? <p role="status">Đã xác nhận hướng dẫn</p>

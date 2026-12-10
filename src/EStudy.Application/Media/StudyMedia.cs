@@ -22,7 +22,11 @@ public interface IStudyMedia
     Task<CourseDto> DetachAsync(Actor actor, Guid versionId, Guid blockId, MediaRevisionInput input, CancellationToken ct);
     Task<MediaAssetView> QuarantineAsync(Guid id, MediaQuarantineInput input, CancellationToken ct);
     Task<MediaBytes> OwnerContentAsync(Actor actor, Guid id, CancellationToken ct);
+    Task RequireOwnedAudioAsync(Guid ownerId, Guid id, CancellationToken ct);
     Task<MediaBytes> ReviewerContentAsync(Actor actor, Guid versionId, Guid blockId, string slot, CancellationToken ct);
+    Task<MediaBytes> DraftQuizAudioAsync(Actor actor, Guid versionId, Guid lessonId, Guid revision, Guid blockId, string questionId, CancellationToken ct);
+    Task<MediaBytes> ReviewerQuizAudioAsync(Actor actor, Guid versionId, Guid blockId, string questionId, CancellationToken ct);
+    Task<MediaBytes> SessionQuizAudioAsync(Actor actor, Guid sessionId, Guid blockId, string questionId, CancellationToken ct);
     Task<VideoPlaybackDto> PlaybackAsync(Actor actor, Guid sessionId, Guid blockId, CancellationToken ct);
     Task<MediaBytes> SessionContentAsync(Actor actor, Guid sessionId, Guid blockId, string slot, CancellationToken ct);
 }

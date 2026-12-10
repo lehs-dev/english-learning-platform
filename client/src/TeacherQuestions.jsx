@@ -1,28 +1,77 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { academic, useRemote } from './academic';
 import { courseLevels, courseSkills, courseTopics } from './course-metadata';
 import { Button, Card, FilterSelect, Modal, SearchField } from './v6/ui';
+import { QuestionAudio } from './shared/ActivityRenderer';
+import { audioFiles, uploadStudioMedia } from './studio-media';
 
 const skills = [...courseSkills, ...courseTopics.filter(topic => topic.value !== 'travel')];
 const labelForSkill = value => skills.find(skill => skill.value === value)?.title ?? value;
 const endpoint = '/teacher/demo/questions';
 
-function QuestionEditor({ row, busy, onSave, onCancel }) {
+function QuestionEditor({ row, accountId, busy, onSave, onCancel }) {
   const [draft, setDraft] = useState(() => row ?? { prompt: '', level: 'A1', skill: 'reading', topic: '',
     options: ['', ''], correctIndex: 0, explanation: '', passage: '' });
   const field = key => ({ value: draft[key] ?? '', onChange: event => setDraft({ ...draft, [key]: event.target.value }) });
+  const [audio, setAudio] = useState(null);
+  const [ownsRights, setOwnsRights] = useState(false);
+  const [attribution, setAttribution] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [audioError, setAudioError] = useState('');
+  const controller = useRef(null);
+  const enabled = useRemote('/studio/media/enabled', accountId);
+  useEffect(() => () => controller.current?.abort(), []);
+
+  async function save(event) {
+    event.preventDefault();
+    if (busy || uploading) return;
+    if (!audio) return onSave(draft);
+    if (!ownsRights || !attribution.trim()) {
+      setAudioError('Xác nhận quyền sử dụng và ghi nguồn âm thanh.');
+      return;
+    }
+    const request = new AbortController();
+    controller.current = request;
+    setUploading(true);
+    setAudioError('');
+    try {
+      const audioAssetId = await uploadStudioMedia(audio.file, audioFiles, attribution.trim(), accountId, audio.key, request.signal);
+      if (!request.signal.aborted) {
+        setDraft(value => ({ ...value, audioAssetId }));
+        setAudio(null);
+        await onSave({ ...draft, audioAssetId });
+      }
+    } catch (error) {
+      if (!request.signal.aborted) setAudioError(error.message);
+    } finally {
+      if (!request.signal.aborted) setUploading(false);
+    }
+  }
 
   function remove(index) {
     setDraft({ ...draft, options: draft.options.filter((_, i) => i !== index),
       correctIndex: draft.correctIndex === index ? 0 : draft.correctIndex > index ? draft.correctIndex - 1 : draft.correctIndex });
   }
 
-  return <form className="academic-form" onSubmit={event => { event.preventDefault(); if (!busy) onSave(draft); }}>
+  return <form className="academic-form" onSubmit={save}>
     <label>Câu hỏi<textarea required maxLength={2000} {...field('prompt')}/></label>
     <label>Trình độ<select required {...field('level')}>{courseLevels.map(level => <option key={level}>{level}</option>)}</select></label>
     <label>Kỹ năng<select required {...field('skill')}>{skills.map(skill => <option key={skill.value} value={skill.value}>{skill.title}</option>)}</select></label>
     <label>Chủ đề<input required maxLength={80} {...field('topic')}/></label>
     <label>Đoạn đọc<textarea maxLength={4000} {...field('passage')}/></label>
+    {draft.audioAssetId && <>
+      <QuestionAudio key={draft.audioAssetId} src={`/api/v1/studio/media/${draft.audioAssetId}/content`}/>
+      <Button disabled={busy || uploading} onClick={() => setDraft(value => ({ ...value, audioAssetId: null }))}>Bỏ âm thanh</Button>
+    </>}
+    {enabled.value?.enabled && <label>Âm thanh câu hỏi (tùy chọn)<input type="file" accept=".mp3,.wav,.webm" disabled={busy || uploading}
+      onChange={event => { const file = event.target.files?.[0]; setAudio(file ? { file, key: crypto.randomUUID() } : null); }}/></label>}
+    {audio && <>
+      <label>Nguồn âm thanh<input required maxLength={160} value={attribution} disabled={uploading}
+        onChange={event => { setAttribution(event.target.value); setAudio(file => ({ ...file, key: crypto.randomUUID() })); }}/></label>
+      <label className="academic-checkbox"><input type="checkbox" required checked={ownsRights} disabled={uploading}
+        onChange={event => setOwnsRights(event.target.checked)}/> Tôi có quyền sử dụng âm thanh này</label>
+    </>}
+    {audioError && <p role="alert">{audioError}</p>}
     <fieldset><legend>Lựa chọn và đáp án đúng</legend>
       {draft.options.map((option, index) => <div className="academic-question-option" key={index}>
         <input type="radio" name="correctIndex" aria-label={`Chọn lựa chọn ${index + 1} là đáp án đúng`}
@@ -33,8 +82,9 @@ function QuestionEditor({ row, busy, onSave, onCancel }) {
       </div>)}
       <Button disabled={draft.options.length >= 8} onClick={() => setDraft({ ...draft, options: [...draft.options, ''] })}>Thêm lựa chọn</Button>
     </fieldset>
-    <label>Lời giải<textarea maxLength={2000} {...field('explanation')}/></label>
-    <div className="v6-actions"><Button type="submit" primary disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu câu hỏi'}</Button>
+    <label>Lời giải<textarea required maxLength={2000} {...field('explanation')}/></label>
+    <div className="v6-actions"><Button type="submit" primary disabled={busy || uploading}>
+      {uploading ? 'Đang kiểm tra âm thanh…' : busy ? 'Đang lưu…' : 'Lưu câu hỏi'}</Button>
       <Button disabled={busy} onClick={onCancel}>Hủy</Button></div>
   </form>;
 }
@@ -94,6 +144,7 @@ export function TeacherQuestionBank({ accountId }) {
       <details key={row.id}><summary>{row.prompt} · {row.level} · {labelForSkill(row.skill)} · {row.topic}</summary>
         {row.uses != null && <p>{row.uses} Quiz sử dụng câu hỏi này</p>}
         {row.passage && <p className="breakable">{row.passage}</p>}
+        {row.audioAssetId && <QuestionAudio src={`/api/v1/studio/media/${row.audioAssetId}/content`}/>}
         <ol>{row.options.map((option, index) => <li key={index}>{option}{row.correctIndex === index ? ' · Đáp án đúng' : ''}</li>)}</ol>
         {row.explanation && <p className="breakable">{row.explanation}</p>}
         <div className="v6-actions">
@@ -104,7 +155,7 @@ export function TeacherQuestionBank({ accountId }) {
       </details>)}</div>}
     <BankPages bank={bank}/>
     {editor && <Modal title={editor.row ? 'Sửa câu hỏi' : 'Thêm câu hỏi'} close={() => !busy && setEditor(null)}>
-      <QuestionEditor row={editor.row} busy={busy} onCancel={() => setEditor(null)}
+      <QuestionEditor row={editor.row} accountId={accountId} busy={busy} onCancel={() => setEditor(null)}
         onSave={draft => run(editor.row ? `${endpoint}/${editor.row.id}` : endpoint, draft)}/>
     </Modal>}
   </Card>;
@@ -153,7 +204,7 @@ export function QuizComposer({ accountId, busy, currentQuiz, onSave }) {
 
   if (create) return <><h3>Tạo nhanh câu hỏi</h3>
     {error && <p role="alert" className="academic-error">{error}</p>}
-    <QuestionEditor busy={saving} onSave={quickCreate} onCancel={() => setCreate(false)}/></>;
+    <QuestionEditor accountId={accountId} busy={saving} onSave={quickCreate} onCancel={() => setCreate(false)}/></>;
 
   return <form className="academic-form" onSubmit={event => {
     event.preventDefault();

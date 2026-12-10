@@ -201,7 +201,27 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
             return new MediaBytes(ready.Bytes, ready.Asset.MimeType);
         }, ct);
 
+    public async Task RequireOwnedAudioAsync(Guid ownerId, Guid id, CancellationToken ct)
+    {
+        policy.RequireEnabled();
+        if (await ReadyAsync(id, "audio", ct, ownerId) is null)
+            throw new UseCaseException(409, "media.question_audio_unavailable", "Chọn tệp âm thanh Ready do bạn tải lên.");
+    }
+
     public Task<MediaBytes> ReviewerContentAsync(Actor actor, Guid versionId, Guid blockId, string slot, CancellationToken ct) =>
+        ReadReviewerBlockAsync(actor, versionId, blockId, async block =>
+        {
+            if (block.Video is not { } attachment) throw Missing();
+            var set = await ReadSetAsync(attachment, block.IsAudio, ct) ?? throw Missing();
+            return Slot(set, slot);
+        }, ct);
+
+    public Task<MediaBytes> ReviewerQuizAudioAsync(Actor actor, Guid versionId, Guid blockId, string questionId, CancellationToken ct) =>
+        ReadReviewerBlockAsync(actor, versionId, blockId, block => ReadQuizAudioAsync(block.Payload, block.Exercise?.AnswerJson,
+            block.SchemaVersion, questionId, ct), ct);
+
+    private Task<MediaBytes> ReadReviewerBlockAsync(Actor actor, Guid versionId, Guid blockId,
+        Func<ContentBlock, Task<MediaBytes>> read, CancellationToken ct) =>
         adminRead.ExecuteAsync(Permissions.Review, false, async () =>
         {
             policy.RequireEnabled();
@@ -214,11 +234,52 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
             if (await courses.FindLinkedAccountAsync(current.Id, ct) is { } linked && !course.IsIndependent(linked)) throw Missing();
             await publications.AcquireAsync(course.CourseId, PublicationLock.Shared, ct);
             if (await db.Set<CourseVersionAccessBlock>().AnyAsync(x => x.CourseVersionId == versionId, ct)) throw Missing();
-            var block = course.Lessons.SelectMany(l => l.Blocks).SingleOrDefault(b => b.Id == blockId);
-            if (block?.Video is not { } attachment) throw Missing();
-            var set = await ReadSetAsync(attachment, block.IsAudio, ct) ?? throw Missing();
-            return Slot(set, slot);
+            var block = course.Lessons.SelectMany(l => l.Blocks).SingleOrDefault(b => b.Id == blockId) ?? throw Missing();
+            return await read(block);
         }, ct);
+
+    public Task<MediaBytes> DraftQuizAudioAsync(Actor actor, Guid versionId, Guid lessonId, Guid revision, Guid blockId,
+        string questionId, CancellationToken ct) => security.ExecuteAsync(actor, Permissions.Create, async current =>
+        {
+            policy.RequireEnabled();
+            RequireTeacher(current, actor.Id);
+            var courseId = await publications.FindCourseIdAsync(versionId, ct) ?? throw Missing();
+            await publications.AcquireAsync(courseId, PublicationLock.Shared, ct);
+            var course = await courses.FindAsync(versionId, ct);
+            if (course is null || !await courses.CanAuthorAsync(course, current, ct)) throw Missing();
+            if (course.Revision != revision || course.Status is not (PublicationStatus.Draft or PublicationStatus.ChangesRequested)) throw Stale();
+            var block = course.Lessons.SingleOrDefault(lesson => lesson.Id == lessonId)?.Blocks
+                .SingleOrDefault(row => row.Id == blockId) ?? throw Missing();
+            return await ReadQuizAudioAsync(block.Payload, block.Exercise?.AnswerJson, block.SchemaVersion, questionId, ct);
+        }, ct);
+
+    public async Task<MediaBytes> SessionQuizAudioAsync(Actor actor, Guid sessionId, Guid blockId, string questionId, CancellationToken ct)
+    {
+        policy.RequireEnabled();
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var current = await RequireCurrentLearnerAsync(actor, ct);
+        var pin = await ReadPinAsync(sessionId, current.Id, true, ct) ?? throw Missing();
+        var courseId = await publications.FindCourseIdAsync(pin.CourseVersionId, ct) ?? throw Missing();
+        await publications.AcquireAsync(courseId, PublicationLock.Shared, ct);
+        if (!await CanReadPublishedAsync(pin.CourseVersionId, ct)) throw Missing();
+        var frozen = await db.Set<SessionActivity>().AsNoTracking().Where(row => row.SessionId == sessionId &&
+            row.BlockId == blockId && row.Type == BlockType.Exercise && row.SchemaVersion == QuizExercise.Version)
+            .Select(row => new { row.Payload, row.AnswerJson, row.SchemaVersion }).SingleOrDefaultAsync(ct) ?? throw Missing();
+        var result = await ReadQuizAudioAsync(frozen.Payload, frozen.AnswerJson, frozen.SchemaVersion, questionId, ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    private async Task<MediaBytes> ReadQuizAudioAsync(string payload, string? rubric, string schema, string questionId, CancellationToken ct)
+    {
+        if (schema != QuizExercise.Version || rubric is null || questionId.Length > 64) throw Missing();
+        QuizQuestion? question;
+        try { question = QuizExercise.Read(payload, rubric).Prompt.Questions.SingleOrDefault(row => row.Id == questionId); }
+        catch (Exception ex) when (ex is DomainException or System.Text.Json.JsonException) { throw Missing(); }
+        if (question?.AudioAssetId is not Guid id) throw Missing();
+        var audio = await ReadyAsync(id, "audio", ct) ?? throw Missing();
+        return new(audio.Bytes, audio.Asset.MimeType);
+    }
 
     public async Task<VideoPlaybackDto> PlaybackAsync(Actor actor, Guid sessionId, Guid blockId, CancellationToken ct)
     {
@@ -261,12 +322,15 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
         return current;
     }
 
-    public async Task<VideoSessionPin?> GetAsync(Guid sessionId, Guid actorId, CancellationToken ct)
+    public Task<VideoSessionPin?> GetAsync(Guid sessionId, Guid actorId, CancellationToken ct) => ReadPinAsync(sessionId, actorId, false, ct);
+
+    private async Task<VideoSessionPin?> ReadPinAsync(Guid sessionId, Guid actorId, bool includeCompleted, CancellationToken ct)
     {
         var row = await (from s in db.Sessions.AsNoTracking()
                          join e in db.Enrollments.AsNoTracking() on s.EnrollmentId equals e.Id
                          where s.Id == sessionId && e.UserId == actorId && e.CourseVersionId == s.CourseVersionId &&
-                               e.Status != EnrollmentStatus.Withdrawn && (s.Status == SessionStatus.Active || s.Status == SessionStatus.Paused)
+                               e.Status != EnrollmentStatus.Withdrawn && (s.Status == SessionStatus.Active || s.Status == SessionStatus.Paused ||
+                               includeCompleted && s.Status == SessionStatus.Completed)
                          select new { s.Id, s.EnrollmentId, s.CourseVersionId, s.LessonId, s.Status }).SingleOrDefaultAsync(ct);
         return row is null ? null : new(row.Id, row.EnrollmentId, row.CourseVersionId, row.LessonId, row.Status.ToString());
     }
@@ -275,9 +339,7 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
     {
         var pin = await GetAsync(sessionId, actorId, ct);
         if (pin is null || pin.EnrollmentId != enrollmentId || pin.CourseVersionId != courseVersionId || pin.LessonId != lessonId ||
-            !await db.CourseVersions.AnyAsync(v => v.Id == courseVersionId && v.Status == PublicationStatus.Published, ct) ||
-            !await db.Set<PublicationWindow>().AnyAsync(p => p.CourseVersionId == courseVersionId, ct) ||
-            await db.Set<CourseVersionAccessBlock>().AnyAsync(b => b.CourseVersionId == courseVersionId, ct)) return null;
+            !await CanReadPublishedAsync(courseVersionId, ct)) return null;
         var frozen = await db.Set<SessionActivity>().AsNoTracking().Where(a => a.SessionId == sessionId && a.BlockId == blockId && a.Type == BlockType.Instruction)
             .Select(a => a.Payload).SingleOrDefaultAsync(ct);
         if (frozen is null || !ContentBlock.HasVideoPayload(frozen)) return null;
@@ -297,12 +359,18 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
             audio ? "audio" : "video", AllowMissingCompanions: true);
     }
 
+    private async Task<bool> CanReadPublishedAsync(Guid versionId, CancellationToken ct) =>
+        await db.CourseVersions.AnyAsync(v => v.Id == versionId && v.Status == PublicationStatus.Published, ct) &&
+        await db.Set<PublicationWindow>().AnyAsync(p => p.CourseVersionId == versionId, ct) &&
+        !await db.Set<CourseVersionAccessBlock>().AnyAsync(b => b.CourseVersionId == versionId, ct);
+
     private sealed record ReadyAsset(MediaAsset Asset, byte[] Bytes);
     private sealed record ReadySet(ReadyAsset Video, ReadyAsset? Captions, ReadyAsset? Transcript);
-    private async Task<ReadyAsset?> ReadyAsync(Guid id, string mime, CancellationToken ct)
+    private async Task<ReadyAsset?> ReadyAsync(Guid id, string mime, CancellationToken ct, Guid? ownerId = null)
     {
         var asset = await db.Set<MediaAsset>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
-        if (asset is null || asset.Status != MediaStatus.Ready || !DemoMediaPolicy.Matches(asset.MimeType, mime) || !policy.IsApproved(asset)) return null;
+        if (asset is null || (ownerId.HasValue && asset.OwnerId != ownerId) || asset.Status != MediaStatus.Ready ||
+            !DemoMediaPolicy.Matches(asset.MimeType, mime) || !policy.IsApproved(asset)) return null;
         var payload = await db.Set<PrivateMediaPayload>().AsNoTracking().SingleOrDefaultAsync(x => x.AssetId == id, ct);
         return payload?.ReadVerified(asset) is { } bytes ? new(asset, bytes) : null;
     }

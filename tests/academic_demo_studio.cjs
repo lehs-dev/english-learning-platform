@@ -40,6 +40,7 @@ async function main() {
     await auth.waitFor({ state: 'hidden' });
     await page.goto(new URL('/#/teacher/bank', base).href);
     const mark = randomUUID().slice(0, 8);
+    const directory = process.env.ESTUDY_SMOKE_STUDIO_MEDIA_DIR;
     const prompts = ['Câu chào', 'Câu đọc', 'Câu thay thế'].map(title => `${title} ${mark}`);
     const questions = [];
     for (const prompt of prompts) {
@@ -51,13 +52,30 @@ async function main() {
       await form.getByLabel('Lựa chọn 1', { exact: true }).fill('Good morning');
       await form.getByLabel('Lựa chọn 2', { exact: true }).fill('Good night');
       await form.getByLabel('Lời giải', { exact: true }).fill('Đáp án cho buổi sáng.');
+      if (directory && prompt === prompts[0]) {
+        await form.getByLabel('Âm thanh câu hỏi (tùy chọn)').setInputFiles(join(directory, 'owned-upload.mp3'));
+        await form.getByLabel('Nguồn âm thanh').fill('Âm thanh tổng hợp cho kiểm thử Chromium');
+        await form.getByRole('checkbox', { name: 'Tôi có quyền sử dụng âm thanh này' }).check();
+      }
       questions.push(await submit(form, 'Lưu câu hỏi', '/teacher/demo/questions'));
       await form.waitFor({ state: 'hidden' });
     }
     await page.getByPlaceholder('Tìm theo câu hỏi').fill(prompts[0]);
+    await page.getByLabel('Trình độ', { exact: true }).selectOption('B2');
+    await page.getByText('Chưa tìm thấy câu hỏi.', { exact: true }).waitFor();
+    await page.getByLabel('Trình độ', { exact: true }).selectOption('A1');
+    await page.getByLabel('Kỹ năng', { exact: true }).selectOption('reading');
+    await page.getByLabel('Chủ đề', { exact: true }).fill(mark);
     const bankEntry = page.locator('details').filter({ hasText: prompts[0] });
     await bankEntry.locator('summary').click();
     await bankEntry.getByText('Read the short question.', { exact: true }).waitFor();
+    if (directory) {
+      assert.ok(questions[0].audioAssetId);
+      const audio = bankEntry.locator('audio');
+      await audio.evaluate(async element => { element.muted = true; await element.play(); });
+      assert.ok(await audio.evaluate(element => element.duration > 0));
+      await audio.evaluate(element => element.pause());
+    }
     await button(bankEntry, 'Sửa câu hỏi').click();
     const editQuestion = dialog('Sửa câu hỏi');
     await editQuestion.getByLabel(/^Đoạn đọc/).fill('Read the updated passage.');
@@ -67,9 +85,17 @@ async function main() {
     if (!await button(original, 'Nhân bản').isVisible()) await original.locator('summary').click();
     await original.getByText('Read the updated passage.', { exact: true }).waitFor();
     const copy = await submit(original, 'Nhân bản', '/clone');
+    if (directory) assert.equal(copy.audioAssetId, questions[0].audioAssetId);
     await bankEntry.nth(1).locator('summary').waitFor();
     const clone = bankEntry.first();
     if (!await button(clone, 'Lưu trữ').isVisible()) await clone.locator('summary').click();
+    if (directory) {
+      await button(clone, 'Sửa câu hỏi').click();
+      await button(editQuestion, 'Bỏ âm thanh').click();
+      assert.equal((await submit(editQuestion, 'Lưu câu hỏi', `/questions/${copy.id}`)).audioAssetId, null);
+      await editQuestion.waitFor({ state: 'hidden' });
+      if (!await button(clone, 'Lưu trữ').isVisible()) await clone.locator('summary').click();
+    }
     await submit(clone, 'Lưu trữ', `/${copy.id}/archive`, 204);
     await page.getByRole('checkbox', { name: 'Đã lưu trữ', exact: true }).check();
     await bankEntry.first().locator('summary').waitFor();
@@ -94,6 +120,15 @@ async function main() {
     await button(page, '+ Quiz').click();
     const createQuiz = dialog('Tạo Quiz');
     await createQuiz.getByLabel('Tên Quiz', { exact: true }).fill('Quiz ban đầu');
+    await button(createQuiz, 'Tạo nhanh').click();
+    const quickPrompt = `Câu tạo nhanh ${mark}`;
+    await createQuiz.getByLabel('Câu hỏi', { exact: true }).fill(quickPrompt);
+    await createQuiz.getByLabel('Chủ đề', { exact: true }).fill('Tạo nhanh');
+    await createQuiz.getByLabel('Lựa chọn 1', { exact: true }).fill('Yes');
+    await createQuiz.getByLabel('Lựa chọn 2', { exact: true }).fill('No');
+    await createQuiz.getByLabel('Lời giải', { exact: true }).fill('Dùng Yes để xác nhận.');
+    await submit(createQuiz, 'Lưu câu hỏi', '/teacher/demo/questions');
+    await button(createQuiz.locator('ol > li').filter({ hasText: quickPrompt }), 'Bỏ câu hỏi').click();
     await createQuiz.getByPlaceholder('Tìm theo câu hỏi').fill(mark);
     for (const prompt of prompts.slice(0, 2)) await button(createQuiz, 'Chọn ' + prompt).click();
     const quizPath = `/teacher/demo/courses/${course.id}/lessons/${lesson.id}/quiz`;
@@ -123,7 +158,6 @@ async function main() {
     assert.deepEqual(errors, []);
     console.log('PASS Studio creates and edits a Quiz in Chromium, retains its identity and reloads question order');
 
-    const directory = process.env.ESTUDY_SMOKE_STUDIO_MEDIA_DIR;
     if (directory) {
       await button(dialog('Sửa Quiz'), 'Đóng ×').click();
       async function attach(text, action, file) {
@@ -148,16 +182,16 @@ async function main() {
       await attach('Nghe audio tổng hợp.', 'Gắn âm thanh', 'owned-upload.mp3');
       await button(page, 'Xem trước').click();
       const preview = page.getByRole('region', { name: 'Preview bản nháp' });
-      for (const tag of ['video', 'audio']) {
-        const player = preview.locator(tag);
+      for (const player of [preview.locator('video'), preview.getByLabel('Âm thanh bản nháp'), preview.getByLabel('Âm thanh câu hỏi')]) {
         await player.waitFor();
         await player.evaluate(async element => { element.muted = true; await element.play(); });
-        await page.waitForFunction(tag => document.querySelector(tag)?.currentTime > 0, tag);
+        assert.ok(await player.evaluate(element => element.duration > 0));
         await player.evaluate(element => element.pause());
       }
       assert.equal(await preview.locator('track').count(), 0);
       assert.deepEqual(errors, []);
       console.log('PASS Studio directly uploads and plays MP4 and MP3 in draft preview without companion files');
+      console.log('PASS Question Bank audio upload, edit and clone preserve the audio and Studio Quiz plays its snapshot');
     }
   } finally { await browser.close(); }
 }

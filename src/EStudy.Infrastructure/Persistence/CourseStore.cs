@@ -27,12 +27,15 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
 
     public async Task RequireReadyMediaAsync(CourseVersion version, CancellationToken ct)
     {
-        var bindings = version.Lessons.SelectMany(lesson => lesson.Blocks).Where(block => block.Video is not null)
+        var blocks = version.Lessons.SelectMany(lesson => lesson.Blocks);
+        var bindings = blocks.Where(block => block.Video is not null)
             .SelectMany(block => new[]
             {
                 ((Guid?)block.Video!.VideoAssetId, block.IsAudio ? "audio" : "video"),
                 (block.Video.CaptionsAssetId, "text/vtt"), (block.Video.TranscriptAssetId, "text/plain")
-            }).Distinct();
+            }).Concat(blocks.Where(block => block.Exercise?.EvaluatorVersion == QuizExercise.Version)
+                .SelectMany(block => QuizExercise.Read(block.Payload, block.Exercise!.AnswerJson).Prompt.Questions)
+                .Select(question => (question.AudioAssetId, "audio"))).Distinct();
         foreach (var (id, mimeType) in bindings)
         {
             if (id is not Guid assetId) continue;

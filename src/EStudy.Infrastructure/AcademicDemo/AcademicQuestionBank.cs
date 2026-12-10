@@ -2,7 +2,9 @@ using System.Text.Json;
 using EStudy.Application.Common;
 using EStudy.Application.Content;
 using EStudy.Application.Identity;
+using EStudy.Application.Media;
 using EStudy.Domain.Content;
+using EStudy.Domain.Media;
 using EStudy.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -21,19 +23,21 @@ internal sealed class AcademicQuestion
     public int CorrectIndex { get; set; }
     public string? Explanation { get; set; }
     public string? Passage { get; set; }
+    public Guid? AudioAssetId { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public DateTimeOffset? ArchivedAt { get; set; }
     public Guid Revision { get; set; }
 }
 
-public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository courses, CourseUseCases studio, TimeProvider clock)
+public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository courses, CourseUseCases studio,
+    IStudyMedia media, IPrivilegedContentTransaction security, TimeProvider clock)
 {
     private static readonly string[] Skills = ["listening", "speaking", "reading", "writing", "grammar", "vocabulary", "pronunciation"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private const int PageSize = 15;
 
     public sealed record QuestionInput(string? Prompt, string? Level, string? Skill, string? Topic, string[]? Options,
-        int CorrectIndex, string? Explanation, string? Passage, Guid? Revision);
+        int CorrectIndex, string? Explanation, string? Passage, Guid? Revision, Guid? AudioAssetId = null);
     public sealed record QuestionCommand(Guid Revision);
     public sealed record QuizInput(Guid Revision, string? Title, Guid[]? QuestionIds, Guid[]? RefreshQuestionIds = null);
 
@@ -63,7 +67,11 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
             Project(row, usage.GetValueOrDefault(row.Id.ToString("N")))) };
     }
 
-    public async Task<object> SaveAsync(Actor actor, Guid? id, QuestionInput input, CancellationToken ct)
+    public Task<object> SaveAsync(Actor actor, Guid? id, QuestionInput input, CancellationToken ct) =>
+        security.ExecuteAsync(actor, Permissions.Create, current => SaveCoreAsync(current, id, input, ct), ct);
+
+    private async Task<object> SaveCoreAsync(Actor actor, Guid? id, QuestionInput input, CancellationToken ct,
+        bool allowMissingExplanation = false)
     {
         var row = id is Guid key ? await FindOwnedAsync(actor, key, ct) : null;
         RequireAuthor(actor);
@@ -74,6 +82,7 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         if (options is not { Length: >= 2 and <= 8 } || options.Any(option => option is not { Length: >= 1 and <= 600 }) ||
             options.Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Length || input.CorrectIndex < 0 || input.CorrectIndex >= options.Length)
             throw AcademicStudy.Invalid("Nhập 2 đến 8 lựa chọn khác nhau và chọn đúng một đáp án.");
+        if (input.AudioAssetId is Guid audioId) await media.RequireOwnedAudioAsync(actor.Id, audioId, ct);
         var fresh = row is null;
         row ??= new() { Id = Guid.NewGuid(), TeacherId = actor.Id };
         row.Prompt = Required(input.Prompt, 2000);
@@ -82,8 +91,9 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         row.Topic = Required(input.Topic, 80);
         row.OptionsJson = JsonSerializer.Serialize(options, Json);
         row.CorrectIndex = input.CorrectIndex;
-        row.Explanation = Optional(input.Explanation, 2000);
+        row.Explanation = allowMissingExplanation ? Optional(input.Explanation, 2000) : Required(input.Explanation, 2000);
         row.Passage = Optional(input.Passage, 4000);
+        row.AudioAssetId = input.AudioAssetId;
         row.Revision = Guid.NewGuid();
         row.UpdatedAt = clock.GetUtcNow();
         if (fresh) db.Add(row);
@@ -91,22 +101,26 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         return Project(row);
     }
 
-    public async Task<object> CloneAsync(Actor actor, Guid id, QuestionCommand command, CancellationToken ct)
-    {
-        var row = await FindOwnedAsync(actor, id, ct);
-        if (row.Revision != command.Revision) throw Conflict();
-        return await SaveAsync(actor, null, new(row.Prompt, row.Level, row.Skill, row.Topic,
-            Options(row), row.CorrectIndex, row.Explanation, row.Passage, null), ct);
-    }
+    public Task<object> CloneAsync(Actor actor, Guid id, QuestionCommand command, CancellationToken ct) =>
+        security.ExecuteAsync(actor, Permissions.Create, async current =>
+        {
+            var row = await FindOwnedAsync(current, id, ct);
+            if (row.Revision != command.Revision) throw Conflict();
+            return await SaveCoreAsync(current, null, new(row.Prompt, row.Level, row.Skill, row.Topic,
+                Options(row), row.CorrectIndex, row.Explanation, row.Passage, null, row.AudioAssetId), ct,
+                allowMissingExplanation: true);
+        }, ct);
 
-    public async Task ArchiveAsync(Actor actor, Guid id, QuestionCommand command, CancellationToken ct)
-    {
-        var row = await FindOwnedAsync(actor, id, ct);
-        if (row.Revision != command.Revision || row.ArchivedAt.HasValue) throw Conflict();
-        row.ArchivedAt = row.UpdatedAt = clock.GetUtcNow();
-        row.Revision = Guid.NewGuid();
-        await CommitAsync(ct);
-    }
+    public Task ArchiveAsync(Actor actor, Guid id, QuestionCommand command, CancellationToken ct) =>
+        security.ExecuteAsync(actor, Permissions.Create, async current =>
+        {
+            var row = await FindOwnedAsync(current, id, ct);
+            if (row.Revision != command.Revision || row.ArchivedAt.HasValue) throw Conflict();
+            row.ArchivedAt = row.UpdatedAt = clock.GetUtcNow();
+            row.Revision = Guid.NewGuid();
+            await CommitAsync(ct);
+            return true;
+        }, ct);
 
     public async Task<CourseDto> SaveQuizAsync(Actor actor, Guid versionId, Guid lessonId, Guid? blockId, QuizInput input, CancellationToken ct)
     {
@@ -138,7 +152,7 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
                 continue;
             }
             var options = Options(row).Select((text, index) => new QuizOption($"{questionId}-{index}", text)).ToArray();
-            questions.Add(new(questionId, row.Prompt, options, row.Passage));
+            questions.Add(new(questionId, row.Prompt, options, row.Passage, row.AudioAssetId));
             keys.Add(new(questionId, options[row.CorrectIndex].Id, row.Explanation));
         }
         var prompt = JsonSerializer.Serialize(new QuizPrompt(title, questions.ToArray()), Json);
@@ -177,7 +191,7 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
     private static object Project(AcademicQuestion row, int? uses = null) => new
     {
         row.Id, row.Prompt, row.Revision, row.Level, row.Skill, row.Topic, options = Options(row),
-        row.CorrectIndex, row.Explanation, row.Passage, row.ArchivedAt, row.UpdatedAt, uses,
+        row.CorrectIndex, row.Explanation, row.Passage, row.AudioAssetId, row.ArchivedAt, row.UpdatedAt, uses,
     };
 
     private static string[] Options(AcademicQuestion row) => JsonSerializer.Deserialize<string[]>(row.OptionsJson, Json)!;
@@ -213,5 +227,6 @@ internal static class AcademicQuestionMapping
         b.Property(row => row.Revision).IsConcurrencyToken();
         b.HasIndex(row => new { row.TeacherId, row.ArchivedAt, row.UpdatedAt });
         b.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(row => row.TeacherId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<MediaAsset>().WithMany().HasForeignKey(row => row.AudioAssetId).OnDelete(DeleteBehavior.Restrict);
     });
 }

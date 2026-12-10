@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
-export type QuizQuestion = { id: string; prompt: string; options: { id: string; text: string }[]; passage?: string | null };
+export type QuizQuestion = { id: string; prompt: string; options: { id: string; text: string }[]; passage?: string | null; hasAudio?: boolean };
 export type QuizReview = { prompt: string; submitted: string; reference: string; explanation?: string | null; correct: boolean };
 
 export type ActivityView = {
@@ -25,12 +25,19 @@ export function QuizReviewList({ review }: { review: QuizReview[] }) {
   </li>)}</ol>;
 }
 
-export function ActivityRenderer({ activity, onSubmit, locked = false, scoreCapped = false, previousResult }: {
+export function QuestionAudio({ src }: { src: string }) {
+  const [unavailable, setUnavailable] = useState(false);
+  return unavailable ? <p role="alert">Âm thanh câu hỏi hiện không sẵn sàng.</p> :
+    <audio controls preload="none" src={src} aria-label="Âm thanh câu hỏi" onError={() => setUnavailable(true)}/>;
+}
+
+export function ActivityRenderer({ activity, onSubmit, locked = false, scoreCapped = false, previousResult, questionAudioUrl }: {
   activity: ActivityView;
   onSubmit?: (exerciseId: string, answer: ActivityAnswer) => Promise<ActivityResult>;
   locked?: boolean;
   scoreCapped?: boolean;
   previousResult?: ActivityResult;
+  questionAudioUrl?: (questionId: string) => string;
 }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [answers, setAnswers] = useState<string[]>([]);
@@ -71,6 +78,7 @@ export function ActivityRenderer({ activity, onSubmit, locked = false, scoreCapp
     {activity.type === 'quiz' ? activity.questions!.map((question, index) => <fieldset key={question.id} disabled={pending || locked}>
       <legend>Câu {index + 1} · {question.prompt}</legend>
       {question.passage && <p className="breakable" style={{ whiteSpace: 'pre-wrap' }}>{question.passage}</p>}
+      {question.hasAudio && questionAudioUrl && <QuestionAudio src={questionAudioUrl(question.id)}/>}
       {question.options.map(option => <label key={option.id}><input type="radio" name={`${activity.exerciseId}-${question.id}`}
         checked={quizSelection[question.id] === option.id} onChange={() => {
           changed(); setQuizSelection(value => ({ ...value, [question.id]: option.id }));

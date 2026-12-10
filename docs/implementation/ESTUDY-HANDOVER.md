@@ -46,6 +46,8 @@ Trong bản nháp, mở bài và chọn **Sửa Quiz** để sửa tên, thêm/b
 
 Teacher có thể tự tải MP4, MP3, WAV hoặc WebM trong Studio bằng cách xác nhận quyền và ghi nguồn. Mỗi tệp video/audio tối đa 16 MiB. VTT và TXT là tùy chọn. Migration `AllowOptionalLessonMediaCompanions` giữ các liên kết đã có. Hướng dẫn cấu hình FFmpeg, chế độ chỉ dùng fixture và chạy API trên host nằm trong [Runbook Academic Demo](../integration/ACADEMIC-DEMO-RUNBOOK.md).
 
+Ngân hàng nhận đoạn đọc và audio MP3, WAV hoặc WebM. Lời giải là trường bắt buộc khi tạo hoặc chỉnh sửa. Audio giữ ID tài nguyên trong snapshot khi lưu Quiz. `AddQuestionBankAudio` để cột mới trống cho các câu đã có. Các route nghe âm thanh của nháp, bản đang duyệt và phiên Learner dùng phạm vi riêng.
+
 Các giao diện Academic và V3 đọc cùng `LearningProfile` cho trình độ, mục tiêu, giọng đọc và thời lượng. Hai giao diện dùng cùng từ điển SQL và lịch ôn trong `retention.LearnerVocabulary`. Cài đặt Academic giữ timezone và quyền riêng tư hiện hành của V3. Báo cáo demo lấy ngày theo UTC+7.
 
 ## Migration và kiểm thử

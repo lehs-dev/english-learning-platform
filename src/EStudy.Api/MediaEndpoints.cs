@@ -42,6 +42,20 @@ internal static class MediaEndpoints
             await service.PlaybackAsync(await ActorAsync(principal, identity, ct), sessionId, blockId, ct));
         playback.MapGet("/{slot}", async (Guid sessionId, Guid blockId, string slot, ClaimsPrincipal principal, IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
             File(await service.SessionContentAsync(await ActorAsync(principal, identity, ct), sessionId, blockId, slot, ct)));
+        var quiz = api.MapGroup("").RequireAuthorization();
+        quiz.AddEndpointFilter(NoStore);
+        quiz.MapGet("/studio/courses/{versionId:guid}/lessons/{lessonId:guid}/preview/quiz/{blockId:guid}/{questionId}/audio",
+            async (Guid versionId, Guid lessonId, Guid revision, Guid blockId, string questionId, ClaimsPrincipal principal,
+                IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
+                File(await service.DraftQuizAudioAsync(await ActorAsync(principal, identity, ct), versionId, lessonId, revision, blockId, questionId, ct)));
+        quiz.MapGet("/admin/courses/{versionId:guid}/quiz/{blockId:guid}/{questionId}/audio",
+            async (Guid versionId, Guid blockId, string questionId, ClaimsPrincipal principal, IIdentityAccess identity,
+                IStudyMedia service, CancellationToken ct) =>
+                File(await service.ReviewerQuizAudioAsync(await ActorAsync(principal, identity, ct), versionId, blockId, questionId, ct)));
+        quiz.MapGet("/sessions/{sessionId:guid}/quiz/{blockId:guid}/{questionId}/audio",
+            async (Guid sessionId, Guid blockId, string questionId, ClaimsPrincipal principal, IIdentityAccess identity,
+                IStudyMedia service, CancellationToken ct) =>
+                File(await service.SessionQuizAudioAsync(await ActorAsync(principal, identity, ct), sessionId, blockId, questionId, ct)));
     }
 
     private static IResult File(MediaBytes bytes) =>

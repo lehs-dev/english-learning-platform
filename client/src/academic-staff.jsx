@@ -5,6 +5,7 @@ import { courseLevels, coursePrice, courseSkills, courseTopics } from './course-
 import { DiscussionReportQueue, TeacherDiscussionInbox } from './CourseDiscussion';
 import { QuizComposer, TeacherQuestionBank } from './TeacherQuestions';
 import { DraftPreview } from './app/DraftPreview';
+import { QuestionAudio } from './shared/ActivityRenderer';
 import { AcademicAnalytics, AcademicAudit } from './AcademicAdminReportsPanel';
 import { StudioMediaForm } from './app/StudioMediaForm';
 import { TeacherProfileEditor, TeacherProfileReview } from './app/TeacherProfilesPage';
@@ -729,6 +730,7 @@ function ReviewBlock({ block, versionId }) {
       const key = answer?.answers?.find(row => row.questionId === question.id);
       return <li key={question.id}><b>{question.prompt}</b>
         {question.passage && <p className="breakable">{question.passage}</p>}
+        {question.audioAssetId && <QuestionAudio src={`/api/v1/admin/courses/${versionId}/quiz/${block.id}/${encodeURIComponent(question.id)}/audio`}/>}
         <ul>{question.options.map(option => <li key={option.id}>{option.text}{option.id === key?.optionId && ' · Đáp án đúng'}</li>)}</ul>
         {key?.explanation && <p className="breakable">{key.explanation}</p>}
       </li>;

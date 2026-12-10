@@ -157,6 +157,100 @@ def verify_direct(base, directory, snapshot=None):
         snapshot.write_text(json.dumps({"title": course["title"], "previousId": version, "currentId": new_id}) + "\n")
 
 
+def verify_question_audio(base, directory, snapshot=None):
+    teacher, learner, admin, guest = (Client(base) for _ in range(4))
+    teacher.login(demo_setting("TeacherEmail"), role="Teacher")
+    learner.login(demo_setting("StudentEmail"))
+    admin.login(demo_setting("AdminEmail"), role="Admin")
+    mark = uuid4().hex[:8]
+    password = demo_setting("TeacherPassword")
+
+    def create_account(kind, linked=None):
+        email = f"audio-{kind.lower()}-{mark}@estudy.test"
+        row = admin.request("/admin/demo/users", {"expectedAccountId": admin.account, "kind": kind, "name": f"Audio {kind}",
+            "email": email, "password": password, "confirmPassword": password, "linkedLearnerId": linked})
+        return row["id"], email
+
+    sponsor, _ = create_account("Learner")
+    _, foreign_email = create_account("Teacher", sponsor)
+    foreign = Client(base)
+    foreign.login(foreign_email, role="Teacher", password=password)
+
+    def upload(filename, mime):
+        data = (directory / filename).read_bytes()
+        path = "/studio/media?" + urlencode({"expectedAccountId": teacher.account, "requestId": uuid4(),
+            "ownsRights": "true", "attribution": "Synthetic quiz question fixture"})
+        return json.loads(raw(teacher, path, content=data, mime=mime)[0])
+
+    def scan(asset):
+        return teacher.request(f"/studio/media/{asset['id']}/scan", {"expectedAccountId": teacher.account, "revision": asset["revision"]})
+
+    bank = "/teacher/demo/questions"
+    pending = upload("owned-upload.mp3", "audio/mpeg")
+    source = {"prompt": "Listen and choose " + mark, "level": "A1", "skill": "listening", "topic": "Audio",
+              "options": ["Hello", "Goodbye"], "correctIndex": 0, "explanation": "Giải thích gốc", "passage": "A short passage.",
+              "audioAssetId": pending["id"]}
+    teacher.request(bank, source, expected=409)
+    assert scan(pending)["status"] == "Ready"
+    foreign.request(bank, source, expected=409)
+    teacher.request(bank, source | {"explanation": "   "}, expected=400)
+    question = teacher.request(bank, source)
+    question_path = f"{bank}/{question['id']}"
+    clone = teacher.request(question_path + "/clone", {"revision": question["revision"]})
+    assert clone["audioAssetId"] == question["audioAssetId"] and clone["passage"] == source["passage"]
+    assert teacher.request(f"{bank}/{clone['id']}", source | {"revision": clone["revision"], "audioAssetId": None})["audioAssetId"] is None
+    teacher.request(f"{bank}/{clone['id']}", source | {"revision": clone["revision"]}, expected=409)
+
+    course = teacher.request("/studio/courses", {"title": "Quiz audio " + mark, "level": "A1"})
+    version = course["id"]
+    path = f"/studio/courses/{version}"
+    lesson = teacher.request(path + "/lessons", {"revision": course["revision"], "title": "Nghe câu hỏi", "instruction": "Nghe và chọn."})
+    lesson_id = lesson["lessons"][0]["id"]
+    quiz = teacher.request(f"/teacher/demo/courses/{version}/lessons/{lesson_id}/quiz", {"revision": lesson["revision"],
+        "title": "Quiz có âm thanh", "questionIds": [question["id"]]})
+    block_id = quiz["lessons"][0]["blocks"][-1]["id"]
+    question_id = question["id"].replace("-", "")
+    quiz_audio = f"quiz/{block_id}/{question_id}/audio"
+    draft_audio = f"{path}/lessons/{lesson_id}/preview/{quiz_audio}?revision={quiz['revision']}"
+    expected_prefix = (directory / "owned-upload.mp3").read_bytes()[:16]
+    assert raw(teacher, draft_audio, expected=206, byte_range="bytes=0-15")[0] == expected_prefix
+    raw(foreign, draft_audio, expected=404)
+    submitted = teacher.request(path + "/submit", {"revision": quiz["revision"]})
+    queue = next(row for row in admin.request("/admin/courses/queue")["items"] if row["courseVersionId"] == version)
+    review_path = f"/admin/courses/{version}"
+    assert raw(admin, review_path + "/" + quiz_audio, expected=206, byte_range="bytes=0-15")[0] == expected_prefix
+    raw(teacher, review_path + "/" + quiz_audio, expected=403)
+    approved = admin.request(review_path + "/approve", {"revision": submitted["revision"], "reviewRequestId": queue["reviewRequestId"]})
+    admin.request(review_path + "/publish", {"revision": approved["revision"], "reviewRequestId": queue["reviewRequestId"]})
+    raw(admin, review_path + "/" + quiz_audio, expected=404)
+    enrollment = learner.request("/enrollments", {"courseVersionId": version, "expectedAccountId": learner.account})
+    session = learner.request("/sessions", {"enrollmentId": enrollment["id"], "lessonId": lesson_id, "mode": "Study", "requestKey": str(uuid4())})
+    session_path = f"/sessions/{session['id']}"
+    audio_path = f"{session_path}/{quiz_audio}"
+    exercise = next(row for row in session["activities"] if row["schemaVersion"] == "quiz/1")
+    displayed = exercise["payload"]["questions"][0]
+    assert displayed["hasAudio"] and displayed["passage"] == source["passage"] and "audioAssetId" not in displayed
+    assert source["explanation"] not in json.dumps(exercise, ensure_ascii=False)
+    raw(guest, audio_path, expected=401)
+    other = Client(base)
+    other.login(demo_setting("HaEmail"))
+    raw(other, audio_path, expected=404)
+    replacement = scan(upload("owned-upload.wav", "audio/wav"))
+    changed = teacher.request(question_path, source | {"revision": question["revision"], "correctIndex": 1,
+        "explanation": "Giải thích đã đổi", "audioAssetId": replacement["id"]})
+    teacher.request(question_path + "/archive", {"revision": changed["revision"]}, expected=204)
+    assert raw(learner, audio_path, expected=206, byte_range="bytes=0-15") == (expected_prefix, "audio/mpeg")
+    result = learner.request(session_path + "/answers", {"revision": session["revision"], "requestKey": str(uuid4()),
+        "exerciseId": exercise["exerciseId"], "answer": {"selectedOptionIds": [displayed["options"][0]["id"]]}})
+    assert result["earnedPoints"] == 1 and result["quizReview"][0]["explanation"] == source["explanation"]
+    completed = learner.request(session_path + "/complete", {"revision": result["revision"], "requestKey": str(uuid4())})
+    assert completed["scorePercent"] == 100 and learner.request(session_path + "/result") == completed
+    assert raw(learner, audio_path, expected=206, byte_range="bytes=0-15")[0] == expected_prefix
+    if snapshot:
+        snapshot.write_text(json.dumps({"versionId": version, "lessonId": lesson_id}) + "\n")
+    print("PASS audio question ownership, Ready, draft/reviewer/Learner routes, clone/remove, old sound and rubric after edit/archive and completion")
+
+
 def verify(base, directory, snapshot=None):
     teacher = Client(base)
     teacher.login(demo_setting("TeacherEmail"), role="Teacher")
@@ -327,13 +421,17 @@ if __name__ == "__main__":
     parser.add_argument("fixture", type=Path)
     parser.add_argument("--base", default="http://127.0.0.1:5080")
     parser.add_argument("--snapshot", type=Path)
-    parser.add_argument("--direct", action="store_true", help="Use teacher-declared rights and no SHA allowlist")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--direct", action="store_true", help="Use teacher-declared rights and no SHA allowlist")
+    modes.add_argument("--questions", action="store_true", help="Verify question bank audio and Quiz snapshot playback")
     args = parser.parse_args()
     url = urlsplit(args.base)
     if url.scheme != "http" or url.hostname not in {"localhost", "127.0.0.1"}:
         parser.error("Use the dedicated loopback Academic Demo stack.")
     if args.direct:
         verify_direct(args.base, args.fixture, args.snapshot)
+    elif args.questions:
+        verify_question_audio(args.base, args.fixture, args.snapshot)
     elif args.snapshot and not (args.fixture / "owned-audio.webm").is_file():
         parser.error("An audio fixture is required for the browser snapshot.")
     else:

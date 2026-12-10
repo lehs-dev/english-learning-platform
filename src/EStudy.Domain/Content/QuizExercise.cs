@@ -1,10 +1,12 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using EStudy.Domain.Common;
 
 namespace EStudy.Domain.Content;
 
 public sealed record QuizOption(string Id, string Text);
-public sealed record QuizQuestion(string Id, string Prompt, QuizOption[] Options, string? Passage = null);
+public sealed record QuizQuestion(string Id, string Prompt, QuizOption[] Options, string? Passage = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AudioAssetId = null);
 public sealed record QuizKey(string QuestionId, string OptionId, string? Explanation);
 public sealed record QuizPrompt(string Prompt, QuizQuestion[] Questions);
 public sealed record QuizRubric(QuizKey[] Answers);
@@ -43,7 +45,7 @@ public sealed class QuizExercise
         foreach (var question in prompt.Questions)
         {
             if (question is null || !Required(question.Id, 64) || !questionIds.Add(question.Id) || !Required(question.Prompt, 2000) ||
-                question.Passage?.Length > 4000 || question.Options is not { Length: >= 2 and <= 8 } ||
+                question.Passage?.Length > 4000 || question.AudioAssetId == Guid.Empty || question.Options is not { Length: >= 2 and <= 8 } ||
                 !answers.TryGetValue(question.Id, out var answer)) throw Invalid();
             foreach (var option in question.Options)
                 if (option is null || !Required(option.Id, 80) || !optionIds.Add(option.Id) || !Required(option.Text, 600)) throw Invalid();
