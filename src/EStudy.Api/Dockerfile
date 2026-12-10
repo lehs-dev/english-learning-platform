@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/EStudy.Api/EStudy.Api.csproj src/EStudy.Api/
@@ -10,7 +10,7 @@ COPY src/ src/
 RUN dotnet publish src/EStudy.Api/EStudy.Api.csproj -c Release --no-restore \
     -m:1 -p:UseSharedCompilation=false -nr:false -o /publish
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 RUN install -d -m 0700 -o "$APP_UID" /var/lib/estudy/keys

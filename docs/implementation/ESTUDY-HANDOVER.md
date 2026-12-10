@@ -52,6 +52,8 @@ Các giao diện Academic và V3 đọc cùng `LearningProfile` cho trình độ
 
 Seed áp dụng `AddCourseVersionPriceVnd`, `AddAcademicDiscussions`, `AddAcademicQuestionBank`, `AllowPartialQuizScores`, `AddAcademicAssignmentBatches`, `AddAcademicLearnerAvatars` và `TrackArchivedCourseVersions`. Giá của course version cũ mặc định bằng 0. Phần ghi danh, câu trả lời và lịch sử hiện hữu được giữ trong các migration đã chạy.
 
+API yêu cầu .NET và ASP.NET Core `10.0.16` hoặc bản vá sau. Khi chạy trên host, dùng SDK có runtime đó trong `PATH`. Image API dùng SDK `10.0.405` và runtime `10.0.16`.
+
 Smoke HTTP mặc định đi qua Vite/Nginx trên cổng 5173. Dùng `--base http://127.0.0.1:5080` khi chỉ chạy API local. Tệp snapshot có thể đặt trong `/tmp` để kiểm tra sau khi khởi động lại. Các lệnh đọc cấu hình tài khoản demo từ `.env` đang dùng.
 
 ```bash

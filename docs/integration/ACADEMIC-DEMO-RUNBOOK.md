@@ -54,6 +54,8 @@ COMPOSE_PROJECT_NAME=estudy-v62-academic-fresh bash scripts/academic-demo.sh dow
 
 ## Chạy API và Vite trên host
 
+API cần runtime .NET và ASP.NET Core từ `10.0.16`. Kiểm bằng `dotnet --list-runtimes` trước khi build. SDK `10.0.405` đi kèm hai runtime đã vá. Compose dùng cùng bản vá cho runtime của container. [Bản phát hành .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0)
+
 Kiểm RAM và `docker ps` trước. Nếu đã có SQL Server local phục vụ demo, dùng cổng của nó và bỏ qua lệnh `sql`. Nếu dùng container riêng của đồ án, script tạo project Compose `estudy-v62-academic`, dùng 2 CPU, container 3 GiB, SQL memory limit 2048 MB và bind cổng SQL vào loopback. Giữ nguyên volume giữa các lần chạy.
 
 ```bash
