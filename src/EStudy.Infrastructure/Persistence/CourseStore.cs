@@ -4,6 +4,7 @@ using EStudy.Application.Identity;
 using EStudy.Infrastructure.Identity;
 using EStudy.Domain.Content;
 using EStudy.Domain.Identity;
+using EStudy.Domain.Learning;
 using EStudy.Domain.Media;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -197,15 +198,23 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
         if (filter.SkillSlug is { } skill) query = query.Where(c => c.Topics.Any(t => t.Slug == skill));
         if (filter.TeacherId is Guid teacher) query = query.Where(c => c.AuthorId == teacher);
         if (filter.Paid is bool paid) query = query.Where(c => (c.PriceVnd > 0) == paid);
+        if (filter.ExcludeEnrolledBy is Guid learner)
+        {
+            var ownedCourses = from enrollment in db.Enrollments
+                               join version in db.CourseVersions on enrollment.CourseVersionId equals version.Id
+                               where enrollment.UserId == learner && enrollment.Status != EnrollmentStatus.Withdrawn
+                               select version.CourseId;
+            query = query.Where(course => !ownedCourses.Contains(course.CourseId));
+        }
         var total = await query.CountAsync(ct);
         var totalPages = (total + pageSize - 1) / pageSize;
         var page = Math.Clamp(filter.Page, 1, 1000);
         var rows = await query.OrderByDescending(c => c.PublishedAt).ThenBy(c => c.Id).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(c => new { c.Id, c.Title, c.Level, c.PublishedAt, c.PriceVnd,
+            .Select(c => new { c.Id, c.CourseId, c.Title, c.Level, c.PublishedAt, c.PriceVnd,
                 TeacherName = db.AccountStates.Where(a => a.UserId == c.AuthorId && !a.IsSuspended)
                     .Select(a => a.DisplayName).FirstOrDefault() }).ToListAsync(ct);
         return new CatalogPage(rows.Select(c => new CatalogItem(c.Id, c.Title, c.Level.ToString(), c.PublishedAt,
-            c.PriceVnd, c.TeacherName)).ToArray(), total, page, pageSize, totalPages);
+            c.PriceVnd, c.TeacherName, c.CourseId)).ToArray(), total, page, pageSize, totalPages);
     }
     public async Task<CoursePreview?> PreviewAsync(Guid id, string? topicSlug, CancellationToken ct)
     {

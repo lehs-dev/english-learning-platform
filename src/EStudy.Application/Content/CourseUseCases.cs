@@ -13,9 +13,10 @@ public sealed record LessonDto(Guid Id, Guid SectionId, string Title, int Positi
 public sealed record SectionDto(Guid Id, string Title, string? Objective, int Position, bool IsDefault, IReadOnlyList<LessonDto> Lessons);
 public sealed record TopicDto(string Slug, string Name);
 public sealed record CourseDto(Guid Id, Guid CourseId, string Title, string Level, string Status, Guid Revision, string? ReviewNote, IReadOnlyList<LessonDto> Lessons, string? Summary = null, string? Objective = null, IReadOnlyList<TopicDto>? Topics = null, IReadOnlyList<SectionDto>? Sections = null, int VersionNumber = 1, Guid? BasedOnVersionId = null, decimal? PassThresholdOverride = null, int PriceVnd = 0, bool CanArchive = false);
-public sealed record CatalogItem(Guid Id, string Title, string Level, DateTimeOffset? PublishedAt, int PriceVnd = 0, string? TeacherName = null);
+public sealed record CatalogItem(Guid Id, string Title, string Level, DateTimeOffset? PublishedAt, int PriceVnd = 0,
+    string? TeacherName = null, Guid? CourseId = null);
 public sealed record CatalogFilter(ProficiencyLevel? Level, string? Search, int Page, string? TopicSlug = null,
-    Guid? TeacherId = null, bool? Paid = null, string? SkillSlug = null);
+    Guid? TeacherId = null, bool? Paid = null, string? SkillSlug = null, Guid? ExcludeEnrolledBy = null);
 public sealed record CatalogPage(IReadOnlyList<CatalogItem> Items, int Total, int Page, int PageSize, int TotalPages);
 public sealed record PreviewLessonDto(Guid Id, string Title, int Position);
 public sealed record CoursePreview(Guid Id, Guid CourseId, string Title, string Level, DateTimeOffset? PublishedAt,
@@ -40,10 +41,8 @@ public interface ICourseQueries
 public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries queries, IUnitOfWork unitOfWork,
     TimeProvider clock, ICourseReviewAuditWriter reviewAudit, ICoursePublications publications, IPrivilegedContentTransaction security)
 {
-    // UC-04 (FR-03, BR-012): public catalog. Guest and Learner see the same
-    // Published-only list. Optional filters combine using AND.
     public async Task<CatalogPage> CatalogAsync(string? level, string? search, int page, CancellationToken ct, string? topic = null,
-        Guid? teacher = null, bool? paid = null, string? skill = null)
+        Guid? teacher = null, bool? paid = null, string? skill = null, Guid? excludeEnrolledBy = null)
     {
         ProficiencyLevel? parsedLevel = null;
         if (!string.IsNullOrWhiteSpace(level))
@@ -56,7 +55,7 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
         if (query is { Length: > 160 })
             throw new UseCaseException(400, "content.invalid_search", "Search must contain 1 to 160 characters.");
         return await queries.CatalogAsync(new CatalogFilter(parsedLevel, query, Math.Clamp(page, 1, 1000),
-            NormalizeTopicSlug(topic), teacher, paid, NormalizeTopicSlug(skill)), ct);
+            NormalizeTopicSlug(topic), teacher, paid, NormalizeTopicSlug(skill), excludeEnrolledBy), ct);
     }
 
     private static string? NormalizeTopicSlug(string? topic)

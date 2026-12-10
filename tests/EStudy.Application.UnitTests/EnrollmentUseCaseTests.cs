@@ -120,6 +120,27 @@ public sealed class EnrollmentUseCaseTests
     }
 
     [Fact]
+    public async Task ReplacementKeepsExistingLearnerPinnedAndAllowsNewLearnerToEnroll()
+    {
+        var original = PublishedCourse();
+        var store = new Store { Course = original };
+        var service = Service(store);
+        var owner = Learner();
+        var enrollment = await service.EnrollAsync(owner, original.Id, default);
+        store.PreviousCourse = original;
+        var replacement = PublishedCourse(courseId: original.CourseId);
+        store.Course = replacement;
+
+        Assert.Equal(enrollment, await service.EnrollAsync(owner, replacement.Id, default));
+        var view = await service.GetForVersionAsync(owner, replacement.Id, default, includePinned: true);
+        Assert.Null(view.Enrollment);
+        Assert.Equal(enrollment, view.PinnedEnrollment);
+        Assert.Equal(1, store.Commits);
+        Assert.Equal(replacement.Id, (await service.EnrollAsync(Learner(), replacement.Id, default)).CourseVersionId);
+        Assert.Equal(2, store.Commits);
+    }
+
+    [Fact]
     public async Task ListReturnsEnrollments()
     {
         var store = new Store();
@@ -171,9 +192,9 @@ public sealed class EnrollmentUseCaseTests
 
     private static Actor Learner() => new(Guid.NewGuid(), new HashSet<string>());
 
-    private static CourseVersion PublishedCourse(int priceVnd = 0)
+    private static CourseVersion PublishedCourse(int priceVnd = 0, Guid? courseId = null)
     {
-        var course = CourseVersion.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Travel", ProficiencyLevel.A1,
+        var course = CourseVersion.Create(courseId ?? Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "Travel", ProficiencyLevel.A1,
             Guid.NewGuid(), priceVnd: priceVnd);
         course.AddLesson(Guid.NewGuid(), "Hello", "Say hello", Guid.NewGuid(), null, Guid.NewGuid(), Guid.NewGuid());
         course.SubmitForReview(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UnixEpoch);
@@ -194,6 +215,7 @@ public sealed class EnrollmentUseCaseTests
         public void Add(LearningProfile profile) => throw new NotSupportedException();
 
         public CourseVersion? Course { get; set; }
+        public CourseVersion? PreviousCourse { get; set; }
         public List<Enrollment> Enrollments { get; } = [];
         public IReadOnlyList<EnrollmentDto> Listed { get; set; } = [];
         public UseCaseException? CommitFailure { get; set; }
@@ -233,10 +255,18 @@ public sealed class EnrollmentUseCaseTests
         public Task<EnrollmentDto?> GetForVersionAsync(Guid userId, Guid courseVersionId, CancellationToken ct)
         {
             var item = Enrollments.SingleOrDefault(row => row.UserId == userId && row.CourseVersionId == courseVersionId);
-            return Task.FromResult(item is null || Course is not { } course || course.Id != courseVersionId ? null :
+            var course = Version(courseVersionId);
+            return Task.FromResult(item is null || course is null ? null :
                 new EnrollmentDto(item.Id, course.Id, course.CourseId, course.Title, course.Level.ToString(), item.Status.ToString(), item.EnrolledAt));
         }
-        public Task<Guid?> FindCourseIdAsync(Guid versionId, CancellationToken ct) => throw new NotSupportedException();
+        public Task<EnrollmentDto?> GetForCourseAsync(Guid userId, Guid courseId, CancellationToken ct)
+        {
+            var match = Enrollments.FirstOrDefault(row => row.UserId == userId && Version(row.CourseVersionId)?.CourseId == courseId);
+            return match is null || (CommitFailure?.Code == "learning.enrollment_exists" && Commits == 0)
+                ? Task.FromResult<EnrollmentDto?>(null) : GetForVersionAsync(userId, match.CourseVersionId, ct);
+        }
+        public Task<Guid?> FindCourseIdAsync(Guid versionId, CancellationToken ct) => Task.FromResult(Version(versionId)?.CourseId);
+        private CourseVersion? Version(Guid id) => Course?.Id == id ? Course : PreviousCourse?.Id == id ? PreviousCourse : null;
         public Task<ActivePublication?> FindActiveAsync(Guid courseId, CancellationToken ct) =>
             Task.FromResult(Active && Course is { } version && version.CourseId == courseId && version.PublishedAt is { } at
                 ? new ActivePublication(PublicationWindow.Open(Guid.NewGuid(), version, Guid.NewGuid(), at), version.Number)

@@ -67,4 +67,8 @@ Sau khi chạy stack Compose, dùng `node tests/academic_demo_portals.cjs` với
 
 ## Quyết định sản phẩm cần chốt
 
+`CourseId` nhận diện khóa xuyên suốt các lần xuất bản. `CourseVersionId` nhận diện giáo trình cụ thể và được ghim vào ghi danh, phiên học, tiến độ và kết quả. Sau lần xuất bản mới, Learner đã có ghi danh còn hiệu lực tiếp tục bản đã ghim, kể cả khi gửi lại yêu cầu trên bản mới. Learner mới ghi danh vào bản hiện hành. Các ghi danh từ trước khi áp dụng chính sách vẫn truy cập được theo phiên bản tương ứng.
+
+Nếu chủ dự án muốn nâng bản, có thể cho Learner chủ động mở lượt học ở bản mới sau khi xác nhận, với tiến độ mới và lịch sử bản cũ giữ nguyên. Chuyển tín chỉ hoặc tiến độ sang bản mới cần quy tắc ánh xạ bài, phiên đang mở và Quiz thay đổi. Hai phương án nâng bản chờ quyết định trước khi triển khai.
+
 Issue #100 chờ chọn phạm vi kiểm tra thanh toán. Các phương án và tác động đối soát nằm trong [Phương án thanh toán](PAYMENT-OPTIONS.md). Streak hiện sử dụng BR-16, và ngưỡng đạt nhiệm vụ do Teacher chọn khi giao. [Issue Tracker](ESTUDY-ISSUE-TRACKER.md)

@@ -196,6 +196,21 @@ async function main() {
       await dialog.getByLabel('Mật khẩu', { exact: true }).fill(process.env.AcademicDemo__LearnerPassword);
       await dialog.getByRole('button', { name: 'Đăng nhập →', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });
+      if (process.env.ESTUDY_SMOKE_PINNED_SNAPSHOT) {
+        const { title, previousId, currentId } = JSON.parse(readFileSync(process.env.ESTUDY_SMOKE_PINNED_SNAPSHOT, 'utf8'));
+        await page.goto(new URL('/#/khoa-hoc', base).href);
+        const discovery = page.waitForResponse(response => response.url().includes('excludeEnrolled=true') &&
+          new URL(response.url()).searchParams.get('q') === title);
+        await page.getByPlaceholder('Tìm tên khóa học…').fill(title);
+        assert.equal((await (await discovery).json()).total, 0);
+        await page.getByText('Không có khóa học phù hợp.').waitFor();
+        await page.goto(new URL(`/#/khoa-hoc/${currentId}`, base).href);
+        const pinned = page.getByRole('link', { name: /Mở khóa đã ghi danh/ });
+        assert.equal(await pinned.getAttribute('href'), `#/khoa-hoc/${previousId}`);
+        await pinned.click();
+        await page.getByRole('link', { name: /Bài 1 · Video và audio/ }).waitFor();
+        console.log('PASS Learner Discovery hides the enrolled course, and replacement detail links to the pinned version');
+      }
       await page.goto(new URL('/#/cai-dat', base).href);
       await page.getByText('Đang hoạt động', { exact: true }).waitFor();
       await page.getByText('Ngày tham gia', { exact: true }).waitFor();

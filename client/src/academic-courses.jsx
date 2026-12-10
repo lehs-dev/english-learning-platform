@@ -41,9 +41,10 @@ export function CourseHub({ parts, params, catalog, account, onLogin, refresh })
   if (topic) filters.set('topic', topic);
   if (teacher) filters.set('teacher', teacher);
   if (paid) filters.set('paid', paid);
+  if (account) filters.set('excludeEnrolled', 'true');
   const filtered = filters.size > 1 || page !== 1;
   const explore = !selected && !assignmentsRoute && !directoryRoute && !ownedRoute;
-  const search = useRemote(filtered && explore ? '/catalog?' + filters : null);
+  const search = useRemote(filtered && explore ? '/catalog?' + filters : null, account?.id);
   const source = filtered ? search : catalog;
   const teachers = useRemote(explore ? '/catalog/demo-teachers' : null);
   const enrollments = useRemote(!selected && ownedRoute ? '/enrollments' : null, account?.id);
@@ -130,8 +131,10 @@ function CourseTile({ course }) {
 }
 
 function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
-  const enrollment = useRemote(account ? '/enrollments/' + id : null, account?.id);
-  const enrollmentId = enrollment.value?.enrollment?.id;
+  const enrollment = useRemote(account ? `/enrollments/${id}?includePinned=true` : null, account?.id);
+  const currentEnrollment = enrollment.value?.enrollment;
+  const enrollmentId = currentEnrollment?.status !== 'Withdrawn' ? currentEnrollment?.id : null;
+  const pinned = enrollment.value?.pinnedEnrollment;
   const coursePath = enrollmentId ? `/enrollments/${id}/outline` : `/catalog/${id}`;
   const course = useRemote(account && !enrollment.value && !enrollment.error ? null : coursePath, account?.id);
   const sessionOpen = Boolean(account && guid(sessionId));
@@ -143,7 +146,11 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
   async function enroll() {
     setBusy(true);
     setError('');
-    try { await academic('/enrollments', { courseVersionId: id, expectedAccountId: account.id }); await enrollment.reload(); }
+    try {
+      const enrolled = await academic('/enrollments', { courseVersionId: id, expectedAccountId: account.id });
+      if (enrolled.courseVersionId !== id) open('/khoa-hoc/' + enrolled.courseVersionId);
+      else await enrollment.reload();
+    }
     catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
@@ -176,11 +183,13 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
       {course.value.objective && <p><strong>Mục tiêu học tập</strong> · {course.value.objective}</p>}
       {course.value.teacherId && <p>Giảng viên <a href={href('/giao-vien?tab=courses&teacher=' + course.value.teacherId)}>{course.value.teacherName || 'Xem hồ sơ'}</a></p>}
       <h2>{selected?.title || 'Giáo trình khóa học'}</h2>
-      {paidCourse && !enrollment.value?.enrollment && <p>Khóa học có phí đang chờ mở đăng ký.</p>}
+      {pinned && <a className="btn dark" href={href('/khoa-hoc/' + pinned.courseVersionId)}>Mở khóa đã ghi danh →</a>}
+      {currentEnrollment?.status === 'Withdrawn' && !pinned && <p>Ghi danh này đã được hủy.</p>}
+      {paidCourse && !enrollmentId && !pinned && <p>Khóa học có phí đang chờ mở đăng ký.</p>}
       {!account && !paidCourse && <button className="btn dark" onClick={onLogin}>Đăng nhập để ghi danh →</button>}
-      {!paidCourse && account && enrollment.value && !enrollment.value.enrollment &&
+      {!paidCourse && account && enrollment.value && !currentEnrollment && !pinned &&
         <button className="btn dark" onClick={enroll} disabled={busy}>Ghi danh miễn phí →</button>}
-      {selected && enrollment.value?.enrollment && <div className="study-actions">
+      {selected && enrollmentId && <div className="study-actions">
         <label>Hình thức <select value={mode} disabled={busy} onChange={e => setMode(e.target.value)}>
           <option value="Study">Học</option><option value="Practice">Luyện tập</option><option value="Test">Kiểm tra</option>
         </select></label>
@@ -192,12 +201,12 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
       <div className="study-grid">{course.value.lessons.map((lesson, index) => {
         const completed = progress.value?.items?.some(item => item.lessonId === lesson.id && item.isCompleted);
         const title = `Bài ${index + 1} · ${lesson.title}`;
-        return enrollment.value?.enrollment ? <a className="study-tile" key={lesson.id} href={href('/khoa-hoc/' + id + '/' + lesson.id)}>
+        return enrollmentId ? <a className="study-tile" key={lesson.id} href={href('/khoa-hoc/' + id + '/' + lesson.id)}>
           <span className="study-tile-icon">{completed ? '✅' : '📖'}</span><b>{title}</b><span>›</span></a>
           : <div className="study-tile" key={lesson.id}><span className="study-tile-icon">📖</span><b>{title}</b></div>;
       })}</div>
     </section>}
-    {selected && enrollment.value?.enrollment && <CourseDiscussion key={selected.id} versionId={id} lessonId={selected.id} accountId={account.id}/>}
+    {selected && enrollmentId && <CourseDiscussion key={selected.id} versionId={id} lessonId={selected.id} accountId={account.id}/>}
   </>;
 }
 

@@ -258,8 +258,19 @@ mfa.MapPost("/challenge", (AdminMfaStartInput input, IAdminMfa service, Cancella
 mfa.MapPost("/verify", (AdminMfaVerifyInput input, IAdminMfa service, CancellationToken ct) => service.VerifyAsync(input, ct));
 mfa.MapGet("/workspace", (IAdminMfa service, CancellationToken ct) => service.RequireWorkspaceAsync(false, ct));
 mfa.MapGet("/sensitive-check", (IAdminMfa service, CancellationToken ct) => service.RequireWorkspaceAsync(true, ct));
-api.MapGet("/catalog", (string? level, string? q, string? topic, int? page, Guid? teacher, bool? paid, string? skill,
-    CourseUseCases useCases, CancellationToken ct) => useCases.CatalogAsync(level, q, page ?? 1, ct, topic, teacher, paid, skill));
+api.MapGet("/catalog", async (string? level, string? q, string? topic, int? page, Guid? teacher, bool? paid, string? skill,
+    bool? excludeEnrolled, HttpContext context, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
+{
+    Guid? learnerId = null;
+    if (excludeEnrolled == true)
+    {
+        context.Response.Headers.CacheControl = "private, no-store";
+        if (context.User.Identity?.IsAuthenticated == true &&
+            await GetActor(context.User, identity, ct) is { AccountKind: "Learner" } actor)
+            learnerId = actor.Id;
+    }
+    return await useCases.CatalogAsync(level, q, page ?? 1, ct, topic, teacher, paid, skill, learnerId);
+});
 api.MapGet("/catalog/{id:guid}", (Guid id, string? topic, CourseUseCases useCases, CancellationToken ct) => useCases.PreviewAsync(id, ct, topic));
 var profile = api.MapGroup("/profile").RequireAuthorization();
 profile.MapGet("/options", async (HttpContext context, ClaimsPrincipal principal, IIdentityAccess identity, LearningProfileUseCases useCases, CancellationToken ct) =>
@@ -326,11 +337,11 @@ enrollments.MapPost("", async (EnrollInput input, ClaimsPrincipal user, IIdentit
     Results.Ok(await useCases.EnrollAsync(await GetActor(user, identity, ct), input.CourseVersionId, ct, input.ExpectedAccountId)));
 enrollments.MapGet("", async (ClaimsPrincipal user, IIdentityAccess identity, EnrollmentUseCases useCases, CancellationToken ct) =>
     await useCases.ListAsync(await GetActor(user, identity, ct), ct));
-enrollments.MapGet("/{courseVersionId:guid}", async (Guid courseVersionId, HttpContext context, ClaimsPrincipal user,
+enrollments.MapGet("/{courseVersionId:guid}", async (Guid courseVersionId, bool? includePinned, HttpContext context, ClaimsPrincipal user,
     IIdentityAccess identity, EnrollmentUseCases useCases, CancellationToken ct) =>
 {
     context.Response.Headers.CacheControl = "no-store";
-    return await useCases.GetForVersionAsync(await GetActor(user, identity, ct), courseVersionId, ct);
+    return await useCases.GetForVersionAsync(await GetActor(user, identity, ct), courseVersionId, ct, includePinned == true);
 });
 enrollments.MapGet("/{courseVersionId:guid}/outline", async (Guid courseVersionId, HttpContext context, ClaimsPrincipal user,
     IIdentityAccess identity, EnrollmentUseCases useCases, CancellationToken ct) =>

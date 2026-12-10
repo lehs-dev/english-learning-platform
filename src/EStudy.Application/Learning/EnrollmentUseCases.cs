@@ -7,7 +7,7 @@ using EStudy.Domain.Learning;
 namespace EStudy.Application.Learning;
 
 public sealed record EnrollmentDto(Guid Id, Guid CourseVersionId, Guid CourseId, string Title, string Level, string Status, DateTimeOffset EnrolledAt);
-public sealed record EnrollmentView(Guid AccountId, EnrollmentDto? Enrollment);
+public sealed record EnrollmentView(Guid AccountId, EnrollmentDto? Enrollment, EnrollmentDto? PinnedEnrollment = null);
 
 public interface IEnrollmentRepository
 {
@@ -20,6 +20,7 @@ public interface IEnrollmentQueries
 {
     Task<IReadOnlyList<EnrollmentDto>> ListAsync(Guid userId, CancellationToken ct);
     Task<EnrollmentDto?> GetForVersionAsync(Guid userId, Guid courseVersionId, CancellationToken ct);
+    Task<EnrollmentDto?> GetForCourseAsync(Guid userId, Guid courseId, CancellationToken ct);
 }
 
 public sealed class EnrollmentUseCases(
@@ -50,10 +51,14 @@ public sealed class EnrollmentUseCases(
             {
                 await access.RequireAsync(courseVersionId, ct);
                 var enrolled = await repository.FindAsync(actor.Id, courseVersionId, ct);
-                if (enrolled is not null) return ToDto(enrolled, version);
+                if (enrolled is { Status: not EnrollmentStatus.Withdrawn }) return ToDto(enrolled, version);
                 var active = await publications.FindActiveAsync(version.CourseId, ct);
                 if (active?.Window.CourseVersionId != courseVersionId)
                     throw new UseCaseException(404, "content.not_found", "Course not found.");
+                var pinned = await queries.GetForCourseAsync(actor.Id, version.CourseId, ct);
+                if (pinned is not null) return pinned;
+                if (enrolled is not null)
+                    throw new UseCaseException(409, "learning.enrollment_withdrawn", "Ghi danh này đã được hủy.");
                 if (version.PriceVnd > 0)
                     throw new UseCaseException(409, "learning.paid_enrollment_unavailable", "Khóa học có phí đang chờ mở đăng ký.");
 
@@ -67,7 +72,7 @@ public sealed class EnrollmentUseCases(
         {
             await access.RequireAsync(courseVersionId, ct);
             var winner = await repository.FindAsync(actor.Id, courseVersionId, ct);
-            if (winner is not null) return ToDto(winner, version);
+            if (winner is { Status: not EnrollmentStatus.Withdrawn }) return ToDto(winner, version);
             throw;
         }
     }
@@ -80,11 +85,19 @@ public sealed class EnrollmentUseCases(
 
     // Lookup is for the physical version pinned by an existing enrollment.
     // Supersession changes catalog visibility, independent from this read.
-    public async Task<EnrollmentView> GetForVersionAsync(Actor actor, Guid courseVersionId, CancellationToken ct)
+    public async Task<EnrollmentView> GetForVersionAsync(Actor actor, Guid courseVersionId, CancellationToken ct,
+        bool includePinned = false)
     {
         await onboarding.RequireCompletedAsync(actor, ct);
         var enrollment = courseVersionId == Guid.Empty ? null : await queries.GetForVersionAsync(actor.Id, courseVersionId, ct);
-        return new(actor.Id, enrollment);
+        if (!includePinned || courseVersionId == Guid.Empty || enrollment is { Status: not nameof(EnrollmentStatus.Withdrawn) })
+            return new(actor.Id, enrollment);
+        if (await publications.FindCourseIdAsync(courseVersionId, ct) is not Guid courseId)
+            return new(actor.Id, enrollment);
+        var active = await publications.FindActiveAsync(courseId, ct);
+        if (active is null || active.IsBlocked || active.Window.CourseVersionId != courseVersionId)
+            return new(actor.Id, enrollment);
+        return new(actor.Id, enrollment, await queries.GetForCourseAsync(actor.Id, courseId, ct));
     }
 
     public async Task<CoursePreview> OutlineAsync(Actor actor, Guid courseVersionId, CancellationToken ct)

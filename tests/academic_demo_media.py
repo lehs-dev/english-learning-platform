@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
@@ -27,7 +28,7 @@ def raw(client, path, expected=200, content=None, mime=None, byte_range=None):
         return response.read(), response.headers.get_content_type()
 
 
-def verify_direct(base, directory):
+def verify_direct(base, directory, snapshot=None):
     teacher = Client(base)
     teacher.login(demo_setting("TeacherEmail"), role="Teacher")
     learner = Client(base)
@@ -94,7 +95,7 @@ def verify_direct(base, directory):
     assert raw(admin, f"{review_path}/video/{video_block}/content", expected=206, byte_range="bytes=0-15")[1] == "video/mp4"
     raw(admin, f"{review_path}/video/{video_block}/captions", expected=404)
     approve = admin.request(review_path + "/approve", {"revision": reviewed["revision"], "reviewRequestId": review["reviewRequestId"]})
-    admin.request(review_path + "/publish", {"revision": approve["revision"], "reviewRequestId": review["reviewRequestId"]})
+    published = admin.request(review_path + "/publish", {"revision": approve["revision"], "reviewRequestId": review["reviewRequestId"]})
     enrollment = learner.request("/enrollments", {"courseVersionId": version, "expectedAccountId": learner.account})
     session = learner.request("/sessions", {"enrollmentId": enrollment["id"], "lessonId": lesson["id"],
         "mode": "Study", "requestKey": str(uuid4())})
@@ -106,6 +107,54 @@ def verify_direct(base, directory):
         raw(learner, f"{session_path}/{block}/captions", expected=404)
         raw(Client(base), f"{session_path}/{block}/content", expected=401)
     print("PASS direct rights and attribution, MP4/MP3/WAV, PendingScan, quarantine, replay, optional companions, review and protected playback")
+
+    replacement = teacher.request(studio + "/clone", {"revision": published["revision"]}, expected=201)
+    new_id = replacement["id"]
+    assert replacement["courseId"] == course["courseId"] and new_id != version
+    new_studio = f"/studio/courses/{new_id}"
+    submitted = teacher.request(new_studio + "/submit", {"revision": replacement["revision"]})
+    new_review = next(row for row in admin.request("/admin/courses/queue")["items"] if row["courseVersionId"] == new_id)
+    new_admin_path = f"/admin/courses/{new_id}"
+    review_input = {"revision": submitted["revision"], "reviewRequestId": new_review["reviewRequestId"]}
+    approved = admin.request(new_admin_path + "/approve", review_input)
+    other_tab = Client(base)
+    other_tab.login(demo_setting("AdminEmail"), role="Admin")
+    publish_input = review_input | {"revision": approved["revision"], "expectedActiveVersionId": version}
+
+    def publish(tab):
+        return tab.request(new_admin_path + "/publish", publish_input, expected=(200, 409))
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        results = list(workers.map(publish, [admin, other_tab]))
+    assert sum(row.get("status") == "Published" for row in results) == 1, results
+    assert sum("code" in row for row in results) == 1, results
+
+    filters = urlencode({"q": course["title"], "excludeEnrolled": "true"})
+    guest = Client(base)
+    public = guest.request("/catalog?" + filters)
+    assert public["total"] == 1 and public["items"][0]["id"] == new_id and public["items"][0]["courseId"] == course["courseId"]
+    owned = learner.request("/catalog?" + filters)
+    assert owned["total"] == 0 and owned["items"] == []
+    learner.request(f"/enrollments/{new_id}/outline", expected=404)
+    assert learner.request(f"/enrollments/{version}/outline")["lessons"][0]["id"] == lesson["id"]
+    assert learner.request(f"/enrollments/{new_id}?includePinned=true")["pinnedEnrollment"] == enrollment
+    learner_tab = Client(base)
+    learner_tab.login(demo_setting("StudentEmail"))
+
+    def enroll(tab):
+        return tab.request("/enrollments", {"courseVersionId": new_id, "expectedAccountId": tab.account})
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        assert list(workers.map(enroll, [learner, learner_tab])) == [enrollment, enrollment]
+    newcomer = Client(base)
+    newcomer.login(demo_setting("HaEmail"))
+    newcomer_enrollment = enroll(newcomer)
+    assert newcomer_enrollment["courseVersionId"] == new_id and newcomer_enrollment["id"] != enrollment["id"]
+    assert newcomer_enrollment["courseId"] == enrollment["courseId"]
+    assert learner.request(f"{session_path}/{video_block}")["state"] == "Ready"
+    print("PASS concurrent publish and enrollment replay, Discovery excludes logical course, old sessions and newcomer use their pinned versions")
+    if snapshot:
+        snapshot.write_text(json.dumps({"title": course["title"], "previousId": version, "currentId": new_id}) + "\n")
 
 
 def verify(base, directory, snapshot=None):
@@ -231,7 +280,10 @@ def verify(base, directory, snapshot=None):
     assert learner.request(playback)["state"] == "Ready"
     new_publication = next(row for row in teacher.request("/studio/courses") if row["id"] == replacement_id)
     assert new_publication["canArchive"]
-    learner.request("/enrollments", {"courseVersionId": replacement_id, "expectedAccountId": learner.account})
+    assert learner.request("/enrollments", {"courseVersionId": replacement_id, "expectedAccountId": learner.account}) == enrolled
+    trial = Client(base)
+    trial.login(demo_setting("HaEmail"))
+    assert trial.request("/enrollments", {"courseVersionId": replacement_id, "expectedAccountId": trial.account})["courseVersionId"] == replacement_id
     archive = f"/studio/courses/{replacement_id}/archive"
     learner.request(archive, {"revision": new_publication["revision"]}, expected=403)
     teacher.request(archive, {"revision": str(uuid4())}, expected=409)
@@ -239,10 +291,8 @@ def verify(base, directory, snapshot=None):
     assert archived["status"] == "Archived" and not archived["canArchive"]
     teacher.request(archive, {"revision": new_publication["revision"]}, expected=409)
     Client(base).request("/catalog/" + replacement_id, expected=404)
-    trial = Client(base)
-    trial.login(demo_setting("HaEmail"))
-    trial.request("/enrollments", {"courseVersionId": replacement_id, "expectedAccountId": trial.account}, expected=404)
-    assert learner.request(f"/enrollments/{replacement_id}/outline")["id"] == replacement_id
+    learner.request("/enrollments", {"courseVersionId": replacement_id, "expectedAccountId": learner.account}, expected=404)
+    assert trial.request(f"/enrollments/{replacement_id}/outline")["id"] == replacement_id
     rows = {row["id"]: row for row in admin.request("/admin/courses/published")["items"]}
     assert rows[replacement_id]["isArchived"] and not rows[replacement_id]["isActive"] and not rows[replacement_id]["isBlocked"]
     assert not rows[version]["isArchived"] and not rows[version]["isActive"]
@@ -260,7 +310,7 @@ def verify(base, directory, snapshot=None):
     admin.request(newest + "/publish", decision | {"expectedActiveVersionId": replacement_id}, expected=409)
     admin.request(newest + "/publish", decision)
     assert trial.request("/catalog/" + draft["id"])["id"] == draft["id"]
-    assert learner.request(f"/enrollments/{replacement_id}/outline")["id"] == replacement_id
+    assert trial.request(f"/enrollments/{replacement_id}/outline")["id"] == replacement_id
     print("PASS approved upload, Ready scan, owner preview, reviewer video and enrollment-scoped playback with captions")
     if audio_block:
         print("PASS draft media replace and detach, audio owner preview, reviewer and enrollment-scoped audio")
@@ -283,7 +333,7 @@ if __name__ == "__main__":
     if url.scheme != "http" or url.hostname not in {"localhost", "127.0.0.1"}:
         parser.error("Use the dedicated loopback Academic Demo stack.")
     if args.direct:
-        verify_direct(args.base, args.fixture)
+        verify_direct(args.base, args.fixture, args.snapshot)
     elif args.snapshot and not (args.fixture / "owned-audio.webm").is_file():
         parser.error("An audio fixture is required for the browser snapshot.")
     else:
