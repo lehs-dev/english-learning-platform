@@ -12,6 +12,7 @@ RUN dotnet publish src/EStudy.Api/EStudy.Api.csproj -c Release --no-restore \
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
 RUN install -d -m 0700 -o "$APP_UID" /var/lib/estudy/keys
 COPY --from=build /publish/ ./
 USER $APP_UID

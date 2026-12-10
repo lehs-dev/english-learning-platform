@@ -44,6 +44,8 @@ Lịch sử Quiz lưu điểm theo snapshot. Bài gõ authored mới trong bản
 
 Trong bản nháp, mở bài và chọn **Sửa Quiz** để sửa tên, thêm/bỏ hoặc sắp xếp câu hỏi. Các câu đã dùng giữ snapshot. Chọn **Cập nhật từ ngân hàng** để lấy bản hiện tại của câu còn hoạt động. Chương trống có nút **Xóa chương**. Khi còn bài, chuyển bài sang chương khác trước.
 
+Teacher có thể tự tải MP4, MP3, WAV hoặc WebM trong Studio bằng cách xác nhận quyền và ghi nguồn. Mỗi tệp video/audio tối đa 16 MiB. VTT và TXT là tùy chọn. Migration `AllowOptionalLessonMediaCompanions` giữ các liên kết đã có. Hướng dẫn cấu hình FFmpeg, chế độ chỉ dùng fixture và chạy API trên host nằm trong [Runbook Academic Demo](../integration/ACADEMIC-DEMO-RUNBOOK.md).
+
 Các giao diện Academic và V3 đọc cùng `LearningProfile` cho trình độ, mục tiêu, giọng đọc và thời lượng. Hai giao diện dùng cùng từ điển SQL và lịch ôn trong `retention.LearnerVocabulary`. Cài đặt Academic giữ timezone và quyền riêng tư hiện hành của V3. Báo cáo demo lấy ngày theo UTC+7.
 
 ## Migration và kiểm thử

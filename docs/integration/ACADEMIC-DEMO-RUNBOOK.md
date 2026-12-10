@@ -98,7 +98,11 @@ docker compose -f compose.yaml --profile mail stop mailpit
 
 ### Video và audio riêng trong khóa học
 
-Để trình diễn upload, dùng API trên host có FFmpeg. Bật `DevelopmentMedia__Enabled=true` và chuẩn bị một WebM, một phụ đề VTT và một bản chép lời TXT. Mỗi tệp cần một mục `DevelopmentMedia__Approved__N__` với các trường sau.
+Trong bản nháp, Teacher chọn tệp, xác nhận quyền sử dụng và ghi nguồn. API tự tính SHA, giữ tệp ở `PendingScan` và dùng FFmpeg để kiểm tra giải mã. Chỉ tệp `Ready` được gắn vào bài, phát trong preview và gửi duyệt. Compose cài sẵn FFmpeg. Khi chạy API trên host, cài FFmpeg trong `PATH`. Lệnh demo mặc định bật `DevelopmentMedia__Enabled` và `DevelopmentMedia__AllowTeacherUploads`. Có thể đặt biến thứ hai thành `false` để chỉ cho phép fixture đã khai báo.
+
+Video nhận MP4 (H.264) và WebM. Audio nhận MP3, WAV và WebM. Mỗi tệp video/audio tối đa 16 MiB. Phụ đề VTT và bản chép lời TXT là tùy chọn, mỗi tệp tối đa 64 KiB. Media đã có phụ đề hoặc bản chép lời vẫn phát cùng phần nội dung đính kèm. Tệp lỗi giải mã chuyển sang `Quarantined`.
+
+Để chạy lại bộ smoke fixture cũ, giữ cấu hình `DevelopmentMedia__Approved__N__` cho từng tệp đã được phê duyệt trước.
 
 | Trường | Giá trị |
 | --- | --- |
@@ -108,7 +112,7 @@ docker compose -f compose.yaml --profile mail stop mailpit
 | `LanguageCode` | `en` |
 | `Evidence` và `Attribution` | Mô tả quyền và nguồn của tệp |
 
-Giữ cùng danh sách SHA và thông tin quyền giữa các lần chạy để phiên đã ghi danh tiếp tục đọc được nội dung. Media có sẵn của module tự học được phục vụ từ tài nguyên Vite.
+Media có sẵn của module tự học được phục vụ từ tài nguyên Vite.
 
 Nếu chạy từ Windows hoặc dùng setup khác, API nhận `ConnectionStrings__StudyDb` theo mẫu `Server=tcp:127.0.0.1,1433;Database=EStudyM0DemoV62;User Id=sa;Password=<mật khẩu SQL local>;Encrypt=True;TrustServerCertificate=True`. Chạy với `ASPNETCORE_ENVIRONMENT=Development` và launch profile `http`. Có thể đặt `DataProtection__KeysPath` đến một thư mục riêng tuyệt đối. Trên Linux thư mục phải có quyền `0700`, giữ cùng thư mục qua restart để dùng lại cookie.
 

@@ -11,8 +11,11 @@ internal static class MediaEndpoints
         studio.AddEndpointFilter(NoStore);
         studio.MapGet("/enabled", async (ClaimsPrincipal principal, IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
             new { enabled = await service.EnabledAsync(await ActorAsync(principal, identity, ct), ct) });
-        studio.MapPost("", async (HttpContext ctx, ClaimsPrincipal principal, Guid expectedAccountId, Guid requestId, IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
-            await service.UploadAsync(await ActorAsync(principal, identity, ct), expectedAccountId, requestId, ctx.Request.ContentType, ctx.Request.Body, ct));
+        studio.MapPost("", async (HttpContext ctx, ClaimsPrincipal principal, Guid expectedAccountId, Guid requestId,
+            bool? ownsRights, string? attribution, IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
+            await service.UploadAsync(await ActorAsync(principal, identity, ct), expectedAccountId, requestId,
+                ctx.Request.ContentType, ctx.Request.Body, new(ownsRights == true, attribution), ct))
+            .RequireRateLimiting("development-upload");
         studio.MapPost("/{id:guid}/scan", async (Guid id, MediaRevisionInput input, ClaimsPrincipal principal, IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
             await service.ScanAsync(await ActorAsync(principal, identity, ct), id, input, ct));
         studio.MapGet("/{id:guid}/content", async (Guid id, ClaimsPrincipal principal, IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
@@ -42,7 +45,8 @@ internal static class MediaEndpoints
     }
 
     private static IResult File(MediaBytes bytes) =>
-        Results.File(bytes.Content, bytes.MimeType, enableRangeProcessing: bytes.MimeType is "video/webm" or "audio/webm");
+        Results.File(bytes.Content, bytes.MimeType, enableRangeProcessing:
+            bytes.MimeType.StartsWith("video/", StringComparison.Ordinal) || bytes.MimeType.StartsWith("audio/", StringComparison.Ordinal));
     private static async ValueTask<object?> NoStore(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
     {
         ctx.HttpContext.Response.Headers.CacheControl = "private, no-store";

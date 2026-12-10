@@ -9,7 +9,7 @@ export type ActivityView = {
   exerciseId?: string | null; evaluatorVersion?: string | null; text?: string | null;
   options?: { id: string; text: string }[] | null; blankCount?: number | null;
   questions?: QuizQuestion[] | null;
-  media?: { videoAssetId: string; captionsAssetId: string; kind?: 'video' | 'audio' } | null;
+  media?: { videoAssetId: string; captionsAssetId?: string | null; transcriptAssetId?: string | null; kind?: 'video' | 'audio' } | null;
   maxPoints?: number | null; required?: boolean | null; error?: string | null;
 };
 // Shared UC-07 and UC-22 wire contract. No author DTOs or answer keys.

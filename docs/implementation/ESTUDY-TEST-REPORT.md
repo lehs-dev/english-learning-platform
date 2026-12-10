@@ -41,6 +41,7 @@ Kiểm chứng trên SQL Server Developer cục bộ, API .NET 10 Development v�
 | Build hiện tại và EF | PASS API Release và Vite. `dotnet ef migrations has-pending-model-changes` báo model khớp migration mới nhất. Bộ smoke HTTP bốn vai trò chạy lại và đọc snapshot sau restart API. |
 | Compose sau hai migration mới | PASS. Build API và Nginx theo thứ tự trên project `estudy-completion-fresh`, cả ba service healthy. Chromium kiểm bốn hostname, hồ sơ Teacher, báo cáo, Admin Analytics và tài khoản. Đọc lại snapshot SQL qua Nginx, và tải/đọc/gỡ ảnh PNG ngay trong image API. |
 | Vòng 2 — Quiz nháp và ngân hàng câu hỏi | PASS build API/Vite, HTTP trên SQL đã có dữ liệu và `tests/academic_demo_studio.cjs`. Chromium tạo/tìm/sửa đoạn đọc, nhân bản/lưu trữ, tạo rồi sửa Quiz bằng thêm/bỏ/đổi thứ tự và tải lại. HTTP giữ ID và rubric của câu đã ghim, kiểm điểm tối đa sau khi thêm/bỏ, từ chối revision cũ và bản đang duyệt. CRUD chương từ chối xóa khi còn bài và đánh lại thứ tự sau khi xóa chương trống đầu danh sách. |
+| Vòng 2 — Upload media trực tiếp | PASS API Release, Vite, `VideoPlaybackTests` 11/11 và EF model khớp. API migrate rồi khởi động trên SQL có dữ liệu. `tests/academic_demo_media.py --direct` xác minh quyền, nguồn, MIME, dung lượng, chống phát khi PendingScan, Quarantined khi MP4 hỏng, retry cùng nội dung, Admin duyệt và Learner phát theo Range. Chromium Teacher tải và phát MP4 và MP3 trong nháp với cả hai tệp bổ sung để trống. |
 
 ## Phạm vi bằng chứng
 

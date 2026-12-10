@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../shared/api';
+import { audioFiles, uploadStudioMedia, videoFiles } from '../studio-media';
 
-type Asset = { id: string; status: string; revision: string };
-const slots = [{ label: 'Video WebM', mime: 'video/webm', accept: '.webm' },
-  { label: 'Phụ đề WebVTT', mime: 'text/vtt', accept: '.vtt' },
-  { label: 'Bản chép lời UTF-8', mime: 'text/plain', accept: '.txt' }] as const;
+const captions = { label: 'Phụ đề VTT (tùy chọn)', formats: { vtt: 'text/vtt' } };
+const transcript = { label: 'Bản chép lời TXT (tùy chọn)', formats: { txt: 'text/plain' } };
 
 export function StudioMediaForm({ accountId, versionId, revision, blockId, busy, onAttach,
   showAvailability = false, kind = 'video', replace = false }: {
@@ -16,59 +15,58 @@ export function StudioMediaForm({ accountId, versionId, revision, blockId, busy,
 }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [files, setFiles] = useState<(File | null)[]>([null, null, null]);
+  const [attribution, setAttribution] = useState('');
+  const [ownsRights, setOwnsRights] = useState(false);
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState('');
   const requestIds = useRef<string[]>([]);
   const active = useRef<AbortController | null>(null);
-  const primary = kind === 'audio' ? { label: 'Âm thanh WebM', mime: 'audio/webm', accept: '.webm' } : slots[0];
-  const uploadSlots = [primary, slots[1], slots[2]];
+  const primary: { label: string; formats: Record<string, string> } = kind === 'audio' ? { label: 'Âm thanh MP3, WAV hoặc WebM', formats: audioFiles }
+    : { label: 'Video MP4 (H.264) hoặc WebM', formats: videoFiles };
+  const uploadSlots: { label: string; formats: Record<string, string> }[] = [primary, captions, transcript];
   useEffect(() => {
     const request = new AbortController();
     void api<{enabled: boolean}>('/studio/media/enabled', undefined, request.signal)
       .then(value => { if (!request.signal.aborted) setEnabled(value.enabled); }).catch(() => {
-        if (!request.signal.aborted) { setEnabled(false); setMessage('Không kiểm tra được cấu hình tải video.'); }
+        if (!request.signal.aborted) { setEnabled(false); setMessage('Không kiểm tra được cấu hình tải học liệu.'); }
       });
     return () => { request.abort(); active.current?.abort(); };
   }, [accountId]);
   async function attach() {
-    if (busy || working || files.some(file => !file)) return;
+    if (busy || working || !files[0] || !ownsRights || !attribution.trim()) return;
     const request = new AbortController();
     active.current = request;
     setWorking(true); setMessage('');
     try {
-      const ids: string[] = [];
+      const ids: (string | null)[] = [];
       for (let i = 0; i < uploadSlots.length; i++) {
-        const slot = uploadSlots[i];
-        const csrf = await fetch('/api/v1/auth/csrf', { credentials: 'same-origin', cache: 'no-store', signal: request.signal });
-        if (!csrf.ok) throw new Error('Phiên đăng nhập không còn hợp lệ.');
-        const { token } = await csrf.json() as {token: string};
-        const query = new URLSearchParams({ expectedAccountId: accountId, requestId: requestIds.current[i] });
-        const response = await fetch('/api/v1/studio/media?' + query, { method: 'POST', credentials: 'same-origin',
-          cache: 'no-store', signal: request.signal, headers: {'X-CSRF-TOKEN': token, 'Content-Type': slot.mime}, body: files[i] });
-        if (!response.ok) throw new Error('Không thể tải lên tệp ' + slot.label + ' (' + response.status + '). Kiểm tra quyền và danh sách SHA đã duyệt.');
-        let asset = await response.json() as Asset;
-        if (asset.status === 'PendingScan') asset = await api<Asset>('/studio/media/' + asset.id + '/scan',
-          { expectedAccountId: accountId, revision: asset.revision }, request.signal);
-        if (asset.status !== 'Ready') throw new Error('Tệp chưa sẵn sàng · ' + slot.label);
-        ids.push(asset.id);
+        const file = files[i];
+        ids.push(file ? await uploadStudioMedia(file, uploadSlots[i].formats, attribution.trim(), accountId,
+          requestIds.current[i], request.signal) : null);
       }
       if (request.signal.aborted) return;
-      setMessage('Ba tệp đã được kiểm tra. Đang gửi yêu cầu gắn vào bản nháp.');
+      setMessage('Đã kiểm tra tệp. Đang gắn vào bản nháp.');
       onAttach('/studio/courses/' + versionId + '/video/' + blockId, { expectedAccountId: accountId, revision,
         videoAssetId: ids[0], captionsAssetId: ids[1], transcriptAssetId: ids[2], kind, replace });
     } catch (error) { if (!request.signal.aborted) setMessage(error instanceof Error ? error.message : 'Không thể xử lý học liệu.'); }
     finally { if (!request.signal.aborted) setWorking(false); }
   }
   if (!enabled) return showAvailability ? <p role="status">{message || (enabled === null ? 'Đang kiểm tra cấu hình tải học liệu…' :
-    'Cần bật DevelopmentMedia và cấu hình SHA cho WebM, phụ đề và bản chép lời.')}</p> : null;
+    'Tải học liệu hiện chưa bật cho bản demo này.')}</p> : null;
   return <fieldset disabled={busy || working}><legend>{primary.label}</legend>
-    <p>Chỉ sử dụng ba tệp EStudy hoặc fixture có SHA-256 và quyền được cấu hình trước bởi operator.</p>
-    {uploadSlots.map((slot, i) => <label key={slot.mime}>{slot.label}<input type="file" accept={slot.accept} onChange={event => {
+    <p>Tối đa 16 MB cho video hoặc audio, 64 KB cho từng tệp VTT hoặc TXT.</p>
+    {uploadSlots.map((slot, i) => <label key={slot.label}>{slot.label}<input type="file" accept={Object.keys(slot.formats).map(ext => '.' + ext).join(',')} onChange={event => {
       const file = event.target.files?.[0] ?? null;
       requestIds.current[i] = crypto.randomUUID();
       setFiles(previous => previous.map((value, index) => index === i ? file : value)); setMessage('');
     }} /></label>)}
-    <button type="button" disabled={files.some(file => !file)} onClick={() => void attach()}>{working ? 'Đang kiểm tra…' : replace ? 'Tải lên và thay thế' : 'Tải lên và gắn'}</button>
+    <label>Nguồn học liệu<input maxLength={160} value={attribution} onChange={event => {
+      setAttribution(event.target.value); requestIds.current = files.map(() => crypto.randomUUID());
+    }}/></label>
+    <label><input type="checkbox" checked={ownsRights} onChange={event => setOwnsRights(event.target.checked)}/>
+      Tôi có quyền sử dụng các tệp này trong bản demo.</label>
+    <button type="button" disabled={!files[0] || !ownsRights || !attribution.trim()}
+      onClick={() => void attach()}>{working ? 'Đang kiểm tra…' : replace ? 'Tải lên và thay thế' : 'Tải lên và gắn'}</button>
     {message && <p role="status">{message}</p>}
   </fieldset>;
 }

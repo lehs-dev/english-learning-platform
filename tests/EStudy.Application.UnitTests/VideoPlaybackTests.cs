@@ -37,6 +37,22 @@ public sealed class VideoPlaybackTests
         Assert.Equal(1, store.Reads);
     }
 
+    [Fact]
+    public async Task ExplicitlyOptionalCompanionsAllowPrimaryWithoutFallingBackFromBlockedAssets()
+    {
+        var snapshot = Snapshot() with { AllowMissingCompanions = true, Captions = null, Transcript = null, Kind = "audio" };
+        var store = new Store { Value = snapshot };
+        var dto = await new VideoPlaybackUseCase(store, store).GetAsync(ActorFor(Learner), Session, Block, default);
+        Assert.Equal("Ready", dto.State);
+        Assert.Equal("audio", dto.Kind);
+        Assert.Equal($"/api/v1/sessions/{Session:D}/video/{Block:D}/content", dto.VideoUrl);
+        Assert.Null(dto.CaptionsUrl);
+        Assert.Null(dto.Transcript);
+
+        var blocked = new Store { Value = snapshot with { Captions = Resource() with { Status = "Quarantined" } } };
+        AssertUnavailable(await new VideoPlaybackUseCase(blocked, blocked).GetAsync(ActorFor(Learner), Session, Block, default));
+    }
+
     [Theory]
     [InlineData("PendingScan")]
     [InlineData("Quarantined")]

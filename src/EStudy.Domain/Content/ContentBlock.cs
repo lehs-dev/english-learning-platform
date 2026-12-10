@@ -34,7 +34,7 @@ public sealed class ContentBlock
     public bool IsAudio => IsAudioPayload(Payload);
     internal void SetPosition(int position) => Position = position;
     internal void UpdatePayload(string payload) =>
-        Payload = Video is null ? payload : MediaInstructionPayload(InstructionText(payload), IsAudio);
+        Payload = Video is null ? payload : MediaInstructionPayload(InstructionText(payload), IsAudio, Video);
 
     internal void EditInstruction(string text, bool requiresAcknowledgment)
     {
@@ -49,7 +49,7 @@ public sealed class ContentBlock
             throw new DomainException("media.invalid_attachment", "An instruction block may have one media attachment.");
         if (Video is null) Video = video;
         else Video.ReplaceWith(video);
-        Payload = MediaInstructionPayload(InstructionText(Payload), audio);
+        Payload = MediaInstructionPayload(InstructionText(Payload), audio, video);
     }
 
     internal VideoAttachment DetachMedia()
@@ -60,9 +60,12 @@ public sealed class ContentBlock
         return attachment;
     }
 
-    private static string MediaInstructionPayload(string text, bool audio) => audio
-        ? JsonSerializer.Serialize(new { text, hasVideo = true, mediaKind = "audio" })
-        : JsonSerializer.Serialize(new { text, hasVideo = true });
+    private static string MediaInstructionPayload(string text, bool audio, VideoAttachment attachment) =>
+        JsonSerializer.Serialize(new
+        {
+            text, hasVideo = true, mediaKind = audio ? "audio" : "video",
+            hasCaptions = attachment.CaptionsAssetId.HasValue, hasTranscript = attachment.TranscriptAssetId.HasValue
+        });
 
     public static bool IsAudioPayload(string payload)
     {

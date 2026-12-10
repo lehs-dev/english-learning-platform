@@ -573,7 +573,7 @@ public sealed class CourseVersion
         Revision = revision;
     }
 
-    public void AttachVideo(Guid blockId, Guid videoId, Guid captionsId, Guid transcriptId, Guid revision,
+    public void AttachVideo(Guid blockId, Guid videoId, Guid? captionsId, Guid? transcriptId, Guid revision,
         bool audio = false, bool replace = false)
     {
         RequireEditable();

@@ -10,7 +10,8 @@ public sealed record VideoResource(Guid AssetId, string Status, bool RightsAppro
     string? Attribution, string? LanguageCode, string? Accent);
 
 public sealed record VideoReadSnapshot(Guid CourseVersionId, Guid LessonId, Guid BlockId,
-    VideoResource? Video, VideoResource? Captions, VideoResource? Transcript, string? TranscriptText, string Kind = "video");
+    VideoResource? Video, VideoResource? Captions, VideoResource? Transcript, string? TranscriptText, string Kind = "video",
+    bool AllowMissingCompanions = false);
 
 public interface IVideoPlaybackSource
 {
@@ -25,7 +26,7 @@ public sealed record VideoPlaybackDto(string State, Guid SessionId, Guid BlockId
     string? LanguageCode = null, string? Accent = null, string? LicenseCode = null,
     string? Attribution = null, string? CaptionAttribution = null,
     string? TranscriptAttribution = null, string? Transcript = null,
-    string? VideoUrl = null, string? CaptionsUrl = null, string Kind = "video");
+    string? VideoUrl = null, string? CaptionsUrl = null, string Kind = "video", bool AllowMissingCompanions = false);
 
 public sealed record VideoSessionPin(Guid Id, Guid EnrollmentId, Guid CourseVersionId, Guid LessonId, string Status);
 
@@ -57,25 +58,26 @@ public sealed class VideoPlaybackUseCase(IVideoSessionQueries sessions, IVideoPl
             snapshot.LessonId != session.LessonId || snapshot.BlockId != blockId)
             throw NotFound();
 
-        // Initial conservative slice requires same-language captions and a transcript.
-        // Missing/quarantined/unknown/unapproved resources never yield playable URLs.
         var video = snapshot.Video;
         var captions = snapshot.Captions;
         var transcript = snapshot.Transcript;
-        if (video is null || captions is null || transcript is null ||
-            !IsReady(video) || !IsReady(captions) || !IsReady(transcript) ||
-            !string.Equals(video.LanguageCode, captions.LanguageCode, StringComparison.OrdinalIgnoreCase) ||
-            !string.Equals(video.LanguageCode, transcript.LanguageCode, StringComparison.OrdinalIgnoreCase) ||
-            string.IsNullOrWhiteSpace(snapshot.TranscriptText))
+        if (video is null || !IsReady(video) ||
+            (!snapshot.AllowMissingCompanions && (captions is null || transcript is null)) ||
+            (captions is not null && !IsReadyFor(captions, video.LanguageCode)) ||
+            (transcript is not null && (!IsReadyFor(transcript, video.LanguageCode) || string.IsNullOrWhiteSpace(snapshot.TranscriptText))))
             return new VideoPlaybackDto("Unavailable", sessionId, blockId);
 
         // Same-origin media endpoints. Every GET, including Range and captions,
         // repeats current authorization, rights and byte-integrity checks.
         var path = $"/api/v1/sessions/{sessionId:D}/video/{blockId:D}";
         return new VideoPlaybackDto("Ready", sessionId, blockId, video.LanguageCode,
-            video.Accent, video.LicenseCode, video.Attribution, captions.Attribution,
-            transcript.Attribution, snapshot.TranscriptText, path + "/content", path + "/captions", snapshot.Kind);
+            video.Accent, video.LicenseCode, video.Attribution, captions?.Attribution,
+            transcript?.Attribution, transcript is null ? null : snapshot.TranscriptText,
+            path + "/content", captions is null ? null : path + "/captions", snapshot.Kind, snapshot.AllowMissingCompanions);
     }
+
+    private static bool IsReadyFor(VideoResource resource, string? language) =>
+        IsReady(resource) && string.Equals(language, resource.LanguageCode, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsReady(VideoResource resource) =>
         resource.AssetId != Guid.Empty && resource.Status == "Ready" &&

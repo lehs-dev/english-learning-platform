@@ -2198,10 +2198,10 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BlockId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("CaptionsAssetId")
+                    b.Property<Guid?>("CaptionsAssetId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("TranscriptAssetId")
+                    b.Property<Guid?>("TranscriptAssetId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("VideoAssetId")
@@ -4491,14 +4491,12 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.HasOne("EStudy.Domain.Media.MediaAsset", null)
                         .WithMany()
                         .HasForeignKey("CaptionsAssetId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("EStudy.Domain.Media.MediaAsset", null)
                         .WithMany()
                         .HasForeignKey("TranscriptAssetId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("EStudy.Domain.Media.MediaAsset", null)
                         .WithMany()

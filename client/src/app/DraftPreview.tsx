@@ -56,8 +56,10 @@ export function DraftPreview({ target, onClose, onUnauthorized }: {
       {a.media?.kind === 'audio' && <audio controls preload="metadata" aria-label="Âm thanh bản nháp"
         src={`/api/v1/studio/media/${a.media.videoAssetId}/content`}/>}
       {a.media && a.media.kind !== 'audio' && <video controls preload="metadata" playsInline src={`/api/v1/studio/media/${a.media.videoAssetId}/content`}>
-        <track src={`/api/v1/studio/media/${a.media.captionsAssetId}/content`} kind="subtitles" srcLang="en" label="English"/>
+        {a.media.captionsAssetId && <track src={`/api/v1/studio/media/${a.media.captionsAssetId}/content`} kind="subtitles" srcLang="en" label="English"/>}
       </video>}
+      {a.media?.transcriptAssetId && <a href={`/api/v1/studio/media/${a.media.transcriptAssetId}/content`}
+        target="_blank" rel="noreferrer">Đọc bản chép lời</a>}
     </li>)}</ol>}
   </section>;
 }

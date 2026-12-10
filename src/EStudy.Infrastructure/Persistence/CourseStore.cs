@@ -29,15 +29,16 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
         var bindings = version.Lessons.SelectMany(lesson => lesson.Blocks).Where(block => block.Video is not null)
             .SelectMany(block => new[]
             {
-                (block.Video!.VideoAssetId, block.IsAudio ? "audio/webm" : "video/webm"),
+                ((Guid?)block.Video!.VideoAssetId, block.IsAudio ? "audio" : "video"),
                 (block.Video.CaptionsAssetId, "text/vtt"), (block.Video.TranscriptAssetId, "text/plain")
             }).Distinct();
         foreach (var (id, mimeType) in bindings)
         {
-            var asset = await db.Set<MediaAsset>().AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
-            if (asset is { Status: MediaStatus.Ready } && asset.MimeType == mimeType && mediaPolicy.IsApproved(asset))
+            if (id is not Guid assetId) continue;
+            var asset = await db.Set<MediaAsset>().AsNoTracking().SingleOrDefaultAsync(row => row.Id == assetId, ct);
+            if (asset is { Status: MediaStatus.Ready } && DemoMediaPolicy.Matches(asset.MimeType, mimeType) && mediaPolicy.IsApproved(asset))
             {
-                var payload = await db.Set<PrivateMediaPayload>().AsNoTracking().SingleOrDefaultAsync(row => row.AssetId == id, ct);
+                var payload = await db.Set<PrivateMediaPayload>().AsNoTracking().SingleOrDefaultAsync(row => row.AssetId == assetId, ct);
                 if (payload?.ReadVerified(asset) is not null) continue;
             }
             throw new UseCaseException(409, "media.course_resource_unavailable", "Media, phụ đề hoặc bản chép lời của khóa chưa sẵn sàng.");

@@ -39,6 +39,8 @@ services:
       AcademicDemo__AdminPassword: ${AcademicDemo__AdminPassword:?Set AcademicDemo__AdminPassword in .env}
       ConnectionStrings__StudyDb: Server=tcp:127.0.0.1,1433;Database=EStudyM0DemoV62;User Id=sa;Encrypt=True;TrustServerCertificate=True
       DataProtection__KeysPath: /var/lib/estudy/keys
+      DevelopmentMedia__Enabled: "true"
+      DevelopmentMedia__AllowTeacherUploads: "true"
       Email__PublicOrigin: http://localhost:${GUEST_PORT:-5173}
       Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
     volumes:

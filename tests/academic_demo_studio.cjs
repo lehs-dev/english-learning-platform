@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { join } = require('node:path');
 const { chromium } = require('playwright');
 
 const base = new URL(process.env.ESTUDY_SMOKE_URL || 'http://127.0.0.1:5173');
@@ -121,6 +122,43 @@ async function main() {
     assert.deepEqual(await reloadedQuestions.evaluateAll(items => items.map(item => item.firstChild.textContent)), [prompts[2], prompts[0]]);
     assert.deepEqual(errors, []);
     console.log('PASS Studio creates and edits a Quiz in Chromium, retains its identity and reloads question order');
+
+    const directory = process.env.ESTUDY_SMOKE_STUDIO_MEDIA_DIR;
+    if (directory) {
+      await button(dialog('Sửa Quiz'), 'Đóng ×').click();
+      async function attach(text, action, file) {
+        const block = page.locator('.line').filter({ hasText: text });
+        await button(block, action).click();
+        const media = dialog(action);
+        await media.locator('input[type=file]').first().setInputFiles(join(directory, file));
+        await media.getByLabel('Nguồn học liệu', { exact: true }).fill('EStudy Browser synthetic fixture');
+        await media.getByRole('checkbox', { name: /Tôi có quyền/ }).check();
+        const response = page.waitForResponse(response => response.request().method() === 'POST' &&
+          new URL(response.url()).pathname.startsWith(`/api/v1/studio/courses/${course.id}/video/`));
+        await button(media, 'Tải lên và gắn').click();
+        assert.equal((await response).status(), 200);
+        await media.waitFor({ state: 'hidden' });
+      }
+      await attach('Đọc và chọn đáp án.', 'Gắn video', 'owned-upload.mp4');
+      await button(page, '+ Văn bản').click();
+      const text = dialog('Thêm văn bản');
+      await text.getByLabel(/Văn bản/).fill('Nghe audio tổng hợp.');
+      await submit(text, 'Lưu', `/studio/courses/${course.id}/lessons/${lesson.id}/instruction-blocks`);
+      await text.waitFor({ state: 'hidden' });
+      await attach('Nghe audio tổng hợp.', 'Gắn âm thanh', 'owned-upload.mp3');
+      await button(page, 'Xem trước').click();
+      const preview = page.getByRole('region', { name: 'Preview bản nháp' });
+      for (const tag of ['video', 'audio']) {
+        const player = preview.locator(tag);
+        await player.waitFor();
+        await player.evaluate(async element => { element.muted = true; await element.play(); });
+        await page.waitForFunction(tag => document.querySelector(tag)?.currentTime > 0, tag);
+        await player.evaluate(element => element.pause());
+      }
+      assert.equal(await preview.locator('track').count(), 0);
+      assert.deepEqual(errors, []);
+      console.log('PASS Studio directly uploads and plays MP4 and MP3 in draft preview without companion files');
+    }
   } finally { await browser.close(); }
 }
 

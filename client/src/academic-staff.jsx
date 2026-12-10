@@ -289,7 +289,7 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
           </div>}
           {lesson.blocks.map((block, blockIndex) => <div key={block.id} className="line">
             <div><b>{block.payload.text ?? block.payload.prompt}</b><small>
-              {block.payload.hasVideo ? (block.payload.mediaKind === 'audio' ? 'Âm thanh và bản chép lời' : 'Video và phụ đề') : block.payload.questions ? `${block.payload.questions.length} câu Quiz` :
+              {block.payload.hasVideo ? (block.payload.mediaKind === 'audio' ? 'Âm thanh' : 'Video') : block.payload.questions ? `${block.payload.questions.length} câu Quiz` :
                 block.exercise?.answer.expected || block.exercise?.evaluatorVersion || 'Văn bản'}
             </small></div>
             {editable && <div className="v6-actions">
@@ -320,7 +320,7 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
       'course-new': 'Tạo khóa học', 'course-edit': 'Sửa khóa học', 'lesson-new': 'Thêm bài học',
       'lesson-edit': 'Sửa bài học', 'exercise-new': 'Thêm bài tập gõ câu', 'exercise-edit': 'Sửa bài tập gõ câu',
       'quiz-new': 'Tạo Quiz', 'quiz-edit': 'Sửa Quiz', 'text-new': 'Thêm văn bản', 'text-edit': 'Sửa văn bản', preview: 'Xem trước bài học',
-      media: form.kind === 'audio' ? 'Gắn âm thanh và bản chép lời' : 'Gắn video và phụ đề',
+      media: form.kind === 'audio' ? 'Gắn âm thanh' : 'Gắn video',
       'section-new': 'Thêm chương', 'section-edit': 'Sửa chương', 'lesson-move': 'Chuyển bài giữa các chương',
     }[form.type]} close={() => { if (!busy) setForm(null); }}>
       {error && <p role="alert" className="v6-error">{error}</p>}
@@ -721,9 +721,9 @@ function ReviewBlock({ block, versionId }) {
     {block.payload.hasVideo && <>{isAudio ?
       <audio controls preload="metadata" aria-label="Âm thanh chờ duyệt" src={`${media}/content`} onError={() => setError(true)}/> :
       <video controls preload="metadata" playsInline src={`${media}/content`} onError={() => setError(true)}>
-        <track src={`${media}/captions`} kind="subtitles" srcLang="en" label="English"/>
+        {block.payload.hasCaptions !== false && <track src={`${media}/captions`} kind="subtitles" srcLang="en" label="English"/>}
       </video>}
-      <a href={`${media}/transcript`} target="_blank" rel="noreferrer">Đọc bản chép lời</a>
+      {block.payload.hasTranscript !== false && <a href={`${media}/transcript`} target="_blank" rel="noreferrer">Đọc bản chép lời</a>}
       {error && <p role="alert">Học liệu hiện không sẵn sàng.</p>}</>}
     {block.payload.questions && <ol>{block.payload.questions.map(question => {
       const key = answer?.answers?.find(row => row.questionId === question.id);
