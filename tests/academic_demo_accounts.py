@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlencode, urlsplit
 from uuid import uuid4
 
@@ -60,18 +61,92 @@ def verify(base):
     assert guest.request("/auth/demo-account", expected=204) is None
     audit = admin.request("/admin/demo/audit?" + urlencode({"action": "academic.account.unlock", "targetId": learner_id}))["items"]
     assert len(audit) == 1 and json.loads(audit[0]["details"])["lockedAfter"] is False
-    admin_id = identities["Admin"][0]
+    admin_id = admin.account
     admin_row = next(row for row in admin.request("/admin/demo")["accounts"] if row["id"] == admin_id)
     admin.request(f"{root}/{admin_id}/suspension", {"revision": admin_row["revision"], "suspend": True,
-        "reason": "Kiểm tra bảo vệ Admin."}, expected=400)
+        "reason": "Kiểm tra bảo vệ Admin."}, expected=403)
     print("PASS Admin creates three role types, links Teacher, protects Admin, resets lockout and audits without credentials")
+
+
+def verify_concurrency(base):
+    operator = Client(base)
+    operator.login(demo_setting("AdminEmail"), role="Admin")
+    password = demo_setting("AdminPassword")
+
+    def create(kind, linked=None):
+        email = f"roles-{kind.lower()}-{uuid4().hex[:8]}@estudy.test"
+        created = operator.request("/admin/demo/users", {"expectedAccountId": operator.account,
+            "kind": kind, "name": f"Tài khoản thử {kind}", "email": email, "password": password,
+            "confirmPassword": password, "linkedLearnerId": linked})
+        return created["id"], email
+
+    def account(id):
+        return next(row for row in operator.request("/admin/demo")["accounts"] if row["id"] == id)
+
+    def sign_in(email, kind):
+        tab = Client(base)
+        tab.login(email, role=kind, password=password)
+        return tab
+
+    first_id, first_email = create("Admin")
+    second_id, second_email = create("Admin")
+    first = sign_in(first_email, "Admin")
+    second = sign_in(second_email, "Admin")
+    first_revision, second_revision = account(first_id)["revision"], account(second_id)["revision"]
+
+    def suspend(tab, id, revision, disabled, expected):
+        return tab.request(f"/admin/demo/users/{id}/suspension", {"revision": revision, "suspend": disabled,
+            "reason": "Kiểm thử quyền quản trị đồng thời."}, expected=expected)
+
+    suspend(operator, operator.account, account(operator.account)["revision"], True, 403)
+    try:
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            first_request = workers.submit(suspend, first, second_id, second_revision, True, (204, 401, 403))
+            second_request = workers.submit(suspend, second, first_id, first_revision, True, (204, 401, 403))
+            assert [first_request.result(), second_request.result()].count(None) == 1
+        remaining = [(tab, id) for tab, id in [(first, first_id), (second, second_id)] if not account(id)["isSuspended"]]
+        assert len(remaining) == 1 and remaining[0][0].request("/admin/demo")["canManageAccounts"]
+        revoked = second if remaining[0][0] is first else first
+        revoked.request("/admin/demo", expected=401)
+        assert operator.request("/admin/demo")["canManageAccounts"]
+    finally:
+        for id in [first_id, second_id]:
+            state = account(id)
+            if state["isSuspended"]:
+                suspend(operator, id, first_revision if id == first_id else second_revision, False, 409)
+                suspend(operator, id, state["revision"], False, 204)
+
+    sponsor, _ = create("Learner")
+    teacher_id, teacher_email = create("Teacher", sponsor)
+    teacher = sign_in(teacher_email, "Teacher")
+    another_admin = sign_in(first_email, "Admin")
+    start = account(teacher_id)
+    assert start["createdAt"] and start["canCreateCourses"]
+    path = f"/admin/demo/users/{teacher_id}/role"
+    revoke = {"revision": start["revision"], "canCreateCourses": False}
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        outcomes = list(workers.map(lambda tab: tab.request(path, revoke, expected=(204, 409)), [operator, another_admin]))
+    assert outcomes.count(None) == 1 and any((row or {}).get("code") == "academic.account_changed" for row in outcomes)
+    teacher.request("/teacher/demo", expected=401)
+    after = account(teacher_id)
+    assert not after["canCreateCourses"] and start["revision"] != after["revision"]
+    operator.request(path, {"revision": after["revision"], "canCreateCourses": True}, expected=204)
+    assert sign_in(teacher_email, "Teacher").request("/teacher/demo")["canCreateCourses"]
+    audit = operator.request("/admin/demo/audit?" + urlencode({"action": "academic.teacher.authoring", "targetId": teacher_id}))["items"]
+    assert len(audit) == 2
+    new_name = "Admin kiểm thử đổi tên"
+    another_admin.request("/admin/demo/profile", {"name": new_name}, expected=204)
+    assert another_admin.request("/auth/demo-account")["name"] == new_name
+    print("PASS concurrent Admin status and Teacher role, stale revisions, revoked cookies, reinstatement, audit and Admin profile")
+
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="http://localhost:5173")
+    parser.add_argument("--concurrency", action="store_true", help="Check simultaneous changes with separate sessions.")
     args = parser.parse_args()
     address = urlsplit(args.base)
     if address.scheme != "http" or address.hostname not in {"localhost", "127.0.0.1"}:
         parser.error("Use the dedicated loopback Academic Demo stack.")
-    verify(args.base)
+    (verify_concurrency if args.concurrency else verify)(args.base)

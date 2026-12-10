@@ -73,6 +73,15 @@ jobs:
           docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml restart backend
           docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml up -d --no-build --wait
           ESTUDY_SMOKE_STAFF=1 ESTUDY_SMOKE_ACCOUNTS=1 node tests/academic_demo_portals.cjs
+      - name: Verify concurrent Admin status and Teacher permission changes
+        shell: bash
+        run: |
+          docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml restart backend
+          docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml up -d --no-build --wait
+          python3 -u tests/academic_demo_accounts.py --base "$ESTUDY_SMOKE_URL"
+          docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml restart backend
+          docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml up -d --no-build --wait
+          python3 -u tests/academic_demo_accounts.py --base "$ESTUDY_SMOKE_URL" --concurrency
       - name: Stop the demo stack
         if: always()
         run: docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml down

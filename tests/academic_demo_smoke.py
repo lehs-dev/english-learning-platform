@@ -678,9 +678,15 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     assert len(report["timeline"]) == 7 and report["timeline"][-1]["day"] == today
     assert report["timeline"][-1]["quizAttempts"] >= 2 and report["timeline"][-1]["discussionReports"] >= 1
     assert report["distinctLearners"] <= sum(row["enrollments"] for row in report["timeline"])
-    admin.request(f"/admin/demo/users/{teacher_id}/role", {"canCreateCourses": False}, expected=204)
+    role_path = f"/admin/demo/users/{teacher_id}/role"
+    account_before = next(row for row in admin.request("/admin/demo")["accounts"] if row["id"] == teacher_id)
+    revoke = {"revision": account_before["revision"], "canCreateCourses": False}
+    admin.request(role_path, revoke, expected=204)
     other_teacher.request("/teacher/demo", expected=401)
-    admin.request(f"/admin/demo/users/{teacher_id}/role", {"canCreateCourses": True}, expected=204)
+    admin.request(role_path, revoke | {"canCreateCourses": True}, expected=409)
+    account_after = next(row for row in admin.request("/admin/demo")["accounts"] if row["id"] == teacher_id)
+    assert account_before["revision"] != account_after["revision"] and not account_after["canCreateCourses"]
+    admin.request(role_path, {"revision": account_after["revision"], "canCreateCourses": True}, expected=204)
     roles = admin.request("/admin/demo/audit?" + urlencode({"action": "academic.teacher.authoring", "targetId": teacher_id}))["items"]
     assert sorted(json.loads(row["details"])["grantedAfter"] for row in roles) == [False, True]
     print("PASS Teacher roster, date and lesson-scoped reports, Quiz progress, UTC+7 analytics, audit and revoked session")

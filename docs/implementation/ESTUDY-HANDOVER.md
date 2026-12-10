@@ -50,6 +50,8 @@ Ngân hàng nhận đoạn đọc và audio MP3, WAV hoặc WebM. Lời giải l
 
 Ở **Hồ sơ nghề nghiệp**, Teacher có thể dùng giới thiệu, kinh nghiệm và bằng cấp gợi ý từ hồ sơ ứng tuyển đã duyệt. Lưu bản nháp rồi thêm hoặc gỡ ảnh JPG/PNG/WebP đến 2 MiB. Bằng cấp và ảnh công khai đổi khi Admin duyệt snapshot mới. Migration `AddTeacherProfileQualificationsAndAvatar` giữ nguyên hồ sơ cũ. Ảnh thu nhỏ được lưu riêng và tái sử dụng giữa các snapshot đã duyệt.
 
+Ở **Người dùng**, Admin có thể lọc ngày tạo theo UTC+7, tìm tài khoản, khóa/vô hiệu hóa và mở lại khi có quyền. **Vai trò & quyền** thao tác quyền soạn khóa bằng revision hiện tại. Teacher đổi quyền phải đăng nhập lại. Tài khoản Admin được quản trị qua giao diện Academic khi thuộc vai trò demo mặc định và chưa chuyển sang governance có kiểm soát. Admin không thể tự vô hiệu hóa.
+
 Các giao diện Academic và V3 đọc cùng `LearningProfile` cho trình độ, mục tiêu, giọng đọc và thời lượng. Hai giao diện dùng cùng từ điển SQL và lịch ôn trong `retention.LearnerVocabulary`. Cài đặt Academic giữ timezone và quyền riêng tư hiện hành của V3. Báo cáo demo lấy ngày theo UTC+7.
 
 ## Migration và kiểm thử

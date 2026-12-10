@@ -21,12 +21,12 @@ public interface IAcademicTeacherDecisions
 
 public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
     UserManager<IdentityUser<Guid>> users, ICourseRepository courses, TimeProvider clock,
-    IAcademicTeacherDecisions teacherDecisions)
+    IAcademicTeacherDecisions teacherDecisions, IIdentityAccess identity)
 {
     public sealed record AssignmentInput(Guid CourseVersionId, Guid LearnerId, string Title,
         string Instructions, string ActivityId, DateTimeOffset DueAt, Guid RequestId);
     public sealed record SuspensionInput(Guid Revision, bool Suspend, string Reason);
-    public sealed record RoleInput(bool? CanCreateCourses);
+    public sealed record RoleInput(Guid Revision, bool? CanCreateCourses);
     public sealed record DecisionInput(Guid Revision, bool Approve, string? Reason, Guid? RequestId);
     public sealed record AnnouncementInput(string Announcement);
 
@@ -217,6 +217,8 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                               orderby state.AccountKind, state.DisplayName
                               select new { id = user.Id, user.Email, name = state.DisplayName, kind = state.AccountKind,
                                   state.IsSuspended, revision = state.Rev, state.ActivationState,
+                                  createdAt = db.Set<TeacherActivationGrant>().Where(grant => grant.TeacherId == state.UserId)
+                                      .Min(grant => (DateTimeOffset?)grant.IssuedAt) ?? state.ActivatedAt,
                                   user.AccessFailedCount, isLocked = user.LockoutEnabled && user.LockoutEnd > now,
                                   teacherLinkUnavailable = db.Set<TeacherAccountLink>().Any(link => link.LearnerId == state.UserId) ||
                                       db.Set<TeacherApplication>().Any(application => application.ApplicantLearnerId == state.UserId &&
@@ -263,6 +265,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         return new
         {
             accounts, applications, courseRows, enrollmentRows, canManageAccounts = actor.Has(Permissions.AssignRoles),
+            canManageDemoAdminStatus = actor.Has(Permissions.AssignRoles) && !await ControlledGovernanceBootstrap.IsInitializedAsync(db, ct),
             courses = courses.Count,
             published = courses.Count(course => course.Status == PublicationStatus.Published && course.active && !course.blocked),
             pending = courses.Count(course => course.Status == PublicationStatus.InReview),
@@ -279,35 +282,52 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         };
     }
 
-    public async Task SuspendAsync(Actor admin, Guid id, SuspensionInput input, CancellationToken ct)
+    public async Task SuspendAsync(Guid admin, Guid id, SuspensionInput input, CancellationToken ct)
     {
         await using var transaction = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var grants = await CurrentIdentityGrants.ReadAsync(db, admin.Id, ct);
-        if (!grants.Contains(Permissions.AdminAccess) || !grants.Contains(Permissions.AssignRoles))
-            throw new UseCaseException(403, "academic.account_admin_forbidden", "Bạn không có quyền quản trị tài khoản.");
+        var actor = await RequireAccountAdminAsync(admin, ct);
+        if (id == admin) throw new UseCaseException(403, "identity.self_management", "Bạn không thể tự đổi trạng thái tài khoản.");
         var state = await db.AccountStates.FindAsync([id], ct) ?? throw AcademicStudy.Missing();
-        if (state.AccountKind == "Admin") throw AcademicStudy.Invalid("Tài khoản quản trị demo được bảo vệ.");
         var user = await users.FindByIdAsync(id.ToString()) ?? throw AcademicStudy.Missing();
         var now = clock.GetUtcNow();
+        if (state.AccountKind == "Admin")
+        {
+            var targetRoles = await users.GetRolesAsync(user);
+            if (await ControlledGovernanceBootstrap.IsInitializedAsync(db, ct) || targetRoles.Count != 1 ||
+                targetRoles[0] != AcademicBootstrap.AdminRole || !(await CurrentIdentityGrants.ReadGovernanceAsync(db, id, ct)).IsSubsetOf(actor.Permissions))
+                throw new UseCaseException(403, "academic.admin_status_forbidden", "Chỉ quản lý tài khoản Admin demo trong cùng phạm vi quyền.");
+            if (input.Suspend && !await HasOtherActiveDemoAdminAsync(id, now, ct))
+                throw new UseCaseException(409, "academic.last_admin", "Cần giữ ít nhất một quản trị viên demo đang hoạt động.");
+        }
         var prior = state.IsSuspended;
-        state.ChangeSuspension(admin.Id, input.Revision, input.Suspend, input.Reason, now);
+        state.ChangeSuspension(admin, input.Revision, input.Suspend, input.Reason, now);
         if (!(await users.UpdateSecurityStampAsync(user)).Succeeded) throw AccountChanged();
-        db.Set<GovernanceAuditLog>().Add(new(admin.Id, "academic.account.suspension", "Account", id, now, state.Rev,
+        db.Set<GovernanceAuditLog>().Add(new(admin, "academic.account.suspension", "Account", id, now, state.Rev,
             new { suspendedBefore = prior, suspendedAfter = state.IsSuspended, reason = input.Reason.Trim() }));
         await AuthorizationEpochs.AdvanceAsync(db, [id], ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
     }
 
+    private Task<bool> HasOtherActiveDemoAdminAsync(Guid id, DateTimeOffset now, CancellationToken ct) =>
+        (from state in db.AccountStates.AsNoTracking()
+         join user in db.Users.AsNoTracking() on state.UserId equals user.Id
+         join membership in db.UserRoles on user.Id equals membership.UserId
+         join role in db.Roles on membership.RoleId equals role.Id
+         where user.Id != id && state.AccountKind == "Admin" && state.ActivationState == "Active" && !state.IsSuspended &&
+             user.EmailConfirmed && (!user.LockoutEnabled || user.LockoutEnd == null || user.LockoutEnd <= now) &&
+             role.Name == AcademicBootstrap.AdminRole && !db.Set<RoleGovernanceState>().Any(status => status.RoleId == role.Id && status.ArchivedAt != null)
+         select user.Id).AnyAsync(ct);
+
     public async Task SetTeacherRoleAsync(Guid admin, Guid id, RoleInput input, CancellationToken ct)
     {
-        if (!input.CanCreateCourses.HasValue) throw AcademicStudy.Invalid("Chọn cấp hoặc thu quyền soạn khóa.");
+        if (!input.CanCreateCourses.HasValue || input.Revision == Guid.Empty)
+            throw AcademicStudy.Invalid("Chọn cấp hoặc thu quyền trên phiên bản tài khoản hiện tại.");
         await using var transaction = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var grants = await CurrentIdentityGrants.ReadAsync(db, admin, ct);
-        if (!grants.Contains(Permissions.AdminAccess) || !grants.Contains(Permissions.AssignRoles))
-            throw new UseCaseException(403, "academic.account_admin_forbidden", "Bạn không có quyền quản trị tài khoản.");
-        var state = await db.AccountStates.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == id, ct);
-        if (state is not { AccountKind: "Teacher", ActivationState: "Active" }) throw AcademicStudy.Missing();
+        await RequireAccountAdminAsync(admin, ct);
+        var state = await db.AccountStates.SingleOrDefaultAsync(x => x.UserId == id, ct);
+        if (state is not { AccountKind: "Teacher", ActivationState: "Active", IsSuspended: false }) throw AcademicStudy.Missing();
+        if (state.Rev != input.Revision) throw AccountChanged();
         var user = await users.FindByIdAsync(id.ToString()) ?? throw AcademicStudy.Missing();
         var role = await db.Set<TeacherDecisionReceipt>().AnyAsync(row => row.TeacherId == id, ct)
             ? TeacherPartnershipStore.TeacherRole : AcademicBootstrap.CreatorRole;
@@ -315,11 +335,21 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         if (exists == input.CanCreateCourses) return;
         var result = exists ? await users.RemoveFromRoleAsync(user, role) : await users.AddToRoleAsync(user, role);
         if (!result.Succeeded || !(await users.UpdateSecurityStampAsync(user)).Succeeded) throw AccountChanged();
+        var now = clock.GetUtcNow();
+        state.RecordAcademicAccountChange(now);
         await AuthorizationEpochs.AdvanceAsync(db, [id], ct);
-        db.Set<GovernanceAuditLog>().Add(new(admin, "academic.teacher.authoring", "Account", id, clock.GetUtcNow(), Guid.NewGuid(),
+        db.Set<GovernanceAuditLog>().Add(new(admin, "academic.teacher.authoring", "Account", id, now, state.Rev,
             new { role, grantedBefore = exists, grantedAfter = input.CanCreateCourses.Value }));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+    }
+
+    private async Task<Actor> RequireAccountAdminAsync(Guid id, CancellationToken ct)
+    {
+        var actor = await identity.GetActorAsync(id, ct);
+        if (actor?.AccountKind != "Admin" || !actor.Has(Permissions.AdminAccess) || !actor.Has(Permissions.AssignRoles))
+            throw new UseCaseException(403, "academic.account_admin_forbidden", "Bạn không có quyền quản trị tài khoản.");
+        return actor;
     }
 
     public async Task DecideAsync(Guid admin, Guid id, DecisionInput input, CancellationToken ct)

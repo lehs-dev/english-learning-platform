@@ -175,9 +175,15 @@ internal static class AcademicEndpoints
             return Results.NoContent();
         });
         admin.MapPost("/users/{id:guid}/suspension", async (Guid id, HttpContext http, AcademicStaff.SuspensionInput input,
-            IIdentityAccess identity, AcademicStaff staff, CancellationToken ct) =>
+            AcademicStaff staff, CancellationToken ct) =>
         {
-            await staff.SuspendAsync((await identity.GetActorAsync(AccountId(http), ct))!, id, input, ct);
+            await staff.SuspendAsync(AccountId(http), id, input, ct);
+            return Results.NoContent();
+        });
+        admin.MapPost("/profile", async (HttpContext http, AcademicAccounts.DisplayNameInput input,
+            AcademicAccounts accounts, CancellationToken ct) =>
+        {
+            await accounts.RenameAsync(AccountId(http), input, ct);
             return Results.NoContent();
         });
         admin.MapPost("/users/{id:guid}/role", async (Guid id, HttpContext http, AcademicStaff.RoleInput input,

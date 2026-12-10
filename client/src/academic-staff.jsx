@@ -97,13 +97,16 @@ export function StaffPortal({ account, parts, logout, onRename }) {
   } else if (!admin && tab === 'bank') {
     panel = <TeacherQuestionBank accountId={account.id}/>;
   } else if (tab === 'profile') {
-    panel = admin ? <Card title="Hồ sơ quản trị viên"><p><b>{account.name}</b></p><p>{account.email}</p></Card> :
+    panel = admin ? <Card title="Hồ sơ quản trị viên"><p>{account.email}</p>
+      <Form busy={busy} key={account.name} initial={{ name: account.name }} fields={[{ ...f('Tên hiển thị', 'name', 'text', null, true), maxLength: 40 }]}
+        onSave={values => run('/admin/demo/profile', values, () => onRename?.(values.name.trim()))}/>
+    </Card> :
       <><Card title="Hồ sơ giảng viên"><p>{account.email}</p>
       <Form busy={busy} key={account.name} initial={{ name: account.name }} fields={[{ ...f('Tên hiển thị', 'name', 'text', null, true), maxLength: 40 }]}
         onSave={values => run('/teacher/demo/profile', values, () => onRename?.(values.name.trim()))}/>
     </Card><TeacherProfileEditor accountId={account.id} displayName={account.name} academic/></>;
   } else if (admin && (tab === 'users' || tab === 'roles')) {
-    panel = data && <Users accountId={account.id} canManage={data.canManageAccounts} rows={data.accounts}
+    panel = data && <Users accountId={account.id} canManage={data.canManageAccounts} canManageAdminStatus={data.canManageDemoAdminStatus} rows={data.accounts}
       roles={tab === 'roles'} reload={dashboard.reload} run={run} busy={busy}/>;
   } else if (admin && tab === 'accounts') {
     panel = data && <><Applications rows={data.applications} reload={dashboard.reload} run={run} busy={busy}/>
@@ -525,9 +528,11 @@ function Assignments({ data, reload, run, busy, error }) {
   </Card>;
 }
 
-function Users({ accountId, canManage, rows, reload, run, roles, busy }) {
+function Users({ accountId, canManage, canManageAdminStatus, rows, reload, run, roles, busy }) {
   const [dialog, setDialog] = useState(null);
-  const people = roles ? rows.filter(row => row.kind !== 'Learner') : rows;
+  const [createdDay, setCreatedDay] = useState('');
+  const people = rows.filter(row => (!roles || row.kind !== 'Learner') && (!createdDay || row.createdAt &&
+    new Date(Date.parse(row.createdAt) + 7 * 3600000).toISOString().slice(0, 10) === createdDay));
   const kinds = ['Learner', 'Teacher', 'Admin'].map(value => ({ value, title: status(value) }));
   const accountStates = [
     { value: 'Active', title: 'Hoạt động' }, { value: 'Locked', title: 'Khóa đăng nhập' },
@@ -541,22 +546,25 @@ function Users({ accountId, canManage, rows, reload, run, roles, busy }) {
     .map(row => ({ value: row.id, title: `${row.name} · ${row.email}` }));
   return <Card title={roles ? 'Vai trò tài khoản' : 'Tài khoản demo'}
     extra={!roles && canManage && <Button primary disabled={busy} onClick={() => setDialog({ type: 'new' })}>Tạo tài khoản</Button>}>
+    <div className="v6-toolbar"><label>Ngày tạo (UTC+7)<input type="date" value={createdDay}
+      onChange={event => setCreatedDay(event.target.value)}/></label></div>
     <Table rows={people} search={row => `${row.name} ${row.email}`}
     filterKey={row => row.kind} filterTitle="Vai trò" filterOptions={['Learner', 'Teacher', 'Admin'].map(value => ({ value, title: status(value) }))}
     filters={[{ id: 'state', title: 'Trạng thái tài khoản', key: accountState, items: accountStates }]}
     columns={[
       ['Người dùng', row => <div className="academic-user-cell"><b>{row.name}</b><small>{row.email}</small></div>],
       ['Vai trò', row => status(row.kind)],
+      ['Ngày tạo', row => row.createdAt ? dateTime.format(new Date(row.createdAt)) : '—'],
       ['Trạng thái', row => <span className={'v6-status v6-' + accountState(row)}>
         {accountStates.find(option => option.value === accountState(row))?.title}</span>],
       ...(roles ? [['Quyền soạn khóa', row => row.kind === 'Teacher' ? (row.canCreateCourses ? 'Đã cấp' : 'Chưa cấp') : '—']] : []),
       ['Thao tác', row => canManage && (roles
-        ? row.kind === 'Teacher' && <Button disabled={busy} onClick={() => run('/admin/demo/users/' + row.id + '/role',
-          { canCreateCourses: !row.canCreateCourses }, reload,
+        ? row.kind === 'Teacher' && <Button disabled={busy || row.isSuspended || row.activationState !== 'Active'} onClick={() => run('/admin/demo/users/' + row.id + '/role',
+          { revision: row.revision, canCreateCourses: !row.canCreateCourses }, reload,
           (row.canCreateCourses ? 'Đã thu' : 'Đã cấp') + ' quyền soạn khóa. Giáo viên cần đăng nhập lại.')}>
           {row.canCreateCourses ? 'Thu quyền soạn khóa' : 'Cấp quyền soạn khóa'}</Button>
         : <div className="v6-actions">
-          {row.kind !== 'Admin' && <Button disabled={busy} danger={!row.isSuspended} onClick={() => setDialog({
+          {row.id !== accountId && (row.kind !== 'Admin' || canManageAdminStatus) && <Button disabled={busy} danger={!row.isSuspended} onClick={() => setDialog({
             type: 'suspension', row, title: row.isSuspended ? 'Kích hoạt lại tài khoản' : 'Vô hiệu hóa tài khoản',
           })}>{row.isSuspended ? 'Kích hoạt lại' : 'Vô hiệu hóa'}</Button>}
           {row.id !== accountId && !row.isSuspended && (row.isLocked || row.accessFailedCount > 0) &&

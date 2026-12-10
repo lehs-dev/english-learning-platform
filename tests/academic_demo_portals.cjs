@@ -133,6 +133,12 @@ async function main() {
       await page.getByLabel('Trạng thái tài khoản').selectOption('Active');
       const row = page.getByRole('row').filter({ hasText: email });
       await row.getByText('Hoạt động', { exact: true }).waitFor();
+      const createdDay = page.getByLabel('Ngày tạo (UTC+7)', { exact: true });
+      const localTime = Date.now() + 7 * 3600 * 1000;
+      await createdDay.fill(new Date(localTime - 24 * 3600 * 1000).toISOString().slice(0, 10));
+      await row.waitFor({ state: 'hidden' });
+      await createdDay.fill(new Date(localTime).toISOString().slice(0, 10));
+      await row.getByText('Hoạt động', { exact: true }).waitFor();
       await row.getByRole('button', { name: 'Vô hiệu hóa', exact: true }).click();
       const disable = page.getByRole('dialog', { name: 'Vô hiệu hóa tài khoản' });
       await disable.getByLabel('Lý do').fill('Kiểm tra thao tác trên tài khoản mẫu.');
@@ -140,7 +146,21 @@ async function main() {
       await disable.waitFor({ state: 'hidden' });
       await page.getByLabel('Trạng thái tài khoản').selectOption('Disabled');
       await row.getByRole('button', { name: 'Kích hoạt lại', exact: true }).waitFor();
-      console.log('PASS Admin creates, searches, filters and disables a demo account in Chromium');
+      await page.goto(origin(admin) + '/admin#/profile');
+      const displayName = page.getByLabel('Tên hiển thị');
+      const originalName = await displayName.inputValue();
+      const renamed = 'Quản trị Chromium ' + randomUUID().slice(0, 7);
+      async function rename(value) {
+        const persisted = page.waitForResponse(response => response.request().method() === 'POST' &&
+          new URL(response.url()).pathname.endsWith('/admin/demo/profile'));
+        await displayName.fill(value);
+        await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+        assert.equal((await persisted).status(), 204);
+        assert.equal((await request(account)).data.name, value);
+      }
+      await rename(renamed);
+      await rename(originalName);
+      console.log('PASS Admin creates, filters by creation date and status, disables an account and updates the own profile in Chromium');
     }
     await visit(admin);
     assert.equal((await request('/auth/logout', {})).status, 204);

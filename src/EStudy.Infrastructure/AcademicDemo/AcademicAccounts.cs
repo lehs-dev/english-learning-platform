@@ -114,9 +114,12 @@ public sealed partial class AcademicAccounts(StudyDbContext db, UserManager<Iden
         var name = input.Name?.Trim();
         if (name is not { Length: >= 2 and <= 40 } || name.Any(char.IsControl))
             throw AcademicStudy.Invalid("Tên hiển thị phải có từ 2 đến 40 ký tự.");
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        if (await identity.GetActorAsync(id, ct) is not { AccountKind: "Teacher" or "Admin" }) throw InvalidLogin();
         var state = await db.AccountStates.FindAsync([id], ct) ?? throw InvalidLogin();
         state.ChangeAcademicDisplayName(name, clock.GetUtcNow());
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 
     private static UseCaseException InvalidLogin() =>
