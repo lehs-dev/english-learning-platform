@@ -39,29 +39,47 @@ public sealed class AcademicCatalog
         .DistinctBy(item => item.Id).ToArray();
 
     internal IReadOnlyList<PlanItem> DailyPlan(string level, int minutes, IReadOnlySet<string> done,
-        IReadOnlySet<string> todayDone)
+        IReadOnlySet<string> todayDone, IReadOnlyDictionary<string, decimal> active, IReadOnlyList<PlanItem> guidedTasks)
     {
-        var candidates = fixture.Activities.Where(a => a.Level == level).Select(a => (a.Module, a.Mode) switch
+        var levels = new[] { "A1", "A2", "B1", "B2", "C1", "C2" };
+        var levelIndex = Array.IndexOf(levels, level);
+        var preferred = guidedTasks.Concat(Candidates(level)).ToArray();
+        var other = levels.Where(candidate => candidate != level).SelectMany(Candidates).ToArray();
+        var plan = preferred.Concat(other).DistinctBy(item => item.CompletionKey)
+            .Where(item => todayDone.Contains(item.CompletionKey) || active.ContainsKey(item.CompletionKey))
+            .Select(item => new { Item = item, Remaining = todayDone.Contains(item.CompletionKey) ? 0 :
+                Math.Max(1, (int)Math.Ceiling(item.Minutes * active[item.CompletionKey])) }).ToList();
+        var included = plan.Select(row => row.Item.CompletionKey).ToHashSet(StringComparer.Ordinal);
+        var remaining = Math.Max(0, minutes - plan.Sum(row => row.Item.Minutes));
+        var queue = preferred.Where(item => !done.Contains(item.CompletionKey) && !included.Contains(item.CompletionKey)).ToArray();
+        if (!queue.Any(item => item.Minutes <= remaining))
+            queue = levels.Take(Math.Max(0, levelIndex)).Reverse().SelectMany(Candidates)
+                .Where(item => !done.Contains(item.CompletionKey) && !included.Contains(item.CompletionKey)).ToArray();
+        foreach (var item in queue)
         {
-            ("Typing", "copy") => new PlanItem("Gõ câu", a.Title, a.Id, 5),
-            ("Grammar", "choice") => new PlanItem("Ngữ pháp", a.Title, a.Id, 4),
-            ("Reading", "comprehension") => new PlanItem("Đọc hiểu", a.Title, a.Id, 6, a.CompletionKey),
-            ("Video", "dictation") => new PlanItem("Video", a.Title, a.Id, 5, a.CompletionKey),
-            _ => null,
-        }).OfType<PlanItem>().ToList();
-        if (fixture.Words.Any(word => word.Level == level))
-            candidates.Add(new("Từ vựng", $"Từ vựng {level}", $"tu-vung/mo-rong-{level.ToLowerInvariant()}", 5));
-
-        // Keep today's completed suggestions visible and fill only the remaining budget.
-        var plan = candidates.Where(item => todayDone.Contains(item.CompletionKey)).ToList();
-        var remaining = minutes - plan.Sum(item => item.Minutes);
-        foreach (var item in candidates.Where(item => !done.Contains(item.CompletionKey)))
-        {
-            if (item.Minutes > remaining) continue;
-            plan.Add(item);
+            if (item.Minutes > remaining || !included.Add(item.CompletionKey)) continue;
+            plan.Add(new { Item = item, Remaining = item.Minutes });
             remaining -= item.Minutes;
         }
-        return plan;
+        return plan.Select(row => row.Item with { RemainingMinutes = row.Remaining }).ToArray();
+    }
+
+    private IEnumerable<PlanItem> Candidates(string level)
+    {
+        foreach (var activity in fixture.Activities.Where(activity => activity.Level == level))
+        {
+            var suggestion = (activity.Module, activity.Mode) switch
+            {
+                ("Typing", "copy") => new PlanItem("Gõ câu", activity.Title, activity.Id, 5),
+                ("Grammar", "choice") => new PlanItem("Ngữ pháp", activity.Title, activity.Id, 4),
+                ("Reading", "comprehension") => new PlanItem("Đọc hiểu", activity.Title, activity.Id, 6, activity.CompletionKey),
+                ("Video", "dictation") => new PlanItem("Video", activity.Title, activity.Id, 5, activity.CompletionKey),
+                _ => null,
+            };
+            if (suggestion is not null) yield return suggestion;
+        }
+        if (fixture.Words.Any(word => word.Level == level))
+            yield return new("Từ vựng", $"Từ vựng {level}", $"tu-vung/mo-rong-{level.ToLowerInvariant()}", 5);
     }
 
     public IReadOnlyList<Word> Dictionary(string? query)
@@ -85,7 +103,8 @@ public sealed class AcademicCatalog
             .Trim().ToLowerInvariant().Replace('đ', 'd');
 
     private sealed record Fixture(Activity[] Activities, Word[] Words, JsonElement[][] Plan);
-    public sealed record PlanItem(string Type, string Title, string Id, int Minutes, string? ActivityCompletionKey = null)
+    public sealed record PlanItem(string Type, string Title, string Id, int Minutes, string? ActivityCompletionKey = null,
+        int? RemainingMinutes = null)
     {
         public string CompletionKey => ActivityCompletionKey ?? StudyKey(Id);
     }

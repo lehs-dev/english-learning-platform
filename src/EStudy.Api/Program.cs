@@ -44,6 +44,7 @@ builder.Services.AddScoped<AcademicStudy>();
 builder.Services.AddScoped<AcademicStaff>();
 builder.Services.AddScoped<AcademicDiscussions>();
 builder.Services.AddScoped<AcademicQuestionBank>();
+builder.Services.AddScoped<AcademicAdminReports>();
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();

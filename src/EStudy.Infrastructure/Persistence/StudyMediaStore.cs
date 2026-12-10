@@ -19,7 +19,7 @@ namespace EStudy.Infrastructure.Persistence;
 
 internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy, IIdentityAccess identity,
     IPrivilegedContentTransaction security, CourseStore courses, CoursePublicationStore publications,
-    GovernanceAuthority authority, IHttpContextAccessor http, IOptions<IdentityOptions> identityOptions, TimeProvider clock)
+    GovernanceAuthority authority, IGovernedAdminRead adminRead, IHttpContextAccessor http, IOptions<IdentityOptions> identityOptions, TimeProvider clock)
     : IStudyMedia, IVideoSessionQueries, IVideoPlaybackSource
 {
     private MediaBytes? videoBytes;
@@ -159,23 +159,23 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
             return new MediaBytes(ready.Bytes, ready.Asset.MimeType);
         }, ct);
 
-    public async Task<MediaBytes> ReviewerContentAsync(Guid versionId, Guid blockId, string slot, CancellationToken ct)
-    {
-        policy.RequireEnabled();
-        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var actor = await authority.RequireAsync(Permissions.Review, false, false, ct);
-        var course = await courses.FindAsync(versionId, ct);
-        if (course is null || course.Status is not (PublicationStatus.InReview or PublicationStatus.Approved) ||
-            !course.IsIndependent(actor.UserId)) throw Missing();
-        if (await courses.FindLinkedAccountAsync(actor.UserId, ct) is { } linked && !course.IsIndependent(linked)) throw Missing();
-        await publications.AcquireAsync(course.CourseId, PublicationLock.Shared, ct);
-        if (await db.Set<CourseVersionAccessBlock>().AnyAsync(x => x.CourseVersionId == versionId, ct)) throw Missing();
-        var attachment = course.Lessons.SelectMany(l => l.Blocks).SingleOrDefault(b => b.Id == blockId)?.Video ?? throw Missing();
-        var set = await ReadSetAsync(attachment, ct) ?? throw Missing();
-        var bytes = Slot(set, slot);
-        await tx.CommitAsync(ct);
-        return bytes;
-    }
+    public Task<MediaBytes> ReviewerContentAsync(Actor actor, Guid versionId, Guid blockId, string slot, CancellationToken ct) =>
+        adminRead.ExecuteAsync(Permissions.Review, false, async () =>
+        {
+            policy.RequireEnabled();
+            var current = await identity.GetActorAsync(actor.Id, ct);
+            if (current?.AccountKind != "Admin" || !current.Has(Permissions.AdminAccess) || !current.Has(Permissions.Review))
+                throw GovernanceAuthority.Denied();
+            var course = await courses.FindAsync(versionId, ct);
+            if (course is null || course.Status is not (PublicationStatus.InReview or PublicationStatus.Approved) ||
+                !course.IsIndependent(current.Id)) throw Missing();
+            if (await courses.FindLinkedAccountAsync(current.Id, ct) is { } linked && !course.IsIndependent(linked)) throw Missing();
+            await publications.AcquireAsync(course.CourseId, PublicationLock.Shared, ct);
+            if (await db.Set<CourseVersionAccessBlock>().AnyAsync(x => x.CourseVersionId == versionId, ct)) throw Missing();
+            var attachment = course.Lessons.SelectMany(l => l.Blocks).SingleOrDefault(b => b.Id == blockId)?.Video ?? throw Missing();
+            var set = await ReadSetAsync(attachment, ct) ?? throw Missing();
+            return Slot(set, slot);
+        }, ct);
 
     public async Task<VideoPlaybackDto> PlaybackAsync(Actor actor, Guid sessionId, Guid blockId, CancellationToken ct)
     {

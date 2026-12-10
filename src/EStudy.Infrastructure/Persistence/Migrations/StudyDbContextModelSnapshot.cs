@@ -2399,11 +2399,18 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AuthorId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("CourseVersionId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTimeOffset>("DueAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Feedback")
+                        .HasMaxLength(1200)
+                        .HasColumnType("nvarchar(1200)");
 
                     b.Property<string>("Instructions")
                         .IsRequired()
@@ -2412,6 +2419,20 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("LearnerId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("LessonId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("PassPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<Guid?>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -2422,11 +2443,40 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CourseVersionId");
 
+                    b.HasIndex("LessonId");
+
                     b.HasIndex("AuthorId", "DueAt");
 
                     b.HasIndex("LearnerId", "DueAt");
 
-                    b.ToTable("Assignments", "academic");
+                    b.HasIndex("BatchId", "LearnerId", "ActivityId")
+                        .IsUnique()
+                        .HasFilter("[BatchId] IS NOT NULL");
+
+                    b.ToTable("Assignments", "academic", t =>
+                        {
+                            t.HasCheckConstraint("CK_AcademicAssignments_PassPercent", "[PassPercent] > 0 AND [PassPercent] <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicAssignmentBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherId");
+
+                    b.ToTable("AssignmentBatches", "academic");
                 });
 
             modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicDiscussionComment", b =>
@@ -4459,6 +4509,11 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("EStudy.Infrastructure.AcademicDemo.AcademicAssignmentBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EStudy.Domain.Content.CourseVersion", null)
                         .WithMany()
                         .HasForeignKey("CourseVersionId")
@@ -4468,6 +4523,20 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
                         .WithMany()
                         .HasForeignKey("LearnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EStudy.Domain.Content.Lesson", null)
+                        .WithMany()
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicAssignmentBatch", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

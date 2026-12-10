@@ -88,7 +88,20 @@ internal static class AcademicEndpoints
         teacher.MapPost("/assignments", async (HttpContext http, AcademicStaff.AssignmentInput input,
             AcademicStaff staff, CancellationToken ct) =>
         {
+            if (!((Actor)http.Items[typeof(Actor)]!).Has(Permissions.Create)) return Results.Forbid();
             await staff.CreateAssignmentAsync(AccountId(http), input, ct);
+            return Results.NoContent();
+        });
+        teacher.MapPost("/assignments/batch", async (HttpContext http, AcademicStaff.BatchAssignmentInput input,
+            AcademicStaff staff, CancellationToken ct) =>
+        {
+            await staff.CreateAssignmentsAsync((Actor)http.Items[typeof(Actor)]!, input, ct);
+            return Results.NoContent();
+        });
+        teacher.MapPost("/assignments/{id:guid}", async (Guid id, HttpContext http, AcademicStaff.ChangeAssignmentInput input,
+            AcademicStaff staff, CancellationToken ct) =>
+        {
+            await staff.ChangeAssignmentAsync((Actor)http.Items[typeof(Actor)]!, id, input, ct);
             return Results.NoContent();
         });
 
@@ -108,6 +121,11 @@ internal static class AcademicEndpoints
         var admin = api.MapGroup("/admin/demo").RequireAuthorization();
         Guard(admin, "Admin");
         admin.MapGet("", (AcademicStaff staff, CancellationToken ct) => staff.AdminDashboardAsync(ct));
+        admin.MapGet("/analytics", (HttpContext http, int? days, AcademicAdminReports reports, CancellationToken ct) =>
+            ReportReader(http) ? reports.AnalyticsAsync(days ?? 7, ct) : throw ReportDenied());
+        admin.MapGet("/audit", (HttpContext http, string? action, Guid? targetId, DateOnly? day, int? page,
+            AcademicAdminReports reports, CancellationToken ct) => ReportReader(http)
+            ? reports.ReadAuditAsync(action, targetId, day, page ?? 1, ct) : throw ReportDenied());
         admin.MapPost("/users/{id:guid}/suspension", async (Guid id, HttpContext http, AcademicStaff.SuspensionInput input,
             IIdentityAccess identity, AcademicStaff staff, CancellationToken ct) =>
         {
@@ -118,7 +136,7 @@ internal static class AcademicEndpoints
             AcademicStaff staff, CancellationToken ct) =>
         {
             if (!((Actor)http.Items[typeof(Actor)]!).Has(Permissions.AssignRoles)) return Results.Forbid();
-            await staff.SetTeacherRoleAsync(id, input, ct);
+            await staff.SetTeacherRoleAsync(AccountId(http), id, input, ct);
             return Results.NoContent();
         });
         admin.MapPost("/applications/{id:guid}", async (Guid id, HttpContext http, AcademicStaff.DecisionInput input,
@@ -127,9 +145,9 @@ internal static class AcademicEndpoints
             await staff.DecideAsync(AccountId(http), id, input, ct);
             return Results.NoContent();
         });
-        admin.MapPost("/announcement", async (AcademicStaff.AnnouncementInput input, AcademicStaff staff, CancellationToken ct) =>
+        admin.MapPost("/announcement", async (HttpContext http, AcademicStaff.AnnouncementInput input, AcademicStaff staff, CancellationToken ct) =>
         {
-            await staff.PublishAnnouncementAsync(input, ct);
+            await staff.PublishAnnouncementAsync(AccountId(http), input, ct);
             return Results.NoContent();
         });
     }
@@ -157,4 +175,7 @@ internal static class AcademicEndpoints
 
     private static Guid AccountId(HttpContext http) => Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
         ? id : throw new UseCaseException(401, "academic.authentication_required", "Hãy đăng nhập lại.");
+
+    private static bool ReportReader(HttpContext http) => ((Actor)http.Items[typeof(Actor)]!).Has(Permissions.Review);
+    private static UseCaseException ReportDenied() => new(403, "academic.admin_report_forbidden", "Bạn không có quyền xem báo cáo quản trị.");
 }

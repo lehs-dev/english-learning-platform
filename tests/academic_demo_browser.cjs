@@ -95,6 +95,45 @@ async function main() {
       await runner.getByRole('button', { name: 'Nộp bài', exact: true }).click();
       await page.getByRole('heading', { name: '100% chính xác' }).waitFor();
       console.log('PASS mobile Test advances in one action, pauses, reloads and resumes the draft');
+
+      const courseId = process.env.ESTUDY_SMOKE_COURSE_ID;
+      if (courseId) {
+        await page.goto(new URL(`/#/khoa-hoc/${courseId}`, base).href);
+        const enroll = page.getByRole('button', { name: /Ghi danh miễn phí/ });
+        const firstLesson = page.getByRole('link', { name: /Bài 1/ });
+        await enroll.or(firstLesson).first().waitFor();
+        if (await enroll.isVisible()) await enroll.click();
+        await firstLesson.click();
+        await page.getByRole('button', { name: /Mở bài học/ }).click();
+        const quiz = page.getByRole('button', { name: 'Nộp Quiz', exact: true });
+        await quiz.waitFor();
+        assert.equal(await page.getByText('Morning là buổi sáng.', { exact: true }).count(), 0);
+        await page.getByRole('radio', { name: 'Good morning', exact: true }).check();
+        await page.getByRole('radio', { name: 'Goodbye', exact: true }).check();
+        await quiz.click();
+        await page.getByText('2/2 điểm · 100%', { exact: true }).waitFor();
+        await page.getByText('Morning là buổi sáng.', { exact: true }).waitFor();
+        const discussion = page.getByRole('region', { name: 'Thảo luận bài học' });
+        await discussion.getByRole('button', { name: 'Viết bình luận' }).click();
+        const comment = `<b>Bình luận Chromium ${randomUUID().slice(0, 8)}</b>`;
+        await discussion.getByLabel('Nội dung bình luận').fill(comment);
+        await discussion.getByRole('button', { name: 'Gửi', exact: true }).click();
+        await discussion.getByText(comment, { exact: true }).waitFor();
+        assert.equal(await discussion.locator('.academic-comment-text b').count(), 0);
+        await page.reload();
+        await discussion.getByText(comment, { exact: true }).waitFor();
+        console.log('PASS published Quiz, post-submit explanation and discussion persisted after browser reload');
+      }
+
+      await page.goto(new URL('/#/video/english-greetings-estudy', base).href);
+      const video = page.locator('video');
+      await video.waitFor();
+      await video.evaluate(async element => { element.muted = true; await element.play(); });
+      await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0);
+      await page.getByLabel('Phụ đề', { exact: true }).selectOption('en');
+      await page.waitForFunction(() => Array.from(document.querySelector('video').textTracks).some(track => track.mode === 'showing'));
+      await video.evaluate(element => element.pause());
+      console.log('PASS bundled video playback and caption selection');
     }
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }

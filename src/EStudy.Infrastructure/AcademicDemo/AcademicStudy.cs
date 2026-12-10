@@ -12,7 +12,8 @@ using static EStudy.Infrastructure.AcademicDemo.AcademicCatalog;
 
 namespace EStudy.Infrastructure.AcademicDemo;
 
-public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog catalog, ICurriculumQueries curricula, TimeProvider clock)
+public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog catalog, ICurriculumQueries curricula,
+    AcademicStaff assignments, TimeProvider clock)
 {
     private static readonly TimeSpan DemoOffset = TimeSpan.FromHours(7);
     private static readonly string[] Levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
@@ -96,6 +97,18 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var done = completed.Select(s => s.CompletionKey).ToHashSet(StringComparer.Ordinal);
         var todayDone = completed.Where(s => Day(s.CompletedAt) == today)
             .Select(s => s.CompletionKey).ToHashSet(StringComparer.Ordinal);
+        var active = sessions.Where(session => session.Status == "InProgress" && !session.IsRetry)
+            .GroupBy(session => session.Activity.CompletionKey, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Min(session => 1m - (decimal)session.Answers.Count / session.Activity.Items.Length),
+                StringComparer.Ordinal);
+        var guidedTasks = (await assignments.AssignmentsAsync(learner, ct)).Where(row => !row.RevokedAt.HasValue &&
+            (row.SubmittedAt is null || Day(row.SubmittedAt.Value) == today)).Select(row =>
+            {
+                var key = $"assignment:{row.Id:D}";
+                if (row.SubmittedAt.HasValue) todayDone.Add(key);
+                if (row.Status == "InProgress") active[key] = 1m;
+                return new PlanItem("Giảng viên giao", row.Title, row.LaunchPath, 5, key);
+            }).ToArray();
         var time = completed.Select(s => (s.CompletedAt, Seconds: DurationSeconds(s.StartedAt, s.CompletedAt, s.PausedMilliseconds)))
             .Concat(courseTimes.Select(s => (s.CompletedAt, Seconds: DurationSeconds(s.StartedAt, s.CompletedAt))))
             .ToLookup(s => Day(s.CompletedAt), s => s.Seconds);
@@ -113,7 +126,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 pair => new { pair.Value.Stage, pair.Value.DueAt, due = pair.Value.DueAt.ToOffset(DemoOffset).ToString("dd/MM HH:mm") }),
             customSets = profile.Sets,
             profile.DictionaryHistory,
-            dailyPlan = catalog.DailyPlan(profile.Preferences.Level, profile.Preferences.Minutes, done, todayDone),
+            dailyPlan = catalog.DailyPlan(profile.Preferences.Level, profile.Preferences.Minutes, done, todayDone, active, guidedTasks),
             todayDone, history, calculatedAt = now,
             durationSeconds = time.SelectMany(day => day).Sum(),
             weeklyActivity = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).Select(date => new

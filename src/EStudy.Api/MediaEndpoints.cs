@@ -27,8 +27,9 @@ internal static class MediaEndpoints
         admin.MapPost("/{id:guid}/quarantine", (Guid id, MediaQuarantineInput input, IStudyMedia service, CancellationToken ct) => service.QuarantineAsync(id, input, ct));
         var review = api.MapGroup("/admin/courses/{versionId:guid}/video").RequireAuthorization();
         review.AddEndpointFilter(NoStore);
-        review.MapGet("/{blockId:guid}/{slot}", async (Guid versionId, Guid blockId, string slot, IStudyMedia service, CancellationToken ct) =>
-            File(await service.ReviewerContentAsync(versionId, blockId, slot, ct)));
+        review.MapGet("/{blockId:guid}/{slot}", async (Guid versionId, Guid blockId, string slot, ClaimsPrincipal principal,
+            IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
+            File(await service.ReviewerContentAsync(await ActorAsync(principal, identity, ct), versionId, blockId, slot, ct)));
         var playback = api.MapGroup("/sessions/{sessionId:guid}/video/{blockId:guid}").RequireAuthorization();
         playback.AddEndpointFilter(NoStore);
         playback.MapGet("", async (Guid sessionId, Guid blockId, ClaimsPrincipal principal, IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>

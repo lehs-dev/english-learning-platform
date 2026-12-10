@@ -6,6 +6,7 @@ import OwlAssistant from './OwlAssistant';
 import GuidedTour, { learnerSteps, useGuidedTour } from './GuidedTour';
 import { academic, useRemote } from './academic';
 import { passwordError, registrationErrors } from './academic-auth.mjs';
+import { coursePrice } from './course-metadata';
 import { dateTime, duration, moduleName, WeekActivity } from './academic-activity';
 import { CourseHub, CurriculumPanel, CurriculumVocabularyPage, LoadState } from './academic-courses';
 import { StaffPortal } from './academic-staff';
@@ -439,11 +440,12 @@ function Home({ data, catalog, site, check, busy, openDictionary }) {
       <LoadState remote={catalog} loading="Đang tải khóa học…"/>
       {catalog.value?.items.length === 0 && <p>Chưa có khóa học xuất bản.</p>}
       <div className="study-grid">{catalog.value?.items.slice(0, 3).map(course => <a key={course.id} className="study-tile" href={'#/khoa-hoc/' + course.id}>
-        <span className="study-tile-icon">📘</span><div><b>{course.title}</b><small>{course.level} · Miễn phí</small></div><span>›</span></a>)}</div>
+        <span className="study-tile-icon">📘</span><div><b>{course.title}</b><small>{course.level} · {coursePrice(course.priceVnd)}</small></div><span>›</span></a>)}</div>
     </Panel><div className="split">
       <Panel title="🗒️ Kế hoạch hôm nay" tour="learner-plan" color="yellow" extra={data.dailyPlan.length > 0 && <span className="ring">{done.length}/{data.dailyPlan.length}<small>bài</small></span>}>
-        <div className="rows">{data.dailyPlan.map(item => <a className={'line ' + (item.id === next?.id ? 'highlight' : '')} key={item.id} href={'#/' + item.id}>
-          <span className="line-icon">{done.includes(item) ? '✅' : '◯'}</span><div><small>{item.type}</small><b>{item.title}</b></div><span>{item.minutes} phút ›</span></a>)}</div>
+        <div className="rows">{data.dailyPlan.map(item => <a className={'line ' + (item.completionKey === next?.completionKey ? 'highlight' : '')} key={item.completionKey} href={'#/' + item.id}>
+          <span className="line-icon">{done.includes(item) ? '✅' : '◯'}</span><div><small>{item.type}</small><b>{item.title}</b></div>
+          <span>{done.includes(item) ? 'Đã học' : item.remainingMinutes < item.minutes ? `Còn ${item.remainingMinutes} phút` : `${item.minutes} phút`} ›</span></a>)}</div>
         {data.dailyPlan.length === 0 && <p>Chưa có bài gợi ý phù hợp với trình độ và thời lượng hiện tại. Bạn có thể mở lộ trình để học thêm.</p>}
         {data.dailyPlan.length > 0 && !next && <p>Đã hoàn thành các bài gợi ý hôm nay.</p>}
         <div className="plan-foot"><b>Bài đã làm · {done.reduce((sum, item) => sum + item.minutes, 0)}/{data.minutes} phút ước tính</b></div>
@@ -549,6 +551,7 @@ function TeacherApplication({ data }) {
       {partnership.value && <TeacherActivation partnership={partnership} accountId={data.id}/>}</>}
     {current.value && (!application || application.status === 'Rejected') && (editing ?
       <form className="academic-form" onSubmit={submit}>
+        <p>Giới thiệu, bằng cấp và kinh nghiệm xuất hiện trong danh bạ khi giảng viên có khóa công khai.</p>
         <label>Họ tên<input name="fullName" required maxLength={160} defaultValue={application?.fullName || data.name}/></label>
         {[['bio','Giới thiệu'], ['teachingExperience','Kinh nghiệm giảng dạy'], ['motivation','Lý do ứng tuyển'],
           ['qualificationSummary','Bằng cấp hoặc chứng chỉ']].map(([field, label]) =>

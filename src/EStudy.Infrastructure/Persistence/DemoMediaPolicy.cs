@@ -29,7 +29,9 @@ internal sealed class DemoMediaPolicy(IConfiguration config, IHostEnvironment en
             if (!environment.IsDevelopment() ||
                 !string.Equals(config["DevelopmentMedia:Enabled"], "true", StringComparison.OrdinalIgnoreCase)) return false;
             var connection = new SqlConnectionStringBuilder(db.Database.GetConnectionString());
-            return connection.DataSource.Split(',')[0] is ("localhost" or "127.0.0.1") &&
+            var host = connection.DataSource.Split(',')[0];
+            if (host.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase)) host = host[4..];
+            return host is ("localhost" or "127.0.0.1") &&
                 connection.InitialCatalog.StartsWith("EStudy", StringComparison.Ordinal);
         }
     }

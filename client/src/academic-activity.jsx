@@ -2,12 +2,12 @@ import React from 'react';
 
 export const moduleName = name => ({
   Typing: 'Gõ câu', Vocabulary: 'Từ vựng', Grammar: 'Ngữ pháp', Pronunciation: 'Phát âm',
-  Reading: 'Đọc & dịch', Video: 'Video', Course: 'Khóa học',
+  Reading: 'Đọc & dịch', Video: 'Video', Course: 'Khóa học', Quiz: 'Quiz',
 })[name] || name;
 
 export const assignmentStatus = status => ({
   OnTime: 'Hoàn thành đúng hạn', Late: 'Hoàn thành muộn', Overdue: 'Quá hạn',
-  InProgress: 'Đang làm', Pending: 'Chưa làm',
+  InProgress: 'Đang làm', Pending: 'Chưa làm', Revoked: 'Đã thu hồi',
 })[status] || status;
 
 export const dateTime = new Intl.DateTimeFormat('vi-VN', {

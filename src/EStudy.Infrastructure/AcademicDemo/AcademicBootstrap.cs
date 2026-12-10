@@ -91,6 +91,16 @@ public static partial class AcademicBootstrap
 
             if (!await db.Set<TeacherAccountLink>().AnyAsync(x => x.TeacherId == Teacher, ct))
                 db.Set<TeacherAccountLink>().Add(new(sponsor, Teacher, now));
+            var profileApplicationId = Stable("application-teacher-linh");
+            if (!await db.Set<TeacherApplication>().AnyAsync(row => row.Id == profileApplicationId, ct))
+            {
+                var profileApplication = TeacherApplication.Submit(profileApplicationId, sponsor,
+                    new("Ms. Linh", "Hướng dẫn tiếng Anh giao tiếp cho người mới bắt đầu.",
+                        "Hướng dẫn luyện nói và ngữ pháp trong câu lạc bộ tiếng Anh của trường.",
+                        "Hồ sơ mẫu phục vụ trình diễn EStudy.", "Hồ sơ học thuật mẫu ngành Ngôn ngữ Anh."), Guid.NewGuid(), now);
+                profileApplication.Approve(Admin, profileApplication.Rev, Guid.NewGuid(), now);
+                db.Set<TeacherApplication>().Add(profileApplication);
+            }
             if (!await db.Set<TeacherApplication>().AnyAsync(x => x.Id == Stable("application-ha"), ct))
                 db.Set<TeacherApplication>().Add(TeacherApplication.Submit(Stable("application-ha"), Ha,
                     new("Ngọc Hà", "Hồ sơ minh họa của nhóm EStudy.", "Hướng dẫn câu lạc bộ tiếng Anh.",

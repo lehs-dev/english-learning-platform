@@ -5,9 +5,11 @@ import { courseLevels, coursePrice, courseSkills, courseTopics } from './course-
 import { DiscussionReportQueue, TeacherDiscussionInbox } from './CourseDiscussion';
 import { QuizComposer, TeacherQuestionBank } from './TeacherQuestions';
 import { DraftPreview } from './app/DraftPreview';
+import { AcademicAnalytics, AcademicAudit } from './AcademicAdminReportsPanel';
+import { StudioMediaForm } from './app/StudioMediaForm';
 import { assignmentStatus, CountBars, dateTime, moduleName } from './academic-activity';
 import { LoadState } from './academic-courses';
-import { AccountFooter, Button, Card, Form, Metrics, Modal, NavIcon, Table, f } from './v6/ui';
+import { AccountFooter, Button, Card, FilterSelect, Form, Metrics, Modal, NavIcon, Table, f } from './v6/ui';
 
 const teacherNav = [
   ['overview', 'Tổng quan'], ['courses', 'Khóa học'], ['bank', 'Ngân hàng câu hỏi'], ['students', 'Học viên'],
@@ -17,7 +19,7 @@ const adminNav = [
   ['overview', 'Tổng quan'], ['users', 'Người dùng'], ['roles', 'Vai trò & quyền'],
   ['accounts', 'Hồ sơ ứng tuyển'], ['review', 'Kiểm duyệt khóa'], ['courses', 'Khóa học'],
   ['enrollments', 'Ghi danh'], ['results', 'Kết quả học tập'], ['discussion-reports', 'Báo cáo bình luận'], ['cms', 'Nội dung website'], ['reports', 'Thống kê'],
-  ['profile', 'Hồ sơ'],
+  ['audit', 'Nhật ký'], ['profile', 'Hồ sơ'],
 ];
 const status = value => ({
   InReview: 'Chờ duyệt', Approved: 'Đã duyệt', Published: 'Đã xuất bản', Draft: 'Bản nháp',
@@ -55,7 +57,11 @@ export function StaffPortal({ account, parts, logout, onRename }) {
 
   const go = key => { location.hash = link(key); };
   let panel;
-  if (tab === 'overview' || tab === 'reports') {
+  if (admin && tab === 'reports') {
+    panel = <AcademicAnalytics accountId={account.id}/>;
+  } else if (admin && tab === 'audit') {
+    panel = <AcademicAudit accountId={account.id}/>;
+  } else if (tab === 'overview' || tab === 'reports') {
     const metrics = admin ? [
       ['Tài khoản', data?.accounts.length, () => go('users')], ['Phiên bản khóa', data?.courses, () => go('courses')],
       ['Đã xuất bản', data?.published], ['Chờ duyệt', data?.pending, () => go('review')],
@@ -64,6 +70,7 @@ export function StaffPortal({ account, parts, logout, onRename }) {
       ['Phiên bản khóa', data?.courseCount, () => go('courses')],
       ['Khóa đang công bố', data?.publishedCourseCount, data?.canCreateCourses ? () => go('courses') : undefined],
       ['Học viên ghi danh', data?.learnerCount, () => go('students')],
+      ['Lượt ghi danh', data?.enrollmentCount, () => go('students')],
       ['Bài đã giao', data?.assignments.length, () => go('assignments')],
       ['Tỷ lệ hoàn thành', data?.assignments.length ? `${Math.round(100 * data.assignmentCompleted / data.assignments.length)}%` : '—'],
       ['Điểm trung bình · 30 ngày', data?.averageScore != null ? `${Number(data.averageScore.toFixed(1))}%` : '—'],
@@ -99,7 +106,7 @@ export function StaffPortal({ account, parts, logout, onRename }) {
   } else if (admin && tab === 'review') {
     panel = <ReviewCourses account={account} reloadDashboard={dashboard.reload}/>;
   } else if (admin && ['courses', 'enrollments', 'results'].includes(tab)) {
-    panel = data && <AdminRecords tab={tab} data={data}/>;
+    panel = data && <AdminRecords key={tab} tab={tab} data={data}/>;
   } else if (admin && tab === 'cms') {
     panel = data && <Card title="Thông báo trên website">
       <Form busy={busy} key={data.announcement} initial={{ announcement: data.announcement }} fields={[{ ...f('Nội dung', 'announcement', 'textarea'), maxLength: 400 }]}
@@ -218,7 +225,11 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
       <Card title="Giáo trình">
         {!course.lessons.length && <p>Chưa có bài học. Hãy thêm bài và bài tập trước khi gửi duyệt.</p>}
         <div className="academic-list">{course.lessons.map((lesson, index) => <details key={lesson.id}><summary>Bài {index + 1} · {lesson.title}</summary>
-          {lesson.blocks.filter(block => block.type === 'Instruction').map(block => <p key={block.id}>{block.payload.text}</p>)}
+          {lesson.blocks.filter(block => block.type === 'Instruction').map(block => <div key={block.id}>
+            <p>{block.payload.text}</p>
+            {block.payload.hasVideo ? <small>Đã gắn video và phụ đề</small> : editable &&
+              <Button disabled={busy} onClick={() => setForm({ type: 'video', lesson, block })}>Gắn video vào văn bản</Button>}
+          </div>)}
           {editable && <div className="v6-actions">
             <Button onClick={() => setForm({ type: 'lesson-edit', lesson })}>Sửa bài học</Button>
             <Button onClick={() => setForm({ type: 'preview', lesson })}>Xem trước</Button>
@@ -244,10 +255,12 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
     {form && <Modal title={{
       'course-new': 'Tạo khóa học', 'course-edit': 'Sửa khóa học', 'lesson-new': 'Thêm bài học',
       'lesson-edit': 'Sửa bài học', 'exercise-new': 'Thêm bài tập gõ câu', 'exercise-edit': 'Sửa bài tập gõ câu',
-      'quiz-new': 'Tạo Quiz', 'text-new': 'Thêm văn bản', preview: 'Xem trước bài học',
+      'quiz-new': 'Tạo Quiz', 'text-new': 'Thêm văn bản', preview: 'Xem trước bài học', video: 'Gắn video và phụ đề',
     }[form.type]} close={() => { if (!busy) setForm(null); }}>
       {error && <p role="alert" className="v6-error">{error}</p>}
-      {form.type === 'preview' ? <DraftPreview target={{ courseId, lessonId: form.lesson.id, revision: course.revision }}
+      {form.type === 'video' ? <StudioMediaForm accountId={accountId} versionId={course.id} revision={course.revision}
+        blockId={form.block.id} busy={busy} onAttach={(url, values) => run(url, values, finish)} showAvailability/>
+        : form.type === 'preview' ? <DraftPreview target={{ courseId, lessonId: form.lesson.id, revision: course.revision }}
         onClose={() => setForm(null)} onUnauthorized={() => setForm(null)}/>
         : form.type === 'quiz-new' ? <QuizComposer accountId={accountId} busy={busy} onSave={values =>
           run(`/teacher/demo/courses/${courseId}/lessons/${form.lesson.id}/quiz`, { ...values, revision: course.revision }, finish)}/>
@@ -283,35 +296,97 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
 }
 
 function Roster({ rows }) {
-  return <Card title="Danh sách học viên">
-    <Table rows={rows} search={row => `${row.name} ${row.courseTitle}`} columns={[
-      ['Học viên', row => row.name], ['Khóa học', row => row.courseTitle], ['Trạng thái', row => status(row.status)],
-      ['Phiên khóa đã hoàn thành', row => row.completed],
-    ]}/></Card>;
+  const [course, setCourse] = useState('');
+  const grouped = new Map();
+  const courses = new Map();
+  for (const row of rows) {
+    courses.set(row.versionId, row.courseTitle);
+    if (!grouped.has(row.learnerId)) grouped.set(row.learnerId, { id: row.learnerId, name: row.name, courses: [] });
+    grouped.get(row.learnerId).courses.push(row);
+  }
+  const displayed = [...grouped.values()].filter(student => !course || student.courses.some(row => row.versionId === course));
+  const time = value => value ? dateTime.format(new Date(value)) : '—';
+  return <Card title="Danh sách học viên" extra={<small>{grouped.size} học viên · {rows.length} lượt ghi danh</small>}>
+    <FilterSelect title="Khóa học" value={course} onChange={setCourse}
+      items={[...courses].map(([value, title]) => ({ value, title }))}/>
+    <Table key={course} rows={displayed} search={student => `${student.name} ${student.courses.map(row => row.courseTitle).join(' ')}`}
+      filterTitle="Tiến độ" filterKey={student => student.courses.every(row => row.completedAt) ? 'completed' : 'incomplete'}
+      filterOptions={[{ value: 'completed', title: 'Hoàn thành' }, { value: 'incomplete', title: 'Chưa hoàn thành' }]}
+      columns={[
+        ['Học viên', student => student.name || 'Học viên'],
+        ['Ghi danh', student => <details><summary>{student.courses.length} lượt ghi danh</summary><ul>
+          {student.courses.map(row => <li key={row.id}><strong>{row.courseTitle}</strong>
+            <p>{row.completedLessons}/{row.totalLessons} bài · {row.completedAt ? 'Hoàn thành' : 'Chưa hoàn thành'}</p>
+            <small>Ghi danh {time(row.enrolledAt)} · Hoàn thành {time(row.completedAt)} · Hoạt động gần nhất {time(row.lastActivity)}</small>
+            {row.bestQuizPercent != null && <p>Điểm Quiz cao nhất {Number(row.bestQuizPercent.toFixed(1))}%</p>}
+          </li>)}
+        </ul></details>],
+      ]}/>
+  </Card>;
 }
 
 function Assignments({ data, reload, run, busy, error }) {
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState(null);
   const recipients = data.roster.filter(row => row.status === 'Active');
-  return <Card title="Bài tập đã giao" extra={<Button primary onClick={() => setEdit(true)} disabled={busy || !recipients.length}>+ Giao bài</Button>}>
+  const courses = data.guidedAssignmentOptions.filter(course => recipients.some(row => row.versionId === course.versionId));
+  const finish = async () => { await reload(); setEdit(null); };
+  const root = '/teacher/demo/assignments';
+  const assignment = edit?.row;
+  const localDue = value => value ? new Date(Date.parse(value) + 7 * 3600000).toISOString().slice(0, 16) : '';
+  const dueField = (values, set) => <label>Hạn nộp (UTC+7)
+    <input type="datetime-local" required value={localDue(values.dueAt)} onChange={event => {
+      set('dueAt', event.target.value ? new Date(event.target.value + ':00+07:00').toISOString() : null);
+    }}/></label>;
+  const instructions = { ...f('Hướng dẫn', 'instructions', 'textarea', null, true), maxLength: 1200 };
+  function options(versionId) {
+    const course = courses.find(row => row.versionId === versionId);
+    return {
+      learners: recipients.filter(row => row.versionId === versionId).map(row => ({ value: row.learnerId, title: row.name || 'Học viên' })),
+      activities: [...(course?.targets ?? []), ...data.assignmentOptions.map(row => ({ ...row, title: 'Tự học · ' + row.title }))]
+        .map(row => ({ value: row.id, title: row.title })),
+    };
+  }
+  return <Card title="Bài tập đã giao" extra={<Button primary onClick={() => setEdit({ action: 'create', requestId: crypto.randomUUID() })}
+    disabled={busy || !data.canCreateCourses || !courses.length}>+ Giao nhiệm vụ</Button>}>
     <Table rows={data.assignments} filterKey={row => row.status}
-      filterOptions={['OnTime', 'Late', 'InProgress', 'Pending', 'Overdue'].map(value => ({ value, title: assignmentStatus(value) }))}
+      filterOptions={['OnTime', 'Late', 'InProgress', 'Pending', 'Overdue', 'Revoked'].map(value => ({ value, title: assignmentStatus(value) }))}
       search={row => `${row.title} ${data.roster.find(r => r.learnerId === row.learnerId)?.name || ''}`} columns={[
       ['Bài tập', row => row.title], ['Học viên', row => data.roster.find(r => r.learnerId === row.learnerId)?.name || 'Học viên'],
       ['Hạn', row => dateTime.format(new Date(row.dueAt))],
-      ['Kết quả', row => `${assignmentStatus(row.status)}${row.percent == null ? '' : ` · ${row.percent}%`}`],
+      ['Nộp bài', row => assignmentStatus(row.status)],
+      ['Kết quả', row => row.percent == null ? '—' : `${row.percent}%${row.passed == null ? '' : row.passed ? ' · Đạt' : ' · Chưa đạt'}`],
+      ['Nhận xét', row => row.feedback || '—'],
+      ['Thao tác', row => <div className="v6-actions">
+        {!row.revokedAt && <><Button disabled={busy || !data.canCreateCourses || ['OnTime', 'Late'].includes(row.status)}
+          onClick={() => setEdit({ action: 'edit', row })}>Sửa</Button>
+          <Button disabled={busy || !data.canCreateCourses} danger onClick={() => {
+            if (window.confirm('Thu hồi nhiệm vụ này? Kết quả đã lưu vẫn được ghi nhận.'))
+              run(`${root}/${row.id}`, { revision: row.revision, action: 'revoke' }, finish);
+          }}>Thu hồi</Button></>}
+        <Button disabled={busy || !data.canCreateCourses} onClick={() => setEdit({ action: 'feedback', row })}>Nhận xét</Button>
+      </div>],
     ]}/>
-    {edit && <Modal title="Giao bài học tự luyện" close={() => { if (!busy) setEdit(false); }}>
+    {edit && <Modal title={edit.action === 'create' ? 'Giao nhiệm vụ' : edit.action === 'edit' ? 'Sửa nhiệm vụ' : 'Nhận xét nhiệm vụ'}
+      close={() => { if (!busy) setEdit(null); }}>
       {error && <p role="alert" className="v6-error">{error}</p>}
-      <Form busy={busy} fields={[f('Người nhận', 'recipient', 'select', recipients.map((r, i) => ({ value: String(i), title: r.name + ' · ' + r.courseTitle })), true),
-        { ...f('Tiêu đề', 'title', 'text', null, true), maxLength: 120 }, { ...f('Hướng dẫn', 'instructions', 'textarea', null, true), maxLength: 1200 },
-        f('Bài tự học', 'activityId', 'select', data.assignmentOptions.map(row => ({ value: row.id, title: row.title })), true),
-        f('Hạn (giờ Việt Nam)', 'dueAt', 'datetime-local', null, true)]}
-        onSave={({ recipient, ...values }) => {
-          const own = recipients[Number(recipient)];
-          run('/teacher/demo/assignments', { ...values, learnerId: own.learnerId, courseVersionId: own.versionId,
-            requestId: crypto.randomUUID() }, async () => { await reload(); setEdit(false); });
-        }} submit="Giao bài"/>
+      {edit.action === 'create' ? <Form busy={busy} initial={{ courseVersionId: courses[0]?.versionId }} fields={values => {
+        const available = options(values.courseVersionId);
+        return [f('Khóa', 'courseVersionId', 'select', courses.map(course => ({ value: course.versionId, title: course.title })), true),
+          f('Học viên', 'learnerIds', 'multi', available.learners), f('Nội dung', 'activityIds', 'multi', available.activities),
+          { ...f('Tiêu đề', 'title', 'text', null, true), maxLength: 120 }, instructions];
+      }} onSave={values => {
+        const available = options(values.courseVersionId);
+        const learnerIds = (values.learnerIds ?? []).filter(id => available.learners.some(row => row.value === id));
+        const activityIds = (values.activityIds ?? []).filter(id => available.activities.some(row => row.value === id));
+        run(`${root}/batch`, { ...values, learnerIds, activityIds, passPercent: values.passPercent ?? null, requestId: edit.requestId }, finish);
+      }} submit="Giao nhiệm vụ">{(values, set) => <>{dueField(values, set)}
+        <label>Ngưỡng đạt (%)<input type="number" min="0.01" max="100" step="0.01" value={values.passPercent ?? ''}
+          onChange={event => set('passPercent', event.target.value ? Number(event.target.value) : null)}/></label></>}</Form>
+        : <Form busy={busy} initial={assignment} fields={edit.action === 'edit' ? [instructions] : [
+          { ...f('Nhận xét', 'feedback', 'textarea', null, true), maxLength: 1200 },
+        ]} onSave={values => run(`${root}/${assignment.id}`, { revision: assignment.revision, action: edit.action,
+          dueAt: values.dueAt, instructions: values.instructions, feedback: values.feedback }, finish)}>
+          {edit.action === 'edit' ? dueField : undefined}</Form>}
     </Modal>}
   </Card>;
 }
@@ -439,7 +514,7 @@ function ReviewCourses({ account, reloadDashboard }) {
       <LoadState remote={details}/>{error && <p role="alert" className="v6-error">{error}</p>}
       {details.value && <><p>{details.value.content.summary}</p>
         <div className="academic-list">{details.value.content.lessons.map(lesson => <details key={lesson.id}><summary>{lesson.title}</summary>
-          {lesson.blocks.map(block => <ReviewBlock key={block.id} block={block}/>)}</details>)}</div>
+          {lesson.blocks.map(block => <ReviewBlock key={block.id} block={block} versionId={selected.courseVersionId}/>)}</details>)}</div>
         <div className="v6-actions">{selected.status === 'InReview' ? <>
           <Button primary disabled={busy} onClick={() => decide('approve')}>Duyệt khóa học</Button>
           <Button disabled={busy} onClick={() => { const note = prompt('Góp ý chỉnh sửa'); if (note?.trim()) decide('return', note); }}>Yêu cầu sửa</Button>
@@ -449,10 +524,15 @@ function ReviewCourses({ account, reloadDashboard }) {
   </>;
 }
 
-function ReviewBlock({ block }) {
+function ReviewBlock({ block, versionId }) {
   const answer = block.exercise?.answer;
+  const [error, setError] = useState(false);
+  const media = `/api/v1/admin/courses/${versionId}/video/${block.id}`;
   return <div className="academic-comment">
     <strong>{block.payload.text || block.payload.prompt}</strong>
+    {block.payload.hasVideo && <><video controls preload="metadata" playsInline src={`${media}/content`} onError={() => setError(true)}>
+      <track src={`${media}/captions`} kind="subtitles" srcLang="en" label="English"/>
+    </video>{error && <p role="alert">Video không sẵn sàng hoặc bạn không có quyền xem.</p>}</>}
     {block.payload.questions && <ol>{block.payload.questions.map(question => {
       const key = answer?.answers?.find(row => row.questionId === question.id);
       return <li key={question.id}><b>{question.prompt}</b>

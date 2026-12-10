@@ -18,7 +18,7 @@ public interface IStudyMedia
     Task<CourseDto> AttachAsync(Actor actor, Guid versionId, Guid blockId, VideoAttachInput input, CancellationToken ct);
     Task<MediaAssetView> QuarantineAsync(Guid id, MediaQuarantineInput input, CancellationToken ct);
     Task<MediaBytes> OwnerContentAsync(Actor actor, Guid id, CancellationToken ct);
-    Task<MediaBytes> ReviewerContentAsync(Guid versionId, Guid blockId, string slot, CancellationToken ct);
+    Task<MediaBytes> ReviewerContentAsync(Actor actor, Guid versionId, Guid blockId, string slot, CancellationToken ct);
     Task<VideoPlaybackDto> PlaybackAsync(Actor actor, Guid sessionId, Guid blockId, CancellationToken ct);
     Task<MediaBytes> SessionContentAsync(Actor actor, Guid sessionId, Guid blockId, string slot, CancellationToken ct);
 }

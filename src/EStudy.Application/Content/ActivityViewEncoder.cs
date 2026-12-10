@@ -1,14 +1,18 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using EStudy.Domain.Common;
 using EStudy.Domain.Content;
 
 namespace EStudy.Application.Content;
 
 public sealed record ActivityOptionDto(string Id, string Text);
+public sealed record AuthorMediaPreview(Guid VideoAssetId, Guid CaptionsAssetId);
 public sealed record ActivityViewDto(Guid Id, int Position, string Type, string SchemaVersion,
     Guid? ExerciseId = null, string? EvaluatorVersion = null, string? Text = null,
     IReadOnlyList<ActivityOptionDto>? Options = null, int? BlankCount = null,
-    int? MaxPoints = null, bool? Required = null, string? Error = null, IReadOnlyList<QuizQuestion>? Questions = null);
+    int? MaxPoints = null, bool? Required = null, string? Error = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<QuizQuestion>? Questions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AuthorMediaPreview? Media = null);
 // One allowlist for authored draft blocks and pinned Learner activities.
 // Inputs are server-owned. The answer is validated but never serialized.
 public static class ActivityViewEncoder
@@ -16,7 +20,10 @@ public static class ActivityViewEncoder
     public static ActivityViewDto Encode(ContentBlock block) => Encode(
         block.Id, block.Position, block.Type, block.SchemaVersion, block.Payload,
         block.Exercise?.Id, block.Exercise?.EvaluatorVersion, block.Exercise?.AnswerJson,
-        block.Exercise?.MaxPoints ?? 0, block.Exercise?.Required ?? block.RequiresAcknowledgment);
+        block.Exercise?.MaxPoints ?? 0, block.Exercise?.Required ?? block.RequiresAcknowledgment) with
+    {
+        Media = block.Video is { } video ? new(video.VideoAssetId, video.CaptionsAssetId) : null
+    };
 
     // UC-06/07 snapshot adapter passes immutable SessionActivity fields
     // here, never reading the current authored block or sending raw payload.

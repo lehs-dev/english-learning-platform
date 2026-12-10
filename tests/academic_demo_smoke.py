@@ -110,7 +110,8 @@ def learner_flow(base, suffix):
     assert len(catalog["items"]) >= 2
     directory = guest.request("/catalog/demo-teachers")
     assert len(directory) >= 5 and sum(len(row["courses"]) for row in directory) == catalog["total"]
-    assert all(set(row) == {"id", "name", "courses"} for row in directory)
+    assert all(set(row) == {"id", "name", "courses", "introduction", "experience", "specialties", "qualifications"} for row in directory)
+    assert any(row["introduction"] and row["experience"] and row["qualifications"] for row in directory)
     guest.request("/demo/home", expected=401)
     email = f"api-smoke-{suffix}@estudy.test"
     password = demo_setting("LearnerPassword")
@@ -256,6 +257,9 @@ def teacher_flow(base, suffix):
     assert sum(row["count"] for row in dashboard["enrollmentStatuses"]) == len(dashboard["roster"])
     assert sum(row["count"] for row in dashboard["assignmentStatuses"]) == len(dashboard["assignments"])
     recipient = next(row for row in dashboard["roster"] if row["name"] == "Minh Anh")
+    student = Client(base)
+    student.login(demo_setting("StudentEmail"))
+    earlier = student.request("/demo/sessions", {"activityId": ACTIVITY, "mode": "copy", "resume": False})
     assignment = {
         "courseVersionId": recipient["versionId"], "learnerId": recipient["learnerId"],
         "title": "Bài giao API " + suffix, "instructions": "Luyện bài gõ câu", "activityId": ACTIVITY,
@@ -263,12 +267,16 @@ def teacher_flow(base, suffix):
     }
     for _ in range(2):
         teacher.request("/teacher/demo/assignments", assignment, expected=204)
-    student = Client(base)
-    student.login(demo_setting("StudentEmail"))
     assigned = [row for row in student.request("/demo/assignments") if row["id"] == assignment["requestId"]]
     assert len(assigned) == 1 and not assigned[0]["completedOnTime"]
-    study(student, ACTIVITY, "copy")
-    assert next(row for row in student.request("/demo/assignments") if row["id"] == assignment["requestId"])["completedOnTime"]
+    old_path = "/demo/sessions/" + earlier["id"]
+    for item in earlier["items"]:
+        student.request(old_path, {"action": "answer", "itemId": item["id"], "value": item["prompt"]})
+    student.request(old_path, {"action": "finish"})
+    assert next(row for row in student.request("/demo/assignments") if row["id"] == assignment["requestId"])["status"] == "Pending"
+    study(student, ACTIVITY, "copy", answers=["wrong"] * len(earlier["items"]))
+    assigned_result = next(row for row in student.request("/demo/assignments") if row["id"] == assignment["requestId"])
+    assert assigned_result["completedOnTime"] and assigned_result["percent"] == 0 and assigned_result["passed"] is False
 
     studio = "/studio/courses"
     course = teacher.request(studio, {"title": "Khóa API " + suffix, "level": "A1"})
@@ -334,7 +342,7 @@ def teacher_flow(base, suffix):
     assert not any(row["id"] == garbage["id"] for row in teacher.request(studio))
     teacher.request(route + "/submit", {"revision": refresh()["revision"]})
     print("PASS Teacher ownership, roster, assignment idempotency and draft course/lesson/exercise CRUD")
-    return course["id"], assignment["requestId"], teacher, first_question["id"]
+    return course["id"], assignment["requestId"], teacher, first_question["id"], student
 
 
 def admin_flow(base, course, application):
@@ -441,7 +449,7 @@ def check_guided_score(learner, course_id):
     assert learner.request(path + "/result") == result
     print("PASS Guided typing normalization, reveal protection, submitted answer and reference readback")
     print("PASS Question Bank private snapshots, partial Quiz grading, no pre-submit rubric, replay, retake and history")
-    return course["lessons"][0]["id"]
+    return course["lessons"][0]["id"], quiz["exerciseId"]
 
 
 def check_discussion(base, version_id, lesson_id, learner, teacher, foreign_teacher, admin):
@@ -480,7 +488,93 @@ def check_discussion(base, version_id, lesson_id, learner, teacher, foreign_teac
     thread = next(thread for thread in learner.request(path)["items"] if thread["comment"]["id"] == root_id)
     assert thread["comment"]["removedAt"] and len(thread["replies"]) == 1
     print("PASS Lesson discussion access, author edits, Teacher reply, report decision and soft deletion")
-    return root_id
+    return root_id, reply_id
+
+
+def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher_id, moderated_comment):
+    dashboard = teacher.request("/teacher/demo")
+    enrollments = [row for row in dashboard["roster"] if row["learnerId"] == learner.account]
+    assert len(enrollments) >= 2 and dashboard["enrollmentCount"] == len(dashboard["roster"])
+    assert dashboard["learnerCount"] == len({row["learnerId"] for row in dashboard["roster"]})
+    row = next(row for row in enrollments if row["versionId"] == course)
+    assert row["completedLessons"] == row["totalLessons"] == 1 and row["completedAt"] and row["bestQuizPercent"] == 100
+    assert other_teacher.request("/teacher/demo")["roster"] == []
+    learner.request("/admin/demo/audit", expected=403)
+    moderation = admin.request("/admin/demo/audit?" + urlencode({"action": "discussions.hide", "targetId": moderated_comment}))["items"]
+    assert len(moderation) == 1 and moderation[0]["actorId"] == admin.account
+    assert json.loads(moderation[0]["details"])["visibleAfter"] is False
+    report = admin.request("/admin/demo/analytics?days=7")
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date().isoformat()
+    assert len(report["timeline"]) == 7 and report["timeline"][-1]["day"] == today
+    assert report["timeline"][-1]["quizAttempts"] >= 2 and report["timeline"][-1]["discussionReports"] >= 1
+    assert report["distinctLearners"] <= sum(row["enrollments"] for row in report["timeline"])
+    admin.request(f"/admin/demo/users/{teacher_id}/role", {"canCreateCourses": False}, expected=204)
+    other_teacher.request("/teacher/demo", expected=401)
+    admin.request(f"/admin/demo/users/{teacher_id}/role", {"canCreateCourses": True}, expected=204)
+    roles = admin.request("/admin/demo/audit?" + urlencode({"action": "academic.teacher.authoring", "targetId": teacher_id}))["items"]
+    assert sorted(json.loads(row["details"])["grantedAfter"] for row in roles) == [False, True]
+    print("PASS Teacher roster with two enrollments, Quiz progress, UTC+7 analytics, audit and revoked session")
+
+
+def check_batch_assignments(teacher, learner, student, course, lesson, quiz):
+    student_enrollment = student.request("/enrollments", {"courseVersionId": course, "expectedAccountId": student.account})
+    learner_enrollment = learner.request("/enrollments/" + course)["enrollment"]
+    request_id = str(uuid4())
+    payload = {"requestId": request_id, "courseVersionId": course, "learnerIds": [learner.account, student.account],
+        "activityIds": ["lesson:" + lesson, "quiz:" + quiz], "title": "Củng cố Quiz " + request_id[:8],
+        "instructions": "Làm Quiz và hoàn thành bài học.", "dueAt": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).isoformat(),
+        "passPercent": 80}
+    path = "/teacher/demo/assignments/batch"
+    teacher.request(path, payload, expected=204)
+    teacher.request(path, payload | {"learnerIds": list(reversed(payload["learnerIds"]))}, expected=204)
+    teacher.request(path, payload | {"passPercent": 50}, expected=409)
+    preferences = learner.request("/demo/home")["preferences"]
+    learner.request("/demo/profile", preferences | {"minutes": 60}, expected=204)
+    planned = learner.request("/demo/home")["dailyPlan"]
+    assert any(item["type"] == "Giảng viên giao" and item["title"] == payload["title"] and item["remainingMinutes"] == 5 for item in planned)
+
+    def assigned(client):
+        return {row["activityId"]: row for row in client.request("/demo/assignments") if row["title"] == payload["title"]}
+
+    for client in [learner, student]:
+        rows = assigned(client)
+        assert len(rows) == 2 and all(row["status"] == "Pending" and row["passPercent"] == 80 for row in rows.values())
+    student_quiz = assigned(student)["quiz:" + quiz]
+    due_soon = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=2)).isoformat()
+    teacher.request(f"/teacher/demo/assignments/{student_quiz['id']}", {"revision": student_quiz["revision"],
+        "action": "edit", "dueAt": due_soon, "instructions": "Làm Quiz trong cửa sổ kiểm thử."}, expected=204)
+    time.sleep(2)
+
+    def do_quiz(client, enrollment):
+        session = client.request("/sessions", {"enrollmentId": enrollment["id"], "lessonId": lesson, "mode": "Study",
+                                               "requestKey": str(uuid4())})
+        question_set = next(row for row in session["activities"] if row["exerciseId"] == quiz)["payload"]["questions"]
+        path = "/sessions/" + session["id"]
+        submission = client.request(path + "/answers", {"revision": session["revision"], "requestKey": str(uuid4()),
+            "exerciseId": quiz, "answer": {"selectedOptionIds": [question_set[0]["options"][0]["id"], question_set[1]["options"][1]["id"]]}})
+        assert submission["earnedPoints"] == 2
+        return session, submission, path
+
+    def complete(client, session, submission, run):
+        text = next(block["exerciseId"] for block in session["activities"] if block["schemaVersion"] == "typing/2")
+        answer = client.request(run + "/answers", {"revision": submission["revision"], "exerciseId": text,
+            "requestKey": str(uuid4()), "answer": {"text": "Good morning."}})
+        client.request(run + "/complete", {"revision": answer["revision"], "requestKey": str(uuid4())})
+
+    complete(student, *do_quiz(student, student_enrollment))
+    assert assigned(student)["quiz:" + quiz]["status"] == "Late"
+    session, submission, run = do_quiz(learner, learner_enrollment)
+    submitted = assigned(learner)["quiz:" + quiz]
+    assert submitted["status"] == "OnTime" and submitted["percent"] == 100 and submitted["passed"] is True
+    complete(learner, session, submission, run)
+    assert assigned(learner)["lesson:" + lesson]["passed"] is True
+    change = f"/teacher/demo/assignments/{submitted['id']}"
+    teacher.request(change, {"revision": submitted["revision"], "action": "feedback", "feedback": "Kiểm tra lại lời chào."}, expected=204)
+    revised = assigned(learner)["quiz:" + quiz]
+    teacher.request(change, {"revision": revised["revision"], "action": "revoke"}, expected=204)
+    revoked = assigned(learner)["quiz:" + quiz]
+    assert revoked["status"] == "Revoked" and revoked["percent"] == 100 and revoked["feedback"] == "Kiểm tra lại lời chào."
+    print("PASS Atomic batch assignment for two Learners and two targets, on-time/late, passing score, feedback and revoke")
 
 
 def verify(base, snapshot):
@@ -522,13 +616,15 @@ def main():
         return
     suffix = uuid4().hex[:7]
     learner, email, session, application = learner_flow(args.base, suffix)
-    course, assignment, teacher, question_id = teacher_flow(args.base, suffix)
+    course, assignment, teacher, question_id, student = teacher_flow(args.base, suffix)
     admin = admin_flow(args.base, course, application)
-    lesson = check_guided_score(learner, course)
+    lesson, quiz = check_guided_score(learner, course)
+    check_batch_assignments(teacher, learner, student, course, lesson, quiz)
     teacher_id, foreign_teacher = activate_teacher(args.base, learner)
     assert foreign_teacher.request("/teacher/demo/questions")["items"] == []
     foreign_teacher.request(f"/teacher/demo/questions/{question_id}/archive", {"revision": str(uuid4())}, expected=404)
-    discussion = check_discussion(args.base, course, lesson, learner, teacher, foreign_teacher, admin)
+    discussion, moderated = check_discussion(args.base, course, lesson, learner, teacher, foreign_teacher, admin)
+    check_staff_evidence(learner, teacher, foreign_teacher, admin, course, teacher_id, moderated)
     snapshot = {"email": email, "session": session, "course": course, "assignment": assignment,
                 "teacherId": teacher_id, "discussion": [lesson, discussion],
                 "xp": learner.request("/demo/home")["xp"]}

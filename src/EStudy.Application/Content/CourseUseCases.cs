@@ -25,6 +25,7 @@ public interface ICourseRepository
 {
     Task<CourseVersion?> FindAsync(Guid id, CancellationToken ct);
     Task<bool> CanAuthorAsync(CourseVersion version, Actor actor, CancellationToken ct) => Task.FromResult(version.AuthorId == actor.Id);
+    Task RequireReadyMediaAsync(CourseVersion version, CancellationToken ct) => Task.CompletedTask;
     Task<int?> FindLatestOwnedVersionNumberAsync(Guid courseId, Guid authorId, CancellationToken ct);
     void Add(CourseVersion version);
     Task<Guid?> FindLinkedAccountAsync(Guid userId, CancellationToken ct);
@@ -233,7 +234,7 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
     }
     public Task<CourseDto> SubmitAsync(Actor actor, Guid id, Guid revision, CancellationToken ct) =>
         security.ExecuteAsync(actor, Permissions.Create, current => MutateCoreAsync(current, id, revision, Permissions.Create, true,
-            c => c.SubmitForReview(Guid.NewGuid(), Guid.NewGuid(), clock.GetUtcNow(), current.Id), ct), ct);
+            c => c.SubmitForReview(Guid.NewGuid(), Guid.NewGuid(), clock.GetUtcNow(), current.Id), ct, validateMedia: true), ct);
     public Task<CourseDto> ApproveAsync(Actor actor, Guid id, Guid revision, CancellationToken ct, Guid? requestId = null) =>
         security.ExecuteAsync(actor, Permissions.Approve, current =>
             RecordReviewAsync(current, id, revision, Permissions.Approve, CourseReviewAction.Approve,
@@ -271,6 +272,7 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
             await RequireLinkedIndependenceAsync(course, actor.Id, "content.self_publish", ct);
             if (course.ReviewerId is Guid reviewer)
                 await RequireLinkedIndependenceAsync(course, reviewer, "content.self_publish", ct);
+            await repository.RequireReadyMediaAsync(course, ct);
             var round = course.ApprovedReviewRequestId;
             var now = clock.GetUtcNow();
             PublicationWindow next;
@@ -305,7 +307,7 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
             var now = clock.GetUtcNow();
             transition(course, Guid.NewGuid(), now);
             reviewAudit.Add(new(actor.Id, action, course.Id, round, expectedRevision, course.Revision, now));
-        }, ct);
+        }, ct, validateMedia: action == CourseReviewAction.Approve);
     private Task<CourseDto> MutateAsync(Actor actor, Guid id, Guid revision, string permission, bool ownerOnly, Action<CourseVersion> change, CancellationToken ct, bool reorderCommit = false) =>
         security.ExecuteAsync(actor, permission, current => MutateCoreAsync(current, id, revision, permission, ownerOnly, change, ct, reorderCommit), ct);
 
@@ -318,13 +320,15 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
                 course => course.ConfigurePassThreshold(lessonId, threshold, Guid.NewGuid()), ct);
         }, ct);
 
-    private async Task<CourseDto> MutateCoreAsync(Actor actor, Guid id, Guid revision, string permission, bool ownerOnly, Action<CourseVersion> change, CancellationToken ct, bool reorderCommit = false)
+    private async Task<CourseDto> MutateCoreAsync(Actor actor, Guid id, Guid revision, string permission, bool ownerOnly, Action<CourseVersion> change,
+        CancellationToken ct, bool reorderCommit = false, bool validateMedia = false)
     {
         if (ownerOnly) Require(actor, permission); else RequireAdmin(actor, permission);
         var course = await repository.FindAsync(id, ct);
         if (course is null || (ownerOnly && !await repository.CanAuthorAsync(course, actor, ct))) throw new UseCaseException(404, "content.not_found", "Course not found.");
         if (revision != course.Revision) throw new UseCaseException(409, "content.stale_revision", "Refresh the course and retry.");
         if (!ownerOnly) await RequireLinkedIndependenceAsync(course, actor.Id, "content.self_review", ct);
+        if (validateMedia) await repository.RequireReadyMediaAsync(course, ct);
         try
         {
             change(course);

@@ -64,9 +64,13 @@ export function CourseHub({ parts, params, catalog, account, onLogin, refresh })
     </div>
     {directoryRoute ? <TeacherDirectory teacherId={teacherId}/> : assignmentsRoute && account ? <section className="study-card"><h2>Bài được giao</h2><LoadState remote={assignments}/>
       {assignments.value?.length === 0 && <p>Chưa có bài được giao.</p>}
-      <div className="study-grid">{assignments.value?.map(row => <a className="study-tile" key={row.id} href={href('/' + row.activityId)}>
-        <span className="study-tile-icon">📝</span><div><b>{row.title}</b><small>{row.course} · Hạn {dateTime.format(new Date(row.dueAt))}</small>
-          <small>{row.instructions}</small><small>{assignmentStatus(row.status)}{row.percent != null && ` · ${row.percent}%`}</small></div><span>›</span></a>)}</div></section>
+      <div className="study-grid">{assignments.value?.map(row => <article className="study-tile" key={row.id}>
+        <span className="study-tile-icon">📝</span><div>{row.revokedAt ? <b>{row.title}</b> :
+          <a href={href('/' + (row.launchPath || row.activityId))}><b>{row.title}</b></a>}
+          <small>{row.course} · Hạn {dateTime.format(new Date(row.dueAt))}</small>
+          <small>{row.instructions}</small><small>{assignmentStatus(row.status)}{row.percent != null && ` · ${row.percent}%`}
+            {row.passed != null && (row.passed ? ' · Đạt' : ' · Chưa đạt')}</small>
+          {row.feedback && <small>Nhận xét · {row.feedback}</small>}</div></article>)}</div></section>
       : <>
         {ownedRoute ? <section className="study-card"><h2>Khóa của tôi</h2><LoadState remote={enrollments}/>
           <div className="study-grid">{enrollments.value?.map(course => <CourseTile key={course.id} course={{ ...course, id: course.courseVersionId }}/>)}</div>
@@ -107,9 +111,14 @@ function TeacherDirectory({ teacherId }) {
     <LoadState remote={remote} loading="Đang tải giảng viên…"/>
     {names?.length === 0 && <p>Không tìm thấy giảng viên có khóa đã xuất bản.</p>}
     <div className="study-grid academic-card-actions">{names?.map(row => teacherId ? <div key={row.id} className="academic-directory-course-list">
-      <h3>{row.name}</h3>{row.courses.map(course => <CourseTile key={course.id} course={course}/>)}</div> :
+      <h3>{row.name}</h3>{row.introduction && <p>{row.introduction}</p>}
+      {row.specialties && <p><strong>Chuyên môn</strong> · {row.specialties}</p>}
+      {row.qualifications && <p><strong>Bằng cấp</strong> · {row.qualifications}</p>}
+      {row.experience && <p><strong>Kinh nghiệm</strong> · {row.experience}</p>}
+      {row.courses.map(course => <CourseTile key={course.id} course={course}/>)}</div> :
       <a key={row.id} className="study-tile" href={href('/giao-vien?tab=courses&teacher=' + row.id)}>
-        <span className="study-tile-icon">🎓</span><div><b>{row.name}</b><small>{row.courses.length} khóa đã xuất bản</small></div><span>›</span>
+        <span className="study-tile-icon">🎓</span><div><b>{row.name}</b><small>{row.courses.length} khóa đã xuất bản</small>
+          {row.introduction && <small>{row.introduction}</small>}</div><span>›</span>
       </a>)}</div>
   </section>;
 }

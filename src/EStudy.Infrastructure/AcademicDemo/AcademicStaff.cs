@@ -17,7 +17,7 @@ public interface IAcademicTeacherDecisions
     Task DecideAcademicAsync(Guid applicationId, TeacherDecisionInput input, bool approve, CancellationToken ct);
 }
 
-public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
+public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
     UserManager<IdentityUser<Guid>> users, ICourseRepository courses, TimeProvider clock,
     IAcademicTeacherDecisions teacherDecisions)
 {
@@ -41,10 +41,33 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
                           orderby account.DisplayName, course.Title
                           select new { TeacherId = account.UserId, Name = account.DisplayName, course.Id, course.Title,
                               course.Level, course.PriceVnd }).ToListAsync(ct);
-        return rows.GroupBy(row => (row.TeacherId, row.Name)).Select(group => new
+        var teacherIds = rows.Select(row => row.TeacherId).Distinct().ToArray();
+        var applications = await (from link in db.Set<TeacherAccountLink>().AsNoTracking()
+                                  join application in db.Set<TeacherApplication>().AsNoTracking() on link.LearnerId equals application.ApplicantLearnerId
+                                  where teacherIds.Contains(link.TeacherId) && application.Status == TeacherApplicationStatus.Approved
+                                  orderby application.DecidedAt descending, application.Id
+                                  select new { link.TeacherId, application.Form.Bio, application.Form.TeachingExperience,
+                                      application.Form.QualificationSummary }).ToArrayAsync(ct);
+        var applicantProfiles = applications.GroupBy(row => row.TeacherId).ToDictionary(group => group.Key, group => group.First());
+        var approvedProfiles = await (from profile in TeacherAccessQuery.VisibleProfiles(db)
+                                      join snapshot in db.Set<TeacherProfileSnapshot>().AsNoTracking() on profile.ApprovedSnapshotId equals (Guid?)snapshot.Id
+                                      where teacherIds.Contains(profile.TeacherId) && snapshot.Outcome == TeacherProfileStatus.Approved
+                                      select new { profile.TeacherId, snapshot.DisplayName, snapshot.Introduction, snapshot.Specialties,
+                                          snapshot.Experience }).ToDictionaryAsync(row => row.TeacherId, ct);
+        var managedProfiles = (await db.Set<TeacherPublicProfile>().AsNoTracking().Where(profile => teacherIds.Contains(profile.TeacherId))
+            .Select(profile => profile.TeacherId).ToArrayAsync(ct)).ToHashSet();
+        return rows.GroupBy(row => (row.TeacherId, row.Name)).Select(group =>
         {
-            id = group.Key.TeacherId, name = group.Key.Name,
-            courses = group.Select(course => new { course.Id, course.Title, level = course.Level.ToString(), course.PriceVnd })
+            var profile = approvedProfiles.GetValueOrDefault(group.Key.TeacherId);
+            var application = profile is null && managedProfiles.Contains(group.Key.TeacherId) ? null :
+                applicantProfiles.GetValueOrDefault(group.Key.TeacherId);
+            return new
+            {
+                id = group.Key.TeacherId, name = profile?.DisplayName ?? group.Key.Name,
+                introduction = profile?.Introduction ?? application?.Bio, experience = profile?.Experience ?? application?.TeachingExperience,
+                specialties = profile?.Specialties, qualifications = application?.QualificationSummary,
+                courses = group.Select(course => new { course.Id, course.Title, level = course.Level.ToString(), course.PriceVnd })
+            };
         });
     }
 
@@ -52,39 +75,67 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
     {
         var teacher = actor.Id;
         var versions = db.CourseVersions.AsNoTracking().Where(v => v.AuthorId == teacher);
-        var roster = await (from enrollment in db.Enrollments
+        var enrollmentRows = await (from enrollment in db.Enrollments.AsNoTracking()
                             join version in db.CourseVersions on enrollment.CourseVersionId equals version.Id
                             join account in db.AccountStates on enrollment.UserId equals account.UserId
                             where version.AuthorId == teacher && enrollment.Status != EnrollmentStatus.Withdrawn
                             orderby version.Title, account.DisplayName
                             select new
                             {
-                                versionId = version.Id, courseTitle = version.Title,
+                                enrollment.Id, versionId = version.Id, courseTitle = version.Title,
                                 learnerId = account.UserId, name = account.DisplayName,
-                                status = enrollment.Status.ToString(),
+                                status = enrollment.Status.ToString(), enrollment.EnrolledAt,
+                                totalLessons = version.Lessons.Count, lastActivity = db.Sessions.Where(s => s.EnrollmentId == enrollment.Id)
+                                    .Max(s => (DateTimeOffset?)s.UpdatedAt),
                                 completed = db.Sessions.Count(s => s.EnrollmentId == enrollment.Id &&
                                     s.Status == SessionStatus.Completed)
                             }).ToListAsync(ct);
+        var enrollmentIds = enrollmentRows.Select(row => row.Id).ToArray();
+        var firstCompletions = await db.Sessions.AsNoTracking().Where(session => enrollmentIds.Contains(session.EnrollmentId) &&
+            session.Status == SessionStatus.Completed && session.Completion != null)
+            .GroupBy(session => new { session.EnrollmentId, session.LessonId })
+            .Select(group => new { group.Key.EnrollmentId, first = group.Min(session => session.CompletedAt) }).ToArrayAsync(ct);
+        var completedByEnrollment = firstCompletions.ToLookup(row => row.EnrollmentId);
+        var quizScores = await (from attempt in db.Set<AnswerSubmission>().AsNoTracking()
+                                join session in db.Sessions.AsNoTracking() on attempt.SessionId equals session.Id
+                                where enrollmentIds.Contains(session.EnrollmentId) && attempt.EvaluatorVersion == QuizExercise.Version &&
+                                    (session.Mode != SessionMode.Test || session.Status == SessionStatus.Completed)
+                                group attempt by session.EnrollmentId into grouped
+                                select new { id = grouped.Key, score = grouped.Max(attempt => 100m * attempt.EarnedPoints / attempt.MaxPoints) })
+            .ToDictionaryAsync(row => row.id, row => row.score, ct);
+        var roster = enrollmentRows.Select(row =>
+        {
+            var completions = completedByEnrollment[row.Id];
+            var completedLessons = completions.Count();
+            return new
+            {
+                row.Id, row.versionId, row.courseTitle, row.learnerId, row.name, row.status, row.EnrolledAt, row.lastActivity, row.completed,
+                row.totalLessons, completedLessons, completedAt = row.totalLessons > 0 && completedLessons >= row.totalLessons
+                    ? completions.Max(completion => completion.first) : null,
+                bestQuizPercent = quizScores.TryGetValue(row.Id, out var score) ? score : (decimal?)null
+            };
+        }).ToArray();
         var assignmentRows = await db.Set<AcademicAssignment>().AsNoTracking().Where(x => x.AuthorId == teacher)
             .OrderByDescending(x => x.DueAt).ToListAsync(ct);
         var now = clock.GetUtcNow();
         var since = now.AddDays(-30);
-        var sessions = assignmentRows.Count == 0 ? [] : await AcademicStudy.SelfStudyActivityAsync(db,
-            assignmentRows.Min(row => row.AssignedAt), assignmentRows.Select(row => row.LearnerId).Distinct().ToArray(), ct);
+        var sessions = await AssignmentActivityAsync(assignmentRows, ct);
         var assignments = assignmentRows.Select(row => ProjectAssignment(row, sessions, now)).ToArray();
         var learners = roster.DistinctBy(row => row.learnerId).ToDictionary(row => row.learnerId, row => row.name);
         var learnerIds = learners.Keys.ToArray();
         var levels = await db.LearningProfiles.AsNoTracking().Where(row => learnerIds.Contains(row.UserId))
             .GroupBy(row => row.Level).Select(group => new { level = group.Key, count = group.Count() }).ToListAsync(ct);
         var courseActivity = await AcademicStudy.CourseActivityAsync(db, since, teacher, ct);
-        var recent = courseActivity.Concat(sessions.Where(s => s.UpdatedAt >= since && learners.ContainsKey(s.LearnerId) &&
+        var recent = courseActivity.Concat(sessions.Where(s => s.CourseVersionId is null && s.UpdatedAt >= since && learners.ContainsKey(s.LearnerId) &&
             assignmentRows.Any(row => MatchesAssignment(s, row)))).ToArray();
         var graded = recent.Where(row => row.Percent.HasValue).ToArray();
         return new
         {
             roster, assignments, assignmentOptions = catalog.AssignmentOptions.Select(item => new { item.Id, item.Title }),
+            guidedAssignmentOptions = await GuidedAssignmentOptionsAsync(teacher, ct),
             completedAssignments = assignments.Where(row => row.CompletedOnTime).Select(row => row.Id),
             learnerCount = learners.Count,
+            enrollmentCount = roster.Length,
             enrollmentStatuses = roster.GroupBy(row => row.status).Select(group => new { status = group.Key, count = group.Count() }),
             levels = levels.Select(level => new { level = level.level.ToString(), level.count }),
             assignmentStatuses = assignments.GroupBy(row => row.Status).Select(group => new { status = group.Key, count = group.Count() }),
@@ -105,7 +156,7 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
             !catalog.AssignmentOptions.Any(p => p.Id == input.ActivityId) || input.RequestId == Guid.Empty ||
             input.DueAt <= clock.GetUtcNow() || input.DueAt > clock.GetUtcNow().AddYears(1))
             throw AcademicStudy.Invalid("Điền tên, hướng dẫn, bài học và hạn giao hợp lệ.");
-        if (!await (from version in db.CourseVersions
+        if (!await (from version in PublishedCourses
                     join enrollment in db.Enrollments on version.Id equals enrollment.CourseVersionId
                     where version.AuthorId == teacher && version.Id == input.CourseVersionId &&
                         enrollment.UserId == input.LearnerId && enrollment.Status == EnrollmentStatus.Active
@@ -138,7 +189,7 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
         await transaction.CommitAsync(ct);
     }
 
-    public async Task<object> AssignmentsAsync(Guid learner, CancellationToken ct)
+    public async Task<IReadOnlyList<AssignmentView>> AssignmentsAsync(Guid learner, CancellationToken ct)
     {
         var rows = await (from row in db.Set<AcademicAssignment>().AsNoTracking()
                       join version in db.CourseVersions.AsNoTracking() on row.CourseVersionId equals version.Id
@@ -147,9 +198,9 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
                       orderby row.DueAt
                       select new { Assignment = row, Course = version.Title })
             .ToListAsync(ct);
-        if (rows.Count == 0) return Array.Empty<object>();
+        if (rows.Count == 0) return [];
         var now = clock.GetUtcNow();
-        var sessions = await AcademicStudy.SelfStudyActivityAsync(db, rows.Min(row => row.Assignment.AssignedAt), [learner], ct);
+        var sessions = await AssignmentActivityAsync(rows.Select(row => row.Assignment).ToArray(), ct);
         return rows.Select(item => ProjectAssignment(item.Assignment, sessions, now, item.Course)).ToArray();
     }
 
@@ -161,7 +212,8 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
                               select new { id = user.Id, user.Email, name = state.DisplayName, kind = state.AccountKind,
                                   state.IsSuspended, revision = state.Rev,
                                   canCreateCourses = db.UserRoles.Any(link => link.UserId == user.Id &&
-                                      db.Roles.Any(role => role.Id == link.RoleId && role.Name == AcademicBootstrap.CreatorRole)) })
+                                      db.Roles.Any(role => role.Id == link.RoleId &&
+                                          (role.Name == AcademicBootstrap.CreatorRole || role.Name == TeacherPartnershipStore.TeacherRole))) })
             .ToListAsync(ct);
         var applications = await db.Set<TeacherApplication>().AsNoTracking()
             .OrderByDescending(a => a.SubmittedAt).Select(a => new
@@ -214,28 +266,38 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
 
     public async Task SuspendAsync(Actor admin, Guid id, SuspensionInput input, CancellationToken ct)
     {
+        await using var transaction = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var state = await db.AccountStates.FindAsync([id], ct) ?? throw AcademicStudy.Missing();
         if (state.AccountKind == "Admin") throw AcademicStudy.Invalid("Tài khoản quản trị demo được bảo vệ.");
         var user = await users.FindByIdAsync(id.ToString()) ?? throw AcademicStudy.Missing();
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        state.ChangeSuspension(admin.Id, input.Revision, input.Suspend, input.Reason, clock.GetUtcNow());
-        AcademicBootstrap.Check(await users.UpdateSecurityStampAsync(user));
+        var now = clock.GetUtcNow();
+        var prior = state.IsSuspended;
+        state.ChangeSuspension(admin.Id, input.Revision, input.Suspend, input.Reason, now);
+        if (!(await users.UpdateSecurityStampAsync(user)).Succeeded) throw AccountChanged();
+        db.Set<GovernanceAuditLog>().Add(new(admin.Id, "academic.account.suspension", "Account", id, now, state.Rev,
+            new { suspendedBefore = prior, suspendedAfter = state.IsSuspended, reason = input.Reason.Trim() }));
+        await AuthorizationEpochs.AdvanceAsync(db, [id], ct);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
     }
 
-    public async Task SetTeacherRoleAsync(Guid id, RoleInput input, CancellationToken ct)
+    public async Task SetTeacherRoleAsync(Guid admin, Guid id, RoleInput input, CancellationToken ct)
     {
         if (!input.CanCreateCourses.HasValue) throw AcademicStudy.Invalid("Chọn cấp hoặc thu quyền soạn khóa.");
+        await using var transaction = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var state = await db.AccountStates.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == id, ct);
-        if (state?.AccountKind != "Teacher") throw AcademicStudy.Missing();
+        if (state is not { AccountKind: "Teacher", ActivationState: "Active" }) throw AcademicStudy.Missing();
         var user = await users.FindByIdAsync(id.ToString()) ?? throw AcademicStudy.Missing();
-        var exists = await users.IsInRoleAsync(user, AcademicBootstrap.CreatorRole);
+        var role = await db.Set<TeacherDecisionReceipt>().AnyAsync(row => row.TeacherId == id, ct)
+            ? TeacherPartnershipStore.TeacherRole : AcademicBootstrap.CreatorRole;
+        var exists = await users.IsInRoleAsync(user, role);
         if (exists == input.CanCreateCourses) return;
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        AcademicBootstrap.Check(exists ? await users.RemoveFromRoleAsync(user, AcademicBootstrap.CreatorRole)
-            : await users.AddToRoleAsync(user, AcademicBootstrap.CreatorRole));
-        AcademicBootstrap.Check(await users.UpdateSecurityStampAsync(user));
+        var result = exists ? await users.RemoveFromRoleAsync(user, role) : await users.AddToRoleAsync(user, role);
+        if (!result.Succeeded || !(await users.UpdateSecurityStampAsync(user)).Succeeded) throw AccountChanged();
+        await AuthorizationEpochs.AdvanceAsync(db, [id], ct);
+        db.Set<GovernanceAuditLog>().Add(new(admin, "academic.teacher.authoring", "Account", id, clock.GetUtcNow(), Guid.NewGuid(),
+            new { role, grantedBefore = exists, grantedAfter = input.CanCreateCourses.Value }));
+        await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
     }
 
@@ -254,13 +316,18 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
         await db.Set<AcademicSite>().AsNoTracking().Where(row => row.Id == 1)
             .Select(row => row.Announcement).SingleOrDefaultAsync(ct) ?? "";
 
-    public async Task PublishAnnouncementAsync(AnnouncementInput input, CancellationToken ct)
+    public async Task PublishAnnouncementAsync(Guid admin, AnnouncementInput input, CancellationToken ct)
     {
         var announcement = input.Announcement?.Trim();
         if (announcement is null || announcement.Length > 400) throw AcademicStudy.Invalid("Thông báo tối đa 400 ký tự.");
+        await using var transaction = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var site = await db.Set<AcademicSite>().FindAsync([1], ct) ?? throw AcademicStudy.Missing();
+        if (site.Announcement == announcement) return;
+        db.Set<GovernanceAuditLog>().Add(new(admin, "academic.site.announcement", "AcademicSite", Guid.Empty,
+            clock.GetUtcNow(), Guid.NewGuid(), new { before = site.Announcement, after = announcement }));
         site.Announcement = announcement;
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
     }
 
     public sealed record CourseEdit(Guid Revision, string Action, string? Title, string? Summary,
@@ -323,7 +390,8 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
     private static bool MatchesAssignment(AcademicStudy.StudyActivity session, AcademicAssignment assignment) =>
         !session.IsRetry && session.LearnerId == assignment.LearnerId &&
         session.ActivityId is { } id && AcademicCatalog.StudyKey(id) == AcademicCatalog.StudyKey(assignment.ActivityId) &&
-        (session.CompletedAt ?? session.UpdatedAt) >= assignment.AssignedAt;
+        session.StartedAt >= assignment.AssignedAt &&
+        (session.CourseVersionId is null || session.CourseVersionId == assignment.CourseVersionId);
 
     private static object[] Recent(IEnumerable<AcademicStudy.StudyActivity> activity, IReadOnlyDictionary<Guid, string> names) =>
         ProjectActivity(activity, names, 8);
@@ -339,15 +407,24 @@ public sealed class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
     private static AssignmentView ProjectAssignment(AcademicAssignment row, AcademicStudy.StudyActivity[] activity,
         DateTimeOffset now, string? course = null)
     {
-        var matches = activity.Where(session => MatchesAssignment(session, row)).ToArray();
+        var matches = activity.Where(session => MatchesAssignment(session, row) &&
+            (!row.RevokedAt.HasValue || (session.CompletedAt ?? session.UpdatedAt) < row.RevokedAt)).ToArray();
         var first = matches.Where(session => session.CompletedAt.HasValue).MinBy(session => session.CompletedAt);
-        var status = first is not null ? (first.CompletedAt <= row.DueAt ? "OnTime" : "Late") :
+        var best = matches.Where(session => session.CompletedAt.HasValue).Select(session => session.Percent).DefaultIfEmpty().Max();
+        var status = row.RevokedAt.HasValue ? "Revoked" : first is not null ? (first.CompletedAt <= row.DueAt ? "OnTime" : "Late") :
             row.DueAt < now ? "Overdue" : matches.Any(session => session.Status == "InProgress") ? "InProgress" : "Pending";
         return new(row.Id, row.CourseVersionId, row.AuthorId, row.LearnerId, row.Title, row.Instructions,
-            row.ActivityId, row.AssignedAt, row.DueAt, course, status, first?.Percent, status == "OnTime");
+            row.ActivityId, row.AssignedAt, row.DueAt, course, status, best, first is not null && first.CompletedAt <= row.DueAt,
+            best is { } percent && row.PassPercent.HasValue ? percent >= row.PassPercent.Value : best == 0 ? false : null,
+            row.LessonId is Guid lessonId ? $"khoa-hoc/{row.CourseVersionId:D}/{lessonId:D}" : row.ActivityId,
+            row.PassPercent, row.Revision, row.RevokedAt, row.Feedback, first?.CompletedAt);
     }
 
-    private sealed record AssignmentView(Guid Id, Guid CourseVersionId, Guid AuthorId, Guid LearnerId, string Title,
+    public sealed record AssignmentView(Guid Id, Guid CourseVersionId, Guid AuthorId, Guid LearnerId, string Title,
         string Instructions, string ActivityId, DateTimeOffset AssignedAt, DateTimeOffset DueAt, string? Course, string Status,
-        decimal? Percent, bool CompletedOnTime);
+        decimal? Percent, bool CompletedOnTime, bool? Passed, string LaunchPath, decimal? PassPercent, Guid? Revision,
+        DateTimeOffset? RevokedAt, string? Feedback, DateTimeOffset? SubmittedAt);
+
+    private static UseCaseException AccountChanged() =>
+        new(409, "academic.account_changed", "Tài khoản đã thay đổi. Hãy tải lại và thử lại.");
 }

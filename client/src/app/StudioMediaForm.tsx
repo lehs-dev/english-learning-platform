@@ -6,11 +6,12 @@ const slots = [{ label: 'Video WebM', mime: 'video/webm', accept: '.webm' },
   { label: 'Phụ đề WebVTT', mime: 'text/vtt', accept: '.vtt' },
   { label: 'Bản chép lời UTF-8', mime: 'text/plain', accept: '.txt' }] as const;
 
-export function StudioMediaForm({ accountId, versionId, revision, blockId, busy, onAttach }: {
+export function StudioMediaForm({ accountId, versionId, revision, blockId, busy, onAttach, showAvailability = false }: {
   accountId: string; versionId: string; revision: string; blockId: string; busy: boolean;
   onAttach: (path: string, body: object) => void;
+  showAvailability?: boolean;
 }) {
-  const [enabled, setEnabled] = useState(false);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
   const [files, setFiles] = useState<(File | null)[]>([null, null, null]);
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState('');
@@ -19,7 +20,9 @@ export function StudioMediaForm({ accountId, versionId, revision, blockId, busy,
   useEffect(() => {
     const request = new AbortController();
     void api<{enabled: boolean}>('/studio/media/enabled', undefined, request.signal)
-      .then(value => { if (!request.signal.aborted) setEnabled(value.enabled); }).catch(() => {});
+      .then(value => { if (!request.signal.aborted) setEnabled(value.enabled); }).catch(() => {
+        if (!request.signal.aborted) { setEnabled(false); setMessage('Không kiểm tra được cấu hình tải video.'); }
+      });
     return () => { request.abort(); active.current?.abort(); };
   }, [accountId]);
   async function attach() {
@@ -50,7 +53,8 @@ export function StudioMediaForm({ accountId, versionId, revision, blockId, busy,
     } catch (error) { if (!request.signal.aborted) setMessage(error instanceof Error ? error.message : 'Không thể xử lý video.'); }
     finally { if (!request.signal.aborted) setWorking(false); }
   }
-  if (!enabled) return null;
+  if (!enabled) return showAvailability ? <p role="status">{message || (enabled === null ? 'Đang kiểm tra cấu hình video…' :
+    'Tải video cần bật DevelopmentMedia và cấu hình SHA cho video, phụ đề, bản chép lời.')}</p> : null;
   return <fieldset disabled={busy || working}><legend>Video Development</legend>
     <p>Chỉ sử dụng ba tệp EStudy hoặc fixture có SHA-256 và quyền được cấu hình trước bởi operator.</p>
     {slots.map((slot, i) => <label key={slot.mime}>{slot.label}<input type="file" accept={slot.accept} onChange={event => {

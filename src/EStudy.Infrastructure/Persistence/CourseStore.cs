@@ -4,12 +4,14 @@ using EStudy.Application.Identity;
 using EStudy.Infrastructure.Identity;
 using EStudy.Domain.Content;
 using EStudy.Domain.Identity;
+using EStudy.Domain.Media;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace EStudy.Infrastructure.Persistence;
 
-internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore access) : ICourseRepository, ICourseQueries, IUnitOfWork, ICourseReviewAuditWriter
+internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore access, DemoMediaPolicy mediaPolicy)
+    : ICourseRepository, ICourseQueries, IUnitOfWork, ICourseReviewAuditWriter
 {
     public Task<CourseVersion?> FindAsync(Guid id, CancellationToken ct) => db.CourseVersions.Include(c => c.Lessons).Include(c => c.Sections).ThenInclude(s => s.Lessons).ThenInclude(l => l.Blocks).ThenInclude(b => b.Exercise).Include(c => c.Lessons).ThenInclude(l => l.Blocks).ThenInclude(b => b.Video).Include(c => c.Topics).Include(c => c.ReviewRequests).Include(c => c.Contributors).SingleOrDefaultAsync(c => c.Id == id, ct);
     public Task<bool> CanAuthorAsync(CourseVersion version, Actor actor, CancellationToken ct) =>
@@ -21,6 +23,25 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
         db.Set<TeacherAccountLink>().AsNoTracking()
             .Where(x => x.LearnerId == userId || x.TeacherId == userId)
             .Select(x => (Guid?)(x.LearnerId == userId ? x.TeacherId : x.LearnerId)).SingleOrDefaultAsync(ct);
+
+    public async Task RequireReadyMediaAsync(CourseVersion version, CancellationToken ct)
+    {
+        var bindings = version.Lessons.SelectMany(lesson => lesson.Blocks).Select(block => block.Video)
+            .OfType<VideoAttachment>().SelectMany(video => new[]
+            {
+                (video.VideoAssetId, "video/webm"), (video.CaptionsAssetId, "text/vtt"), (video.TranscriptAssetId, "text/plain")
+            }).Distinct();
+        foreach (var (id, mimeType) in bindings)
+        {
+            var asset = await db.Set<MediaAsset>().AsNoTracking().SingleOrDefaultAsync(row => row.Id == id, ct);
+            if (asset is { Status: MediaStatus.Ready } && asset.MimeType == mimeType && mediaPolicy.IsApproved(asset))
+            {
+                var payload = await db.Set<PrivateMediaPayload>().AsNoTracking().SingleOrDefaultAsync(row => row.AssetId == id, ct);
+                if (payload?.ReadVerified(asset) is not null) continue;
+            }
+            throw new UseCaseException(409, "media.course_resource_unavailable", "Video, phụ đề hoặc bản chép lời của khóa chưa sẵn sàng.");
+        }
+    }
     public Task<int?> FindLatestOwnedVersionNumberAsync(Guid courseId, Guid authorId, CancellationToken ct) =>
         db.CourseVersions.Where(version => version.CourseId == courseId).GroupBy(version => version.CourseId)
             .Where(versions => versions.All(version => version.AuthorId == authorId))

@@ -11,5 +11,6 @@ internal sealed class DraftPreviewReader(StudyDbContext db, CourseStore courses)
     public Task<CourseVersion?> FindAsync(Guid id, CancellationToken ct) =>
         db.CourseVersions.AsNoTracking().AsSingleQuery()
             .Include(c => c.Lessons).ThenInclude(l => l.Blocks).ThenInclude(b => b.Exercise)
+            .Include(c => c.Lessons).ThenInclude(l => l.Blocks).ThenInclude(b => b.Video)
             .SingleOrDefaultAsync(c => c.Id == id, ct);
 }

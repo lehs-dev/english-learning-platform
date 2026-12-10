@@ -47,6 +47,8 @@ public sealed class AcademicAccounts(StudyDbContext db, UserManager<IdentityUser
                 throw new InvalidOperationException("Learner role assignment failed.");
             db.AccountStates.Add(AccountState.NewLearner(user.Id, name, clock.GetUtcNow()));
             db.Set<AcademicLearner>().Add(AcademicStudy.NewLearner(user.Id, name, false));
+            db.Set<GovernanceAuditLog>().Add(new(user.Id, "academic.account.register", "Account", user.Id, clock.GetUtcNow(),
+                Guid.NewGuid(), new { accountKind = "Learner", activationState = "Active" }));
             await AuthorizationEpochs.AdvanceAsync(db, [user.Id], ct);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
