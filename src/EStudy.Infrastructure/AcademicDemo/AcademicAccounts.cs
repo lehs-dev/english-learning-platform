@@ -8,25 +8,16 @@ using Microsoft.Extensions.Configuration;
 
 namespace EStudy.Infrastructure.AcademicDemo;
 
-public sealed class AcademicAccounts(StudyDbContext db, UserManager<IdentityUser<Guid>> users,
+public sealed partial class AcademicAccounts(StudyDbContext db, UserManager<IdentityUser<Guid>> users,
     RoleManager<IdentityRole<Guid>> roles, SignInManager<IdentityUser<Guid>> signIn, TimeProvider clock,
-    IConfiguration configuration)
+    IConfiguration configuration, EStudy.Application.Identity.IIdentityAccess identity)
 {
     public sealed record Registration(string? Name, string? Email, string? Password, string? ConfirmPassword);
     public sealed record Credentials(string? Email, string? Password, string? Portal, bool RememberMe = false);
 
     public async Task RegisterAsync(Registration input, CancellationToken ct)
     {
-        var name = input.Name?.Trim();
-        var email = input.Email?.Trim().ToLowerInvariant();
-        if (name is not { Length: >= 2 and <= 40 } || name.Any(char.IsControl))
-            throw new UseCaseException(400, "academic.invalid_display_name", "Tên hiển thị phải có từ 2 đến 40 ký tự và không chứa ký tự điều khiển.");
-        if (email is not { Length: > 0 and <= 254 } || email.Any(char.IsControl) ||
-            !MailAddress.TryCreate(email, out var address) || address.Address != email || address.Host != "estudy.test")
-            throw InvalidEmail();
-        if (input.Password is not { Length: >= 8 and <= 128 } password) throw InvalidPassword();
-        if (!string.Equals(input.ConfirmPassword, password, StringComparison.Ordinal))
-            throw new UseCaseException(400, "academic.password_mismatch", "Mật khẩu xác nhận chưa khớp.");
+        var (name, email, password) = ValidateRegistration(input);
         var user = new IdentityUser<Guid>
         {
             Id = Guid.NewGuid(), UserName = email, Email = email, EmailConfirmed = true, LockoutEnabled = true
@@ -57,6 +48,21 @@ public sealed class AcademicAccounts(StudyDbContext db, UserManager<IdentityUser
         {
             db.ChangeTracker.Clear();
         }
+    }
+
+    private static (string Name, string Email, string Password) ValidateRegistration(Registration input)
+    {
+        var name = input.Name?.Trim();
+        var email = input.Email?.Trim().ToLowerInvariant();
+        if (name is not { Length: >= 2 and <= 40 } || name.Any(char.IsControl))
+            throw new UseCaseException(400, "academic.invalid_display_name", "Tên hiển thị phải có từ 2 đến 40 ký tự và không chứa ký tự điều khiển.");
+        if (email is not { Length: > 0 and <= 254 } || email.Any(char.IsControl) ||
+            !MailAddress.TryCreate(email, out var address) || address.Address != email || address.Host != "estudy.test")
+            throw InvalidEmail();
+        if (input.Password is not { Length: >= 8 and <= 128 } password) throw InvalidPassword();
+        if (!string.Equals(input.ConfirmPassword, password, StringComparison.Ordinal))
+            throw new UseCaseException(400, "academic.password_mismatch", "Mật khẩu xác nhận chưa khớp.");
+        return (name, email, password);
     }
 
     public async Task LoginAsync(Credentials input, CancellationToken ct)

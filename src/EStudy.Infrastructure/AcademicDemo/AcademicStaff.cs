@@ -205,13 +205,18 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         return rows.Select(item => ProjectAssignment(item.Assignment, sessions, now, item.Course)).ToArray();
     }
 
-    public async Task<object> AdminDashboardAsync(CancellationToken ct)
+    public async Task<object> AdminDashboardAsync(Actor actor, CancellationToken ct)
     {
+        var now = clock.GetUtcNow();
         var accounts = await (from state in db.AccountStates.AsNoTracking()
                               join user in db.Users.AsNoTracking() on state.UserId equals user.Id
                               orderby state.AccountKind, state.DisplayName
                               select new { id = user.Id, user.Email, name = state.DisplayName, kind = state.AccountKind,
-                                  state.IsSuspended, revision = state.Rev,
+                                  state.IsSuspended, revision = state.Rev, state.ActivationState,
+                                  user.AccessFailedCount, isLocked = user.LockoutEnabled && user.LockoutEnd > now,
+                                  teacherLinkUnavailable = db.Set<TeacherAccountLink>().Any(link => link.LearnerId == state.UserId) ||
+                                      db.Set<TeacherApplication>().Any(application => application.ApplicantLearnerId == state.UserId &&
+                                          (application.Status == TeacherApplicationStatus.Pending || application.Status == TeacherApplicationStatus.Approved)),
                                   canCreateCourses = db.UserRoles.Any(link => link.UserId == user.Id &&
                                       db.Roles.Any(role => role.Id == link.RoleId &&
                                           (role.Name == AcademicBootstrap.CreatorRole || role.Name == TeacherPartnershipStore.TeacherRole))) })
@@ -248,7 +253,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                                         enrollment.EnrolledAt, status = enrollment.Status.ToString() }).ToListAsync(ct);
         return new
         {
-            accounts, applications, courseRows, enrollmentRows,
+            accounts, applications, courseRows, enrollmentRows, canManageAccounts = actor.Has(Permissions.AssignRoles),
             courses = courses.Count,
             published = courses.Count(course => course.visible),
             pending = courses.Count(course => course.Status == PublicationStatus.InReview),
@@ -268,6 +273,9 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
     public async Task SuspendAsync(Actor admin, Guid id, SuspensionInput input, CancellationToken ct)
     {
         await using var transaction = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var grants = await CurrentIdentityGrants.ReadAsync(db, admin.Id, ct);
+        if (!grants.Contains(Permissions.AdminAccess) || !grants.Contains(Permissions.AssignRoles))
+            throw new UseCaseException(403, "academic.account_admin_forbidden", "Bạn không có quyền quản trị tài khoản.");
         var state = await db.AccountStates.FindAsync([id], ct) ?? throw AcademicStudy.Missing();
         if (state.AccountKind == "Admin") throw AcademicStudy.Invalid("Tài khoản quản trị demo được bảo vệ.");
         var user = await users.FindByIdAsync(id.ToString()) ?? throw AcademicStudy.Missing();
@@ -286,6 +294,9 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
     {
         if (!input.CanCreateCourses.HasValue) throw AcademicStudy.Invalid("Chọn cấp hoặc thu quyền soạn khóa.");
         await using var transaction = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var grants = await CurrentIdentityGrants.ReadAsync(db, admin, ct);
+        if (!grants.Contains(Permissions.AdminAccess) || !grants.Contains(Permissions.AssignRoles))
+            throw new UseCaseException(403, "academic.account_admin_forbidden", "Bạn không có quyền quản trị tài khoản.");
         var state = await db.AccountStates.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == id, ct);
         if (state is not { AccountKind: "Teacher", ActivationState: "Active" }) throw AcademicStudy.Missing();
         var user = await users.FindByIdAsync(id.ToString()) ?? throw AcademicStudy.Missing();

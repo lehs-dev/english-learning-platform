@@ -120,12 +120,21 @@ internal static class AcademicEndpoints
 
         var admin = api.MapGroup("/admin/demo").RequireAuthorization();
         Guard(admin, "Admin");
-        admin.MapGet("", (AcademicStaff staff, CancellationToken ct) => staff.AdminDashboardAsync(ct));
+        admin.MapGet("", (HttpContext http, AcademicStaff staff, CancellationToken ct) =>
+            staff.AdminDashboardAsync((Actor)http.Items[typeof(Actor)]!, ct));
         admin.MapGet("/analytics", (HttpContext http, int? days, AcademicAdminReports reports, CancellationToken ct) =>
             ReportReader(http) ? reports.AnalyticsAsync(days ?? 7, ct) : throw ReportDenied());
         admin.MapGet("/audit", (HttpContext http, string? action, Guid? targetId, DateOnly? day, int? page,
             AcademicAdminReports reports, CancellationToken ct) => ReportReader(http)
             ? reports.ReadAuditAsync(action, targetId, day, page ?? 1, ct) : throw ReportDenied());
+        admin.MapPost("/users", (HttpContext http, AcademicAccounts.AdminAccountInput input,
+            AcademicAccounts accounts, CancellationToken ct) => accounts.AdminCreateAsync(AccountId(http), input, ct));
+        admin.MapPost("/users/{id:guid}/unlock", async (Guid id, HttpContext http, AcademicAccounts.UnlockInput input,
+            AcademicAccounts accounts, CancellationToken ct) =>
+        {
+            await accounts.UnlockAsync(AccountId(http), id, input, ct);
+            return Results.NoContent();
+        });
         admin.MapPost("/users/{id:guid}/suspension", async (Guid id, HttpContext http, AcademicStaff.SuspensionInput input,
             IIdentityAccess identity, AcademicStaff staff, CancellationToken ct) =>
         {

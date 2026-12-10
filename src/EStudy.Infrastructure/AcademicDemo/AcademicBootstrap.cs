@@ -23,7 +23,7 @@ public static partial class AcademicBootstrap
 {
     public const string DatabaseName = "EStudyM0DemoV62";
     public const string CreatorRole = "AcademicTeacher";
-    private const string AdminRole = "AcademicAdmin";
+    internal const string AdminRole = "AcademicAdmin";
     private static readonly Guid Student = Stable("learner-minh-anh");
     private static readonly Guid Ha = Stable("learner-ngoc-ha");
     internal static readonly Guid Demo = Stable("learner-demo");

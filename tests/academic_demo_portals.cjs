@@ -86,6 +86,32 @@ async function main() {
       await page.getByText(marker, { exact: false }).waitFor();
       console.log('PASS Teacher edits the professional profile, Admin approves it and opens 30-day Analytics, Guest sees the public snapshot');
     }
+    if (process.env.ESTUDY_SMOKE_ACCOUNTS === '1') {
+      await page.goto(origin(admin) + '/admin#/users');
+      await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
+      const form = page.getByRole('dialog', { name: 'Tạo tài khoản demo' });
+      const email = 'provided-' + randomUUID().slice(0, 8) + '@estudy.test';
+      const password = randomUUID() + 'Aa1!';
+      await form.getByLabel('Vai trò').selectOption('Learner');
+      await form.getByLabel('Tên hiển thị').fill('Học viên do Admin tạo');
+      await form.getByLabel('Email @estudy.test').fill(email);
+      await form.getByLabel(/^Mật khẩu/).fill(password);
+      await form.getByLabel('Xác nhận mật khẩu').fill(password);
+      await form.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
+      await form.waitFor({ state: 'hidden' });
+      await page.getByRole('searchbox', { name: 'Tìm kiếm' }).fill(email);
+      await page.getByLabel('Trạng thái tài khoản').selectOption('Active');
+      const row = page.getByRole('row').filter({ hasText: email });
+      await row.getByText('Hoạt động', { exact: true }).waitFor();
+      await row.getByRole('button', { name: 'Vô hiệu hóa', exact: true }).click();
+      const disable = page.getByRole('dialog', { name: 'Vô hiệu hóa tài khoản' });
+      await disable.getByLabel('Lý do').fill('Kiểm tra thao tác trên tài khoản mẫu.');
+      await disable.getByRole('button', { name: 'Xác nhận', exact: true }).click();
+      await disable.waitFor({ state: 'hidden' });
+      await page.getByLabel('Trạng thái tài khoản').selectOption('Disabled');
+      await row.getByRole('button', { name: 'Kích hoạt lại', exact: true }).waitFor();
+      console.log('PASS Admin creates, searches, filters and disables a demo account in Chromium');
+    }
     await visit(admin);
     assert.equal((await request('/auth/logout', {})).status, 204);
     for (const portal of portals) {

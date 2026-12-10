@@ -68,6 +68,11 @@ public sealed class AccountState
     internal void ChangeAcademicDisplayName(string name, DateTimeOffset now)
     {
         DisplayName = name;
+        RecordAcademicAccountChange(now);
+    }
+
+    internal void RecordAcademicAccountChange(DateTimeOffset now)
+    {
         UpdatedAt = now;
         Rev = Guid.NewGuid();
     }

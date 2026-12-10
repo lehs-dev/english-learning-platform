@@ -101,7 +101,8 @@ export function StaffPortal({ account, parts, logout, onRename }) {
         onSave={values => run('/teacher/demo/profile', values, () => onRename?.(values.name.trim()))}/>
     </Card><TeacherProfileEditor accountId={account.id} displayName={account.name} academic/></>;
   } else if (admin && (tab === 'users' || tab === 'roles')) {
-    panel = data && <Users rows={data.accounts} roles={tab === 'roles'} reload={dashboard.reload} run={run} busy={busy}/>;
+    panel = data && <Users accountId={account.id} canManage={data.canManageAccounts} rows={data.accounts}
+      roles={tab === 'roles'} reload={dashboard.reload} run={run} busy={busy}/>;
   } else if (admin && tab === 'accounts') {
     panel = data && <><Applications rows={data.applications} reload={dashboard.reload} run={run} busy={busy}/>
       <TeacherProfileReview accountId={account.id} academic/></>;
@@ -393,26 +394,67 @@ function Assignments({ data, reload, run, busy, error }) {
   </Card>;
 }
 
-function Users({ rows, reload, run, roles, busy }) {
+function Users({ accountId, canManage, rows, reload, run, roles, busy }) {
+  const [dialog, setDialog] = useState(null);
   const people = roles ? rows.filter(row => row.kind !== 'Learner') : rows;
-  return <Card title={roles ? 'Vai trò tài khoản' : 'Tài khoản demo'}><Table rows={people} search={row => `${row.name} ${row.email}`}
+  const kinds = ['Learner', 'Teacher', 'Admin'].map(value => ({ value, title: status(value) }));
+  const accountStates = [
+    { value: 'Active', title: 'Hoạt động' }, { value: 'Locked', title: 'Khóa đăng nhập' },
+    { value: 'Disabled', title: 'Vô hiệu hóa' }, { value: 'PendingActivation', title: 'Chờ kích hoạt' },
+  ];
+  const accountState = row => row.isSuspended ? 'Disabled' : row.activationState !== 'Active' ? row.activationState :
+    row.isLocked ? 'Locked' : 'Active';
+  const close = () => { if (!busy) setDialog(null); };
+  const done = async () => { setDialog(null); await reload(); };
+  const learners = rows.filter(row => row.kind === 'Learner' && accountState(row) === 'Active' && !row.teacherLinkUnavailable)
+    .map(row => ({ value: row.id, title: `${row.name} · ${row.email}` }));
+  return <Card title={roles ? 'Vai trò tài khoản' : 'Tài khoản demo'}
+    extra={!roles && canManage && <Button primary disabled={busy} onClick={() => setDialog({ type: 'new' })}>Tạo tài khoản</Button>}>
+    <Table rows={people} search={row => `${row.name} ${row.email}`}
     filterKey={row => row.kind} filterTitle="Vai trò" filterOptions={['Learner', 'Teacher', 'Admin'].map(value => ({ value, title: status(value) }))}
+    filters={[{ id: 'state', title: 'Trạng thái tài khoản', key: accountState, items: accountStates }]}
     columns={[
       ['Người dùng', row => <div className="academic-user-cell"><b>{row.name}</b><small>{row.email}</small></div>],
       ['Vai trò', row => status(row.kind)],
-      ['Trạng thái', row => <span className={'v6-status v6-' + (row.isSuspended ? 'Suspended' : 'Active')}>{row.isSuspended ? 'Đã khóa' : 'Hoạt động'}</span>],
+      ['Trạng thái', row => <span className={'v6-status v6-' + accountState(row)}>
+        {accountStates.find(option => option.value === accountState(row))?.title}</span>],
       ...(roles ? [['Quyền soạn khóa', row => row.kind === 'Teacher' ? (row.canCreateCourses ? 'Đã cấp' : 'Chưa cấp') : '—']] : []),
-      ['Thao tác', row => roles
+      ['Thao tác', row => canManage && (roles
         ? row.kind === 'Teacher' && <Button disabled={busy} onClick={() => run('/admin/demo/users/' + row.id + '/role',
           { canCreateCourses: !row.canCreateCourses }, reload,
           (row.canCreateCourses ? 'Đã thu' : 'Đã cấp') + ' quyền soạn khóa. Giáo viên cần đăng nhập lại.')}>
           {row.canCreateCourses ? 'Thu quyền soạn khóa' : 'Cấp quyền soạn khóa'}</Button>
-        : row.kind !== 'Admin' && <Button disabled={busy} danger={!row.isSuspended} onClick={() => {
-          const reason = prompt(row.isSuspended ? 'Lý do mở khóa' : 'Lý do khóa tài khoản');
-          if (reason?.trim()) run('/admin/demo/users/' + row.id + '/suspension',
-            { reason, revision: row.revision, suspend: !row.isSuspended }, reload);
-        }}>{row.isSuspended ? 'Mở khóa' : 'Khóa'}</Button>],
-    ]}/></Card>;
+        : <div className="v6-actions">
+          {row.kind !== 'Admin' && <Button disabled={busy} danger={!row.isSuspended} onClick={() => setDialog({
+            type: 'suspension', row, title: row.isSuspended ? 'Kích hoạt lại tài khoản' : 'Vô hiệu hóa tài khoản',
+          })}>{row.isSuspended ? 'Kích hoạt lại' : 'Vô hiệu hóa'}</Button>}
+          {row.id !== accountId && !row.isSuspended && (row.isLocked || row.accessFailedCount > 0) &&
+            <Button disabled={busy} onClick={() => setDialog({ type: 'unlock', row, title: row.isLocked ? 'Mở khóa đăng nhập' : 'Đặt lại số lần đăng nhập lỗi' })}>
+              {row.isLocked ? 'Mở khóa đăng nhập' : 'Đặt lại số lần đăng nhập lỗi'}
+            </Button>}
+        </div>)],
+    ]}/>
+    {dialog?.type === 'new' && <Modal title="Tạo tài khoản demo" close={close}>
+      <Form busy={busy} onCancel={close} submit="Tạo tài khoản" fields={values => [
+        f('Vai trò', 'kind', 'select', kinds, true),
+        { ...f('Tên hiển thị', 'name', 'text', null, true), maxLength: 40 },
+        { ...f('Email @estudy.test', 'email', 'email', null, true), maxLength: 254 },
+        ...(values.kind === 'Teacher' ? [f('Học viên liên kết', 'linkedLearnerId', 'select', learners, true)] : []),
+        { ...f('Mật khẩu', 'password', 'password', null, true), maxLength: 128 },
+        { ...f('Xác nhận mật khẩu', 'confirmPassword', 'password', null, true), maxLength: 128 },
+      ]} onSave={values => run('/admin/demo/users', { ...values, expectedAccountId: accountId,
+        linkedLearnerId: values.kind === 'Teacher' ? values.linkedLearnerId : null }, done, 'Đã tạo tài khoản demo.')}/>
+    </Modal>}
+    {dialog?.row && <Modal title={dialog.title} close={close}>
+      <p>{dialog.row.name} · {dialog.row.email}</p>
+      <Form busy={busy} onCancel={close} submit="Xác nhận" fields={[
+        { ...f('Lý do', 'reason', 'textarea', null, true), maxLength: 1000 },
+      ]} onSave={values => run(`/admin/demo/users/${dialog.row.id}/${dialog.type}`, {
+        expectedAccountId: accountId, revision: dialog.row.revision, reason: values.reason,
+        ...(dialog.type === 'suspension' ? { suspend: !dialog.row.isSuspended } : {}),
+      }, done)}/>
+    </Modal>}
+  </Card>;
 }
 
 function Applications({ rows, reload, run, busy }) {
