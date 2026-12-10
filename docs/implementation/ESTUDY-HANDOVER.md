@@ -77,6 +77,8 @@ Kiểm lịch sử dài bằng `python3 tests/academic_demo_history.py --sql-con
 
 Workflow **Academic demo SQL and Chromium** khởi động Compose trên database mới và chạy bằng chứng SQL/browser theo thứ tự. Có thể chạy lại cùng khóa qua bốn vai trò với `ESTUDY_SMOKE_STUDIO_E2E=1` và `ESTUDY_SMOKE_STUDIO_MEDIA_DIR` trỏ tới thư mục fixture MP4/MP3/WAV tổng hợp khi gọi `tests/academic_demo_studio.cjs`.
 
+Workflow **M6 video contract** chạy trên Ubuntu 24.04 để dùng bộ phụ thuộc Chromium đã kiểm. Khi job dừng trước browser ở bước `install --with-deps`, xem phiên bản image runner và log cài gói.
+
 Đặt `ESTUDY_SMOKE_SELF_STUDY=1` khi chạy `tests/academic_demo_browser.cjs` để kiểm bảy module và các nhánh giọng đọc, micro và phụ đề. Bộ chạy dùng giọng đọc giả lập và thiết bị hoặc luồng âm thanh tổng hợp. Thu âm tự đối chiếu tồn tại trong phiên trình duyệt.
 
 Admin dùng **Kiểm duyệt khóa** để lọc hàng chờ và phân công reviewer theo vòng gửi duyệt. **Báo cáo bình luận** có phạm vi Chưa phân công hoặc Được giao cho tôi, phân công/chuyển, ghi điều tra và lưu kết quả. Bản ghi cũ vẫn đọc được sau migration `AddAcademicReviewAssignments`.
