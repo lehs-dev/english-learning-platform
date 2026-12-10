@@ -82,6 +82,26 @@ def verify(base, directory):
     assert learner.request(playback)["state"] == "Ready"
     assert raw(learner, playback + "/content", expected=206, byte_range="bytes=0-15")[1] == "video/webm"
     assert raw(learner, playback + "/captions")[1] == "text/vtt"
+    published = next(row for row in admin.request("/admin/courses/published")["items"] if row["id"] == version)
+    takedown = {"expectedAccountId": admin.account, "revision": published["revision"],
+                "requestKey": str(uuid4()), "reason": "Kiểm tra tạm ẩn video mẫu."}
+    admin.request(decision + "/takedown", takedown)
+    learner.request("/catalog/" + version, expected=404)
+    learner.request(f"/enrollments/{version}/outline", expected=404)
+    raw(learner, playback + "/content", expected=404)
+    blocked = next(row for row in admin.request("/admin/courses/published")["items"] if row["id"] == version)
+    restore = {"expectedAccountId": admin.account, "revision": blocked["revision"],
+               "blockId": blocked["blockId"], "reason": "Video mẫu đã được xác minh lại."}
+    assert blocked["isBlocked"] and blocked["isActive"]
+    teacher.request(decision + "/restore", restore | {"expectedAccountId": teacher.account}, expected=403)
+    admin.request(decision + "/restore", restore | {"revision": str(uuid4())}, expected=409)
+    admin.request(decision + "/restore", restore, expected=204)
+    admin.request(decision + "/restore", restore, expected=409)
+    admin.request(decision + "/takedown", takedown, expected=409)
+    assert learner.request("/catalog/" + version)["id"] == version
+    assert learner.request(playback)["state"] == "Ready"
+    audit = admin.request("/admin/demo/audit?" + urlencode({"action": "content.restore", "targetId": version}))["items"]
+    assert len(audit) == 1 and json.loads(audit[0]["details"])["hiddenAfter"] is False
     current = next(row for row in teacher.request("/studio/courses") if row["id"] == version)
     replacement = teacher.request(studio + "/clone", {"revision": current["revision"]}, expected=201)
     replacement_id = replacement["id"]
@@ -100,6 +120,7 @@ def verify(base, directory):
     learner.request(f"/enrollments/{replacement_id}/outline", expected=404)
     assert learner.request(playback)["state"] == "Ready"
     print("PASS approved upload, Ready scan, owner preview, reviewer video and enrollment-scoped playback with captions")
+    print("PASS audited takedown and restore, stale command rejection and enrollment playback restored")
     print("PASS new publication preserves the enrolled course outline and media on the original version")
 
 

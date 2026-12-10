@@ -19,13 +19,22 @@ internal sealed class CourseVersionAccessStore(StudyDbContext db, CoursePublicat
             .OrderByDescending(version => version.PublishedAt).ThenBy(version => version.Id)
             .Skip(offset).Take(take)
             .Select(version => new PublishedVersionItem(version.Id, version.Title, version.Number, version.Revision,
-                db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == version.Id)))
+                db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == version.Id),
+                db.Set<CourseVersionAccessBlock>().Where(block => block.CourseVersionId == version.Id).Select(block => (Guid?)block.Id).FirstOrDefault(),
+                db.Set<PublicationWindow>().Any(window => window.CourseVersionId == version.Id && window.EndedAt == null)))
             .ToListAsync(ct);
 
     public void AddWithAudit(CourseVersionAccessBlock block)
     {
         db.Set<CourseVersionAccessBlock>().Add(block);
         db.Set<GovernanceAuditLog>().Add(new GovernanceAuditLog(block));
+    }
+
+    public void RemoveWithAudit(CourseVersionAccessBlock block, Guid actorId, DateTimeOffset restoredAt, string reason)
+    {
+        db.Set<CourseVersionAccessBlock>().Remove(block);
+        db.Set<GovernanceAuditLog>().Add(new(actorId, "content.restore", "CourseVersion", block.CourseVersionId,
+            restoredAt, block.Id, new { reason, hiddenBefore = true, hiddenAfter = false }));
     }
 
     public async Task SaveLearningChangesAsync(CancellationToken ct)

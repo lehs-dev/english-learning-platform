@@ -577,6 +577,13 @@ admin.MapPost("/{id:guid}/takedown", async (Guid id, TakedownInput input, HttpCo
     http.Response.Headers.CacheControl = "no-store";
     return await useCases.TakeDownAsync(await GetActor(user, identity, ct), id, input, ct);
 });
+admin.MapPost("/{id:guid}/restore", async (Guid id, RestorationInput input, HttpContext http, ClaimsPrincipal user,
+    IIdentityAccess identity, CourseTakedownUseCases useCases, CancellationToken ct) =>
+{
+    http.Response.Headers.CacheControl = "no-store";
+    await useCases.RestoreAsync(await GetActor(user, identity, ct), id, input, ct);
+    return Results.NoContent();
+});
 admin.MapGet("/queue", async (string? status, int? page, int? pageSize, HttpContext http, ClaimsPrincipal user, IIdentityAccess identity, AdminReviewQueue queue, IGovernedAdminRead read, CancellationToken ct) =>
 {
     http.Response.Headers.CacheControl = "no-store";

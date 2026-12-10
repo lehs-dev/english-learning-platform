@@ -433,7 +433,8 @@ function Applications({ rows, reload, run, busy }) {
 
 function ReviewCourses({ account, reloadDashboard }) {
   const queue = useRemote('/admin/courses/queue', account.id);
-  const published = useRemote('/admin/courses/published', account.id);
+  const [publishedPage, setPublishedPage] = useState(1);
+  const published = useRemote(`/admin/courses/published?page=${publishedPage}`, account.id);
   const [selected, setSelected] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -468,12 +469,13 @@ function ReviewCourses({ account, reloadDashboard }) {
     if (busy || !takedown?.reason.trim()) return;
     setBusy(true); setTakedownError('');
     try {
-      await academic('/admin/courses/' + takedown.row.id + '/takedown', {
+      const restore = takedown.row.isBlocked;
+      await academic(`/admin/courses/${takedown.row.id}/${restore ? 'restore' : 'takedown'}`, {
         expectedAccountId: account.id, revision: takedown.row.revision,
-        reason: takedown.reason.trim(), requestKey: takedown.requestKey,
-      });
+        reason: takedown.reason.trim(), ...(restore ? { blockId: takedown.row.blockId } : { requestKey: takedown.requestKey }),
+      }, account.id);
       setTakedown(null);
-      setTakedownNotice('Đã ẩn phiên bản khóa học.');
+      setTakedownNotice(restore ? 'Đã khôi phục phiên bản khóa học.' : 'Đã ẩn phiên bản khóa học.');
       await published.reload();
       await reloadDashboard();
     } catch (error) { setTakedownError(error.message); }
@@ -489,23 +491,30 @@ function ReviewCourses({ account, reloadDashboard }) {
     <Card title="Khóa đã xuất bản"><LoadState remote={published}/>
       {takedownError && !takedown && <p role="alert" className="v6-error">{takedownError}</p>}
       {takedownNotice && <p role="status" className="v6-notice">{takedownNotice}</p>}
-      {published.value && <Table rows={published.value.items || []} columns={[
+      {published.value && <><Table rows={published.value.items || []} columns={[
         ['Khóa học', row => row.title], ['Phiên bản', row => 'v' + row.number],
-        ['Trạng thái', row => row.isBlocked ? 'Đã ẩn' : 'Chưa bị ẩn'],
-        ['Kiểm duyệt', row => !row.isBlocked && <Button danger disabled={busy} onClick={() => {
+        ['Trạng thái', row => `${row.isActive ? 'Hiện hành' : 'Đã thay thế'}${row.isBlocked ? ' · Đã ẩn' : ''}`],
+        ['Kiểm duyệt', row => (!row.isBlocked || row.isActive && published.value.canRestore) && <Button danger={!row.isBlocked} disabled={busy} onClick={() => {
           setTakedownError(''); setTakedownNotice('');
           setTakedown({ row, reason: '', requestKey: crypto.randomUUID() });
-        }}>Ẩn khóa</Button>],
-      ]}/>}</Card>
-    {takedown && <Modal title={'Ẩn ' + takedown.row.title + ' · v' + takedown.row.number}
+        }}>{row.isBlocked ? 'Khôi phục' : 'Ẩn khóa'}</Button>],
+      ]}/><div className="v6-actions">
+        <Button disabled={publishedPage === 1 || busy} onClick={() => setPublishedPage(publishedPage - 1)}>Trang trước</Button>
+        <span>Trang {publishedPage}</span>
+        <Button disabled={!published.value.hasMore || busy} onClick={() => setPublishedPage(publishedPage + 1)}>Trang sau</Button>
+      </div></>}</Card>
+    {takedown && <Modal title={`${takedown.row.isBlocked ? 'Khôi phục' : 'Ẩn'} ${takedown.row.title} · v${takedown.row.number}`}
       close={() => { if (!busy) setTakedown(null); }}>
-      <p>Phiên bản sẽ bị ẩn khỏi danh mục và ngừng truy cập. Kết quả đã lưu vẫn có trong lịch sử.</p>
+      <p>{takedown.row.isBlocked ? 'Phiên bản sẽ xuất hiện lại trong danh mục và tiếp tục phục vụ các phiên đã ghi danh.' :
+        'Phiên bản sẽ bị ẩn khỏi danh mục và ngừng truy cập. Kết quả đã lưu vẫn có trong lịch sử.'}</p>
       <form className="academic-form" onSubmit={moderate}>
         <label>Lý do<textarea value={takedown.reason} required maxLength={1000} disabled={busy}
           onChange={event => setTakedown({ ...takedown, reason: event.target.value })}/></label>
         {takedownError && <p role="alert" className="v6-error">{takedownError}</p>}
         <div className="v6-actions">
-          <Button type="submit" danger disabled={busy || !takedown.reason.trim()}>Xác nhận ẩn khóa</Button>
+          <Button type="submit" danger={!takedown.row.isBlocked} disabled={busy || !takedown.reason.trim()}>
+            {takedown.row.isBlocked ? 'Xác nhận khôi phục' : 'Xác nhận ẩn khóa'}
+          </Button>
           <Button disabled={busy} onClick={() => { setTakedown(null); setTakedownError(''); }}>Hủy</Button>
         </div>
       </form>

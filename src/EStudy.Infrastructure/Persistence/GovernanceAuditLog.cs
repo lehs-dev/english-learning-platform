@@ -49,7 +49,8 @@ internal sealed class GovernanceAuditLog
         CorrelationId = block.Id.ToString("D");
         SafeDetails = JsonSerializer.Serialize(new
         {
-            blockId = block.Id, expectedRevision = block.VersionRevision, classification = block.Kind.ToString()
+            blockId = block.Id, expectedRevision = block.VersionRevision, classification = block.Kind.ToString(),
+            reason = block.Reason, hiddenBefore = false, hiddenAfter = true
         });
     }
 

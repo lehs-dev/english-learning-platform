@@ -506,6 +506,15 @@ public sealed class CourseVersion
         Revision = revision;
     }
 
+    public void RestoreAccess(Guid expectedRevision, Guid revision, Guid moderator)
+    {
+        if (Status != PublicationStatus.Published || !IsIndependent(moderator))
+            throw new DomainException("content.restore_forbidden", "An independent moderator must restore a published version.");
+        if (Revision != expectedRevision) throw new DomainException("content.stale_revision", "Refresh the version and retry.");
+        CheckRevision(revision);
+        Revision = revision;
+    }
+
     public void ConfigurePassThreshold(Guid? lessonId, decimal? threshold, Guid revision)
     {
         RequireEditable();
