@@ -1,0 +1,66 @@
+# Bàn giao EStudy V6.2 Academic Demo
+
+Nhánh triển khai `feat/estudy-completion` dựa trên `d150e70`. Một SPA React/Vite phục vụ đủ bốn vai trò. API ASP.NET Core Minimal API .NET 10 dùng `StudyDbContext` và SQL Server. File `client/index.html` khởi động `client/src/main.jsx`. [Kế hoạch](ESTUDY-COMPLETION-PLAN.md) · [Phạm vi](ESTUDY-FUNCTIONAL-SCOPE.md) · [Theo dõi từng issue](ESTUDY-ISSUE-TRACKER.md) · [Kiểm thử](ESTUDY-TEST-REPORT.md)
+
+## Khởi động và seed
+
+Khởi tạo `.env` bằng `.env.example` nếu máy chưa có cấu hình demo. Đặt mật khẩu giả cho SQL Server, Learner, Teacher và Admin. Script `up` build API và frontend lần lượt rồi khởi động một SQL Server, một API và một Nginx. Kiểm RAM khả dụng trước khi khởi động. [Runbook](../integration/ACADEMIC-DEMO-RUNBOOK.md) · [Ngân sách RAM](../integration/RESOURCE-LIMITS-16GB.md)
+
+```bash
+free -m
+docker ps
+bash scripts/academic-demo.sh up
+```
+
+| Vai trò | Địa chỉ mặc định | Tài khoản mẫu |
+| --- | --- | --- |
+| Guest | `http://guest.localhost:5173/` | Truy cập công khai |
+| Learner | `http://learner.localhost:5174/` | `student@estudy.test`, `AcademicDemo__LearnerPassword` |
+| Teacher | `http://teacher.localhost:5175/` | `teacher@estudy.test`, `AcademicDemo__TeacherPassword` |
+| Admin | `http://admin.localhost:5176/admin` | `admin@estudy.test`, `AcademicDemo__AdminPassword` |
+
+Mở đúng hostname để tách cookie. Đăng ký và xác nhận email `@estudy.test` dùng luồng demo cục bộ. Khi chạy API trên host có Mailpit, Learner có thể đặt lại mật khẩu từ email cục bộ. Teacher mới kích hoạt từ hồ sơ Learner sau khi Admin cấp tài khoản, sau đó đăng nhập bằng tên `t_…` riêng. Khóa có phí hiển thị giá và trạng thái đang chờ mở đăng ký. [Cấu hình Mailpit](../integration/ACADEMIC-DEMO-RUNBOOK.md#khôi-phục-mật-khẩu-bằng-mailpit)
+
+Với Compose, dừng API và frontend trước lệnh seed/reset. `--seed-demo` giữ dữ liệu hiện tại. `--reset-demo` chỉ dùng khi đã kiểm tra server loopback, project và volume dành riêng cho DB `EStudyM0DemoV62` và đã chọn xóa dữ liệu demo đó.
+
+```bash
+stack=(docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml)
+"${stack[@]}" stop frontend backend
+"${stack[@]}" run --rm --no-deps backend --seed-demo
+# Dùng --reset-demo khi chủ động tạo lại DB demo chuyên dụng.
+"${stack[@]}" up -d --no-build --wait
+```
+
+## Luồng trình diễn đã có đường chạy
+
+1. Guest lọc danh mục theo CEFR, kỹ năng, chủ đề, Teacher và học phí. Mở khóa có phí xem trạng thái. Đăng ký email giả và đăng nhập Learner.
+2. Admin chọn **Hồ sơ ứng tuyển**, duyệt Learner. Learner mở hồ sơ, đặt mật khẩu Teacher và dùng tên đăng nhập đã cấp ở cổng Teacher.
+3. Teacher vào **Khóa học**, tạo nháp, sửa CEFR và học phí, chuyển bài giữa các nhóm và sắp xếp Text, Video, Audio hoặc Quiz. Dùng **Ngân hàng câu hỏi** để tạo câu trắc nghiệm rồi thêm Quiz vào bài. Kiểm tra preview và gửi duyệt. Admin có thể yêu cầu sửa, xem đáp án, xuất bản, tạm ẩn hoặc khôi phục phiên bản hiện hành kèm lý do.
+4. Learner ghi danh khóa miễn phí, học và nộp bài, mở **Thảo luận bài học**. Teacher mở **Thảo luận** để phản hồi. Admin mở **Báo cáo bình luận** để xử lý một mục được báo cáo.
+5. Learner mở **Ngữ pháp → Động từ to be → Điền từ → Kiểm tra**. Trả lời để tiến câu, tạm dừng, reload, tiếp tục và nộp. Xem bài đã hoàn thành và câu trả lời đã nhập.
+6. Teacher vào **Nhiệm vụ**, chọn một hoặc nhiều Learner đã ghi danh, thêm bài học, Quiz hoặc hoạt động tự học, đặt hạn và ngưỡng đạt. Learner xem tại **Bài được giao** hoặc **Kế hoạch hôm nay**. Daily Plan cũng gợi ý bài tiếp theo của khóa đã ghi danh và mở lại phiên đang học. Teacher đọc trạng thái, thêm nhận xét và thu hồi khi cần.
+
+Lịch sử Quiz lưu điểm theo snapshot. Bài gõ authored mới trong bản Academic dùng `typing/2`. Bài đã xuất bản đang ghim `typing/1` giữ chính sách chấm lúc phát hành. Teacher có thể tạo bản sửa và gửi duyệt lại khi cần áp dụng rubric mới.
+
+Các giao diện Academic và V3 đọc cùng `LearningProfile` cho trình độ, mục tiêu, giọng đọc và thời lượng. Hai giao diện dùng cùng từ điển SQL và lịch ôn trong `retention.LearnerVocabulary`. Cài đặt Academic giữ timezone và quyền riêng tư hiện hành của V3. Báo cáo demo lấy ngày theo UTC+7.
+
+## Migration và kiểm thử
+
+Seed áp dụng `AddCourseVersionPriceVnd`, `AddAcademicDiscussions`, `AddAcademicQuestionBank`, `AllowPartialQuizScores`, `AddAcademicAssignmentBatches` và `AddAcademicLearnerAvatars`. Giá của course version cũ mặc định bằng 0. Phần ghi danh, câu trả lời và lịch sử hiện hữu được giữ trong các migration đã chạy.
+
+Smoke HTTP mặc định đi qua Vite/Nginx trên cổng 5173. Dùng `--base http://127.0.0.1:5080` khi chỉ chạy API local. Tệp snapshot có thể đặt trong `/tmp` để kiểm tra sau khi khởi động lại. Các lệnh đọc cấu hình tài khoản demo từ `.env` đang dùng.
+
+```bash
+set -a
+source ./.env
+set +a
+python3 tests/academic_demo_smoke.py --base http://127.0.0.1:5080 --snapshot /tmp/estudy-smoke.json
+# Sau khi khởi động lại API trên cùng SQL demo
+python3 tests/academic_demo_smoke.py --base http://127.0.0.1:5080 --snapshot /tmp/estudy-smoke.json --verify
+```
+
+Sau khi chạy stack Compose, dùng `node tests/academic_demo_portals.cjs` với Playwright và Chromium có sẵn để kiểm tra bốn hostname. Dùng `ESTUDY_SMOKE_COURSE_ID` lấy từ khóa do smoke HTTP tạo khi chạy `tests/academic_demo_browser.cjs` có kiểm bước Quiz và thảo luận. [Kết quả kiểm thử](ESTUDY-TEST-REPORT.md)
+
+## Quyết định sản phẩm cần chốt
+
+Issue #100 chờ chọn phạm vi kiểm tra thanh toán. Các phương án và tác động đối soát nằm trong [Phương án thanh toán](PAYMENT-OPTIONS.md). Streak hiện sử dụng BR-16, và ngưỡng đạt nhiệm vụ do Teacher chọn khi giao. [Issue Tracker](ESTUDY-ISSUE-TRACKER.md)

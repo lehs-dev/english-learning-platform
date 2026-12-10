@@ -1,0 +1,47 @@
+# Báo cáo kiểm thử EStudy sau PR #78
+
+Kiểm chứng trên SQL Server Developer cục bộ, API .NET 10 Development và frontend build từ `client/src/main.jsx`. Baseline GitHub `d150e70`. SQL dùng hai volume do tác vụ tạo, mỗi lượt chạy một container giới hạn 3 GiB. Luồng nâng cấp dùng `estudy-completion-check`, luồng tạo mới dùng `estudy-completion-fresh`. [Kế hoạch và giới hạn môi trường](ESTUDY-COMPLETION-PLAN.md)
+
+| Kiểm tra | Kết quả quan sát |
+| --- | --- |
+| Baseline API Release và Vite | PASS. Một warning compiler `CS9107` đã tồn tại ở `AccountKindIdentity.cs`. |
+| Seed baseline trên volume SQL mới | PASS. Đã chạy migrations và seed `EStudyM0DemoV62`. Smoke bốn vai trò đọc dữ liệu SQL. |
+| `ReviewScheduleTests` | PASS 21/21. Lần đầu VSTest bị sandbox chặn socket, lần chạy lại được phép dùng loopback. |
+| `EnrollmentUseCaseTests` | PASS 12/12, gồm từ chối ghi danh miễn phí vào khóa có phí. |
+| `ExerciseEvaluatorTests` | PASS 41/41, gồm Unicode tổ hợp, hoa/thường, dấu cuối và các câu trả lời không hợp lệ. |
+| `SessionAssistanceTests` | PASS 17/17, gồm giữ điểm sau thao tác Reveal. |
+| `QuizExerciseTests` | PASS 8/8, gồm 0/50/100%, lựa chọn trùng/sai phạm vi và đối chiếu lời giải. |
+| `npm --prefix client run test:reference` | PASS 5/5 tệp unit JS của bản tham chiếu theo bộ đếm Node. |
+| Migration học phí trên DB có dữ liệu | PASS. Giá cũ mặc định 0, seed lặp lại, khóa mẫu 149.000 VND, ghi danh miễn phí bị từ chối từ server. |
+| Migration bình luận, ngân hàng câu hỏi và điểm Quiz | PASS trên DB hiện hữu. Smoke phát hiện constraint cũ chặn điểm 1/2 với lỗi 500. Migration `AllowPartialQuizScores` giới hạn ngoại lệ cho evaluator `quiz/1`. Smoke sau đó lưu và đọc lại 1/2 và 2/2. |
+| Fresh SQL hiện tại | PASS. Tạo volume riêng, migrate toàn bộ và seed, gồm migration `AddAcademicAssignmentBatches`. Chạy smoke bốn vai trò và đọc lại một snapshot qua lần khởi động lại API. |
+| Docker Compose và bốn cổng | PASS. `academic-demo.sh up` build API và Nginx tuần tự. Ba service healthy, Chromium đi qua bốn hostname loopback, kiểm vai trò và cookie theo hostname. Đăng xuất khỏi Admin giữ phiên Learner và Teacher. Restart backend container đọc lại snapshot qua Nginx. |
+| Reset SQL demo | PASS. Đối chiếu project `estudy-completion-fresh`, volume `estudy-completion-fresh_estudy-sql` và `DB_NAME()` trước khi chạy `--reset-demo`. API migrate/seed và ba service healthy sau khi khởi động lại. |
+| Signup và Teacher provisioning | PASS HTTP. Duplicate signup giữ dữ liệu gốc, role gửi từ client không có hiệu lực, cookie Remember Me, approval và activation replay. Đã kiểm nâng một hồ sơ `Approved` từ baseline chưa có Teacher thành tài khoản riêng. |
+| Hồ sơ Learner và LearningProfile | PASS HTTP trên stack Compose sau reset. Cài đặt V3 được đọc lại trong Academic, thay đổi từ revision cũ nhận 409. Các lần lưu giữ timezone V3 và chế độ bí danh, và cập nhật thời lượng về cùng một nguồn. |
+| Runner và learning grading | PASS HTTP. Test chuyển câu và nộp trong một lệnh, ẩn feedback khi làm, giữ draft/cursor, loại thời gian pause. Bài Teacher có chấm chuẩn hóa, chặn Reveal sau khi có điểm và giữ đáp án đã nhập riêng với tham chiếu. |
+| Tra từ và ôn theo CEFR | PASS HTTP. Tra từ theo chiều Anh/Việt, biến thể tiếng Anh, tiếng Việt không dấu. Nhóm C2 nhận đúng từ và từ chối ID thuộc A1. Chromium mở nhóm C2 và tra nghĩa tiếng Việt. |
+| Bình luận và moderation | PASS HTTP. Kiểm quyền Guest/Learner/Teacher khác, sửa bản cũ, reply, report, Admin ẩn và Teacher ẩn trong khóa sở hữu với audit. Bình luận đã gỡ giữ cấu trúc thread. |
+| Roster, quyền và Admin Analytics | PASS HTTP. Một Learner có hai ghi danh, điểm Quiz, cửa sổ UTC+7, audit ẩn bình luận, thu quyền Teacher làm phiên cũ hết hiệu lực. Roster phân biệt hoàn thành một bài trong khóa hai bài với ngày hoàn thành toàn bộ. |
+| Assignment và Daily Plan | PASS HTTP. Một lượt giao 2 Learner × 2 nội dung, replay cùng yêu cầu, hạn nộp, 0 điểm, ngưỡng đạt, phản hồi, thu hồi và hiển thị việc được giao với thời gian còn lại. |
+| Kiểm duyệt | PASS HTTP. Reviewer đọc đáp án và lời giải, yêu cầu sửa, Teacher sửa và gửi lại. Yêu cầu duyệt cũ bị từ chối. Admin duyệt, xuất bản, tạm ẩn và khôi phục. Người học đọc lại outline và phát video trên cùng phiên sau khi khôi phục. Lệnh từ revision cũ và lệnh từ Teacher bị từ chối. |
+| Media của bài học | PASS HTTP với WebM tổng hợp 2 giây, VTT và transcript có allowlist hash. Kiểm tải lên, Ready scan, Teacher preview, Admin reviewer, tải Range/caption từ phiên Learner. Phát hành bản mới giữ quyền mở giáo trình và media của bản đã ghi danh, bản cũ rời danh mục công khai. |
+| Chromium danh mục và account | PASS 1280/390 px giá và trạng thái khóa. PASS 390 px validation khi rời ô, hiện/ẩn, đăng ký, cookie và reload. |
+| Chromium Test Runner | PASS 390 px một thao tác mỗi câu, giữ mode/intent, pause, reload và kết thúc. |
+| Chromium Quiz, bình luận và media | PASS. Chấm 2/2, xem lời giải sau khi nộp, đợi server lưu bình luận, reload, sang bài kế tiếp, quay về đúng phiên, phát video và bật phụ đề. |
+| Studio trên SQL | PASS HTTP. Tạo, đổi tên và đổi thứ tự section, chuyển bài giữa nhóm, thêm/sửa/xóa Text, sắp thứ tự Text và Quiz và đọc preview đã lưu. |
+| Audio của bài học | PASS HTTP và Chromium. Tải WebM audio, thay thế video có xác nhận, gỡ, gắn lại, kiểm quyền phát và Range. Chromium phát được trên phiên bản đã ghi danh và mở được bản chép lời. Dùng API trên host với FFmpeg và danh sách hash được duyệt. |
+| SRS dùng chung với V3 | PASS HTTP. Seed chuyển đúng stage, ngày ôn, XP và lịch sử. Gỡ rồi thêm lại giữ lịch. Hai lượt nộp đồng thời qua hai API chỉ cộng 2 XP, và Again hẹn sau 10 phút. |
+| Daily Plan trên SQL | PASS HTTP. Kiểm bài kế tiếp chưa được giao, URL tiếp tục phiên đang mở, số phút giảm sau khi trả lời, giữ mục đã hoàn thành hôm nay và ẩn gợi ý trùng bài được giao chưa làm. |
+| Vòng đời tài khoản và báo cáo theo quyền | PASS HTTP. Admin tạo ba loại tài khoản, mở khóa và cấp lại Teacher activation. Chromium qua cổng Admin tạo/vô hiệu hóa Learner, lọc báo cáo Teacher theo khóa, bài và ngày, và mở Admin Analytics 30 ngày. |
+| Khôi phục mật khẩu cục bộ | PASS Chromium và Mailpit. Email tồn tại và email không đăng ký cùng nhận 204. Liên kết đổi mật khẩu dùng một lần. Cookie cũ hết hiệu lực, mật khẩu cũ bị từ chối và đăng nhập bằng mật khẩu mới thành công. |
+| Avatar Learner | PASS migration trên SQL có sẵn và Chromium. Nhận JPG, PNG và WebP, lưu thumbnail PNG. Trả 401 khi chưa đăng nhập, 409 với chủ hoặc revision không đúng, 400 khi định dạng giả hoặc ảnh hỏng, 413 với tệp vượt 2 MB. Tải lại vẫn thấy ảnh và gỡ được. |
+
+## Phạm vi bằng chứng
+
+- Smoke HTTP sử dụng `tests/academic_demo_smoke.py`. Các lệnh `--verify` đọc lại dữ liệu đã tạo sau restart khi cùng volume và Data Protection keys. Smoke kiểm các giá trị nghiệp vụ cụ thể trong JSON.
+- Browser chạy `tests/academic_demo_browser.cjs` với một trang Chromium, dùng kích thước desktop và mobile lần lượt. Bộ test ghi nhận lỗi console, HTTP từ 400 và request thất bại. Tài nguyên 304 và request bị hủy do điều hướng được xử lý theo ngữ nghĩa của trình duyệt.
+- `tests/academic_demo_portals.cjs` chạy một trang Chromium qua Nginx để kiểm hostname, guard theo vai trò và cookie.
+- Lượt HTTP chạy sát nhau từng chạm giới hạn đăng nhập theo IP và nhận 429. Smoke độc lập đã vượt qua. Các workflow cũ hoặc full suite SQL/Chromium nằm ngoài ngân sách máy 16 GB. Warning EF về query include nhiều collection còn xuất hiện.
+- Restore ngày 10/12/2026 báo `NU1902` với `Microsoft.AspNetCore.Identity.EntityFrameworkCore` 10.0.14. Advisory mô tả kiểm tra biên trong passkey, còn bản demo dùng đăng nhập mật khẩu. Build và smoke localhost đã chạy với pin hiện có. [Advisory Microsoft](https://github.com/advisories/GHSA-47j5-f64q-w7xc)
+- [Issue Tracker](ESTUDY-ISSUE-TRACKER.md) ghi phần còn lại của từng issue, gồm các yếu tố chưa được nghiệm thu browser hoặc chưa triển khai.
