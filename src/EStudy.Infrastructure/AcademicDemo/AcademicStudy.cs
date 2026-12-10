@@ -2,7 +2,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using EStudy.Application.Common;
 using EStudy.Application.Engagement;
+using EStudy.Application.Identity;
 using EStudy.Application.Learning;
+using EStudy.Application.Retention;
 using EStudy.Domain.Common;
 using EStudy.Domain.Engagement;
 using EStudy.Domain.Content;
@@ -16,7 +18,8 @@ using static EStudy.Infrastructure.AcademicDemo.AcademicCatalog;
 namespace EStudy.Infrastructure.AcademicDemo;
 
 public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog catalog, ICurriculumQueries curricula,
-    AcademicStaff assignments, AcademicVocabulary vocabulary, IStudyPreferenceCommit studyPreferences, TimeProvider clock)
+    AcademicStaff assignments, AcademicVocabulary vocabulary, ReviewUseCases reviews,
+    IStudyPreferenceCommit studyPreferences, TimeProvider clock)
 {
     private static readonly TimeSpan DemoOffset = TimeSpan.FromHours(7);
     private static readonly string[] Levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
@@ -33,6 +36,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     internal sealed record Profile(Preferences Preferences)
     {
         public Dictionary<string, CardSchedule> Bank { get; set; } = [];
+        public bool BankMigrated { get; set; }
         public WordSet[] Sets { get; set; } = [];
         public string[] DictionaryHistory { get; set; } = [];
         public DateOnly[] CheckIns { get; set; } = [];
@@ -60,7 +64,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     public async Task<object> DashboardAsync(Guid learner, CancellationToken ct)
     {
         var (_, profile) = await LoadAsync(learner, ct);
-        var words = (await vocabulary.WordsAsync(ct)).ToDictionary(word => word.Id);
+        var words = await vocabulary.WordsAsync(ct);
+        var savedBank = await SavedBankAsync(learner, words, ct);
         var learning = await db.LearningProfiles.AsNoTracking().SingleOrDefaultAsync(row => row.UserId == learner, ct);
         var preferences = DashboardPreferences(profile.Preferences, learning);
         var data = await db.Set<AcademicSession>().AsNoTracking().Where(x => x.LearnerId == learner)
@@ -126,9 +131,9 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             preferences, timeZoneId = learning?.TimeZoneId ?? "Asia/Ho_Chi_Minh", xp, streak,
             day = profile.CheckIns.Contains(today) ? today.ToString("yyyy-MM-dd") : "",
             done,
-            saved = profile.Bank.Keys.Where(words.ContainsKey).Select(id => words[id].En),
-            srs = profile.Bank.Where(pair => words.ContainsKey(pair.Key)).ToDictionary(pair => words[pair.Key].En,
-                pair => new { pair.Value.Stage, pair.Value.DueAt, due = pair.Value.DueAt.ToOffset(DemoOffset).ToString("dd/MM HH:mm") }),
+            saved = savedBank.Select(pair => pair.Word.En),
+            srs = savedBank.ToDictionary(pair => pair.Word.En,
+                pair => new { pair.Card.Stage, pair.Card.DueAt, due = pair.Card.DueAt.ToOffset(DemoOffset).ToString("dd/MM HH:mm") }),
             customSets = profile.Sets,
             profile.DictionaryHistory,
             dailyPlan = catalog.DailyPlan(preferences.Level, preferences.Minutes, done, todayDone, active, guidedTasks),
@@ -141,7 +146,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             }),
             moduleProgress = catalog.ModuleProgress(done, completed.Where(s => s.Module == "Vocabulary" && s.CompletionKey != "tu-vung/review")
                 .Select(s => s.CompletionKey).Distinct(StringComparer.Ordinal).Count()),
-            dueWords = profile.Bank.Count(pair => words.ContainsKey(pair.Key) && pair.Value.DueAt <= now),
+            dueWords = savedBank.Count(pair => pair.Card.DueAt <= now),
             curriculum = await CurriculumProgressAsync(learner, now, ct),
             sessions = sessions.Select(Project)
         };
@@ -228,14 +233,17 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         RequireOnboarded(state);
         var words = await vocabulary.WordsAsync(ct);
         var byTerm = words.ToDictionary(word => word.En, StringComparer.OrdinalIgnoreCase);
+        var current = await SavedBankAsync(learner, words, ct);
+        var savedIds = current.Select(pair => pair.Word.Id).ToHashSet();
         if (input.Saved is { } saved)
         {
-            var ids = BankWords(saved, 100, byTerm).Select(word => word.Id).ToArray();
-            var now = clock.GetUtcNow();
-            state.Bank = ids.ToDictionary(id => id, id => state.Bank.GetValueOrDefault(id) ?? new CardSchedule(0, now));
+            var selected = BankWords(saved, 100, byTerm).ToArray();
+            await UpdateBankAsync(learner, words, selected, clock.GetUtcNow(), ct);
+            if (state.Bank.Count == 0) state.BankMigrated = true;
+            savedIds = selected.Select(word => word.Id).ToHashSet();
             state.Sets = state.Sets.Select(set => set with
             {
-                Words = set.Words.Where(term => byTerm.TryGetValue(term, out var word) && state.Bank.ContainsKey(word.Id)).ToArray()
+                Words = set.Words.Where(term => byTerm.TryGetValue(term, out var word) && savedIds.Contains(word.Id)).ToArray()
             }).ToArray();
         }
         if (input.CustomSets is { } sets)
@@ -246,12 +254,15 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 sets.Select(set => SearchKey(set.Name)).Distinct().Count() != sets.Length)
                 throw Invalid("Bộ từ cần tên riêng từ 1 đến 50 ký tự.");
             state.Sets = sets.Select(set => new WordSet(set.Id, set.Name.Trim(), BankWords(set.Words, 100, byTerm)
-                .Where(word => state.Bank.ContainsKey(word.Id)).Select(word => word.En).ToArray())).ToArray();
+                .Where(word => savedIds.Contains(word.Id)).Select(word => word.En).ToArray())).ToArray();
         }
         if (input.DictionaryHistory is { } history)
             state.DictionaryHistory = BankWords(history, 20, byTerm).Select(word => word.En).ToArray();
         Save(learner, row, state);
-        await db.SaveChangesAsync(ct);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException) { throw BankConflict(); }
+        catch (DbUpdateException error) when (error.InnerException is SqlException { Number: 2601 or 2627 } sql &&
+            sql.Message.Contains("UX_LearnerVocabulary_UserId_EntryId", StringComparison.Ordinal)) { throw BankConflict(); }
         await tx.CommitAsync(ct);
     }
 
@@ -420,11 +431,12 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         if (requested.Any(string.IsNullOrWhiteSpace) || !requested.All(byId.ContainsKey)) throw Invalid("Có từ không thuộc kho học liệu.");
         var source = input.ActivityId.Split('/')[1];
         var (_, state) = await LoadAsync(learner, ct);
+        var savedBank = source is "review" or "saved" ? await SavedBankAsync(learner, words, ct) : [];
         IEnumerable<string> allowed = source switch
         {
-            "review" when input.Mode == "review" => state.Bank.Where(x => x.Value.DueAt <= now).Select(x => x.Key),
+            "review" when input.Mode == "review" => savedBank.Where(pair => pair.Card.DueAt <= now).Select(pair => pair.Word.Id),
             _ when input.Mode == "review" => [],
-            "saved" => state.Bank.Keys,
+            "saved" => savedBank.Select(pair => pair.Word.Id),
             "oxford-3000" => words.Where(w => w.Level is "A1" or "A2" or "B1").Select(w => w.Id),
             "oxford-5000" => words.Where(w => w.Level is "B2" or "C1" or "C2").Select(w => w.Id),
             _ when Regex.IsMatch(source, @"^(ielts|toeic|mo-rong)-(a1|a2|b1|b2|c1|c2)$") =>
@@ -447,16 +459,15 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     private async Task<int> RateAsync(Guid learner, Guid sessionId, Item item, RecallRating rating,
         DateTimeOffset now, CancellationToken ct)
     {
-        var (row, state) = await LoadAsync(learner, ct);
-        if (!state.Bank.TryGetValue(item.Id, out var card)) throw Invalid("Từ này đã được bỏ lưu.");
-        var transition = new ReviewSchedule(card.Stage, card.DueAt).Review(rating, now);
-        if (!transition.WasDue) throw Invalid("Từ này đã được ôn. Hãy cập nhật danh sách đến hạn.");
-        state.Bank[item.Id] = new(transition.Next.Stage, transition.Next.DueAt);
-        Save(learner, row, state);
-        if (!transition.DueXpEligible) return 0;
-        var grant = XpGrant.SelfStudyReview(sessionId, item.Id);
-        db.Set<XpLedgerEntry>().Add(new(learner, grant, sessionId, now));
-        return grant.Delta;
+        var word = (await vocabulary.WordsAsync(ct)).SingleOrDefault(word => word.Id == item.Id);
+        var card = word?.EntryId is Guid entryId ? await db.Set<LearnerVocabulary>().AsNoTracking().SingleOrDefaultAsync(
+            saved => saved.UserId == learner && saved.EntryId == entryId && !saved.IsSuspended, ct) : null;
+        if (card is null) throw Invalid("Từ này đã được bỏ lưu.");
+        if (card.DueAt > now) throw Invalid("Từ này đã được ôn. Hãy cập nhật danh sách đến hạn.");
+        var requestKey = AcademicBootstrap.Stable($"review:{sessionId:D}:{item.Id}").ToString("N");
+        var result = await reviews.ReviewAsync(new Actor(learner, new HashSet<string>()), card.Id,
+            new(rating.ToString(), requestKey, card.Revision), ct);
+        return XpGrant.Review(result.Id, result.PreviousDueAt, result.ReviewedAt, rating)?.Delta ?? 0;
     }
 
     private static Answer Evaluate(Item item, string value, bool skip, bool assisted, DateTimeOffset now)

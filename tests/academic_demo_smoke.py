@@ -41,7 +41,8 @@ class Client:
             response = error
         with response:
             data = response.read().decode()
-            assert response.status == expected, (path, response.status, expected, data)
+            statuses = expected if isinstance(expected, tuple) else (expected,)
+            assert response.status in statuses, (path, response.status, expected, data)
         return json.loads(data) if data else None
 
     def login(self, email, role="Learner", password=None, remember_me=False):

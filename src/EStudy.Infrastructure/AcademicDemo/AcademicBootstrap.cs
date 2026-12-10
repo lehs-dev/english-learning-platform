@@ -159,6 +159,7 @@ public static partial class AcademicBootstrap
             await db.SaveChangesAsync(ct);
         }
         await SeedPolishAsync(db, catalog, study, EnsureAccount, now, ct);
+        await study.MigrateStudyBanksAsync(ct);
         Console.WriteLine($"Academic demo seeded in {DatabaseName}.");
 
         string ReadEmail(string key)
