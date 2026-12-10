@@ -30,14 +30,14 @@ async function main() {
       assert.equal(result.status(), status);
       return status === 204 ? null : result.json();
     }
-    async function signIn(role, hash) {
+    async function signIn(role, hash, learnerEmailKey = 'Student') {
       await page.context().clearCookies();
       const admin = role === 'Admin';
       await page.goto(new URL(`${admin ? '/admin' : '/'}?role=${role}#/khoa-hoc`, base).href);
       if (!admin) await button(page, 'Đăng nhập').click();
       const login = admin ? page.locator('.academic-admin-login') : page.getByRole('dialog');
       await login.getByLabel(admin ? 'Email' : 'Email hoặc tên đăng nhập giảng viên', { exact: true })
-        .fill(process.env[`AcademicDemo__${role === 'Learner' ? 'Student' : role}Email`]);
+        .fill(process.env[`AcademicDemo__${role === 'Learner' ? learnerEmailKey : role}Email`]);
       await login.getByLabel('Mật khẩu', { exact: true }).fill(process.env[`AcademicDemo__${role}Password`]);
       await submit(login, 'Đăng nhập →', '/auth/demo-login', 204);
       await login.waitFor({ state: 'hidden' });
@@ -241,6 +241,7 @@ async function main() {
         await page.getByRole('heading', { name: courseTitle }).waitFor();
         assert.equal(await page.getByRole('button', { name: 'Mở bài học →' }).count(), 0);
         await signIn('Learner', `/khoa-hoc/${course.id}`);
+        const firstLearner = await (await page.request.get(new URL('/api/v1/auth/demo-account', base).href)).json();
         await submit(page, 'Ghi danh miễn phí →', '/enrollments');
         await page.getByRole('link', { name: 'Bài 1 · Bài kiểm tra thao tác Quiz' }).click();
         const session = await submit(page, 'Mở bài học →', '/sessions');
@@ -266,6 +267,16 @@ async function main() {
         await submit(discussion, 'Gửi', discussionPath, 204);
         await discussion.getByText(comment, { exact: true }).waitFor();
 
+        await signIn('Learner', `/khoa-hoc/${course.id}`, 'Ha');
+        await submit(page, 'Ghi danh miễn phí →', '/enrollments');
+        await page.getByRole('link', { name: 'Bài 1 · Bài kiểm tra thao tác Quiz' }).click();
+        const otherThread = discussion.locator('article.academic-comment').filter({ hasText: comment });
+        await button(otherThread, 'Trả lời').click();
+        const learnerReply = `Bạn học Chromium ${mark}`;
+        await discussion.getByLabel('Nội dung trả lời').fill(learnerReply);
+        await submit(discussion, 'Gửi', discussionPath, 204);
+        await discussion.getByText(learnerReply, { exact: true }).waitFor();
+
         await signIn('Teacher', `/teacher/discussion/${course.id}/${lesson.id}`);
         const thread = discussion.locator('article.academic-comment').filter({ hasText: comment });
         await button(thread, 'Trả lời').click();
@@ -278,8 +289,8 @@ async function main() {
         const batch = dialog('Giao nhiệm vụ');
         await batch.getByLabel(/^Khóa/).selectOption(course.id);
         const recipient = batch.locator('.v6-fields > label').filter({ hasText: 'Học viên' }).getByRole('checkbox');
-        assert.equal(await recipient.count(), 1);
-        await recipient.check();
+        assert.equal(await recipient.count(), 2);
+        for (const person of await recipient.all()) await person.check();
         await batch.locator('.v6-checks > label').filter({ hasText: /^Bài học · Bài kiểm tra thao tác Quiz$/ }).getByRole('checkbox').check();
         await batch.getByRole('checkbox', { name: 'Quiz · Quiz chỉnh sửa', exact: true }).check();
         const batchTitle = `Bài tập browser ${mark}`;
@@ -290,16 +301,33 @@ async function main() {
         await submit(batch, 'Giao nhiệm vụ', '/teacher/demo/assignments/batch', 204);
         await batch.waitFor({ state: 'hidden' });
         await page.getByPlaceholder('Tìm kiếm…').fill(batchTitle);
-        await page.getByRole('row').filter({ hasText: batchTitle }).nth(1).waitFor();
-        assert.equal(await page.getByRole('row').filter({ hasText: batchTitle }).count(), 2);
+        await page.getByRole('row').filter({ hasText: batchTitle }).nth(3).waitFor();
+        assert.equal(await page.getByRole('row').filter({ hasText: batchTitle }).count(), 4);
+        await page.goto(new URL('/#/teacher/students', base).href);
+        await page.getByPlaceholder('Tìm kiếm…').fill(firstLearner.name);
+        const grouped = page.getByRole('row').filter({ hasText: firstLearner.name });
+        await grouped.locator('summary').waitFor();
+        assert.equal(await grouped.count(), 1);
+        assert.ok(Number.parseInt(await grouped.locator('summary').innerText(), 10) >= 2);
+        const rosterTotal = page.getByText(/\d+ học viên · \d+ lượt ghi danh/);
+        const totalBeforeFilter = await rosterTotal.innerText();
+        await page.getByLabel('Khóa học', { exact: true }).selectOption(course.id);
+        assert.equal(await rosterTotal.innerText(), totalBeforeFilter);
+        const roster = page.getByRole('row').filter({ hasText: firstLearner.name });
+        await roster.locator('summary').click();
+        await roster.getByText('1/1 bài · Hoàn thành', { exact: true }).waitFor();
+        await roster.getByText('Điểm Quiz cao nhất 100%', { exact: true }).waitFor();
+        assert.equal(await roster.count(), 1);
         await page.goto(new URL('/#/teacher/reports', base).href);
+        await page.getByLabel('Trạng thái khóa').selectOption('Published');
         await page.getByLabel('Phiên bản khóa').selectOption(course.id);
         const report = page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/teacher/demo/report') &&
           new URL(response.url()).searchParams.get('courseVersionId') === course.id);
         await button(page, 'Áp dụng').click();
         const teacherReport = await (await report).json();
-        assert.equal(teacherReport.assignments, 2);
+        assert.equal(teacherReport.assignments, 4);
         assert.ok(teacherReport.rows.some(row => row.completed === 1 && row.quizAttempts === 1 && row.averageQuiz === 100));
+        assert.deepEqual(teacherReport.courseRows.map(row => [row.id, row.completed, row.enrollments]), [[course.id, 1, 2]]);
 
         await signIn('Learner', `/khoa-hoc/${course.id}/${lesson.id}`);
         const teacherReply = discussion.locator('.academic-comment-replies article').filter({ hasText: reply });

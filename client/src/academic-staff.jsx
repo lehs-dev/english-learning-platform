@@ -75,8 +75,9 @@ export function StaffPortal({ account, parts, logout, onRename }) {
       ['Khóa đang công bố', data?.publishedCourseCount, data?.canCreateCourses ? () => go('courses') : undefined],
       ['Học viên ghi danh', data?.learnerCount, () => go('students')],
       ['Lượt ghi danh', data?.enrollmentCount, () => go('students')],
+      ['Lượt ghi danh đã hoàn thành khóa', data?.completedCourseEnrollments, () => go('reports')],
       ['Bài đã giao', data?.assignments.length, () => go('assignments')],
-      ['Tỷ lệ hoàn thành', data?.assignments.length ? `${Math.round(100 * data.assignmentCompleted / data.assignments.length)}%` : '—'],
+      ['Tỷ lệ hoàn thành bài giao', data?.assignments.length ? `${Math.round(100 * data.assignmentCompleted / data.assignments.length)}%` : '—'],
       ['Điểm trung bình · 30 ngày', data?.averageScore != null ? `${Number(data.averageScore.toFixed(1))}%` : '—'],
     ];
     panel = data && <><Card title={'Chào ' + account.name}><Metrics items={metrics}/></Card>
@@ -394,7 +395,7 @@ function Roster({ rows }) {
   }
   const displayed = [...grouped.values()];
   const time = value => value ? dateTime.format(new Date(value)) : '—';
-  return <Card title="Danh sách học viên" extra={<small>{grouped.size} học viên · {displayed.reduce((total, student) => total + student.courses.length, 0)} lượt ghi danh</small>}>
+  return <Card title="Danh sách học viên" extra={<small>{new Set(rows.map(row => row.learnerId)).size} học viên · {rows.length} lượt ghi danh</small>}>
     <FilterSelect title="Khóa học" value={course} onChange={setCourse}
       items={[...courses].map(([value, title]) => ({ value, title }))}/>
     <Table key={course} rows={displayed} search={student => `${student.name} ${student.courses.map(row => row.courseTitle).join(' ')}`}
@@ -423,22 +424,29 @@ function TeacherReports({ accountId }) {
   const options = report.value ?? previous;
   const courses = new Map(options?.courses.map(course => [course.id, course]));
   function update(field, value) {
-    setDraft(current => ({ ...current, [field]: value, ...(field === 'courseVersionId' ? { lessonId: '' } : {}) }));
+    setDraft(current => ({ ...current, [field]: value, ...(field === 'courseVersionId' ? { lessonId: '' } : {}),
+      ...(field === 'courseStatus' ? { courseVersionId: '', lessonId: '' } : {}) }));
   }
+  const percent = (completed, total) => total ? `${Math.round(completed * 100 / total)}%` : '—';
   return <>
     <Card title="Báo cáo giảng dạy">
       {options && <form className="v6-toolbar" onSubmit={event => { event.preventDefault(); setFilter(draft); }}>
         <label>Từ ngày<input type="date" value={draft.start ?? options.first} onChange={event => update('start', event.target.value)}/></label>
         <label>Đến ngày<input type="date" value={draft.end ?? options.last} onChange={event => update('end', event.target.value)}/></label>
+        <FilterSelect title="Trạng thái khóa" value={draft.courseStatus ?? ''} onChange={value => update('courseStatus', value)}
+          items={[...new Set(options.courses.map(course => course.status))].map(value => ({ value, title: status(value) }))}/>
         <FilterSelect title="Phiên bản khóa" value={draft.courseVersionId ?? ''} onChange={value => update('courseVersionId', value)}
-          items={options.courses.map(course => ({ value: course.id, title: `${course.title} · v${course.number}` }))}/>
+          items={options.courses.filter(course => !draft.courseStatus || course.status === draft.courseStatus)
+            .map(course => ({ value: course.id, title: `${course.title} · v${course.number}` }))}/>
         <FilterSelect title="Bài học" value={draft.lessonId ?? ''} onChange={value => update('lessonId', value)}
-          items={options.lessons.filter(lesson => !draft.courseVersionId || lesson.versionId === draft.courseVersionId)
+          items={options.lessons.filter(lesson => (!draft.courseVersionId || lesson.versionId === draft.courseVersionId) &&
+            (!draft.courseStatus || courses.get(lesson.versionId)?.status === draft.courseStatus))
             .map(lesson => ({ value: lesson.id, title: lesson.title }))}/>
         <Button primary type="submit" disabled={report.loading}>Áp dụng</Button>
       </form>}
       <LoadState remote={report}/>
       {report.value && <Metrics items={[
+        ['Phiên bản khóa trong phạm vi', report.value.courseRows.length],
         ['Học viên ghi danh trong kỳ', report.value.learners], ['Lượt ghi danh trong kỳ', report.value.enrollments],
         ['Câu hỏi chưa phản hồi', report.value.rows.reduce((total, row) => total + row.unanswered, 0)],
       ]}/>}
@@ -447,13 +455,21 @@ function TeacherReports({ accountId }) {
       {report.value.assignments === 0 ? <p>Không có nhiệm vụ cho bộ lọc đã chọn.</p> : <>
         <p>Trạng thái hiện tại của {report.value.assignments} nhiệm vụ.</p>
         <Metrics items={report.value.assignmentStatuses.map(row => [assignmentStatus(row.status), row.count])}/>
+        <p>Trong các nhiệm vụ đã nộp · {report.value.assignedPassed} đạt · {report.value.assignedFailed} chưa đạt</p>
       </>}
     </Card>}
+    {report.value && <Card title="Hoàn thành theo khóa"><Table rows={report.value.courseRows} search={row => row.title}
+      columns={[
+        ['Phiên bản khóa', row => <a href={`#/teacher/courses/${row.id}`}>{row.title} · v{row.number}</a>],
+        ['Kiểm duyệt', row => status(row.status)], ['Lượt ghi danh đến cuối kỳ', row => row.enrollments],
+        ['Hoàn thành trong kỳ', row => row.completed], ['Tỷ lệ', row => percent(row.completed, row.enrollments)],
+      ]}/></Card>}
     {report.value && <Card title="Tiến độ theo bài học"><Table rows={report.value.rows} search={row => row.title}
       columns={[
         ['Bài học', row => <><b>{row.title}</b><small>{courses.get(row.versionId)?.title}</small></>],
         ['Kiểm duyệt', row => status(courses.get(row.versionId)?.status)],
         ['Lượt ghi danh đã hoàn thành', row => row.completed],
+        ['Tỷ lệ hoàn thành', row => percent(row.completed, row.enrollments)],
         ['Lượt ghi danh đạt', row => row.passed],
         ['Lượt nộp Quiz', row => row.quizAttempts],
         ['Điểm Quiz trung bình', row => row.averageQuiz == null ? '—' : `${Number(row.averageQuiz.toFixed(1))}%`],

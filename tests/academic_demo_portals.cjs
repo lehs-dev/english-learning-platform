@@ -113,7 +113,8 @@ async function main() {
       await lesson.selectOption({ index: 1 });
       await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
       await page.getByRole('heading', { name: 'Tiến độ theo bài học' }).waitFor();
-      await page.getByText('1/1 mục', { exact: true }).waitFor();
+      await page.locator('.v6-card').filter({ has: page.getByRole('heading', { name: 'Tiến độ theo bài học' }) })
+        .getByText('1/1 mục', { exact: true }).waitFor();
       console.log('PASS Teacher report filters by owned course and lesson in Chromium');
     }
     if (process.env.ESTUDY_SMOKE_ACCOUNTS === '1') {

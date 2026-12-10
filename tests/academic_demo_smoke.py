@@ -294,6 +294,7 @@ def teacher_flow(base, suffix):
     teacher.request("/demo/home", expected=403)
     dashboard = teacher.request("/teacher/demo")
     assert dashboard["learnerCount"] == len({row["learnerId"] for row in dashboard["roster"]})
+    assert dashboard["completedCourseEnrollments"] == sum(row["completedAt"] is not None for row in dashboard["roster"])
     assert sum(row["count"] for row in dashboard["enrollmentStatuses"]) == len(dashboard["roster"])
     assert sum(row["count"] for row in dashboard["assignmentStatuses"]) == len(dashboard["assignments"])
     recipient = next(row for row in dashboard["roster"] if row["name"] == "Minh Anh")
@@ -686,6 +687,8 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     assert len(lesson_report["rows"]) == 1
     assert lesson_report["rows"][0]["completed"] >= 2 and lesson_report["rows"][0]["quizAttempts"] >= 2
     assert lesson_report["rows"][0]["averageQuiz"] > 0 and lesson_report["rows"][0]["unanswered"] == 0
+    assert lesson_report["rows"][0]["enrollments"] == 2
+    assert [(row["id"], row["enrollments"], row["completed"]) for row in lesson_report["courseRows"]] == [(course, 2, 1)]
     assert lesson_report["assignments"] == 4
     statuses = {row["status"]: row["count"] for row in lesson_report["assignmentStatuses"]}
     assert statuses == {"OnTime": 2, "Late": 1, "Revoked": 1}
@@ -693,6 +696,9 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     earlier = teacher.request("/teacher/demo/report?" + urlencode({"courseVersionId": course,
         "lessonId": outline["lessons"][0]["id"], "start": yesterday, "end": yesterday}))
     assert earlier["assignments"] == 0 and earlier["assignmentStatuses"] == []
+    assert earlier["courseRows"][0]["completed"] == 0
+    unmatched = teacher.request("/teacher/demo/report?" + urlencode({"courseVersionId": course, "courseStatus": "Draft"}))
+    assert unmatched["courseRows"] == [] and unmatched["rows"] == []
     other_teacher.request(f"/teacher/demo/report?courseVersionId={course}", expected=404)
     teacher.request("/teacher/demo/report?start=2026-12-10&end=0001-01-01", expected=400)
     assert other_teacher.request("/teacher/demo")["roster"] == []
@@ -709,6 +715,11 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     revoke = {"revision": account_before["revision"], "canCreateCourses": False}
     admin.request(role_path, revoke, expected=204)
     other_teacher.request("/teacher/demo", expected=401)
+    other_teacher.request("/teacher/demo/assignments/batch", {
+        "learnerIds": [learner.account], "activityIds": [outline["lessons"][0]["id"]], "courseVersionId": course,
+        "title": "Thử giao sau thu quyền", "instructions": "Kiểm tra phiên Teacher cũ", "requestId": str(uuid4()),
+        "dueAt": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).isoformat(),
+    }, expected=401)
     admin.request(role_path, revoke | {"canCreateCourses": True}, expected=409)
     account_after = next(row for row in admin.request("/admin/demo")["accounts"] if row["id"] == teacher_id)
     assert account_before["revision"] != account_after["revision"] and not account_after["canCreateCourses"]

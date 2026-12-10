@@ -96,10 +96,8 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                                     s.Status == SessionStatus.Completed)
                             }).ToListAsync(ct);
         var enrollmentIds = enrollmentRows.Select(row => row.Id).ToArray();
-        var firstCompletions = await db.Sessions.AsNoTracking().Where(session => enrollmentIds.Contains(session.EnrollmentId) &&
-            session.Status == SessionStatus.Completed && session.Completion != null)
-            .GroupBy(session => new { session.EnrollmentId, session.LessonId })
-            .Select(group => new { group.Key.EnrollmentId, first = group.Min(session => session.CompletedAt) }).ToArrayAsync(ct);
+        var firstCompletions = await LessonCompletions(db.Enrollments.AsNoTracking().Where(enrollment =>
+            enrollmentIds.Contains(enrollment.Id))).ToArrayAsync(ct);
         var completedByEnrollment = firstCompletions.ToLookup(row => row.EnrollmentId);
         var quizScores = await (from attempt in db.Set<AnswerSubmission>().AsNoTracking()
                                 join session in db.Sessions.AsNoTracking() on attempt.SessionId equals session.Id
@@ -116,7 +114,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
             {
                 row.Id, row.versionId, row.courseTitle, row.learnerId, row.name, row.status, row.EnrolledAt, row.lastActivity, row.completed,
                 row.totalLessons, completedLessons, completedAt = row.totalLessons > 0 && completedLessons >= row.totalLessons
-                    ? completions.Max(completion => completion.first) : null,
+                    ? completions.Max(completion => completion.FirstCompletedAt) : (DateTimeOffset?)null,
                 bestQuizPercent = quizScores.TryGetValue(row.Id, out var score) ? score : (decimal?)null
             };
         }).ToArray();
@@ -141,6 +139,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
             completedAssignments = assignments.Where(row => row.CompletedOnTime).Select(row => row.Id),
             learnerCount = learners.Count,
             enrollmentCount = roster.Length,
+            completedCourseEnrollments = roster.Count(row => row.completedAt.HasValue),
             enrollmentStatuses = roster.GroupBy(row => row.status).Select(group => new { status = group.Key, count = group.Count() }),
             levels = levels.Select(level => new { level = level.level.ToString(), level.count }),
             assignmentStatuses = assignments.GroupBy(row => row.Status).Select(group => new { status = group.Key, count = group.Count() }),

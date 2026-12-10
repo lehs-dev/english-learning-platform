@@ -94,9 +94,10 @@ internal static class AcademicEndpoints
         Guard(teacher, "Teacher");
         teacher.MapGet("", (HttpContext http, AcademicStaff staff, CancellationToken ct) =>
             staff.TeacherDashboardAsync((Actor)http.Items[typeof(Actor)]!, ct));
-        teacher.MapGet("/report", (HttpContext http, DateOnly? start, DateOnly? end, Guid? courseVersionId, Guid? lessonId,
+        teacher.MapGet("/report", (HttpContext http, DateOnly? start, DateOnly? end, Guid? courseVersionId, Guid? lessonId, string? courseStatus,
             AcademicStaff staff, CancellationToken ct) =>
-            staff.TeacherReportAsync((Actor)http.Items[typeof(Actor)]!, start, end, courseVersionId, lessonId, ct));
+            staff.TeacherReportAsync((Actor)http.Items[typeof(Actor)]!, start, end, courseVersionId, lessonId,
+                courseStatus, ct));
         teacher.MapGet("/questions", (HttpContext http, string? q, string? level, string? skill, string? topic,
             bool? archived, int? page, AcademicQuestionBank bank, CancellationToken ct) => bank.ListAsync(
             (Actor)http.Items[typeof(Actor)]!, q, level, skill, topic, archived ?? false, page ?? 1, ct));

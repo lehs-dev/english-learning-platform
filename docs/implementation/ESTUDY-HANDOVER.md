@@ -83,6 +83,8 @@ Workflow **M6 video contract** chạy trên Ubuntu 24.04 để dùng bộ phụ 
 
 Admin dùng **Kiểm duyệt khóa** để lọc hàng chờ và phân công reviewer theo vòng gửi duyệt. **Báo cáo bình luận** có phạm vi Chưa phân công hoặc Được giao cho tôi, phân công/chuyển, ghi điều tra và lưu kết quả. Bản ghi cũ vẫn đọc được sau migration `AddAcademicReviewAssignments`.
 
+Teacher mở **Học viên** để xem một dòng theo Learner, có thể mở các lượt ghi danh và lọc theo phiên bản khóa. **Báo cáo** lọc ngày, bài và trạng thái khóa. Bảng hoàn thành lấy mốc lần đầu học xong các bài. Mẫu số là lượt ghi danh đến cuối kỳ. Kết quả nhiệm vụ tách thời hạn nộp và kết quả đạt ngưỡng.
+
 Ảnh Guest, mobile onboarding, các module Learner, Teacher và Admin đã có chú thích để trích vào báo cáo. [Ảnh demo](../demo-images/README.md)
 
 ## Quyết định sản phẩm cần chốt
