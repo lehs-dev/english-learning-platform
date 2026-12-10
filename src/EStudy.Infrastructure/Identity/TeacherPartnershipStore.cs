@@ -194,13 +194,45 @@ internal sealed class TeacherPartnershipStore(StudyDbContext db, MfaSessionConte
         var actor = await authority.RequireAsync(Permissions.TeacherActivationReissue, false, true, ct);
         Expect(actor.UserId, input.ExpectedAccountId);
         if (!actor.Scopes.Contains(UserManagementScope.AllTeachers) || !actor.Scopes.Contains(UserManagementScope.AllLearners)) throw Missing();
+        var result = await ReissueUnderLockAsync(actor.UserId, teacherId, input, ct);
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
+    public async Task ReissueAcademicAsync(Guid teacherId, TeacherReissueInput input, CancellationToken ct)
+    {
+        var reason = input.Reason?.Trim();
+        if (input.RequestId == Guid.Empty || input.ExpectedRevision == Guid.Empty || reason is not { Length: >= 1 and <= 1000 })
+            throw AcademicStudy.Invalid("Cần phiên bản tài khoản và lý do dài từ 1 đến 1.000 ký tự.");
+        await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
+        var ticket = await session.ReadAsync() ?? throw Denied();
+        Expect(ticket.UserId, input.ExpectedAccountId);
+        var currentStamp = await db.Users.AsNoTracking().Where(user => user.Id == ticket.UserId)
+            .Select(user => user.SecurityStamp).SingleOrDefaultAsync(ct);
+        var actor = await identity.GetActorAsync(ticket.UserId, ct);
+        if (ticket.ExpiresAt <= clock.GetUtcNow() || currentStamp != ticket.Stamp || actor?.AccountKind != "Admin" ||
+            !actor.Has(Permissions.AdminAccess) || !actor.Has(Permissions.TeacherApplicationReview) || !actor.Has(Permissions.AssignRoles))
+            throw Denied();
+        await ReissueUnderLockAsync(actor.Id, teacherId, input with { Reason = reason }, ct, allowReplay: true);
+        await tx.CommitAsync(ct);
+    }
+
+    private async Task<TeacherGrantView> ReissueUnderLockAsync(Guid actorId, Guid teacherId, TeacherReissueInput input,
+        CancellationToken ct, bool allowReplay = false)
+    {
         var link = await db.Set<TeacherAccountLink>().AsNoTracking().SingleOrDefaultAsync(x => x.TeacherId == teacherId, ct) ?? throw Missing();
         await TeacherApplicationStore.AcquireAsync(db, link.LearnerId, ct);
-        await RequireReviewTargetAsync(actor.UserId, link.LearnerId, ct);
+        await RequireReviewTargetAsync(actorId, link.LearnerId, ct);
+        var recorded = await db.Set<TeacherActivationGrant>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == input.RequestId, ct);
+        if (recorded is not null)
+        {
+            if (allowReplay && recorded.TeacherId == teacherId && recorded.IssuedBy == actorId && recorded.Reason == input.Reason)
+                return new(recorded.Id, recorded.ExpiresAt);
+            throw Conflict();
+        }
         var state = await db.AccountStates.SingleAsync(x => x.UserId == teacherId, ct);
         if (state.Rev != input.ExpectedRevision || state.ActivationState != "PendingActivation" || state.IsSuspended ||
             await db.Users.AnyAsync(x => x.Id == teacherId && x.PasswordHash != null, ct)) throw Conflict();
-        if (await db.Set<TeacherActivationGrant>().AnyAsync(x => x.Id == input.RequestId, ct)) throw Conflict();
         var now = clock.GetUtcNow();
         var previous = await db.Set<TeacherActivationGrant>().SingleOrDefaultAsync(x => x.TeacherId == teacherId && x.ConsumedAt == null && x.RevokedAt == null, ct);
         previous?.Revoke(now);
@@ -208,14 +240,13 @@ internal sealed class TeacherPartnershipStore(StudyDbContext db, MfaSessionConte
         // Flush closing old filtered-unique row before inserting replacement;
         // both writes and audit remain in the same transaction.
         await SaveAsync(ct);
-        var next = new TeacherActivationGrant(input.RequestId, link.LearnerId, teacherId, actor.UserId, now, input.Reason);
+        var next = new TeacherActivationGrant(input.RequestId, link.LearnerId, teacherId, actorId, now, input.Reason);
         db.Set<TeacherActivationGrant>().Add(next);
         await AuthorizationEpochs.AdvanceAsync(db, [teacherId], ct);
         db.Set<TeacherPartnershipNotice>().Add(new(link.LearnerId, await ApplicationForTeacherAsync(teacherId, ct), "Reissued", now));
-        db.Set<GovernanceAuditLog>().Add(new(actor.UserId, "teachers.activation.reissue", "Account", teacherId, now, input.RequestId,
-            new { previousGrantId = previous?.Id, grantId = next.Id, revision = state.Rev }));
+        db.Set<GovernanceAuditLog>().Add(new(actorId, "teachers.activation.reissue", "Account", teacherId, now, input.RequestId,
+            new { revision = state.Rev, reason = input.Reason, previousExpiresAt = previous?.ExpiresAt, expiresAt = next.ExpiresAt }));
         await SaveAsync(ct);
-        await tx.CommitAsync(ct);
         return new(next.Id, next.ExpiresAt);
     }
 

@@ -34,7 +34,8 @@ public sealed class AcademicAdminReports(StudyDbContext db, TimeProvider clock)
             {
                 row.Id, row.ActorId, row.TargetId, row.TargetType, row.Action, row.OccurredAt, row.Outcome,
                 details = row.Action.StartsWith("academic.") || row.Action.StartsWith("discussions.") ||
-                    row.Action.StartsWith("teachers.application.") || row.Action.StartsWith("content.") ? row.SafeDetails : null
+                    row.Action.StartsWith("teachers.application.") || row.Action.StartsWith("teachers.profile.") ||
+                    row.Action == "teachers.activation.reissue" || row.Action.StartsWith("content.") ? row.SafeDetails : null
             }).ToArrayAsync(ct);
         return new { page, hasMore = audits.Length > PageSize, items = audits.Take(PageSize) };
     }

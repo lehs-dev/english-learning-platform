@@ -600,6 +600,7 @@ function TeacherActivation({ partnership, accountId }) {
   if (teacher.activationState === 'Active') return <p>Tài khoản giảng viên đã kích hoạt. Đăng nhập ở cổng Teacher với tên <strong>{teacher.username}</strong>.</p>;
   if (!grant) return <p>Yêu cầu kích hoạt đã hết hạn hoặc tạm dừng. Liên hệ quản trị viên.</p>;
   return <form className="academic-form" onSubmit={activate}>
+    {partnership.value.notices?.[0]?.kind === 'Reissued' && <p role="status">Quản trị viên đã cấp lại yêu cầu kích hoạt.</p>}
     <p>Tên đăng nhập giảng viên <strong>{teacher.username}</strong> · Hạn kích hoạt {dateTime(grant.expiresAt)}</p>
     <label>Mật khẩu học viên hiện tại<input name="learnerPassword" type="password" autoComplete="current-password" minLength={8} maxLength={128} required/></label>
     <label>Mật khẩu mới cho giảng viên<input name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/></label>

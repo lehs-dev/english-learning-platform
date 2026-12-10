@@ -26,7 +26,7 @@ const status = value => ({
   InReview: 'Chờ duyệt', Approved: 'Đã duyệt', Published: 'Đã xuất bản', Draft: 'Bản nháp',
   ChangesRequested: 'Yêu cầu sửa', Active: 'Hoạt động', Completed: 'Hoàn thành',
   InProgress: 'Đang học', Paused: 'Tạm dừng', Abandoned: 'Đã dừng', Withdrawn: 'Đã rút',
-  Archived: 'Lưu trữ', Unlisted: 'Đã gỡ công bố',
+  Archived: 'Lưu trữ', Unlisted: 'Đã gỡ công bố', Hidden: 'Đã ẩn', Superseded: 'Đã thay thế',
   Pending: 'Chờ xét duyệt', Rejected: 'Từ chối', Learner: 'Học viên', Teacher: 'Giảng viên', Admin: 'Quản trị viên',
 })[value] || value;
 
@@ -62,7 +62,9 @@ export function StaffPortal({ account, parts, logout, onRename }) {
     panel = <AcademicAnalytics accountId={account.id}/>;
   } else if (admin && tab === 'audit') {
     panel = <AcademicAudit accountId={account.id}/>;
-  } else if (tab === 'overview' || tab === 'reports') {
+  } else if (!admin && tab === 'reports') {
+    panel = <TeacherReports accountId={account.id}/>;
+  } else if (tab === 'overview') {
     const metrics = admin ? [
       ['Tài khoản', data?.accounts.length, () => go('users')], ['Phiên bản khóa', data?.courses, () => go('courses')],
       ['Đã xuất bản', data?.published], ['Chờ duyệt', data?.pending, () => go('review')],
@@ -76,9 +78,8 @@ export function StaffPortal({ account, parts, logout, onRename }) {
       ['Tỷ lệ hoàn thành', data?.assignments.length ? `${Math.round(100 * data.assignmentCompleted / data.assignments.length)}%` : '—'],
       ['Điểm trung bình · 30 ngày', data?.averageScore != null ? `${Number(data.averageScore.toFixed(1))}%` : '—'],
     ];
-    panel = data && <><Card title={tab === 'overview' ? 'Chào ' + account.name : 'Hoạt động trên EStudy'}>
-      <Metrics items={metrics}/></Card><StaffActivity data={data} admin={admin}/>
-      {!admin && tab === 'reports' && <Roster rows={data.roster}/>}</>;
+    panel = data && <><Card title={'Chào ' + account.name}><Metrics items={metrics}/></Card>
+      <StaffActivity data={data} admin={admin}/></>;
   } else if (!admin && tab === 'courses') {
     panel = data && (data.canCreateCourses
       ? <CourseStudio accountId={account.id} remote={studio} run={run} busy={busy} error={error} courseId={parts[2]} reloadDashboard={dashboard.reload}/>
@@ -135,19 +136,16 @@ export function StaffPortal({ account, parts, logout, onRename }) {
 
 function AdminRecords({ tab, data }) {
   if (tab === 'courses') return <Card title="Tất cả phiên bản khóa" extra={<a href="#/review">Mở hàng chờ duyệt →</a>}>
-    <Table rows={data.courseRows} search={row => `${row.title} ${row.author || ''}`}
+    <Table rows={data.courseRows} search={row => `${row.title} ${row.author || ''} ${row.id} ${row.courseId} ${row.authorId}`}
       filterKey={row => row.status} filterOptions={data.courseStatuses.map(row => ({ value: row.status, title: status(row.status) }))}
       columns={[
         ['Khóa học', row => row.status === 'Published' ? <a href={'/#/khoa-hoc/' + row.id}>{row.title}</a> : row.title],
         ['Giảng viên', row => row.author || '—'], ['Trình độ', row => row.level],
-        ['Phiên bản', row => `v${row.number}`], ['Trạng thái', row => status(row.status)],
+        ['Phiên bản', row => <details><summary>v{row.number}</summary><small>{row.id}</small></details>],
+        ['Trạng thái', row => status(row.status)],
       ]}/>
   </Card>;
-  if (tab === 'enrollments') return <Card title="Lượt ghi danh"><Table rows={data.enrollmentRows}
-    search={row => `${row.name} ${row.course}`} columns={[
-      ['Học viên', row => row.name], ['Khóa học', row => row.course], ['Trạng thái', row => status(row.status)],
-      ['Ngày ghi danh', row => dateTime.format(new Date(row.enrolledAt))],
-    ]}/></Card>;
+  if (tab === 'enrollments') return <AdminEnrollmentRecords rows={data.enrollmentRows}/>;
   return <Card title="Kết quả gần đây · 30 ngày"><Table rows={data.results}
     search={row => `${row.name || ''} ${row.title}`} filterTitle="Học liệu" filterKey={row => row.module}
     filterOptions={[...new Set(data.results.map(row => row.module))].map(value => ({ value, title: moduleName(value) }))}
@@ -156,6 +154,33 @@ function AdminRecords({ tab, data }) {
       ['Hoàn thành', row => dateTime.format(new Date(row.completedAt))],
       ['Điểm', row => row.percent == null ? 'Tự xác nhận' : `${Number(row.percent.toFixed(1))}%`],
     ]}/></Card>;
+}
+
+function AdminEnrollmentRecords({ rows }) {
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const [order, setOrder] = useState('latest');
+  const filtered = rows.filter(row => {
+    const day = new Date(Date.parse(row.enrolledAt) + 7 * 3600000).toISOString().slice(0, 10);
+    return (!start || day >= start) && (!end || day <= end);
+  });
+  if (order === 'earliest') filtered.reverse();
+  return <Card title="Lượt ghi danh">
+    <div className="v6-toolbar">
+      <label>Từ ngày (UTC+7)<input type="date" value={start} onChange={event => setStart(event.target.value)}/></label>
+      <label>Đến ngày (UTC+7)<input type="date" value={end} onChange={event => setEnd(event.target.value)}/></label>
+      <label>Sắp xếp<select value={order} onChange={event => setOrder(event.target.value)}>
+        <option value="latest">Mới nhất</option><option value="earliest">Cũ nhất</option>
+      </select></label>
+    </div>
+    <Table key={start + ':' + end + ':' + order} rows={filtered} placeholder="Tên hoặc mã học viên, giảng viên, khóa…"
+      search={row => [row.name, row.course, row.teacher, row.id, row.learnerId, row.courseId, row.courseVersionId, row.authorId].join(' ')}
+      filterKey={row => row.status} filterOptions={[...new Set(rows.map(row => row.status))].map(value => ({ value, title: status(value) }))}
+      columns={[
+        ['Học viên', row => row.name], ['Khóa học', row => row.course], ['Giảng viên', row => row.teacher],
+        ['Trạng thái', row => status(row.status)], ['Ngày ghi danh', row => dateTime.format(new Date(row.enrolledAt))],
+      ]}/>
+  </Card>;
 }
 
 function StaffActivity({ data, admin }) {
@@ -304,12 +329,13 @@ function Roster({ rows }) {
   const courses = new Map();
   for (const row of rows) {
     courses.set(row.versionId, row.courseTitle);
+    if (course && row.versionId !== course) continue;
     if (!grouped.has(row.learnerId)) grouped.set(row.learnerId, { id: row.learnerId, name: row.name, courses: [] });
     grouped.get(row.learnerId).courses.push(row);
   }
-  const displayed = [...grouped.values()].filter(student => !course || student.courses.some(row => row.versionId === course));
+  const displayed = [...grouped.values()];
   const time = value => value ? dateTime.format(new Date(value)) : '—';
-  return <Card title="Danh sách học viên" extra={<small>{grouped.size} học viên · {rows.length} lượt ghi danh</small>}>
+  return <Card title="Danh sách học viên" extra={<small>{grouped.size} học viên · {displayed.reduce((total, student) => total + student.courses.length, 0)} lượt ghi danh</small>}>
     <FilterSelect title="Khóa học" value={course} onChange={setCourse}
       items={[...courses].map(([value, title]) => ({ value, title }))}/>
     <Table key={course} rows={displayed} search={student => `${student.name} ${student.courses.map(row => row.courseTitle).join(' ')}`}
@@ -326,6 +352,49 @@ function Roster({ rows }) {
         </ul></details>],
       ]}/>
   </Card>;
+}
+
+function TeacherReports({ accountId }) {
+  const [filter, setFilter] = useState({});
+  const [draft, setDraft] = useState({});
+  const query = new URLSearchParams(Object.entries(filter).filter(([, value]) => value));
+  const report = useRemote('/teacher/demo/report?' + query, accountId);
+  const [previous, setPrevious] = useState(null);
+  React.useEffect(() => { if (report.value) setPrevious(report.value); }, [report.value]);
+  const options = report.value ?? previous;
+  const courses = new Map(options?.courses.map(course => [course.id, course]));
+  function update(field, value) {
+    setDraft(current => ({ ...current, [field]: value, ...(field === 'courseVersionId' ? { lessonId: '' } : {}) }));
+  }
+  return <>
+    <Card title="Báo cáo giảng dạy">
+      {options && <form className="v6-toolbar" onSubmit={event => { event.preventDefault(); setFilter(draft); }}>
+        <label>Từ ngày<input type="date" value={draft.start ?? options.first} onChange={event => update('start', event.target.value)}/></label>
+        <label>Đến ngày<input type="date" value={draft.end ?? options.last} onChange={event => update('end', event.target.value)}/></label>
+        <FilterSelect title="Phiên bản khóa" value={draft.courseVersionId ?? ''} onChange={value => update('courseVersionId', value)}
+          items={options.courses.map(course => ({ value: course.id, title: `${course.title} · v${course.number}` }))}/>
+        <FilterSelect title="Bài học" value={draft.lessonId ?? ''} onChange={value => update('lessonId', value)}
+          items={options.lessons.filter(lesson => !draft.courseVersionId || lesson.versionId === draft.courseVersionId)
+            .map(lesson => ({ value: lesson.id, title: lesson.title }))}/>
+        <Button primary type="submit" disabled={report.loading}>Áp dụng</Button>
+      </form>}
+      <LoadState remote={report}/>
+      {report.value && <Metrics items={[
+        ['Học viên ghi danh trong kỳ', report.value.learners], ['Lượt ghi danh trong kỳ', report.value.enrollments],
+        ['Câu hỏi chưa phản hồi', report.value.rows.reduce((total, row) => total + row.unanswered, 0)],
+      ]}/>}
+    </Card>
+    {report.value && <Card title="Tiến độ theo bài học"><Table rows={report.value.rows} search={row => row.title}
+      columns={[
+        ['Bài học', row => <><b>{row.title}</b><small>{courses.get(row.versionId)?.title}</small></>],
+        ['Kiểm duyệt', row => status(courses.get(row.versionId)?.status)],
+        ['Lượt ghi danh đã hoàn thành', row => row.completed],
+        ['Lượt ghi danh đạt', row => row.passed],
+        ['Lượt nộp Quiz', row => row.quizAttempts],
+        ['Điểm Quiz trung bình', row => row.averageQuiz == null ? '—' : `${Number(row.averageQuiz.toFixed(1))}%`],
+        ['Bình luận chờ phản hồi', row => row.unanswered ? <a href={`#/teacher/discussion/${row.versionId}/${row.id}`}>{row.unanswered}</a> : 0],
+      ]}/></Card>}
+  </>;
 }
 
 function Assignments({ data, reload, run, busy, error }) {
@@ -432,6 +501,9 @@ function Users({ accountId, canManage, rows, reload, run, roles, busy }) {
             <Button disabled={busy} onClick={() => setDialog({ type: 'unlock', row, title: row.isLocked ? 'Mở khóa đăng nhập' : 'Đặt lại số lần đăng nhập lỗi' })}>
               {row.isLocked ? 'Mở khóa đăng nhập' : 'Đặt lại số lần đăng nhập lỗi'}
             </Button>}
+          {row.kind === 'Teacher' && accountState(row) === 'PendingActivation' && <Button disabled={busy} onClick={() => setDialog({
+            type: 'teacher-activation', row, title: 'Cấp lại yêu cầu kích hoạt', requestId: crypto.randomUUID(),
+          })}>Cấp lại kích hoạt</Button>}
         </div>)],
     ]}/>
     {dialog?.type === 'new' && <Modal title="Tạo tài khoản demo" close={close}>
@@ -452,6 +524,7 @@ function Users({ accountId, canManage, rows, reload, run, roles, busy }) {
       ]} onSave={values => run(`/admin/demo/users/${dialog.row.id}/${dialog.type}`, {
         expectedAccountId: accountId, revision: dialog.row.revision, reason: values.reason,
         ...(dialog.type === 'suspension' ? { suspend: !dialog.row.isSuspended } : {}),
+        ...(dialog.type === 'teacher-activation' ? { requestId: dialog.requestId, expectedRevision: dialog.row.revision } : {}),
       }, done)}/>
     </Modal>}
   </Card>;

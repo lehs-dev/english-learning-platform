@@ -67,6 +67,9 @@ internal static class AcademicEndpoints
         Guard(teacher, "Teacher");
         teacher.MapGet("", (HttpContext http, AcademicStaff staff, CancellationToken ct) =>
             staff.TeacherDashboardAsync((Actor)http.Items[typeof(Actor)]!, ct));
+        teacher.MapGet("/report", (HttpContext http, DateOnly? start, DateOnly? end, Guid? courseVersionId, Guid? lessonId,
+            AcademicStaff staff, CancellationToken ct) =>
+            staff.TeacherReportAsync((Actor)http.Items[typeof(Actor)]!, start, end, courseVersionId, lessonId, ct));
         teacher.MapGet("/questions", (HttpContext http, string? q, string? level, string? skill, string? topic,
             bool? archived, int? page, AcademicQuestionBank bank, CancellationToken ct) => bank.ListAsync(
             (Actor)http.Items[typeof(Actor)]!, q, level, skill, topic, archived ?? false, page ?? 1, ct));
@@ -133,6 +136,12 @@ internal static class AcademicEndpoints
             AcademicAccounts accounts, CancellationToken ct) =>
         {
             await accounts.UnlockAsync(AccountId(http), id, input, ct);
+            return Results.NoContent();
+        });
+        admin.MapPost("/users/{id:guid}/teacher-activation", async (Guid id, TeacherReissueInput input,
+            IAcademicTeacherDecisions decisions, CancellationToken ct) =>
+        {
+            await decisions.ReissueAcademicAsync(id, input, ct);
             return Results.NoContent();
         });
         admin.MapPost("/users/{id:guid}/suspension", async (Guid id, HttpContext http, AcademicStaff.SuspensionInput input,

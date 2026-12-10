@@ -427,17 +427,29 @@ def admin_flow(base, course, application, teacher):
     return admin
 
 
-def activate_teacher(base, learner):
+def activate_teacher(base, learner, admin):
     partnership = learner.request("/teacher/partnership")
     assert partnership["accountId"] == learner.account
     teacher = partnership["teacher"]
     assert teacher["activationState"] == "PendingActivation" and teacher["teacherId"] != learner.account
     assert any(notice["kind"] == "Approved" for notice in partnership["notices"])
+    pending_account = next(row for row in admin.request("/admin/demo")["accounts"] if row["id"] == teacher["teacherId"])
+    reissue_path = f"/admin/demo/users/{teacher['teacherId']}/teacher-activation"
+    reissue = {"expectedAccountId": admin.account, "expectedRevision": pending_account["revision"],
+               "requestId": str(uuid4()), "reason": "Cấp lại yêu cầu theo kịch bản smoke."}
+    learner.request(reissue_path, reissue, expected=403)
+    admin.request(reissue_path, reissue, expected=204)
+    admin.request(reissue_path, reissue, expected=204)
+    renewed = learner.request("/teacher/partnership")
+    assert renewed["grant"]["grantId"] != partnership["grant"]["grantId"] and renewed["notices"][0]["kind"] == "Reissued"
     password = uuid4().hex + "Aa1!"
     command = {"expectedAccountId": learner.account, "grantId": partnership["grant"]["grantId"],
                "requestId": str(uuid4()), "learnerPassword": demo_setting("LearnerPassword"),
                "newPassword": password, "confirmPassword": password}
     path = "/teacher/activate"
+    learner.request(path, command, expected=409)
+    command["grantId"] = renewed["grant"]["grantId"]
+    command["requestId"] = str(uuid4())
     assert learner.request(path, command)["activationState"] == "Active"
     assert learner.request(path, command)["teacherId"] == teacher["teacherId"]
     assert learner.request("/auth/demo-account")["kind"] == "Learner"
@@ -445,7 +457,7 @@ def activate_teacher(base, learner):
     assert new_teacher.login(teacher["username"], role="Teacher", password=password)["id"] == teacher["teacherId"]
     assert new_teacher.request("/teacher/demo")["canCreateCourses"] is True
     new_teacher.request("/admin/demo", expected=403)
-    print("PASS Teacher approval notice, linked activation, replay and role-scoped login")
+    print("PASS Teacher approval, reissue, old grant denial, linked activation, replay and role-scoped login")
     return teacher["teacherId"], new_teacher
 
 
@@ -562,13 +574,22 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     })
     completed = next(entry for entry in teacher.request("/teacher/demo")["roster"] if entry["id"] == row["id"])
     assert completed["completedLessons"] == completed["totalLessons"] == 2 and completed["completedAt"]
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date().isoformat()
+    lesson_report = teacher.request("/teacher/demo/report?" + urlencode({
+        "courseVersionId": course, "lessonId": outline["lessons"][0]["id"], "start": today, "end": today,
+    }))
+    assert lesson_report["first"] == today and lesson_report["last"] == today
+    assert len(lesson_report["rows"]) == 1
+    assert lesson_report["rows"][0]["completed"] >= 2 and lesson_report["rows"][0]["quizAttempts"] >= 2
+    assert lesson_report["rows"][0]["averageQuiz"] > 0 and lesson_report["rows"][0]["unanswered"] == 0
+    other_teacher.request(f"/teacher/demo/report?courseVersionId={course}", expected=404)
+    teacher.request("/teacher/demo/report?start=2026-12-10&end=0001-01-01", expected=400)
     assert other_teacher.request("/teacher/demo")["roster"] == []
     learner.request("/admin/demo/audit", expected=403)
     moderation = admin.request("/admin/demo/audit?" + urlencode({"action": "discussions.hide", "targetId": moderated_comment}))["items"]
     assert len(moderation) == 1 and moderation[0]["actorId"] == admin.account
     assert json.loads(moderation[0]["details"])["visibleAfter"] is False
     report = admin.request("/admin/demo/analytics?days=7")
-    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date().isoformat()
     assert len(report["timeline"]) == 7 and report["timeline"][-1]["day"] == today
     assert report["timeline"][-1]["quizAttempts"] >= 2 and report["timeline"][-1]["discussionReports"] >= 1
     assert report["distinctLearners"] <= sum(row["enrollments"] for row in report["timeline"])
@@ -577,7 +598,7 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     admin.request(f"/admin/demo/users/{teacher_id}/role", {"canCreateCourses": True}, expected=204)
     roles = admin.request("/admin/demo/audit?" + urlencode({"action": "academic.teacher.authoring", "targetId": teacher_id}))["items"]
     assert sorted(json.loads(row["details"])["grantedAfter"] for row in roles) == [False, True]
-    print("PASS Teacher roster with two enrollments, Quiz progress, UTC+7 analytics, audit and revoked session")
+    print("PASS Teacher roster, date and lesson-scoped reports, Quiz progress, UTC+7 analytics, audit and revoked session")
 
 
 def check_teacher_public_profile(base, learner, teacher, admin):
@@ -719,7 +740,7 @@ def main():
     admin = admin_flow(args.base, course, application, teacher)
     lesson, quiz = check_guided_score(learner, course)
     check_batch_assignments(teacher, learner, student, course, lesson, quiz)
-    teacher_id, foreign_teacher = activate_teacher(args.base, learner)
+    teacher_id, foreign_teacher = activate_teacher(args.base, learner, admin)
     check_teacher_public_profile(args.base, learner, foreign_teacher, admin)
     assert foreign_teacher.request("/teacher/demo/questions")["items"] == []
     foreign_teacher.request(f"/teacher/demo/questions/{question_id}/archive", {"revision": str(uuid4())}, expected=404)

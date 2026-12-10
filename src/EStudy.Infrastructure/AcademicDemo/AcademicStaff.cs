@@ -15,6 +15,7 @@ namespace EStudy.Infrastructure.AcademicDemo;
 public interface IAcademicTeacherDecisions
 {
     Task DecideAcademicAsync(Guid applicationId, TeacherDecisionInput input, bool approve, CancellationToken ct);
+    Task ReissueAcademicAsync(Guid teacherId, TeacherReissueInput input, CancellationToken ct);
 }
 
 public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
@@ -236,26 +237,31 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         var recent = selfStudy.Concat(courseActivity).ToArray();
         var courses = await db.CourseVersions.AsNoTracking().Select(course => new
         {
-            course.Id, course.Title, course.Level, course.AuthorId, course.Number, course.Status,
-            visible = PublishedCourses.Any(published => published.Id == course.Id)
+            course.Id, course.CourseId, course.Title, course.Level, course.AuthorId, course.Number, course.Status, course.PublishedAt,
+            blocked = db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == course.Id),
+            active = db.Set<PublicationWindow>().Any(window => window.CourseVersionId == course.Id && window.EndedAt == null)
         }).ToListAsync(ct);
         var names = accounts.ToDictionary(row => row.id, row => row.name);
         var courseRows = courses.Select(course => new
         {
-            course.Id, course.Title, level = course.Level.ToString(), author = names.GetValueOrDefault(course.AuthorId), course.Number,
-            status = course.Status == PublicationStatus.Published && !course.visible ? "Unlisted" : course.Status.ToString()
+            course.Id, course.CourseId, course.Title, level = course.Level.ToString(), course.AuthorId,
+            author = names.GetValueOrDefault(course.AuthorId), course.Number, course.PublishedAt,
+            status = course.blocked ? "Hidden" : course.Status == PublicationStatus.Published && !course.active
+                ? "Superseded" : course.Status.ToString()
         }).OrderBy(course => course.Title).ThenByDescending(course => course.Number).ToArray();
         var enrollmentRows = await (from enrollment in db.Enrollments.AsNoTracking()
                                     join account in db.AccountStates on enrollment.UserId equals account.UserId
                                     join course in db.CourseVersions on enrollment.CourseVersionId equals course.Id
+                                    join teacher in db.AccountStates on course.AuthorId equals teacher.UserId
                                     orderby enrollment.EnrolledAt descending, enrollment.Id
-                                    select new { enrollment.Id, name = account.DisplayName, course = course.Title,
+                                    select new { enrollment.Id, learnerId = account.UserId, name = account.DisplayName, course = course.Title,
+                                        course.CourseId, enrollment.CourseVersionId, course.AuthorId, teacher = teacher.DisplayName,
                                         enrollment.EnrolledAt, status = enrollment.Status.ToString() }).ToListAsync(ct);
         return new
         {
             accounts, applications, courseRows, enrollmentRows, canManageAccounts = actor.Has(Permissions.AssignRoles),
             courses = courses.Count,
-            published = courses.Count(course => course.visible),
+            published = courses.Count(course => course.Status == PublicationStatus.Published && course.active && !course.blocked),
             pending = courses.Count(course => course.Status == PublicationStatus.InReview),
             accountKinds = accounts.GroupBy(row => row.kind).Select(group => new { kind = group.Key, count = group.Count() }),
             courseStatuses = courseRows.GroupBy(course => course.status).Select(group => new { status = group.Key, count = group.Count() }),

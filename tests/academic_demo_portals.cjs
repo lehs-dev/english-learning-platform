@@ -85,6 +85,15 @@ async function main() {
       await page.goto(origin(guest) + '/#/giao-vien?tab=courses&teacher=' + teacherId);
       await page.getByText(marker, { exact: false }).waitFor();
       console.log('PASS Teacher edits the professional profile, Admin approves it and opens 30-day Analytics, Guest sees the public snapshot');
+      await page.goto(origin(teacher) + '/#/teacher/reports');
+      await page.getByRole('heading', { name: 'Tiến độ theo bài học' }).waitFor();
+      await page.getByLabel('Phiên bản khóa', { exact: true }).selectOption({ index: 1 });
+      const lesson = page.getByLabel('Bài học', { exact: true });
+      await lesson.selectOption({ index: 1 });
+      await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+      await page.getByRole('heading', { name: 'Tiến độ theo bài học' }).waitFor();
+      await page.getByText('1/1 mục', { exact: true }).waitFor();
+      console.log('PASS Teacher report filters by owned course and lesson in Chromium');
     }
     if (process.env.ESTUDY_SMOKE_ACCOUNTS === '1') {
       await page.goto(origin(admin) + '/admin#/users');
