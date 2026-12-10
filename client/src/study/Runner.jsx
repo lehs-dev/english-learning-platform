@@ -4,7 +4,52 @@ import {answerDiff} from './model.js';
 import {StudyHistory} from './StudyHistory.jsx';
 export const Button=({primary=false,children,...p})=><button type="button" className={'btn study-button'+(primary?' study-primary':'')} {...p}>{children}</button>;
 export const Link=({to,children,...p})=><a className="btn study-button" href={'#'+to} {...p}>{children}</a>;
-export function speak(text,accent,rate=1,onError=()=>{}){try{if(!window.speechSynthesis||!window.SpeechSynthesisUtterance)throw Error();const u=new SpeechSynthesisUtterance(text);u.lang=accent==='Anh-Anh'?'en-GB':'en-US';u.rate=rate;const voice=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase()===u.lang.toLowerCase());if(voice)u.voice=voice;u.onerror=e=>{if(!['interrupted','canceled'].includes(e.error))onError('Không phát được giọng đọc trên thiết bị này.')};speechSynthesis.cancel();speechSynthesis.speak(u)}catch{onError('Thiết bị chưa hỗ trợ giọng đọc.')}}
+let cancelVoiceWait;
+
+export function speak(text, accent, rate = 1, onError = () => {}) {
+  cancelVoiceWait?.();
+  const synthesis = window.speechSynthesis;
+  if (!synthesis || !window.SpeechSynthesisUtterance) {
+    onError('Thiết bị chưa hỗ trợ giọng đọc.');
+    return;
+  }
+  const language = accent === 'Anh-Anh' ? 'en-GB' : 'en-US';
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = language;
+  utterance.rate = rate;
+  const unavailable = () => onError('Không phát được giọng đọc trên thiết bị này.');
+  utterance.onerror = event => {
+    if (!['interrupted', 'canceled'].includes(event.error)) unavailable();
+  };
+  const play = voices => {
+    cancelVoiceWait?.();
+    const voice = voices.find(item => item.lang.toLowerCase() === language.toLowerCase()) ??
+      voices.find(item => /^en(?:-|$)/i.test(item.lang));
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    }
+    try { synthesis.speak(utterance); }
+    catch { unavailable(); }
+  };
+  synthesis.cancel();
+  const voices = synthesis.getVoices();
+  if (voices.length) {
+    play(voices);
+    return;
+  }
+  const ready = () => {
+    const loaded = synthesis.getVoices();
+    if (loaded.length) play(loaded);
+  };
+  const timeout = window.setTimeout(() => play(synthesis.getVoices()), 450);
+  cancelVoiceWait = () => {
+    window.clearTimeout(timeout);
+    synthesis.removeEventListener('voiceschanged', ready);
+    cancelVoiceWait = undefined;
+  };
+  synthesis.addEventListener('voiceschanged', ready);
+}
 export function AudioButton({text,data,notify,children='🔊 Nghe mẫu',rate=1}){return <Button onClick={()=>speak(text,data.accent,rate,notify)}>{children}</Button>}
 export function Recorder(){const [recording,R]=useState(false),[url,U]=useState(''),[message,M]=useState(''),[busy,B]=useState(false);const ref=useRef({mounted:true,stream:null,rec:null,url:'',timer:null});useEffect(()=>{ref.current.mounted=true;return()=>{const a=ref.current;a.mounted=false;clearTimeout(a.timer);if(a.rec&&a.rec.state!=='inactive')a.rec.stop();a.stream?.getTracks().forEach(t=>t.stop());if(a.url)URL.revokeObjectURL(a.url)}},[]);async function begin(){if(busy||recording)return;B(true);try{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error();const stream=await navigator.mediaDevices.getUserMedia({audio:true});const a=ref.current;if(!a.mounted){stream.getTracks().forEach(t=>t.stop());return}a.stream=stream;const rec=new MediaRecorder(stream),chunks=[];a.rec=rec;rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{clearTimeout(a.timer);stream.getTracks().forEach(t=>t.stop());if(!a.mounted)return;if(a.url)URL.revokeObjectURL(a.url);a.url=URL.createObjectURL(new Blob(chunks,{type:rec.mimeType||'audio/webm'}));U(a.url);R(false);M('Nghe lại để tự đối chiếu với mẫu.')};rec.start();R(true);M('Đang ghi âm (tối đa 30 giây)…');a.timer=setTimeout(()=>{if(rec.state!=='inactive')rec.stop()},30000)}catch{ref.current.stream?.getTracks().forEach(t=>t.stop());M('Không có quyền micro hoặc trình duyệt không hỗ trợ. Bạn vẫn có thể nghe và tự nhại.')}finally{if(ref.current.mounted)B(false)}}return <div className="study-record"><div className="study-actions"><Button disabled={recording||busy} onClick={begin}>🎙 {url?'Thu lại':'Thu âm'}</Button><Button disabled={!recording} onClick={()=>ref.current.rec?.state==='recording'&&ref.current.rec.stop()}>Dừng</Button></div>{message&&<small role="status">{message}</small>}{url&&<audio controls src={url}/>}<small>Âm thanh chỉ tồn tại trong phiên mở này; không chấm phát âm tự động.</small></div>}
 export function Runner({activity,ctx,back,onPlay,onComplete}){

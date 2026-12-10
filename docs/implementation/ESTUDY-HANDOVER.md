@@ -77,6 +77,8 @@ Kiểm lịch sử dài bằng `python3 tests/academic_demo_history.py --sql-con
 
 Workflow **Academic demo SQL and Chromium** khởi động Compose trên database mới và chạy bằng chứng SQL/browser theo thứ tự. Có thể chạy lại cùng khóa qua bốn vai trò với `ESTUDY_SMOKE_STUDIO_E2E=1` và `ESTUDY_SMOKE_STUDIO_MEDIA_DIR` trỏ tới thư mục fixture MP4/MP3/WAV tổng hợp khi gọi `tests/academic_demo_studio.cjs`.
 
+Đặt `ESTUDY_SMOKE_SELF_STUDY=1` khi chạy `tests/academic_demo_browser.cjs` để kiểm bảy module và các nhánh giọng đọc, micro và phụ đề. Bộ chạy dùng giọng đọc giả lập và thiết bị hoặc luồng âm thanh tổng hợp. Thu âm tự đối chiếu tồn tại trong phiên trình duyệt.
+
 ## Quyết định sản phẩm cần chốt
 
 `CourseId` nhận diện khóa xuyên suốt các lần xuất bản. `CourseVersionId` nhận diện giáo trình cụ thể và được ghim vào ghi danh, phiên học, tiến độ và kết quả. Sau lần xuất bản mới, Learner đã có ghi danh còn hiệu lực tiếp tục bản đã ghim, kể cả khi gửi lại yêu cầu trên bản mới. Learner mới ghi danh vào bản hiện hành. Các ghi danh từ trước khi áp dụng chính sách vẫn truy cập được theo phiên bản tương ứng.

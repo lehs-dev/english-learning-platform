@@ -128,9 +128,79 @@ async function checkTeacherReport(page, context, courseId) {
   console.log('PASS Teacher report shows assigned cohort for the selected course and lesson');
 }
 
+async function checkSelfStudy(page, context) {
+  const modules = [
+    ['go-cau', /Học qua gõ câu/], ['tu-vung', /Từ vựng/], ['ngu-phap', /Ngữ pháp/],
+    ['phat-am', /Phát âm/], ['luyen-dich-thuat', /Đọc & dịch/i], ['video', /Video luyện tập/], ['lo-trinh', /Lộ trình/],
+  ];
+  for (const [path, title] of modules) {
+    await page.goto(new URL(`/#/${path}`, base).href);
+    await page.getByRole('heading', { name: title, level: 1 }).waitFor();
+  }
+  await page.goto(new URL('/#/phat-am/i-long', base).href);
+  await page.getByRole('heading', { name: /Luyện âm/, level: 1 }).waitFor();
+  await page.evaluate(() => {
+    const voices = new EventTarget();
+    window.demoVoice = { voices: [], spoken: [], source: voices };
+    voices.getVoices = () => window.demoVoice.voices;
+    voices.cancel = () => {};
+    voices.speak = utterance => window.demoVoice.spoken.push({ word: utterance.text, lang: utterance.lang, selected: utterance.voice?.lang });
+    Object.defineProperty(window, 'speechSynthesis', { value: voices, configurable: true });
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(text) { this.text = text; } } });
+  });
+  const example = page.getByRole('button', { name: '🔊 Nghe', exact: true }).first();
+  await example.click();
+  assert.equal(await page.evaluate(() => window.demoVoice.spoken.length), 0);
+  await page.evaluate(() => {
+    window.demoVoice.voices = [{ lang: 'en-AU' }];
+    window.demoVoice.source.dispatchEvent(new Event('voiceschanged'));
+  });
+  await page.waitForFunction(() => window.demoVoice.spoken.some(call => call.word === 'sheep' && call.selected === 'en-AU'));
+  await page.evaluate(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }));
+  await example.click();
+  await page.getByText('Thiết bị chưa hỗ trợ giọng đọc.', { exact: true }).waitFor();
+
+  await page.getByRole('button', { name: 'Nghe & nhại', exact: true }).click();
+  await page.getByRole('button', { name: /Bắt đầu luyện|Tiếp tục phiên đang học/ }).click();
+  const recorder = page.locator('.study-record');
+  await page.evaluate(() => {
+    window.originalMicrophone = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Permission denied', 'NotAllowedError'); };
+  });
+  await recorder.getByRole('button', { name: /Thu âm/ }).click();
+  await recorder.getByText(/Không có quyền micro/).waitFor();
+  await context.grantPermissions(['microphone'], { origin: base.origin });
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async constraints => {
+      try { return await window.originalMicrophone(constraints); }
+      catch {
+        const audio = new AudioContext();
+        const source = audio.createOscillator();
+        const destination = audio.createMediaStreamDestination();
+        source.connect(destination);
+        source.start();
+        await audio.resume();
+        window.recordingFixture = { audio, source };
+        return destination.stream;
+      }
+    };
+  });
+  await recorder.getByRole('button', { name: /Thu âm/ }).click();
+  await recorder.getByText(/Đang ghi âm/).waitFor();
+  await recorder.getByRole('button', { name: 'Dừng', exact: true }).click();
+  await recorder.getByText(/Nghe lại để tự đối chiếu/).waitFor();
+  await recorder.locator('audio[src^="blob:"]').waitFor();
+  await page.evaluate(() => {
+    window.recordingFixture?.source.stop();
+    return window.recordingFixture?.audio.close();
+  });
+  console.log('PASS seven self-study modules, delayed voice discovery and fallback, permission denial and recording with Chromium mock microphone');
+}
+
 async function main() {
   const executablePath = process.env.ESTUDY_CHROMIUM_PATH;
-  const browser = await chromium.launch(executablePath ? { executablePath } : {});
+  const studyChecks = process.env.ESTUDY_SMOKE_SELF_STUDY === '1';
+  const browser = await chromium.launch({ executablePath, args: studyChecks ? ['--use-fake-device-for-media-stream'] : [] });
   const context = await browser.newContext({ baseURL: base.href });
   try {
     const page = await context.newPage();
@@ -324,13 +394,32 @@ async function main() {
         console.log('PASS published Quiz, persistent discussion and previous/next navigation with session resume');
       }
 
+      if (studyChecks) await checkSelfStudy(page, context);
+      let releaseCaption;
+      const captionGate = new Promise(resolve => { releaseCaption = resolve; });
+      if (studyChecks) await page.route('**/media/greetings-en.vtt', async route => {
+        await captionGate;
+        await route.continue();
+      });
       await page.goto(new URL('/#/video/english-greetings-estudy', base).href);
       const video = page.locator('video');
       await video.waitFor();
       await video.evaluate(async element => { element.muted = true; await element.play(); });
       await page.waitForFunction(() => document.querySelector('video')?.currentTime > 0);
       await page.getByLabel('Phụ đề', { exact: true }).selectOption('en');
-      await page.waitForFunction(() => Array.from(document.querySelector('video').textTracks).some(track => track.mode === 'showing'));
+      if (studyChecks) {
+        await page.getByText('Đang tải phụ đề…', { exact: true }).waitFor();
+        releaseCaption();
+      }
+      await page.waitForFunction(() => Array.from(document.querySelector('video').textTracks)
+        .some(track => track.mode === 'showing' && track.cues?.length > 0));
+      if (studyChecks) {
+        await page.getByText('Đang tải phụ đề…', { exact: true }).waitFor({ state: 'hidden' });
+        await page.locator('track[srclang="en"]').dispatchEvent('error');
+        await page.getByText('Không tải được phụ đề. Bạn có thể xem lời thoại.', { exact: true }).waitFor();
+        await page.getByRole('button', { name: 'Xem lời thoại', exact: true }).click();
+        await page.getByText('Good morning! How are you?', { exact: true }).waitFor();
+      }
       await video.evaluate(element => element.pause());
       console.log('PASS bundled video playback and caption selection');
 
