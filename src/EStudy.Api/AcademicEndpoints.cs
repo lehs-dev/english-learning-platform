@@ -156,6 +156,12 @@ internal static class AcademicEndpoints
         Guard(admin, "Admin");
         admin.MapGet("", (HttpContext http, AcademicStaff staff, CancellationToken ct) =>
             staff.AdminDashboardAsync((Actor)http.Items[typeof(Actor)]!, ct));
+        admin.MapGet("/courses", (HttpContext http, string? q, string? status, DateOnly? start, DateOnly? end,
+            string? sort, int? page, AcademicStaff staff, CancellationToken ct) => ReportReader(http)
+            ? staff.AdminCourseRecordsAsync(q, status, start, end, sort, page ?? 1, ct) : throw ReportDenied());
+        admin.MapGet("/enrollments", (HttpContext http, string? q, string? status, string? source, DateOnly? start,
+            DateOnly? end, string? sort, int? page, AcademicStaff staff, CancellationToken ct) => ReportReader(http)
+            ? staff.AdminEnrollmentRecordsAsync(q, status, source, start, end, sort, page ?? 1, ct) : throw ReportDenied());
         admin.MapGet("/analytics", (HttpContext http, int? days, AcademicAdminReports reports, CancellationToken ct) =>
             ReportReader(http) ? reports.AnalyticsAsync(days ?? 7, ct) : throw ReportDenied());
         admin.MapGet("/audit", (HttpContext http, string? action, Guid? targetId, DateOnly? day, int? page,

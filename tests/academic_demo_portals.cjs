@@ -162,6 +162,29 @@ async function main() {
       await rename(renamed);
       await rename(originalName);
       console.log('PASS Admin creates, filters by creation date and status, disables an account and updates the own profile in Chromium');
+
+      const teacher = portals.find(portal => portal.role === 'Teacher');
+      const teacherEmail = credential(teacher.emailKey);
+      const openRoles = async () => {
+        await page.goto(origin(admin) + '/admin#/roles');
+        await page.getByRole('searchbox', { name: 'Tìm kiếm' }).fill(teacherEmail);
+        return page.getByRole('row').filter({ hasText: teacherEmail });
+      };
+      const revoke = await openRoles();
+      await revoke.getByRole('button', { name: 'Thu quyền soạn khóa', exact: true }).click();
+      await revoke.getByText('Chưa cấp', { exact: true }).waitFor();
+      await visit(teacher);
+      assert.equal((await request('/studio/courses')).status, 401);
+      const grant = await openRoles();
+      await grant.getByRole('button', { name: 'Cấp quyền soạn khóa', exact: true }).click();
+      await grant.getByText('Đã cấp', { exact: true }).waitFor();
+      await visit(teacher);
+      assert.equal((await request('/studio/courses')).status, 401);
+      assert.equal((await request('/auth/demo-login', {
+        email: teacherEmail, password: credential('TeacherPassword'), portal: 'web',
+      })).status, 204);
+      assert.equal((await request('/studio/courses')).status, 200);
+      console.log('PASS Admin grants and revokes authoring through the UI, old Teacher cookie is rejected and new login restores access');
     }
     await visit(admin);
     assert.equal((await request('/auth/logout', {})).status, 204);

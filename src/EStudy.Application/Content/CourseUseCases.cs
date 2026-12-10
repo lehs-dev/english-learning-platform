@@ -105,7 +105,7 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
             throw new UseCaseException(400, "content.invalid_level", "Choose A1–C2.");
         var topics = ResolveTopics(topicSlugs);
         CourseVersion course;
-        try { course = CourseVersion.Create(Guid.NewGuid(), Guid.NewGuid(), actor.Id, title, parsed, Guid.NewGuid(), summary, objective, topics, priceVnd); }
+        try { course = CourseVersion.Create(Guid.NewGuid(), Guid.NewGuid(), actor.Id, title, parsed, Guid.NewGuid(), summary, objective, topics, priceVnd, clock.GetUtcNow()); }
         catch (DomainException ex) { throw new UseCaseException(400, ex.Code, ex.Message); }
         repository.Add(course); await unitOfWork.CommitAsync(ct); return ToDto(course);
     }
@@ -146,7 +146,7 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
             }
 
             CourseVersion draft;
-            try { draft = source.CloneAsDraft(latest + 1, Guid.NewGuid(), ids); draft.RecordContribution(actor.Id); }
+            try { draft = source.CloneAsDraft(latest + 1, Guid.NewGuid(), ids, clock.GetUtcNow()); draft.RecordContribution(actor.Id); }
             catch (DomainException ex) { throw new UseCaseException(409, ex.Code, ex.Message); }
             repository.Add(draft);
             await unitOfWork.CommitAsync(ct);

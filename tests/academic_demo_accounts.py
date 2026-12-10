@@ -9,6 +9,56 @@ from uuid import uuid4
 from academic_demo_smoke import Client, demo_setting
 
 
+def verify_last_admin(base):
+    emails = {demo_setting("AdminEmail"), "admin-review@estudy.test", "admin-support@estudy.test"}
+    root = Client(base)
+    root.login(demo_setting("AdminEmail"), role="Admin")
+
+    def accounts(admin):
+        return {row["email"]: row for row in admin.request("/admin/demo")["accounts"] if row["kind"] == "Admin"}
+
+    baseline = accounts(root)
+    assert set(baseline) == emails, "Last-admin scenario requires its fresh demo database"
+    assert all(row["activationState"] == "Active" and not row["isSuspended"] and not row["isLocked"]
+               for row in baseline.values())
+    reviewer = Client(base)
+    reviewer.login("admin-review@estudy.test", role="Admin")
+    support = Client(base)
+    support.login("admin-support@estudy.test", role="Admin")
+
+    def suspend(admin, row, value, expected=204):
+        return admin.request(f"/admin/demo/users/{row['id']}/suspension", {"revision": row["revision"], "suspend": value,
+            "reason": "Nghiệm thu đúng hai Admin trên DB fresh."}, expected=expected)
+
+    support_email = "admin-support@estudy.test"
+    contender_emails = [demo_setting("AdminEmail"), "admin-review@estudy.test"]
+    tabs = [root, reviewer]
+    suspend(root, baseline[support_email], True)
+    active_admin = root
+    try:
+        before = accounts(root)
+        assert {email for email, row in before.items() if not row["isSuspended"]} == set(contender_emails)
+        support.request("/admin/demo", expected=401)
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            requests = [workers.submit(suspend, tabs[i], before[contender_emails[1-i]], True, (204, 401, 403))
+                        for i in range(2)]
+            winners = [i for i, request in enumerate(requests) if request.result() is None]
+        assert len(winners) == 1
+        win = winners[0]
+        active_admin = tabs[win]
+        after = accounts(active_admin)
+        assert {email for email, row in after.items() if not row["isSuspended"]} == {contender_emails[win]}
+        assert active_admin.request("/admin/demo")["canManageAccounts"]
+        tabs[1-win].request("/admin/demo", expected=401)
+        suspend(active_admin, after[contender_emails[win]], True, 403)
+    finally:
+        for row in accounts(active_admin).values():
+            if row["isSuspended"]:
+                suspend(active_admin, row, False)
+    assert all(not row["isSuspended"] for row in accounts(active_admin).values())
+    print("PASS exactly two active Admins race to disable each other, leaving one usable Admin and revoking the older cookie")
+
+
 def verify(base):
     admin = Client(base)
     admin.login(demo_setting("AdminEmail"), role="Admin")
@@ -144,9 +194,11 @@ def verify_concurrency(base):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="http://localhost:5173")
-    parser.add_argument("--concurrency", action="store_true", help="Check simultaneous changes with separate sessions.")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--concurrency", action="store_true", help="Check simultaneous changes with separate sessions.")
+    modes.add_argument("--last-admin", action="store_true", help="Check the last Admin on a fresh demo database.")
     args = parser.parse_args()
     address = urlsplit(args.base)
     if address.scheme != "http" or address.hostname not in {"localhost", "127.0.0.1"}:
         parser.error("Use the dedicated loopback Academic Demo stack.")
-    (verify_concurrency if args.concurrency else verify)(args.base)
+    (verify_last_admin if args.last_admin else verify_concurrency if args.concurrency else verify)(args.base)

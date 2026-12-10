@@ -62,7 +62,8 @@ public sealed class EnrollmentUseCases(
                 if (version.PriceVnd > 0)
                     throw new UseCaseException(409, "learning.paid_enrollment_unavailable", "Khóa học có phí đang chờ mở đăng ký.");
 
-                var enrollment = Enrollment.Create(Guid.NewGuid(), actor.Id, courseVersionId, Guid.NewGuid(), clock.GetUtcNow());
+                var enrollment = Enrollment.Create(Guid.NewGuid(), actor.Id, courseVersionId, Guid.NewGuid(), clock.GetUtcNow(),
+                    EnrollmentSource.SelfEnrollment);
                 repository.Add(enrollment);
                 await unitOfWork.CommitAsync(ct);
                 return ToDto(enrollment, version);

@@ -440,8 +440,25 @@ def admin_flow(base, course, application, teacher):
     assert admin.login(demo_setting("AdminEmail"), role="Admin")["kind"] == "Admin"
     dashboard = admin.request("/admin/demo")
     assert sum(row["count"] for row in dashboard["accountKinds"]) == len(dashboard["accounts"])
-    assert sum(row["count"] for row in dashboard["courseStatuses"]) == len(dashboard["courseRows"]) == dashboard["courses"]
-    assert dashboard["enrollments"] == len(dashboard["enrollmentRows"])
+    for endpoint, total in (("courses", dashboard["courses"]), ("enrollments", dashboard["enrollments"])):
+        path = "/admin/demo/" + endpoint
+        first = admin.request(path)
+        assert first["total"] == total and first["page"] == 1
+        all_ids = [row["id"] for row in first["items"]]
+        for page in range(2, first["totalPages"] + 1):
+            current = admin.request(f"{path}?page={page}")
+            assert current["page"] == page and current["total"] == total
+            all_ids.extend(row["id"] for row in current["items"])
+        assert len(all_ids) == len(set(all_ids)) == total
+    assert sum(row["count"] for row in dashboard["courseStatuses"]) == dashboard["courses"]
+    today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()
+    records = "/admin/demo/courses?"
+    date_filter = {"q": course, "start": today.isoformat(), "end": today.isoformat(), "sort": "earliest"}
+    current = admin.request(records + urlencode(date_filter | {"status": "InReview"}))
+    assert [(row["id"], row["dateKind"]) for row in current["items"]] == [(course, "Created")]
+    assert admin.request(records + urlencode(date_filter | {"status": "Archived"}))["total"] == 0
+    assert admin.request(records + urlencode(date_filter | {"end": (today - dt.timedelta(days=1)).isoformat()}), expected=400)
+    teacher.request(records + urlencode(date_filter), expected=403)
     assert sum(row["count"] for row in dashboard["moduleUsage"]) <= dashboard["studySessions"] + dashboard["courseSessions"]
     assert any(row["module"] == "Course" and row["percent"] == 100 for row in dashboard["results"])
     assert any(row["id"] == application["id"] for row in dashboard["applications"])
@@ -744,6 +761,16 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     admin.request(role_path, {"revision": account_after["revision"], "canCreateCourses": True}, expected=204)
     roles = admin.request("/admin/demo/audit?" + urlencode({"action": "academic.teacher.authoring", "targetId": teacher_id}))["items"]
     assert sorted(json.loads(row["details"])["grantedAfter"] for row in roles) == [False, True]
+    records = "/admin/demo/enrollments?"
+    query = {"q": course, "status": "Active", "source": "SelfEnrollment", "start": today, "end": today, "sort": "earliest"}
+    matched = admin.request(records + urlencode(query))
+    assert matched["total"] == 2 and all(entry["courseVersionId"] == course and entry["source"] == "SelfEnrollment" for entry in matched["items"])
+    assert [entry["enrolledAt"] for entry in matched["items"]] == sorted(entry["enrolledAt"] for entry in matched["items"])
+    assert admin.request(records + urlencode(query | {"source": "DemoSeed"}))["total"] == 0
+    assert admin.request(records + urlencode(query | {"start": yesterday, "end": yesterday}))["total"] == 0
+    assert admin.request(records + urlencode(query | {"status": "Withdrawn"}))["total"] == 0
+    assert admin.request(records + urlencode(query | {"source": "Unknown"}))["total"] == 0
+    learner.request(records, expected=403)
     print("PASS Teacher roster, date and lesson-scoped reports, Quiz progress, UTC+7 analytics, audit and revoked session")
 
 

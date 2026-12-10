@@ -364,6 +364,19 @@ async function main() {
         await page.getByLabel('Mã đối tượng').fill(course.id);
         await button(page, 'Lọc nhật ký').click();
         await page.locator('summary').filter({ hasText: /publish/i }).first().waitFor();
+        const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+        for (const tab of ['courses', 'enrollments']) {
+          await page.goto(new URL('/admin#/' + tab, base).href);
+          await page.getByLabel('Tìm theo tên hoặc mã').fill(course.id);
+          await page.getByLabel('Từ ngày (UTC+7)').fill(today);
+          await page.getByLabel('Đến ngày (UTC+7)').fill(today);
+          await page.getByLabel('Trạng thái', { exact: true }).selectOption(tab === 'courses' ? 'Published' : 'Active');
+          if (tab === 'enrollments') await page.getByLabel('Nguồn ghi danh').selectOption('SelfEnrollment');
+          await button(page, 'Áp dụng').click();
+          const rows = page.getByRole('row').filter({ hasText: course.title });
+          await rows.first().waitFor();
+          assert.equal(await rows.count(), tab === 'courses' ? 1 : 2);
+        }
         await page.goto(new URL('/admin#/users', base).href);
         await page.getByPlaceholder('Tìm kiếm…').fill(process.env.AcademicDemo__StudentEmail);
         await page.getByRole('row').filter({ hasText: process.env.AcademicDemo__StudentEmail }).getByText('Hoạt động', { exact: true }).waitFor();

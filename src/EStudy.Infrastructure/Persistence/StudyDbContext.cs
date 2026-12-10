@@ -328,6 +328,7 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
             b.Property(e => e.Status).HasConversion<string>().HasMaxLength(32);
             b.Property(e => e.Revision).IsConcurrencyToken();
             b.HasOne<CourseVersion>().WithMany().HasForeignKey(e => e.CourseVersionId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(e => e.Source).HasConversion<string>().HasMaxLength(24);
             b.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(e => new { e.UserId, e.CourseVersionId }).IsUnique();
             b.HasIndex(e => new { e.UserId, e.Status, e.EnrolledAt });

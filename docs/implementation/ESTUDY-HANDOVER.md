@@ -83,6 +83,8 @@ Workflow **M6 video contract** chạy trên Ubuntu 24.04 để dùng bộ phụ 
 
 Admin dùng **Kiểm duyệt khóa** để lọc hàng chờ và phân công reviewer theo vòng gửi duyệt. **Báo cáo bình luận** có phạm vi Chưa phân công hoặc Được giao cho tôi, phân công/chuyển, ghi điều tra và lưu kết quả. Bản ghi cũ vẫn đọc được sau migration `AddAcademicReviewAssignments`.
 
+Admin dùng **Khóa học** và **Ghi danh** để tra cứu theo mã hoặc tên, trạng thái, ngày UTC+7 và thứ tự. Ghi danh phân loại nguồn tự ghi danh, dữ liệu mẫu mới và dữ liệu cũ chưa ghi nhận nguồn. Ngày hồ sơ khóa ưu tiên ngày tạo, tiếp theo là lần gửi duyệt đầu tiên và ngày xuất bản. UI ghi rõ loại mốc đang hiển thị. SQL lọc trước khi đếm và cắt trang.
+
 Teacher mở **Học viên** để xem một dòng theo Learner, có thể mở các lượt ghi danh và lọc theo phiên bản khóa. **Báo cáo** lọc ngày, bài và trạng thái khóa. Bảng hoàn thành lấy mốc lần đầu học xong các bài. Mẫu số là lượt ghi danh đến cuối kỳ. Kết quả nhiệm vụ tách thời hạn nộp và kết quả đạt ngưỡng.
 
 Khi demo **Bài được giao**, chỉ phiên bắt đầu sau lúc giao được tính. Quiz 0% hiển thị chưa đạt. Mở thảo luận để xem cả luồng đã gỡ nội dung và phản hồi còn được giữ. Bộ smoke xác nhận hai trang và giới hạn 24 lượt ghi bình luận mỗi phút theo tài khoản. Chromium kiểm thảo luận hai Learner, Teacher và Admin, gồm hiển thị ký tự đánh dấu như văn bản.
@@ -91,12 +93,14 @@ Chi tiết khóa hiển thị thời lượng dự kiến theo số bài và m�
 
 Ảnh Guest, mobile onboarding, các module Learner, Teacher và Admin đã có chú thích để trích vào báo cáo. [Ảnh demo](../demo-images/README.md)
 
-## Quyết định sản phẩm cần chốt
+## Quyết định sản phẩm vòng 3
 
 `CourseId` nhận diện khóa xuyên suốt các lần xuất bản. `CourseVersionId` nhận diện giáo trình cụ thể và được ghim vào ghi danh, phiên học, tiến độ và kết quả. Sau lần xuất bản mới, Learner đã có ghi danh còn hiệu lực tiếp tục bản đã ghim, kể cả khi gửi lại yêu cầu trên bản mới. Learner mới ghi danh vào bản hiện hành. Các ghi danh từ trước khi áp dụng chính sách vẫn truy cập được theo phiên bản tương ứng.
 
 Kịch bản hosted `tests/uc06_snapshot.py` dùng hai Learner để kiểm cả hai phiên bản của một khóa, cùng với snapshot và từ chối truy cập chéo.
 
-Nếu chủ dự án muốn nâng bản, có thể cho Learner chủ động mở lượt học ở bản mới sau khi xác nhận, với tiến độ mới và lịch sử bản cũ giữ nguyên. Chuyển tín chỉ hoặc tiến độ sang bản mới cần quy tắc ánh xạ bài, phiên đang mở và Quiz thay đổi. Hai phương án nâng bản chờ quyết định trước khi triển khai.
+Vòng này giữ tiến độ trên phiên bản đã ghi danh. Chuyển tiến độ giữa các phiên bản, học thử, yêu thích, đánh giá khóa và ghim bình luận nằm ngoài phạm vi đã duyệt.
 
-Issue #100 chờ chọn phạm vi kiểm tra thanh toán. Các phương án và tác động đối soát nằm trong [Phương án thanh toán](PAYMENT-OPTIONS.md). Streak hiện sử dụng BR-16, và ngưỡng đạt nhiệm vụ do Teacher chọn khi giao. [Issue Tracker](ESTUDY-ISSUE-TRACKER.md)
+Streak giữ BR-16 Academic. Đếm các ngày UTC+7 liên tiếp có điểm danh hoặc hoàn thành phiên, bắt đầu hôm nay nếu có hoạt động, nếu không thì từ hôm qua. Điểm danh không cấp XP. Ngưỡng đạt nhiệm vụ do Teacher chọn khi giao. Thanh toán #100 tiếp tục DEFERRED. [Quy tắc Academic](../academic-release/BUSINESS-RULES.md#engagement-và-hồ-sơ) · [Phương án thanh toán](PAYMENT-OPTIONS.md)
+
+Kiến trúc đang chạy là ASP.NET Core Minimal API và React/Vite. Việc đáp ứng yêu cầu MVC của môn học cần chủ dự án xác nhận trong biên bản.

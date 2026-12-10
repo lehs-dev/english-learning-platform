@@ -30,6 +30,7 @@ public sealed class CourseVersion
     public PublicationStatus Status { get; private set; }
     public string? ReviewNote { get; private set; }
     public Guid? ReviewerId { get; private set; }
+    public DateTimeOffset? CreatedAt { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
     public DateTimeOffset? ArchivedAt { get; private set; }
     public Guid Revision { get; private set; }
@@ -59,7 +60,8 @@ public sealed class CourseVersion
             ? request : null;
 
     public static CourseVersion Create(Guid courseId, Guid versionId, Guid authorId, string title, ProficiencyLevel level, Guid revision,
-        string? summary = null, string? objective = null, IReadOnlyList<Topic>? topics = null, int priceVnd = 0)
+        string? summary = null, string? objective = null, IReadOnlyList<Topic>? topics = null, int priceVnd = 0,
+        DateTimeOffset? createdAt = null)
     {
         if (courseId == Guid.Empty || versionId == Guid.Empty || authorId == Guid.Empty || revision == Guid.Empty)
             throw new DomainException("content.invalid_id", "Identifiers are required.");
@@ -79,6 +81,7 @@ public sealed class CourseVersion
             Summary = Optional(summary, 2000),
             Objective = Optional(objective, 1000),
             Status = PublicationStatus.Draft,
+            CreatedAt = createdAt,
             Revision = revision
         };
         version._topics.AddRange(validatedTopics);
@@ -88,7 +91,7 @@ public sealed class CourseVersion
 
     // UC-24 / BR-014: build a detached draft using the caller's reserved
     // version number and new physical identifiers.
-    public CourseVersion CloneAsDraft(int number, Guid revision, IReadOnlyDictionary<Guid, Guid> physicalIds)
+    public CourseVersion CloneAsDraft(int number, Guid revision, IReadOnlyDictionary<Guid, Guid> physicalIds, DateTimeOffset? createdAt = null)
     {
         if (Status != PublicationStatus.Published)
             throw new DomainException("content.invalid_transition", "Only a published version can be cloned.");
@@ -139,6 +142,7 @@ public sealed class CourseVersion
             Summary = Summary,
             Objective = Objective,
             Status = PublicationStatus.Draft,
+            CreatedAt = createdAt,
             Revision = revision
         };
 

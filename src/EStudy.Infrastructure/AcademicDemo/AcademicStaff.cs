@@ -239,39 +239,20 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         var selfStudy = await AcademicStudy.SelfStudyActivityAsync(db, since, null, ct);
         var courseActivity = await AcademicStudy.CourseActivityAsync(db, since, null, ct);
         var recent = selfStudy.Concat(courseActivity).ToArray();
-        var courses = await db.CourseVersions.AsNoTracking().Select(course => new
-        {
-            course.Id, course.CourseId, course.Title, course.Level, course.AuthorId, course.Number, course.Status, course.PublishedAt, course.ArchivedAt,
-            blocked = db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == course.Id),
-            active = db.Set<PublicationWindow>().Any(window => window.CourseVersionId == course.Id && window.EndedAt == null)
-        }).ToListAsync(ct);
         var names = accounts.ToDictionary(row => row.id, row => row.name);
-        var courseRows = courses.Select(course => new
-        {
-            course.Id, course.CourseId, course.Title, level = course.Level.ToString(), course.AuthorId,
-            author = names.GetValueOrDefault(course.AuthorId), course.Number, course.PublishedAt,
-            status = course.blocked ? "Hidden" : course.ArchivedAt.HasValue ? "Archived" : course.Status == PublicationStatus.Published && !course.active
-                ? "Superseded" : course.Status.ToString()
-        }).OrderBy(course => course.Title).ThenByDescending(course => course.Number).ToArray();
-        var enrollmentRows = await (from enrollment in db.Enrollments.AsNoTracking()
-                                    join account in db.AccountStates on enrollment.UserId equals account.UserId
-                                    join course in db.CourseVersions on enrollment.CourseVersionId equals course.Id
-                                    join teacher in db.AccountStates on course.AuthorId equals teacher.UserId
-                                    orderby enrollment.EnrolledAt descending, enrollment.Id
-                                    select new { enrollment.Id, learnerId = account.UserId, name = account.DisplayName, course = course.Title,
-                                        course.CourseId, enrollment.CourseVersionId, course.AuthorId, teacher = teacher.DisplayName,
-                                        enrollment.EnrolledAt, status = enrollment.Status.ToString() }).ToListAsync(ct);
+        var courseStates = await AdminCourses.Select(course => course.Status).ToArrayAsync(ct);
+        var courseStatuses = courseStates.GroupBy(state => state).Select(group => new { status = group.Key, count = group.Count() }).ToArray();
         return new
         {
-            accounts, applications, courseRows, enrollmentRows, canManageAccounts = actor.Has(Permissions.AssignRoles),
+            accounts, applications, canManageAccounts = actor.Has(Permissions.AssignRoles),
             canManageDemoAdminStatus = actor.Has(Permissions.AssignRoles) && !await ControlledGovernanceBootstrap.IsInitializedAsync(db, ct),
-            courses = courses.Count,
-            published = courses.Count(course => course.Status == PublicationStatus.Published && course.active && !course.blocked),
-            pending = courses.Count(course => course.Status == PublicationStatus.InReview),
+            courses = courseStates.Length,
+            published = courseStatuses.SingleOrDefault(row => row.status == "Published")?.count ?? 0,
+            pending = courseStatuses.SingleOrDefault(row => row.status == "InReview")?.count ?? 0,
             accountKinds = accounts.GroupBy(row => row.kind).Select(group => new { kind = group.Key, count = group.Count() }),
-            courseStatuses = courseRows.GroupBy(course => course.status).Select(group => new { status = group.Key, count = group.Count() }),
+            courseStatuses,
             applicationStatuses = applications.GroupBy(row => row.status).Select(group => new { status = group.Key, count = group.Count() }),
-            enrollments = enrollmentRows.Count,
+            enrollments = await db.Enrollments.CountAsync(ct),
             studySessions = await db.Set<AcademicSession>().CountAsync(ct),
             courseSessions = await db.Sessions.CountAsync(ct),
             moduleUsage = recent.GroupBy(row => row.Module).Select(group => new { module = group.Key, count = group.Count() }),

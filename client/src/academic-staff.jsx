@@ -114,8 +114,10 @@ export function StaffPortal({ account, parts, logout, onRename }) {
       <TeacherProfileReview accountId={account.id} academic/></>;
   } else if (admin && tab === 'review') {
     panel = <ReviewCourses account={account} reloadDashboard={dashboard.reload}/>;
-  } else if (admin && ['courses', 'enrollments', 'results'].includes(tab)) {
-    panel = data && <AdminRecords key={tab} tab={tab} data={data}/>;
+  } else if (admin && ['courses', 'enrollments'].includes(tab)) {
+    panel = <AdminRecords key={tab} tab={tab} accountId={account.id}/>;
+  } else if (admin && tab === 'results') {
+    panel = data && <AdminResults data={data}/>;
   } else if (admin && tab === 'cms') {
     panel = data && <Card title="Thông báo trên website">
       <Form busy={busy} key={data.announcement} initial={{ announcement: data.announcement }} fields={[{ ...f('Nội dung', 'announcement', 'textarea'), maxLength: 400 }]}
@@ -139,18 +141,63 @@ export function StaffPortal({ account, parts, logout, onRename }) {
   </main></div>;
 }
 
-function AdminRecords({ tab, data }) {
-  if (tab === 'courses') return <Card title="Tất cả phiên bản khóa" extra={<a href="#/review">Mở hàng chờ duyệt →</a>}>
-    <Table rows={data.courseRows} search={row => `${row.title} ${row.author || ''} ${row.id} ${row.courseId} ${row.authorId}`}
-      filterKey={row => row.status} filterOptions={data.courseStatuses.map(row => ({ value: row.status, title: status(row.status) }))}
-      columns={[
-        ['Khóa học', row => row.status === 'Published' ? <a href={'/#/khoa-hoc/' + row.id}>{row.title}</a> : row.title],
-        ['Giảng viên', row => row.author || '—'], ['Trình độ', row => row.level],
-        ['Phiên bản', row => <details><summary>v{row.number}</summary><small>{row.id}</small></details>],
-        ['Trạng thái', row => status(row.status)],
-      ]}/>
+const enrollmentSources = { SelfEnrollment: 'Tự ghi danh', DemoSeed: 'Dữ liệu mẫu', Unknown: 'Chưa ghi nhận nguồn' };
+const courseDateKinds = { Created: 'Tạo bản nháp', Submitted: 'Gửi duyệt lần đầu', Published: 'Xuất bản', Unknown: '' };
+
+function AdminRecords({ tab, accountId }) {
+  const courseMode = tab === 'courses';
+  const [draft, setDraft] = useState({ q: '', status: '', source: '', start: '', end: '', sort: 'latest' });
+  const [filter, setFilter] = useState(draft);
+  const [page, setPage] = useState(1);
+  const query = new URLSearchParams({ page: String(page), ...Object.fromEntries(Object.entries(filter).filter(([, value]) => value)) });
+  const remote = useRemote('/admin/demo/' + tab + '?' + query, accountId);
+  const results = remote.value;
+  const change = (field, value) => setDraft(current => ({ ...current, [field]: value }));
+  const options = values => values.map(value => ({ value, title: status(value) }));
+  const date = value => value ? dateTime.format(new Date(value)) : '—';
+  return <Card title={courseMode ? 'Tất cả phiên bản khóa' : 'Lượt ghi danh'}
+    extra={courseMode && <a href="#/review">Mở hàng chờ duyệt →</a>}>
+    <form className="v6-toolbar" onSubmit={event => { event.preventDefault(); setPage(1); setFilter(draft); }}>
+      <label>Tìm theo tên hoặc mã<input type="search" maxLength={160} value={draft.q} onChange={event => change('q', event.target.value)}/></label>
+      <FilterSelect title="Trạng thái" value={draft.status} onChange={value => change('status', value)}
+        items={options(courseMode ? ['Draft', 'InReview', 'ChangesRequested', 'Approved', 'Published', 'Hidden', 'Archived', 'Superseded'] :
+          ['Active', 'Completed', 'Withdrawn'])}/>
+      {!courseMode && <FilterSelect title="Nguồn ghi danh" value={draft.source} onChange={value => change('source', value)}
+        items={Object.entries(enrollmentSources).map(([value, title]) => ({ value, title }))}/>}
+      <label>Từ ngày (UTC+7)<input type="date" value={draft.start} onChange={event => change('start', event.target.value)}/></label>
+      <label>Đến ngày (UTC+7)<input type="date" value={draft.end} onChange={event => change('end', event.target.value)}/></label>
+      <label>Sắp xếp<select value={draft.sort} onChange={event => change('sort', event.target.value)}>
+        <option value="latest">Mới nhất</option><option value="earliest">Cũ nhất</option><option value="title">Tên khóa</option>
+      </select></label>
+      <Button primary type="submit" disabled={remote.loading}>Áp dụng</Button>
+    </form>
+    <LoadState remote={remote}/>
+    {results?.total === 0 && <p>Không tìm thấy kết quả.</p>}
+    {results?.total > 0 && <>
+      <div className="ws-table-wrap"><table className="ws-table">
+        <thead><tr>{(courseMode ? ['Khóa học', 'Giảng viên', 'Trình độ', 'Phiên bản', 'Trạng thái', 'Ngày hồ sơ'] :
+          ['Học viên', 'Khóa học', 'Giảng viên', 'Trạng thái', 'Nguồn ghi danh', 'Ngày ghi danh'])
+          .map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+        <tbody>{results.items.map(row => courseMode ? <tr key={row.id}>
+          <td>{row.status === 'Published' ? <a href={'/#/khoa-hoc/' + row.id}>{row.title}</a> : row.title}</td>
+          <td>{row.author || '—'}</td><td>{row.level}</td>
+          <td><details><summary>v{row.number}</summary><small>{row.id}</small></details></td>
+          <td>{status(row.status)}</td><td>{date(row.recordedAt)}{row.recordedAt && <small>{courseDateKinds[row.dateKind]}</small>}</td>
+        </tr> : <tr key={row.id}>
+          <td>{row.name || '—'}</td><td>{row.course}</td><td>{row.teacher || '—'}</td><td>{status(row.status)}</td>
+          <td>{enrollmentSources[row.source]}</td><td>{date(row.enrolledAt)}</td>
+        </tr>)}</tbody>
+      </table></div>
+      <div className="v6-table-footer"><span>{results.total} mục</span><div className="v6-pagination">
+        <Button aria-label="Trang trước" disabled={results.page <= 1} onClick={() => setPage(results.page - 1)}>‹</Button>
+        <span>Trang {results.page}/{results.totalPages}</span>
+        <Button aria-label="Trang sau" disabled={results.page >= results.totalPages} onClick={() => setPage(results.page + 1)}>›</Button>
+      </div></div>
+    </>}
   </Card>;
-  if (tab === 'enrollments') return <AdminEnrollmentRecords rows={data.enrollmentRows}/>;
+}
+
+function AdminResults({ data }) {
   return <Card title="Kết quả gần đây · 30 ngày"><Table rows={data.results}
     search={row => `${row.name || ''} ${row.title}`} filterTitle="Học liệu" filterKey={row => row.module}
     filterOptions={[...new Set(data.results.map(row => row.module))].map(value => ({ value, title: moduleName(value) }))}
@@ -159,33 +206,6 @@ function AdminRecords({ tab, data }) {
       ['Hoàn thành', row => dateTime.format(new Date(row.completedAt))],
       ['Điểm', row => row.percent == null ? 'Tự xác nhận' : `${Number(row.percent.toFixed(1))}%`],
     ]}/></Card>;
-}
-
-function AdminEnrollmentRecords({ rows }) {
-  const [start, setStart] = useState('');
-  const [end, setEnd] = useState('');
-  const [order, setOrder] = useState('latest');
-  const filtered = rows.filter(row => {
-    const day = new Date(Date.parse(row.enrolledAt) + 7 * 3600000).toISOString().slice(0, 10);
-    return (!start || day >= start) && (!end || day <= end);
-  });
-  if (order === 'earliest') filtered.reverse();
-  return <Card title="Lượt ghi danh">
-    <div className="v6-toolbar">
-      <label>Từ ngày (UTC+7)<input type="date" value={start} onChange={event => setStart(event.target.value)}/></label>
-      <label>Đến ngày (UTC+7)<input type="date" value={end} onChange={event => setEnd(event.target.value)}/></label>
-      <label>Sắp xếp<select value={order} onChange={event => setOrder(event.target.value)}>
-        <option value="latest">Mới nhất</option><option value="earliest">Cũ nhất</option>
-      </select></label>
-    </div>
-    <Table key={start + ':' + end + ':' + order} rows={filtered} placeholder="Tên hoặc mã học viên, giảng viên, khóa…"
-      search={row => [row.name, row.course, row.teacher, row.id, row.learnerId, row.courseId, row.courseVersionId, row.authorId].join(' ')}
-      filterKey={row => row.status} filterOptions={[...new Set(rows.map(row => row.status))].map(value => ({ value, title: status(value) }))}
-      columns={[
-        ['Học viên', row => row.name], ['Khóa học', row => row.course], ['Giảng viên', row => row.teacher],
-        ['Trạng thái', row => status(row.status)], ['Ngày ghi danh', row => dateTime.format(new Date(row.enrolledAt))],
-      ]}/>
-  </Card>;
 }
 
 function StaffActivity({ data, admin }) {

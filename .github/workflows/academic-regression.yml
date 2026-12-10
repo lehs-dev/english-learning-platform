@@ -43,6 +43,12 @@ jobs:
           printf 'NODE_PATH=%s\nESTUDY_SMOKE_STUDIO_MEDIA_DIR=%s\n' "$RUNNER_TEMP/estudy-browser/node_modules" "$fixture" >> "$GITHUB_ENV"
       - name: Build and migrate the fresh demo stack
         run: bash scripts/academic-demo.sh up
+      - name: Verify last Admin with exactly two active administrators
+        shell: bash
+        run: |
+          python3 -u tests/academic_demo_accounts.py --base "$ESTUDY_SMOKE_URL" --last-admin
+          docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml restart backend
+          docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml up -d --no-build --wait
       - name: Verify four roles on SQL and read persisted results after restart
         shell: bash
         run: |

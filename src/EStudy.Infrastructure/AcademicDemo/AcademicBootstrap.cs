@@ -119,7 +119,8 @@ public static partial class AcademicBootstrap
 
             foreach (var learner in new[] { Student, Ha })
                 if (!await db.Enrollments.AnyAsync(row => row.UserId == learner && row.CourseVersionId == SentenceCourse, ct))
-                    db.Enrollments.Add(Enrollment.Create(Stable("enroll-" + learner), learner, SentenceCourse, Guid.NewGuid(), now));
+                    db.Enrollments.Add(Enrollment.Create(Stable("enroll-" + learner), learner, SentenceCourse, Guid.NewGuid(), now,
+                        EnrollmentSource.DemoSeed));
             if (!await db.Set<AcademicAssignment>().AnyAsync(row => row.Id == Stable("assignment-1"), ct))
                 db.Set<AcademicAssignment>().Add(new()
                 {
@@ -224,7 +225,7 @@ public static partial class AcademicBootstrap
             if (await db.CourseVersions.AnyAsync(row => row.Id == versionId, ct)) return;
             var topics = topicSlug is null ? [] : await db.Topics.Where(t => t.Slug == topicSlug).ToArrayAsync(ct);
             var version = CourseVersion.Create(Stable("course-" + key), versionId, Teacher, title, ProficiencyLevel.A1,
-                Guid.NewGuid(), "Bài học tiếng Anh do nhóm EStudy biên soạn.", "Luyện các mẫu câu quen thuộc.", topics, priceVnd);
+                Guid.NewGuid(), "Bài học tiếng Anh do nhóm EStudy biên soạn.", "Luyện các mẫu câu quen thuộc.", topics, priceVnd, now);
             var lesson = Stable("lesson-" + key);
             version.AddLesson(lesson, lessonTitle, "Đọc hướng dẫn, sau đó nhập câu tiếng Anh.", Guid.NewGuid(),
                 null, Stable("section-" + key), Stable("instruction-" + key));
