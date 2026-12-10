@@ -70,8 +70,16 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var avatarRevision = await db.Set<AcademicLearnerAvatar>().AsNoTracking().Where(row => row.LearnerId == learner)
             .Select(row => (Guid?)row.Revision).SingleOrDefaultAsync(ct);
         var preferences = DashboardPreferences(profile.Preferences, learning);
-        var data = await db.Set<AcademicSession>().AsNoTracking().Where(x => x.LearnerId == learner)
-            .OrderByDescending(x => x.UpdatedAt).Take(150).ToListAsync(ct);
+        var data = await db.Set<AcademicSession>().FromSqlInterpolated($"""
+            SELECT * FROM [academic].[Sessions]
+            WHERE [LearnerId] = {learner} AND JSON_VALUE([Payload], '$.status') = N'InProgress'
+            UNION ALL
+            SELECT * FROM (
+                SELECT TOP (150) * FROM [academic].[Sessions]
+                WHERE [LearnerId] = {learner} AND JSON_VALUE([Payload], '$.status') = N'Completed'
+                ORDER BY [UpdatedAt] DESC, [Id]
+            ) AS recent
+            """).AsNoTracking().OrderByDescending(row => row.UpdatedAt).ThenBy(row => row.Id).ToListAsync(ct);
         var sessions = data.Select(x => Decode<State>(x.Payload)).ToArray();
         var completed = await db.Database.SqlQuery<CompletionFact>($"""
             SELECT JSON_VALUE([Payload], '$.activity.completionKey') AS [CompletionKey],
@@ -91,18 +99,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                                 select session;
         var courseTimes = await courseCompletions.Select(session => new
             { session.EnrollmentId, session.LessonId, session.StartedAt, CompletedAt = session.CompletedAt!.Value }).ToListAsync(ct);
-        var courseHistory = await (from session in courseCompletions
-                                   join course in db.CourseVersions.AsNoTracking() on session.CourseVersionId equals course.Id
-                                   orderby session.CompletedAt descending, session.Id
-                                   select new { session.Id, session.LessonTitle, CourseTitle = course.Title, session.StartedAt,
-                                       CompletedAt = session.CompletedAt!.Value, session.Completion!.ScorePercent })
-            .Take(150).ToListAsync(ct);
-        var history = sessions.Where(s => s.CompletedAt.HasValue)
-            .Select(s => new HistoryItem(s.Id, s.Activity.Title, null, s.Activity.Module, s.CompletedAt!.Value,
-                SessionDurationSeconds(s, s.CompletedAt.Value), Grade(s).Percent))
-            .Concat(courseHistory.Select(s => new HistoryItem(s.Id, s.LessonTitle, s.CourseTitle, "Course", s.CompletedAt,
-                DurationSeconds(s.StartedAt, s.CompletedAt), s.ScorePercent)))
-            .OrderByDescending(s => s.CompletedAt).ThenBy(s => s.Id).Take(150).ToArray();
+        var history = (await ReadHistoryAsync(learner, 0, 150, true, "", "", "", "", ct)).Select(Summarize).ToArray();
         var now = clock.GetUtcNow();
         var today = Day(now);
         var done = completed.Select(s => s.CompletionKey).ToHashSet(StringComparer.Ordinal);
@@ -340,13 +337,12 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         await LockAsync(learner, ct);
         var (_, profile) = await LoadAsync(learner, ct);
         RequireOnboarded(profile);
-        var existing = await db.Set<AcademicSession>().Where(x => x.LearnerId == learner)
-            .OrderByDescending(x => x.UpdatedAt).Take(150).ToListAsync(ct);
         var now = clock.GetUtcNow();
         Activity activity;
         if (input.RetrySessionId is { } retry)
         {
-            var sourceRow = existing.FirstOrDefault(row => row.Id == retry) ?? throw Missing();
+            var sourceRow = await db.Set<AcademicSession>().AsNoTracking().SingleOrDefaultAsync(row =>
+                row.Id == retry && row.LearnerId == learner, ct) ?? throw Missing();
             var source = Decode<State>(sourceRow.Payload);
             var missed = Grade(source).MissedIds;
             if (source.Status != "Completed" || missed.Length == 0) throw Invalid("Phiên chưa có câu sai để ôn.");
@@ -361,10 +357,14 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         {
             if (input.Resume != false)
             {
-                var resumed = existing.Select(row => Decode<State>(row.Payload)).FirstOrDefault(s =>
-                    s.Status == "InProgress" && s.Activity.Id == input.ActivityId &&
-                    s.Activity.Mode == input.Mode && s.Intent == intent);
-                if (resumed is not null) return Project(resumed);
+                var resumed = await db.Set<AcademicSession>().FromSqlInterpolated($"""
+                    SELECT * FROM [academic].[Sessions] WHERE [LearnerId] = {learner}
+                        AND JSON_VALUE([Payload], '$.status') = N'InProgress'
+                        AND JSON_VALUE([Payload], '$.activity.id') COLLATE Latin1_General_100_BIN2 = {input.ActivityId}
+                        AND JSON_VALUE([Payload], '$.activity.mode') COLLATE Latin1_General_100_BIN2 = {input.Mode}
+                        AND JSON_VALUE([Payload], '$.intent') = {intent}
+                    """).AsNoTracking().OrderByDescending(row => row.UpdatedAt).ThenBy(row => row.Id).FirstOrDefaultAsync(ct);
+                if (resumed is not null) return Project(Decode<State>(resumed.Payload));
             }
             activity = input.ActivityId.StartsWith(CurriculumVocabularyPrefix, StringComparison.Ordinal)
                 ? await CurriculumVocabularyActivityAsync(learner, input, ct)

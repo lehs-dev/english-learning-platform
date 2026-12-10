@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useRemote } from '../academic';
 
 const intentLabels = { Study: 'Học', Practice: 'Luyện tập', Test: 'Kiểm tra' };
 const modeLabels = {
@@ -8,11 +9,31 @@ const modeLabels = {
   quiz: 'Chọn nghĩa', review: 'Ôn từ đến hạn', typing: 'Gõ từ', type: 'Gõ từ',
 };
 
-export function StudyHistory({ rows }) {
-  const [expanded, setExpanded] = useState(false);
+export function HistoryPager({ page, hasMore, onChange }) {
+  if (page === 1 && !hasMore) return null;
+  return <nav className="study-actions" aria-label="Phân trang lịch sử">
+    <button className="btn" type="button" disabled={page === 1} onClick={() => onChange(page - 1)}>← Trước</button>
+    <span>Trang {page}</span>
+    <button className="btn" type="button" disabled={!hasMore} onClick={() => onChange(page + 1)}>Sau →</button>
+  </nav>;
+}
+
+export function StudyHistory({ accountId, module, scope, activity, mode, hideWhenEmpty }) {
+  const [page, setPage] = useState(1);
+  const params = new URLSearchParams({ details: 'true', page: String(page), pageSize: '4' });
+  if (module) params.set('module', module);
+  if (scope) params.set('scope', scope);
+  if (activity) params.set('activity', activity);
+  if (mode) params.set('mode', mode);
+  const history = useRemote('/demo/history?' + params, accountId);
+  const rows = history.value?.items;
+  if (hideWhenEmpty && (history.loading || (page === 1 && rows?.length === 0))) return null;
   return <section className="study-card">
-    <div className="study-between"><h2>Lịch sử luyện tập</h2><span className="study-tag">{rows.length} phiên</span></div>
-    {rows.length ? <div className="study-history">{rows.slice(0, expanded ? rows.length : 4).map(row =>
+    <h2>Lịch sử luyện tập</h2>
+    {history.loading && <p role="status">Đang tải lịch sử…</p>}
+    {history.error && <p role="alert">{history.error}{' '}<button className="btn" onClick={() => history.reload().catch(() => {})}>Thử lại</button></p>}
+    {rows?.length === 0 && <p className="muted">Chưa có phiên hoàn thành.</p>}
+    {rows?.length > 0 && <div className="study-history">{rows.map(row =>
       <details key={row.id}>
         <summary><b>{row.title}</b><span>{intentLabels[row.intent] || 'Luyện tập'} · {modeLabels[row.mode] || 'Tự học'} ·{' '}
           {row.result.percent === null ? 'Tự xác nhận' : `${row.result.percent}%`} · {new Date(row.completedAt).toLocaleDateString('vi-VN')}</span></summary>
@@ -28,8 +49,7 @@ export function StudyHistory({ rows }) {
             {answer?.earned != null && <small>{answer.earned} điểm{answer.assisted && ' · Đã dùng hỗ trợ'}</small>}
           </div>;
         })}
-      </details>)}</div> : <p className="muted">Chưa có phiên hoàn thành.</p>}
-    {rows.length > 4 && <button className="btn study-button" type="button" aria-expanded={expanded}
-      onClick={() => setExpanded(!expanded)}>{expanded ? 'Thu gọn' : 'Xem tất cả'}</button>}
+      </details>)}</div>}
+    {rows && <HistoryPager page={page} hasMore={history.value.hasMore} onChange={setPage}/>}
   </section>;
 }

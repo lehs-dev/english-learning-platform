@@ -11,9 +11,7 @@ const icons={Typing:'⌨',Vocabulary:'📒',Grammar:'📝',Reading:'📰',Pronun
 const descriptions={Typing:'Học theo chủ đề, nghe chép hoặc dịch. Mỗi bài có ngân hàng câu riêng.',Vocabulary:'Khám phá từ mới, học thẻ, kiểm tra chính tả và ôn theo lịch SRS.',Grammar:'Nắm quy tắc, xem ví dụ và làm bài đúng chủ điểm.',Pronunciation:'Nghe mẫu, phân biệt âm và thu âm tự đối chiếu.',Reading:'Đọc hiểu, tra từ trong ngữ cảnh và dịch từng câu.',Video:'Xem, nghe, luyện chép chính tả và nhại theo từng đoạn.'};
 function Head({title,kind,sub,back}){return <header className={'study-head study-'+kind.toLowerCase()}><div><span className="study-kicker">ESTUDY · TỰ HỌC</span><h1><span>{icons[kind]}</span> {title}</h1><p>{sub||descriptions[kind]}</p></div>{back&&<Link to={back}>← Quay lại</Link>}</header>}
 function History({ctx,kind,scope}) {
-  const rows = (ctx.data.sessions || []).filter(session => session.module === kind && session.status === 'Completed' &&
-    (!scope || session.activityId.startsWith(scope)));
-  return <StudyHistory rows={rows}/>;
+  return <StudyHistory accountId={ctx.data.id} module={kind} scope={scope}/>;
 }
 function Stats({ctx,kind}){const s=(ctx.data.sessions||[]).filter(x=>x.module===kind),done=s.filter(x=>x.status==='Completed'),graded=done.filter(x=>x.result.total!==null);const total=graded.reduce((n,x)=>n+x.result.total,0),earned=graded.reduce((n,x)=>n+x.result.earned,0);return <div className="study-stats"><div><small>Phiên hoàn thành</small><strong>{done.length}</strong></div><div><small>Phiên đang học</small><strong>{s.filter(x=>x.status==='InProgress').length}</strong></div><div><small>Đúng không hỗ trợ</small><strong>{total?Math.round(earned/total*100)+'%':'—'}</strong></div></div>}
 function Empty({back,msg='Không tìm thấy học liệu này.'}){return <section className="study-card study-empty"><h2>{msg}</h2><p>Chọn nội dung đang có trong danh mục để tiếp tục.</p><Link to={back}>← Về danh sách</Link></section>}

@@ -188,6 +188,36 @@ async function main() {
     console.log('PASS mobile signup validation, password visibility, persistent login and account after reload');
     if (process.env.ESTUDY_SMOKE_MAILPIT) await checkRecovery(page, context, email, password);
 
+    if (process.env.ESTUDY_SMOKE_HISTORY_SNAPSHOT) {
+      const { email: historyEmail, oldSessionId, openSessionId } = JSON.parse(readFileSync(process.env.ESTUDY_SMOKE_HISTORY_SNAPSHOT, 'utf8'));
+      await context.clearCookies();
+      await page.goto(new URL('/?smoke=history#/khoa-hoc', base).href);
+      await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
+      await dialog.getByLabel('Email hoặc tên đăng nhập giảng viên', { exact: true }).fill(historyEmail);
+      await dialog.getByLabel('Mật khẩu', { exact: true }).fill(process.env.AcademicDemo__LearnerPassword);
+      await dialog.getByRole('button', { name: 'Đăng nhập →', exact: true }).click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.goto(new URL('/#/hoat-dong', base).href);
+      const pager = page.getByRole('navigation', { name: 'Phân trang lịch sử' });
+      const next = pager.getByRole('button', { name: 'Sau →', exact: true });
+      for (let index = 2; index <= 8; index++) {
+        const requested = page.waitForResponse(response => response.url().includes(`/demo/history?page=${index}&pageSize=20`));
+        await next.click();
+        const data = await (await requested).json();
+        assert.equal(data.page, index);
+        await pager.getByText(`Trang ${index}`, { exact: true }).waitFor();
+        if (index === 8) assert.equal(data.items.at(-1).id, oldSessionId);
+      }
+      assert.equal(await next.isDisabled(), true);
+      await page.goto(new URL('/#/ngu-phap/a1-to-be', base).href);
+      await page.getByRole('button', { name: 'Điền từ', exact: true }).click();
+      const resume = page.waitForResponse(response => response.url().endsWith('/demo/sessions') && response.request().method() === 'POST');
+      await page.getByRole('button', { name: 'Tiếp tục phiên đang học' }).click();
+      assert.equal((await (await resume).json()).id, openSessionId);
+      assert.equal(await page.getByRole('textbox', { name: 'Đáp án của bạn' }).inputValue(), 'am');
+      console.log('PASS Chromium loads history pages from SQL and resumes the original paused Test beyond 150 newer rows');
+    }
+
     if (process.env.AcademicDemo__StudentEmail && process.env.AcademicDemo__LearnerPassword) {
       await context.clearCookies();
       await page.goto(new URL('/?smoke=student#/khoa-hoc', base).href);

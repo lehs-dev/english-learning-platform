@@ -13,6 +13,7 @@ import { StaffPortal } from './academic-staff';
 import { contentDefault } from './authored';
 import { packs, typingLessons } from './study/catalog';
 import { GrammarPage, PronunciationPage, ReadingPage, RoadmapStudy, TypingPage, VideoPage, VocabularyPage } from './study/StudyPages';
+import { HistoryPager } from './study/StudyHistory';
 import { speak } from './study/Runner';
 import './style.css';
 import './upgrade.css';
@@ -525,13 +526,18 @@ function Ranking({ account }) {
 }
 
 function History({ data, short }) {
-  const completed = data.history;
+  const [page, setPage] = useState(1);
+  const history = useRemote(short ? null : `/demo/history?page=${page}&pageSize=20`, data.id);
+  const completed = short ? data.history.slice(0, 4) : history.value?.items;
   return <Panel title="📅 Lịch sử học tập" color="pink" extra={short && <a href="#/hoat-dong">Xem tất cả →</a>}>
-    {completed.length === 0 && <p>Chưa có phiên học hoàn thành.</p>}
-    <div className="rows">{completed.slice(0, short ? 4 : 150).map(s => <div className="line" key={s.id}>
+    {!short && <LoadState remote={history} loading="Đang tải lịch sử…"/>}
+    {completed?.length === 0 && <p>Chưa có phiên học hoàn thành.</p>}
+    <div className="rows">{completed?.map(s => <div className="line" key={s.id}>
       <div><b>{s.title}</b><small>{s.courseTitle || moduleName(s.module)} · {dateTime.format(new Date(s.completedAt))} · {duration(s.durationSeconds)}</small></div>
       <span>{s.percent === null ? 'Không tính điểm' : Number(s.percent.toFixed(1)) + '%'}</span>
-    </div>)}</div></Panel>;
+    </div>)}</div>
+    {!short && history.value && <HistoryPager page={page} hasMore={history.value.hasMore} onChange={setPage}/>}
+  </Panel>;
 }
 
 function Profile({ data, refresh, notify, setDark }) {
