@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using EStudy.Application.Common;
+using EStudy.Application.Content;
 using EStudy.Application.Engagement;
 using EStudy.Application.Identity;
 using EStudy.Application.Learning;
@@ -150,7 +151,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         IReadOnlyDictionary<(Guid EnrollmentId, Guid LessonId), DateTimeOffset> lastCompletions,
         HashSet<string> todayDone, Dictionary<string, decimal> active, CancellationToken ct)
     {
-        const int defaultMinutes = 5;
+        const int defaultMinutes = CoursePreview.DefaultLessonMinutes;
         var eligible = from enrollment in db.Enrollments.AsNoTracking()
                        join version in db.CourseVersions.AsNoTracking() on enrollment.CourseVersionId equals version.Id
                        where enrollment.UserId == learner && enrollment.Status != EnrollmentStatus.Withdrawn &&

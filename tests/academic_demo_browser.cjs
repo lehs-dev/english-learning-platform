@@ -222,11 +222,29 @@ async function main() {
       assert.match(await course.innerText(), /149[.\s]000/);
       await course.click();
       await page.getByText('Khóa học có phí đang chờ mở đăng ký.').waitFor();
+      await page.getByText(/Thời lượng dự kiến.*\d+ phút/).waitFor();
       assert.equal(await page.getByRole('button', { name: /ghi danh/ }).count(), 0);
       console.log(`PASS catalog and paid course detail at ${width}px`);
     }
 
     await page.goto(new URL('/#/khoa-hoc', base).href);
+    if (process.env.ESTUDY_SMOKE_CATALOG_PAGES === '1') {
+      const catalog = page.locator('section.study-card').filter({ has: page.getByRole('heading', { name: 'Khóa học đã xuất bản' }) });
+      await catalog.getByLabel('Học phí', { exact: true }).selectOption('');
+      const tiles = catalog.locator('a.study-tile');
+      const links = () => tiles.evaluateAll(elements => elements.map(element => element.href));
+      await catalog.getByText(/Trang 1\/\d+/).waitFor();
+      const firstPage = await links();
+      assert.equal(firstPage.length, 30);
+      await catalog.getByRole('button', { name: 'Sau →' }).click();
+      await catalog.getByText(/Trang 2\/\d+/).waitFor();
+      const secondPage = await links();
+      assert.ok(secondPage.length && secondPage.every(url => !firstPage.includes(url)));
+      await catalog.getByRole('button', { name: '← Trước' }).click();
+      await catalog.getByText(/Trang 1\/\d+/).waitFor();
+      assert.deepEqual(await links(), firstPage);
+      console.log('PASS catalog uses distinct SQL result pages and restores the first page');
+    }
     await page.getByRole('button', { name: 'Đăng ký', exact: true }).click();
     const dialog = page.getByRole('dialog');
     const email = `browser-${randomUUID().slice(0, 8)}@estudy.test`;

@@ -85,6 +85,8 @@ Admin dùng **Kiểm duyệt khóa** để lọc hàng chờ và phân công rev
 
 Teacher mở **Học viên** để xem một dòng theo Learner, có thể mở các lượt ghi danh và lọc theo phiên bản khóa. **Báo cáo** lọc ngày, bài và trạng thái khóa. Bảng hoàn thành lấy mốc lần đầu học xong các bài. Mẫu số là lượt ghi danh đến cuối kỳ. Kết quả nhiệm vụ tách thời hạn nộp và kết quả đạt ngưỡng.
 
+Chi tiết khóa hiển thị thời lượng dự kiến theo số bài và mốc 5 phút mỗi bài đang dùng cho Daily Plan. Đặt `ESTUDY_SMOKE_CATALOG_PAGES=1` khi chạy browser smoke trên SQL demo có trên 30 khóa đã xuất bản để kiểm hai trang danh mục.
+
 Ảnh Guest, mobile onboarding, các module Learner, Teacher và Admin đã có chú thích để trích vào báo cáo. [Ảnh demo](../demo-images/README.md)
 
 ## Quyết định sản phẩm cần chốt

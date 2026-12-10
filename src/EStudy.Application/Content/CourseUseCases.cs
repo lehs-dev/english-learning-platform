@@ -21,7 +21,11 @@ public sealed record CatalogPage(IReadOnlyList<CatalogItem> Items, int Total, in
 public sealed record PreviewLessonDto(Guid Id, string Title, int Position);
 public sealed record CoursePreview(Guid Id, Guid CourseId, string Title, string Level, DateTimeOffset? PublishedAt,
     IReadOnlyList<PreviewLessonDto> Lessons, int PriceVnd = 0, string? Summary = null, string? Objective = null,
-    Guid? TeacherId = null, string? TeacherName = null, IReadOnlyList<TopicDto>? Topics = null);
+    Guid? TeacherId = null, string? TeacherName = null, IReadOnlyList<TopicDto>? Topics = null)
+{
+    public const int DefaultLessonMinutes = 5;
+    public int EstimatedMinutes => Lessons.Count * DefaultLessonMinutes;
+}
 public interface ICourseRepository
 {
     Task<CourseVersion?> FindAsync(Guid id, CancellationToken ct);

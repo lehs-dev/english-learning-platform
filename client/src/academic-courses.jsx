@@ -182,6 +182,7 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
     {course.value && <section className="study-card">
       {course.value.summary && <p>{course.value.summary}</p>}
       {course.value.objective && <p><strong>Mục tiêu học tập</strong> · {course.value.objective}</p>}
+      {course.value.estimatedMinutes > 0 && <p><strong>Thời lượng dự kiến</strong> · {course.value.estimatedMinutes} phút</p>}
       {course.value.teacherId && <p>Giảng viên <a href={href('/giao-vien?tab=courses&teacher=' + course.value.teacherId)}>{course.value.teacherName || 'Xem hồ sơ'}</a></p>}
       <h2>{selected?.title || 'Giáo trình khóa học'}</h2>
       {pinned && <a className="btn dark" href={href('/khoa-hoc/' + pinned.courseVersionId)}>Mở khóa đã ghi danh →</a>}

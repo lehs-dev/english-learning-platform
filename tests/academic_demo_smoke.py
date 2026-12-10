@@ -162,6 +162,7 @@ def learner_flow(base, suffix):
     paid_id = paid_course["id"]
     preview = guest.request("/catalog/" + paid_id)
     assert preview["priceVnd"] == paid_course["priceVnd"] and preview["summary"] and preview["objective"]
+    assert preview["estimatedMinutes"] == 5 * len(preview["lessons"]) > 0
     assert any(topic["slug"] == "travel" for topic in preview["topics"])
     assert guest.request("/catalog?paid=true&teacher=" + preview["teacherId"])["total"] >= 1
     error = learner.request("/enrollments", {"courseVersionId": paid_id, "expectedAccountId": learner.account,
