@@ -14,7 +14,8 @@ public interface ILessonCompletionUnitOfWork
 }
 
 public sealed record CompletionExerciseResultDto(Guid ExerciseId, bool Correct, int EarnedPoints, int MaxPoints, string? Feedback,
-    IReadOnlyList<string>? SubmittedAnswers = null, IReadOnlyList<string>? ReferenceAnswers = null);
+    IReadOnlyList<string>? SubmittedAnswers = null, IReadOnlyList<string>? ReferenceAnswers = null,
+    IReadOnlyList<QuizReview>? QuizReview = null);
 
 public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid CourseVersionId, Guid LessonId,
     string LessonTitle, string Mode, string Status, DateTimeOffset CompletedAt, decimal EffectivePassThreshold,
@@ -29,6 +30,12 @@ public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid
         foreach (var activity in session.Activities)
         {
             if (activity.ExerciseId is not Guid id || session.LatestValidAttempt(id) is not { } attempt) continue;
+            if (attempt.EvaluatorVersion == QuizExercise.Version)
+            {
+                var review = includeFeedback ? ExerciseEvaluator.ReviewQuiz(activity.Payload, activity.AnswerJson!, attempt.ResponseJson) : null;
+                attempts.Add(new(id, attempt.IsCorrect, session.EffectiveEarnedPoints(attempt), attempt.MaxPoints, null, QuizReview: review));
+                continue;
+            }
             var references = includeFeedback && activity.EvaluatorVersion is { } evaluator && activity.AnswerJson is { } rubric
                 ? ExerciseEvaluator.RevealAnswer(evaluator, activity.Payload, rubric) : null;
             attempts.Add(new(id, attempt.IsCorrect, session.EffectiveEarnedPoints(attempt), attempt.MaxPoints,

@@ -65,6 +65,8 @@
 .academic-comment-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .academic-comment-replies{border-inline-start:2px solid var(--ws-border,#dce4e6);margin:.75rem 0 0 .5rem;padding-inline-start:1rem}
 .academic-comment-replies article+article{margin-top:1rem}
+.academic-question-option{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.5rem;margin:.5rem 0}
+.academic-question-option input[type=radio]{width:auto}
 [data-dark=yes] .academic-week-track i,[data-dark=yes] .academic-count-bars progress::-webkit-progress-value{background:#8ec7ad}
 [data-dark=yes] .academic-count-bars progress::-moz-progress-bar{background:#8ec7ad}
 @media (max-width:768px){

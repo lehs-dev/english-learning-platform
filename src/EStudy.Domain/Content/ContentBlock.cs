@@ -6,7 +6,7 @@ namespace EStudy.Domain.Content;
 
 public enum BlockType { Instruction, Exercise }
 
-public enum ExerciseType { Mcq, FillBlank, Typing }
+public enum ExerciseType { Mcq, FillBlank, Typing, Quiz }
 
 // A lesson is an ordered list of blocks. Instruction blocks carry text and
 // are never scored; exercise blocks carry the prompt and own one Exercise
@@ -98,11 +98,14 @@ public sealed class ContentBlock
             "mcq/1" => ExerciseType.Mcq,
             "fill-blank/1" => ExerciseType.FillBlank,
             "typing/1" or "typing/2" => ExerciseType.Typing,
+            QuizExercise.Version => ExerciseType.Quiz,
             _ => throw new DomainException("content.invalid_review_content", "Unsupported evaluator version.")
         };
         try
         {
             ExerciseSchema.Validate(type, Payload, exercise.AnswerJson);
+            if (type == ExerciseType.Quiz && QuizExercise.Read(Payload, exercise.AnswerJson).Prompt.Questions.Length != exercise.MaxPoints)
+                throw new DomainException("content.invalid_exercise", "Mỗi câu Quiz có đúng một điểm.");
         }
         catch (DomainException ex)
         {
@@ -158,6 +161,7 @@ public static class ExerciseSchema
         ExerciseType.Mcq => "mcq/1",
         ExerciseType.FillBlank => "fill-blank/1",
         ExerciseType.Typing => "typing/1",
+        ExerciseType.Quiz => QuizExercise.Version,
         _ => throw new DomainException("content.invalid_exercise", "Unknown exercise type.")
     };
 
@@ -167,6 +171,11 @@ public static class ExerciseSchema
             throw Invalid("Exercise prompt and answer are required.");
         try
         {
+            if (type == ExerciseType.Quiz)
+            {
+                _ = QuizExercise.Read(promptJson, answerJson);
+                return;
+            }
             using var prompt = JsonDocument.Parse(promptJson);
             using var answer = JsonDocument.Parse(answerJson);
             if (prompt.RootElement.ValueKind != JsonValueKind.Object || answer.RootElement.ValueKind != JsonValueKind.Object)

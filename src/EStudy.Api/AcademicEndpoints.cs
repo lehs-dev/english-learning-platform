@@ -67,6 +67,24 @@ internal static class AcademicEndpoints
         Guard(teacher, "Teacher");
         teacher.MapGet("", (HttpContext http, AcademicStaff staff, CancellationToken ct) =>
             staff.TeacherDashboardAsync((Actor)http.Items[typeof(Actor)]!, ct));
+        teacher.MapGet("/questions", (HttpContext http, string? q, string? level, string? skill, string? topic,
+            bool? archived, int? page, AcademicQuestionBank bank, CancellationToken ct) => bank.ListAsync(
+            (Actor)http.Items[typeof(Actor)]!, q, level, skill, topic, archived ?? false, page ?? 1, ct));
+        teacher.MapPost("/questions", (HttpContext http, AcademicQuestionBank.QuestionInput input, AcademicQuestionBank bank, CancellationToken ct) =>
+            bank.SaveAsync((Actor)http.Items[typeof(Actor)]!, null, input, ct));
+        teacher.MapPost("/questions/{id:guid}", (Guid id, HttpContext http, AcademicQuestionBank.QuestionInput input,
+            AcademicQuestionBank bank, CancellationToken ct) => bank.SaveAsync((Actor)http.Items[typeof(Actor)]!, id, input, ct));
+        teacher.MapPost("/questions/{id:guid}/clone", (Guid id, HttpContext http, AcademicQuestionBank.QuestionCommand input,
+            AcademicQuestionBank bank, CancellationToken ct) => bank.CloneAsync((Actor)http.Items[typeof(Actor)]!, id, input, ct));
+        teacher.MapPost("/questions/{id:guid}/archive", async (Guid id, HttpContext http, AcademicQuestionBank.QuestionCommand input,
+            AcademicQuestionBank bank, CancellationToken ct) =>
+        {
+            await bank.ArchiveAsync((Actor)http.Items[typeof(Actor)]!, id, input, ct);
+            return Results.NoContent();
+        });
+        teacher.MapPost("/courses/{versionId:guid}/lessons/{lessonId:guid}/quiz", (Guid versionId, Guid lessonId, HttpContext http,
+            AcademicQuestionBank.QuizInput input, AcademicQuestionBank bank, CancellationToken ct) =>
+            bank.AddQuizAsync((Actor)http.Items[typeof(Actor)]!, versionId, lessonId, input, ct));
         teacher.MapPost("/assignments", async (HttpContext http, AcademicStaff.AssignmentInput input,
             AcademicStaff staff, CancellationToken ct) =>
         {

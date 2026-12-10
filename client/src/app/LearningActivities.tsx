@@ -1,5 +1,5 @@
 import type { AnswerResult, Session, SessionActivity } from '../shared/api';
-import { ActivityRenderer } from '../shared/ActivityRenderer';
+import { ActivityRenderer, QuizReviewList } from '../shared/ActivityRenderer';
 import { SessionVideo } from './SessionVideo';
 import type { ActivityAnswer, ActivityView } from '../shared/ActivityRenderer';
 
@@ -8,7 +8,7 @@ function viewOf(activity: SessionActivity): ActivityView {
   return { id: activity.blockId ?? 'legacy', position: activity.position, type, schemaVersion: activity.schemaVersion,
     exerciseId: activity.exerciseId, evaluatorVersion: activity.evaluatorVersion,
     text: activity.type === 'Instruction' ? activity.payload.text : activity.payload.prompt,
-    options: activity.payload.options, blankCount: activity.payload.prompt?.match(/___/g)?.length,
+    options: activity.payload.options, questions: activity.payload.questions, blankCount: activity.payload.prompt?.match(/___/g)?.length,
     maxPoints: activity.maxPoints, required: activity.required };
 }
 export function LearningActivities({ session, busy, onSubmit, onAcknowledge, onAssistance }: {
@@ -23,15 +23,21 @@ export function LearningActivities({ session, busy, onSubmit, onAcknowledge, onA
     const finalized = session.mode === 'Test' && attempt !== undefined;
     const blockId = activity.type === 'Instruction' && activity.required ? activity.blockId : null;
     const exerciseId = activity.exerciseId;
+    const earlier = session.quizAttempts?.filter(row => row.exerciseId === exerciseId && row.submissionId !== attempt?.submissionId);
     const revealed = activity.revealedAnswer;
     return <section key={activity.blockId ?? 'legacy'} aria-label={`Hoạt động ${activity.position}`}>
       <p className="muted">Hoạt động {activity.position}/{session.activityCount ?? activities.length}</p>
-      <ActivityRenderer activity={viewOf(activity)} locked={finalized} scoreCapped={!!revealed} onSubmit={busy ? undefined : onSubmit} />
+      <ActivityRenderer activity={viewOf(activity)} locked={finalized} scoreCapped={!!revealed} onSubmit={busy ? undefined : onSubmit}
+        previousResult={attempt?.quizReview ? attempt : undefined} />
       {activity.type === 'Instruction' && activity.blockId && activity.payload.hasVideo && <SessionVideo key={session.id + ':' + activity.blockId} sessionId={session.id} blockId={activity.blockId} />}
       {blockId && (activity.acknowledgedAt
         ? <p role="status">Đã xác nhận hướng dẫn</p>
         : <button type="button" disabled={busy} onClick={() => onAcknowledge(blockId)}>Xác nhận đã đọc</button>)}
       {attempt && <p className="muted">Lần trả lời {attempt.attemptNumber}: {attempt.correct === null ? 'Đã ghi nhận' : attempt.correct ? 'Chính xác' : 'Chưa chính xác'}</p>}
+      {earlier?.length ? <details><summary>Lượt làm Quiz trước đó</summary>{earlier.map(row => <details key={row.submissionId}>
+        <summary>Lượt {row.attemptNumber} · {row.earnedPoints}/{row.maxPoints} điểm</summary>
+        {row.quizReview && <QuizReviewList review={row.quizReview}/>}
+      </details>)}</details> : null}
       {exerciseId && (activity.canRequestHint || activity.canReveal) && <div className="actions">
         {activity.canRequestHint && <button type="button" className="secondary" disabled={busy}
           onClick={() => onAssistance('hint', exerciseId)}>Gợi ý</button>}

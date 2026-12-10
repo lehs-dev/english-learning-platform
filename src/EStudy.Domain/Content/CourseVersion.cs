@@ -357,6 +357,8 @@ public sealed class CourseVersion
         if (blockId == Guid.Empty || exerciseId == Guid.Empty || lesson.Blocks.Any(b => b.Id == blockId))
             throw new DomainException("content.invalid_block", "Block identifier is invalid or duplicated.");
         ExerciseSchema.Validate(type, promptJson, answerJson);
+        if (type == ExerciseType.Quiz && QuizExercise.Read(promptJson, answerJson).Prompt.Questions.Length != maxPoints)
+            throw new DomainException("content.invalid_exercise", "Mỗi câu Quiz có đúng một điểm.");
         CheckRevision(revision);
         var version = type == ExerciseType.Typing && normalizeTypingAnswer ? "typing/2" : ExerciseSchema.SchemaVersion(type);
         var block = new ContentBlock(blockId, lesson.Id, BlockType.Exercise, lesson.Blocks.Count + 1, promptJson, version);

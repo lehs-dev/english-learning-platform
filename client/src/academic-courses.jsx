@@ -192,6 +192,7 @@ function CourseSession({ id, account, back, refresh }) {
   const result = useRemote(current?.status === 'Completed' ? '/sessions/' + id + '/result' : null, account.id);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const retry = useRef(null);
   const [error, setError] = useState('');
 
   async function command(path, data = {}) {
@@ -200,9 +201,12 @@ function CourseSession({ id, account, back, refresh }) {
     setBusy(true);
     setError('');
     try {
-      const payload = { revision: current.revision, requestKey: crypto.randomUUID(), ...data };
-      const answer = await academic('/sessions/' + id + '/' + path, payload);
+      const input = { revision: current.revision, ...data };
+      const intent = JSON.stringify([path, input]);
+      if (retry.current?.intent !== intent) retry.current = { intent, requestKey: crypto.randomUUID() };
+      const answer = await academic('/sessions/' + id + '/' + path, { ...input, requestKey: retry.current.requestKey }, account.id);
       setSession(await remote.reload());
+      retry.current = null;
       if (path === 'complete') await refresh?.();
       return answer;
     } catch (error) {

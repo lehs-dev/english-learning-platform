@@ -1,3 +1,5 @@
+import type { QuizQuestion, QuizReview } from './ActivityRenderer';
+
 export type Actor = { id: string; permissions: string[]; accountKind?: string };
 export type CourseTopic = { slug: string; name: string };
 export type CourseExercise = { id: string; type: string; evaluatorVersion: string; answer: any; feedback: string | null; required: boolean; maxPoints: number };
@@ -10,11 +12,11 @@ export type CatalogPage = { items: CatalogItem[]; total: number; page: number; p
 export type CoursePreview = { id: string; courseId: string; title: string; level: string; publishedAt: string | null; lessons: { id: string; title: string; position: number }[] };
 export type Enrollment = { id: string; courseVersionId: string; courseId: string; title: string; level: string; status: string; enrolledAt: string };
 export type SessionMode = 'Study' | 'Practice' | 'Test';
-export type SessionActivity = { blockId: string | null; exerciseId: string | null; position: number; type: 'Instruction' | 'Exercise'; schemaVersion: string; evaluatorVersion: string | null; payload: { hasVideo?: boolean; text?: string; prompt?: string; options?: { id: string; text: string }[] }; required: boolean; maxPoints: number; acknowledgedAt?: string | null;
+export type SessionActivity = { blockId: string | null; exerciseId: string | null; position: number; type: 'Instruction' | 'Exercise'; schemaVersion: string; evaluatorVersion: string | null; payload: { hasVideo?: boolean; text?: string; prompt?: string; options?: { id: string; text: string }[]; questions?: QuizQuestion[] }; required: boolean; maxPoints: number; acknowledgedAt?: string | null;
   canRequestHint?: boolean; canReveal?: boolean; hint?: string[] | null; revealedAnswer?: string[] | null };
-export type AnswerResult = { submissionId: string; exerciseId: string; attemptNumber: number; revision: string; occurredAt: string; evaluatorVersion: string; correct: boolean | null; earnedPoints: number | null; maxPoints: number; feedback: string | null };
+export type AnswerResult = { submissionId: string; exerciseId: string; attemptNumber: number; revision: string; occurredAt: string; evaluatorVersion: string; correct: boolean | null; earnedPoints: number | null; maxPoints: number; feedback: string | null; quizReview?: QuizReview[] | null };
 export type AssistanceResult = { exerciseId: string; kind: 'Hint' | 'Reveal'; revision: string; occurredAt: string; content: string[] };
-export type Session = { id: string; enrollmentId: string; courseVersionId: string; lessonId: string; lessonTitle: string; lessonInstruction: string; mode: string; status: string; cursor: number; effectivePassThreshold: number; thresholdSource: string; startedAt: string; lastActivityAt: string; revision: string; pausedAt?: string | null; activities?: SessionActivity[]; latestAttempts?: AnswerResult[]; snapshotVersion?: number | null; activityCount?: number; currentActivity?: SessionActivity | null; modeSettings?: { idleTimeoutSeconds: number; attemptSelection: string } | null };
+export type Session = { id: string; enrollmentId: string; courseVersionId: string; lessonId: string; lessonTitle: string; lessonInstruction: string; mode: string; status: string; cursor: number; effectivePassThreshold: number; thresholdSource: string; startedAt: string; lastActivityAt: string; revision: string; pausedAt?: string | null; activities?: SessionActivity[]; latestAttempts?: AnswerResult[]; quizAttempts?: AnswerResult[] | null; snapshotVersion?: number | null; activityCount?: number; currentActivity?: SessionActivity | null; modeSettings?: { idleTimeoutSeconds: number; attemptSelection: string } | null };
 export type VocabularyEntry = {
   id: string; displayTerm: string; normalizedTerm: string; languageCode: string; senseKey: string; meaning: string;
   partOfSpeech: string | null; ipa: string | null; example: string | null;

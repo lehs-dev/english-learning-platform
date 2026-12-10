@@ -257,6 +257,8 @@ public sealed class Session
             throw new DomainException("learning.assistance_not_allowed", "Hints and reveals are unavailable in Test mode.");
         var activity = _activities.SingleOrDefault(a => a.Type == BlockType.Exercise && a.ExerciseId == exerciseId)
             ?? throw new DomainException("learning.exercise_not_in_snapshot", "Exercise not found in this session snapshot.");
+        if (activity.SchemaVersion == QuizExercise.Version)
+            throw new DomainException("learning.assistance_not_allowed", "Nộp Quiz để xem đáp án và lời giải.");
         if (HasUsedAssistance(exerciseId, kind))
             throw new DomainException("learning.assistance_already_used", "This assistance has already been used for this exercise.");
         if (kind == AssistanceKind.Hint && activity.Hint is null)

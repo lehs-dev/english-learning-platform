@@ -310,6 +310,23 @@ def teacher_flow(base, suffix):
     edit("delete-exercise", lessonId=lesson["id"], blockId=blocks[0]["id"])
     edit("edit-exercise", lessonId=lesson["id"], blockId=blocks[1]["id"], prompt="Viết lời chào buổi sáng.", answer="Good morning.")
     assert refresh()["lessons"][0]["blocks"][-1]["exercise"]["answer"]["expected"] == "Good morning."
+    bank = "/teacher/demo/questions"
+    first_input = {"prompt": "Lời chào buổi sáng " + suffix, "level": "A1", "skill": "speaking", "topic": "Lời chào",
+                   "options": ["Good morning", "Good night"], "correctIndex": 0, "explanation": "Morning là buổi sáng."}
+    first_question = teacher.request(bank, first_input)
+    second_question = teacher.request(bank, first_input | {"prompt": "Câu tạm biệt " + suffix,
+        "options": ["Hello", "Goodbye"], "correctIndex": 1, "explanation": "Goodbye dùng khi tạm biệt."})
+    duplicate = teacher.request(f"{bank}/{first_question['id']}/clone", {"revision": first_question["revision"]})
+    teacher.request(f"{bank}/{duplicate['id']}/archive", {"revision": duplicate["revision"]}, expected=204)
+    assert any(row["id"] == duplicate["id"] for row in teacher.request(bank + "?archived=true")["items"])
+    quiz_path = f"/teacher/demo/courses/{course['id']}/lessons/{lesson['id']}/quiz"
+    quiz = {"revision": refresh()["revision"], "title": "Quiz lời chào", "questionIds": [first_question["id"], second_question["id"]]}
+    teacher.request(quiz_path, quiz | {"questionIds": [first_question["id"]] * 2}, expected=400)
+    teacher.request(quiz_path, quiz)
+    preview = teacher.request(lesson_route + "/preview?" + urlencode({"revision": refresh()["revision"]}))
+    assert next(row for row in preview["activities"] if row["type"] == "quiz")["questions"][0]["prompt"] == first_input["prompt"]
+    assert "Morning là buổi sáng." not in json.dumps(preview, ensure_ascii=False)
+    teacher.request(f"{bank}/{first_question['id']}", first_input | {"revision": first_question["revision"], "correctIndex": 1})
     garbage = teacher.request(studio, {"title": "Bản nháp xóa " + suffix, "level": "A1"})
     teacher.request(studio + f"/{garbage['id']}/lessons", {"revision": garbage["revision"], "title": "Bài thử", "instruction": "Hướng dẫn."})
     garbage = next(row for row in teacher.request(studio) if row["id"] == garbage["id"])
@@ -317,7 +334,7 @@ def teacher_flow(base, suffix):
     assert not any(row["id"] == garbage["id"] for row in teacher.request(studio))
     teacher.request(route + "/submit", {"revision": refresh()["revision"]})
     print("PASS Teacher ownership, roster, assignment idempotency and draft course/lesson/exercise CRUD")
-    return course["id"], assignment["requestId"], teacher
+    return course["id"], assignment["requestId"], teacher, first_question["id"]
 
 
 def admin_flow(base, course, application):
@@ -341,6 +358,11 @@ def admin_flow(base, course, application):
         return next(row for row in admin.request("/admin/courses/queue")["items"] if row["courseVersionId"] == course)
 
     item = queue_item()
+    detail = admin.request(prefix + "/review-detail?" + urlencode({
+        "revision": item["revision"], "requestId": item["reviewRequestId"],
+    }))
+    review_quiz = next(row for row in detail["content"]["lessons"][0]["blocks"] if row["schemaVersion"] == "quiz/1")
+    assert review_quiz["exercise"]["answer"]["answers"][0]["explanation"] == "Morning là buổi sáng."
     admin.request(prefix + "/approve", {"revision": item["revision"], "reviewRequestId": item["reviewRequestId"]})
     item = queue_item()
     detail = admin.request(prefix + "/review-detail?" + urlencode({
@@ -397,12 +419,28 @@ def check_guided_score(learner, course_id):
     reveal = learner.request(f"{path}/exercises/{exercise['exerciseId']}/reveal", {
         "revision": submission["revision"], "requestKey": str(uuid4())}, expected=409)
     assert reveal["code"] == "learning.answer_already_credited"
-    result = learner.request(path + "/complete", {"revision": submission["revision"], "requestKey": str(uuid4())})
+    quiz = next(row for row in session["activities"] if row["schemaVersion"] == "quiz/1")
+    assert not quiz["canReveal"] and quiz["revealedAnswer"] is None
+    assert "explanation" not in json.dumps(quiz) and "correctIndex" not in json.dumps(quiz)
+    first, second = quiz["payload"]["questions"]
+    quiz_attempt = {"revision": submission["revision"], "requestKey": str(uuid4()), "exerciseId": quiz["exerciseId"],
+                    "answer": {"selectedOptionIds": [first["options"][0]["id"], second["options"][0]["id"]]}}
+    partial = learner.request(path + "/answers", quiz_attempt)
+    assert partial["earnedPoints"] == 1 and partial["maxPoints"] == 2
+    assert partial["quizReview"][0]["reference"] == "Good morning"
+    assert partial["quizReview"][1]["explanation"] == "Goodbye dùng khi tạm biệt."
+    assert learner.request(path + "/answers", quiz_attempt) == partial
+    retake = learner.request(path + "/answers", quiz_attempt | {"revision": partial["revision"], "requestKey": str(uuid4()),
+        "answer": {"selectedOptionIds": [first["options"][0]["id"], second["options"][1]["id"]]}})
+    assert retake["attemptNumber"] == 2 and retake["earnedPoints"] == 2
+    assert [row["earnedPoints"] for row in learner.request(path)["quizAttempts"]] == [2, 1]
+    result = learner.request(path + "/complete", {"revision": retake["revision"], "requestKey": str(uuid4())})
     assert result["scorePercent"] == 100 and result["finalAttempts"][0]["earnedPoints"] == 1
     assert result["finalAttempts"][0]["submittedAnswers"] == [command["answer"]["text"]]
     assert result["finalAttempts"][0]["referenceAnswers"] == ["Good morning."]
     assert learner.request(path + "/result") == result
     print("PASS Guided typing normalization, reveal protection, submitted answer and reference readback")
+    print("PASS Question Bank private snapshots, partial Quiz grading, no pre-submit rubric, replay, retake and history")
     return course["lessons"][0]["id"]
 
 
@@ -484,10 +522,12 @@ def main():
         return
     suffix = uuid4().hex[:7]
     learner, email, session, application = learner_flow(args.base, suffix)
-    course, assignment, teacher = teacher_flow(args.base, suffix)
+    course, assignment, teacher, question_id = teacher_flow(args.base, suffix)
     admin = admin_flow(args.base, course, application)
     lesson = check_guided_score(learner, course)
     teacher_id, foreign_teacher = activate_teacher(args.base, learner)
+    assert foreign_teacher.request("/teacher/demo/questions")["items"] == []
+    foreign_teacher.request(f"/teacher/demo/questions/{question_id}/archive", {"revision": str(uuid4())}, expected=404)
     discussion = check_discussion(args.base, course, lesson, learner, teacher, foreign_teacher, admin)
     snapshot = {"email": email, "session": session, "course": course, "assignment": assignment,
                 "teacherId": teacher_id, "discussion": [lesson, discussion],

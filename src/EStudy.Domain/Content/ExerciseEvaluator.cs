@@ -23,6 +23,14 @@ public static class ExerciseEvaluator
         try
         {
             using var response = JsonDocument.Parse(responseJson);
+            if (type == ExerciseType.Quiz)
+            {
+                var quiz = QuizExercise.Read(promptJson, rubricJson);
+                if (quiz.Prompt.Questions.Length != maxPoints) throw InvalidRubric();
+                var correctCount = quiz.Review(ReadArray(ResponseProperty(response.RootElement, "selectedOptionIds")))
+                    .Count(answer => answer.Correct);
+                return new(evaluatorVersion, correctCount == maxPoints, correctCount);
+            }
             var correct = type switch
             {
                 ExerciseType.Mcq => GradeMcq(prompt.RootElement, rubric.RootElement, response.RootElement),
@@ -50,6 +58,7 @@ public static class ExerciseEvaluator
             ExerciseType.FillBlank => rubric.RootElement.GetProperty("acceptedAnswers").EnumerateArray()
                 .Select(blank => blank[0].GetString()!).ToArray(),
             ExerciseType.Typing => [rubric.RootElement.GetProperty("expected").GetString()!],
+            ExerciseType.Quiz => QuizExercise.Read(promptJson, rubricJson).ReferenceAnswers(),
             _ => throw InvalidRubric()
         };
     }
@@ -59,6 +68,7 @@ public static class ExerciseEvaluator
         "mcq/1" => ExerciseType.Mcq,
         "fill-blank/1" => ExerciseType.FillBlank,
         "typing/1" or "typing/2" => ExerciseType.Typing,
+        QuizExercise.Version => ExerciseType.Quiz,
         _ => throw new DomainException("learning.unsupported_evaluator", "Unsupported evaluator version.")
     };
 
@@ -67,6 +77,13 @@ public static class ExerciseEvaluator
         try { ExerciseSchema.Validate(type, promptJson, rubricJson); }
         catch (InvalidOperationException) { throw InvalidRubric(); }
         catch (DomainException) { throw InvalidRubric(); }
+    }
+
+    public static IReadOnlyList<QuizReview> ReviewQuiz(string promptJson, string rubricJson, string responseJson)
+    {
+        var quiz = QuizExercise.Read(promptJson, rubricJson);
+        using var response = JsonDocument.Parse(responseJson);
+        return quiz.Review(ReadArray(ResponseProperty(response.RootElement, "selectedOptionIds")));
     }
 
     private static string[] CorrectOptionTexts(JsonElement prompt, JsonElement rubric)

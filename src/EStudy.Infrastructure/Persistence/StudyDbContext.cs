@@ -432,7 +432,8 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
                 t.HasCheckConstraint("CK_AnswerSubmissions_Attempt", "[AttemptNumber] >= 1");
                 t.HasCheckConstraint("CK_AnswerSubmissions_Points", "[MaxPoints] BETWEEN 1 AND 100 AND " +
                     "(([IsCorrect] = 1 AND [Revealed] = 0 AND [EarnedPoints] = [MaxPoints]) OR " +
-                    "(([IsCorrect] = 0 OR [Revealed] = 1) AND [EarnedPoints] = 0))");
+                    "(([IsCorrect] = 0 OR [Revealed] = 1) AND [EarnedPoints] = 0) OR " +
+                    "([EvaluatorVersion] = 'quiz/1' AND [IsCorrect] = 0 AND [Revealed] = 0 AND [EarnedPoints] > 0 AND [EarnedPoints] < [MaxPoints]))");
             });
             b.HasKey(a => a.Id);
             b.Property(a => a.Id).ValueGeneratedNever();

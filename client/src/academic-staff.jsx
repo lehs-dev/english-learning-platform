@@ -3,12 +3,14 @@ import { Brand } from './Landing51';
 import { academic, useRemote } from './academic';
 import { courseLevels, coursePrice, courseSkills, courseTopics } from './course-metadata';
 import { DiscussionReportQueue, TeacherDiscussionInbox } from './CourseDiscussion';
+import { QuizComposer, TeacherQuestionBank } from './TeacherQuestions';
+import { DraftPreview } from './app/DraftPreview';
 import { assignmentStatus, CountBars, dateTime, moduleName } from './academic-activity';
 import { LoadState } from './academic-courses';
 import { AccountFooter, Button, Card, Form, Metrics, Modal, NavIcon, Table, f } from './v6/ui';
 
 const teacherNav = [
-  ['overview', 'Tổng quan'], ['courses', 'Khóa học'], ['students', 'Học viên'],
+  ['overview', 'Tổng quan'], ['courses', 'Khóa học'], ['bank', 'Ngân hàng câu hỏi'], ['students', 'Học viên'],
   ['assignments', 'Giao bài'], ['discussion', 'Thảo luận'], ['reports', 'Báo cáo'], ['profile', 'Hồ sơ'],
 ];
 const adminNav = [
@@ -71,7 +73,7 @@ export function StaffPortal({ account, parts, logout, onRename }) {
       {!admin && tab === 'reports' && <Roster rows={data.roster}/>}</>;
   } else if (!admin && tab === 'courses') {
     panel = data && (data.canCreateCourses
-      ? <CourseStudio remote={studio} run={run} busy={busy} error={error} courseId={parts[2]} reloadDashboard={dashboard.reload}/>
+      ? <CourseStudio accountId={account.id} remote={studio} run={run} busy={busy} error={error} courseId={parts[2]} reloadDashboard={dashboard.reload}/>
       : <Card title="Quyền soạn khóa"><p>Tài khoản hiện chưa có quyền soạn khóa học. Quản trị viên có thể cấp lại quyền.</p>
         <a className="btn" href={link('students')}>Xem học viên →</a></Card>);
   } else if (!admin && tab === 'students') {
@@ -82,6 +84,8 @@ export function StaffPortal({ account, parts, logout, onRename }) {
     panel = <TeacherDiscussionInbox accountId={account.id} versionId={parts[2]} lessonId={parts[3]}/>;
   } else if (admin && tab === 'discussion-reports') {
     panel = <DiscussionReportQueue accountId={account.id}/>;
+  } else if (!admin && tab === 'bank') {
+    panel = <TeacherQuestionBank accountId={account.id}/>;
   } else if (tab === 'profile') {
     panel = admin ? <Card title="Hồ sơ quản trị viên"><p><b>{account.name}</b></p><p>{account.email}</p></Card> :
       <Card title="Hồ sơ giảng viên"><p>{account.email}</p>
@@ -165,7 +169,7 @@ function StaffActivity({ data, admin }) {
   </Card></>;
 }
 
-function CourseStudio({ remote, run, busy, error, courseId, reloadDashboard }) {
+function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDashboard }) {
   const [form, setForm] = useState(null);
   const course = remote.value?.find(row => row.id === courseId);
   const editable = course && ['Draft', 'ChangesRequested'].includes(course.status);
@@ -214,9 +218,12 @@ function CourseStudio({ remote, run, busy, error, courseId, reloadDashboard }) {
       <Card title="Giáo trình">
         {!course.lessons.length && <p>Chưa có bài học. Hãy thêm bài và bài tập trước khi gửi duyệt.</p>}
         <div className="academic-list">{course.lessons.map((lesson, index) => <details key={lesson.id}><summary>Bài {index + 1} · {lesson.title}</summary>
-          <p>{lesson.blocks.find(block => block.type === 'Instruction')?.payload.text}</p>
+          {lesson.blocks.filter(block => block.type === 'Instruction').map(block => <p key={block.id}>{block.payload.text}</p>)}
           {editable && <div className="v6-actions">
             <Button onClick={() => setForm({ type: 'lesson-edit', lesson })}>Sửa bài học</Button>
+            <Button onClick={() => setForm({ type: 'preview', lesson })}>Xem trước</Button>
+            <Button onClick={() => setForm({ type: 'text-new', lesson })}>+ Văn bản</Button>
+            <Button onClick={() => setForm({ type: 'quiz-new', lesson })}>+ Quiz</Button>
             <Button disabled={busy || course.lessons[index - 1]?.sectionId !== lesson.sectionId} onClick={() => moveLesson(lesson, -1)}>↑ Chuyển lên</Button>
             <Button disabled={busy || course.lessons[index + 1]?.sectionId !== lesson.sectionId} onClick={() => moveLesson(lesson, 1)}>↓ Chuyển xuống</Button>
             <Button onClick={() => setForm({ type: 'exercise-new', lesson })}>+ Thêm bài tập</Button>
@@ -225,7 +232,7 @@ function CourseStudio({ remote, run, busy, error, courseId, reloadDashboard }) {
             }}>Xóa bài học</Button>
           </div>}
           {lesson.blocks.filter(block => block.exercise).map(block => <div key={block.id} className="line">
-            <div><b>{block.payload.prompt}</b><small>{block.exercise.answer.expected || block.exercise.evaluatorVersion}</small></div>
+            <div><b>{block.payload.prompt}</b><small>{block.payload.questions ? `${block.payload.questions.length} câu Quiz` : block.exercise.answer.expected || block.exercise.evaluatorVersion}</small></div>
             {editable && <div className="v6-actions">
               {block.schemaVersion.startsWith('typing/') && <Button onClick={() => setForm({ type: 'exercise-edit', lesson, block })}>Sửa bài tập</Button>}
               <Button danger disabled={busy} onClick={() => {
@@ -237,9 +244,17 @@ function CourseStudio({ remote, run, busy, error, courseId, reloadDashboard }) {
     {form && <Modal title={{
       'course-new': 'Tạo khóa học', 'course-edit': 'Sửa khóa học', 'lesson-new': 'Thêm bài học',
       'lesson-edit': 'Sửa bài học', 'exercise-new': 'Thêm bài tập gõ câu', 'exercise-edit': 'Sửa bài tập gõ câu',
+      'quiz-new': 'Tạo Quiz', 'text-new': 'Thêm văn bản', preview: 'Xem trước bài học',
     }[form.type]} close={() => { if (!busy) setForm(null); }}>
       {error && <p role="alert" className="v6-error">{error}</p>}
-      {form.type.startsWith('course') ? <Form busy={busy} key={form.type}
+      {form.type === 'preview' ? <DraftPreview target={{ courseId, lessonId: form.lesson.id, revision: course.revision }}
+        onClose={() => setForm(null)} onUnauthorized={() => setForm(null)}/>
+        : form.type === 'quiz-new' ? <QuizComposer accountId={accountId} busy={busy} onSave={values =>
+          run(`/teacher/demo/courses/${courseId}/lessons/${form.lesson.id}/quiz`, { ...values, revision: course.revision }, finish)}/>
+        : form.type === 'text-new' ? <Form busy={busy} fields={[{ ...f('Văn bản', 'text', 'textarea', null, true), maxLength: 4000 },
+          f('Yêu cầu học viên xác nhận đã đọc', 'requiresAcknowledgment', 'checkbox')]}
+          onSave={values => run(`${path}/lessons/${form.lesson.id}/instruction-blocks`, { ...values, revision: course.revision }, finish)}/>
+        : form.type.startsWith('course') ? <Form busy={busy} key={form.type}
         initial={form.type === 'course-new' ? { level: 'A1', feeType: 'free' } : {
           ...course, feeType: course.priceVnd > 0 ? 'paid' : 'free', topics: course.topics?.map(topic => topic.slug),
         }} fields={courseFields}
@@ -424,7 +439,7 @@ function ReviewCourses({ account, reloadDashboard }) {
       <LoadState remote={details}/>{error && <p role="alert" className="v6-error">{error}</p>}
       {details.value && <><p>{details.value.content.summary}</p>
         <div className="academic-list">{details.value.content.lessons.map(lesson => <details key={lesson.id}><summary>{lesson.title}</summary>
-          {lesson.blocks.map(block => <p key={block.id}>{block.payload.text || block.payload.prompt}</p>)}</details>)}</div>
+          {lesson.blocks.map(block => <ReviewBlock key={block.id} block={block}/>)}</details>)}</div>
         <div className="v6-actions">{selected.status === 'InReview' ? <>
           <Button primary disabled={busy} onClick={() => decide('approve')}>Duyệt khóa học</Button>
           <Button disabled={busy} onClick={() => { const note = prompt('Góp ý chỉnh sửa'); if (note?.trim()) decide('return', note); }}>Yêu cầu sửa</Button>
@@ -432,4 +447,21 @@ function ReviewCourses({ account, reloadDashboard }) {
       </>}
     </Modal>}
   </>;
+}
+
+function ReviewBlock({ block }) {
+  const answer = block.exercise?.answer;
+  return <div className="academic-comment">
+    <strong>{block.payload.text || block.payload.prompt}</strong>
+    {block.payload.questions && <ol>{block.payload.questions.map(question => {
+      const key = answer?.answers?.find(row => row.questionId === question.id);
+      return <li key={question.id}><b>{question.prompt}</b>
+        {question.passage && <p className="breakable">{question.passage}</p>}
+        <ul>{question.options.map(option => <li key={option.id}>{option.text}{option.id === key?.optionId && ' · Đáp án đúng'}</li>)}</ul>
+        {key?.explanation && <p className="breakable">{key.explanation}</p>}
+      </li>;
+    })}</ol>}
+    {answer?.expected && <p>Đáp án tham chiếu · {answer.expected}</p>}
+    {block.exercise?.feedback && <p className="breakable">{block.exercise.feedback}</p>}
+  </div>;
 }

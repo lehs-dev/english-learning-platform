@@ -16,7 +16,7 @@ public interface IDraftPreviewReader
 public sealed record DraftLessonPreviewDto(Guid CourseVersionId, Guid LessonId, Guid Revision,
     string Title, IReadOnlyList<ActivityViewDto> Activities);
 public sealed record DraftPreviewResultDto(Guid ExerciseId, bool Correct, int EarnedPoints,
-    int MaxPoints, string? Feedback, bool Simulated = true);
+    int MaxPoints, string? Feedback, bool Simulated = true, IReadOnlyList<QuizReview>? QuizReview = null);
 
 public sealed class DraftPreviewUseCases(IDraftPreviewReader reader)
 {
@@ -44,7 +44,9 @@ public sealed class DraftPreviewUseCases(IDraftPreviewReader reader)
         {
             var result = ExerciseEvaluator.Evaluate(exercise.EvaluatorVersion, block.Payload,
                 exercise.AnswerJson, exercise.MaxPoints, answer.GetRawText());
-            return new(exerciseId, result.IsCorrect, result.EarnedPoints, exercise.MaxPoints, exercise.Feedback);
+            var quiz = exercise.EvaluatorVersion == QuizExercise.Version
+                ? ExerciseEvaluator.ReviewQuiz(block.Payload, exercise.AnswerJson, answer.GetRawText()) : null;
+            return new(exerciseId, result.IsCorrect, result.EarnedPoints, exercise.MaxPoints, exercise.Feedback, QuizReview: quiz);
         }
         catch (DomainException ex)
         {
