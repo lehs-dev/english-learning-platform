@@ -22,14 +22,15 @@ const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Defense in depth; backend authorization is mandatory for every media GET.
 export function VideoPlayback({ media }: { media: VideoPlaybackDto }) {
   const path = '/api/v1/sessions/' + media.sessionId + '/video/' + media.blockId;
+  const isAudio = media.kind === 'audio';
   if (media.state !== 'Ready' || !guid.test(media.sessionId) || !guid.test(media.blockId) ||
       media.videoUrl !== path + '/content' || media.captionsUrl !== path + '/captions' ||
       !media.languageCode?.trim() || !media.licenseCode?.trim() ||
       !media.attribution?.trim() || !media.captionAttribution?.trim() ||
       !media.transcriptAttribution?.trim() || !media.transcript?.trim()) {
-    return <p role="status">Học liệu hiện không khả dụng.</p>;
+    return <p role="status">{isAudio ? 'Âm thanh hiện không khả dụng.' : 'Video hiện không khả dụng.'}</p>;
   }
-  if (media.kind === 'audio') return <ReadyAudio media={media}/>;
+  if (isAudio) return <ReadyAudio media={media}/>;
   return <ReadyVideo key={path + ':' + media.languageCode} media={media} />;
 }
 
