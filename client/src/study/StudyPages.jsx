@@ -50,15 +50,20 @@ export function VocabularyPage(ctx){const {data,parts,params,patch,notify,openDi
      sub={words.filter(word => word.level === level).length+' từ'} to={'/tu-vung/mo-rong-'+level.toLowerCase()}/>)}
  </div></section><section className="study-card"><h2>Học theo chủ đề</h2><div className="study-grid">{vocabTopics.map((t,i)=><CardLink key={t} title={viTopics[i]} sub={`${words.filter(w=>w.topic===t).length} từ · ${t}`} to={'/tu-vung/chu-de-'+slug(t)}/>)}</div></section><section className="study-card"><h2>Kho từ EStudy · {words.length} mục</h2><Filter {...{query,Q,level,L}} count={filtered.length}/><div className="study-wordlist">{filtered.map(w=><div key={w.id}><button className="study-word" onClick={()=>openDictionary(w.en)}><b>{w.en}</b><small>{w.vi} · {w.type}</small></button><span className="study-tag">{w.level||'—'}</span><Button disabled={data.saved.includes(w.en)} onClick={()=>patch(d=>({saved:[...new Set([...d.saved,w.en])]}))}>{data.saved.includes(w.en)?'✓ Đã lưu':'☆ Lưu'}</Button></div>)}</div>{!filtered.length&&<p>Không có từ phù hợp.</p>}</section></>}<History ctx={ctx} kind="Vocabulary"/></>}
 export function GrammarPage(ctx){const {parts,data,notify}=ctx;const content=getContent();const catalog=[...grammarCatalog(content),{id:'kho-cau-hoi-chung',title:'Kho câu hỏi ngữ pháp chung',level:'—',rule:'Câu hỏi mẫu để ôn nhiều chủ điểm ngữ pháp.',examples:[],errors:[],items:content.questions.filter(q=>q[0]&&Array.isArray(q[1])&&q[1].includes(q[2])&&new Set(q[1]).size===q[1].length).map(([prompt,options,correct],i)=>({id:'shared-q-'+i,type:'choice',prompt,options,correct,explanation:'Đáp án theo kho câu hỏi chung.'}))}];const [query,Q]=useState(''),[level,L]=useState(''),[mode,M]=useStudyMode(ctx,'choice');const g=catalog.find(g=>g.id===parts[1]);if(parts[1]&&!g)return <Empty back="/ngu-phap"/>;if(g)return <><Head title={g.title} kind="Grammar" sub={`${g.level} · ${g.items.length} câu luyện riêng`} back="/ngu-phap"/><section className="study-card"><span className="study-kicker">01 · LÝ THUYẾT</span><h2>Quy tắc cần nhớ</h2><p className="study-rule">{g.rule||'Chưa có nội dung lý thuyết.'}</p><h3>Ví dụ</h3>{g.examples.map(x=><div key={x} className="study-example"><span>{x}</span><AudioButton text={x} {...{data,notify}}>🔊</AudioButton></div>)}{g.errors.length>0&&<><h3>Lỗi thường gặp</h3>{g.errors.map(e=><p key={e} className="study-hint">{e}</p>)}</>}</section><section className="study-card"><h2>02 · Luyện tập chủ điểm</h2><Modes modes={[["choice","Trắc nghiệm"],["fill","Điền từ"]]} mode={mode} M={M}/></section><Runner key={g.id+mode} activity={grammarActivity(g,mode)} ctx={ctx} back="/ngu-phap"/></>;const filtered=catalog.filter(x=>includes(x.title,query)&&(!level||x.level===level));return <><Head title="Ngữ pháp" kind="Grammar"/><Stats ctx={ctx} kind="Grammar"/><section className="study-card"><h2>Chủ điểm ngữ pháp</h2><Filter {...{query,Q,level,L}} count={filtered.length}/><div className="study-grid">{filtered.map(g=><CardLink key={g.id} title={g.title} sub={`${g.items.length} câu · quy tắc & ví dụ`} tag={data.done.includes('ngu-phap/'+g.id)?'Đã học':g.level} to={'/ngu-phap/'+g.id} icon="📝"/>)}</div>{!filtered.length&&<p>Chưa có chủ điểm phù hợp ở trình độ này.</p>}</section><History ctx={ctx} kind="Grammar"/></>}
-export function PronunciationPage(ctx){const {parts,data,patch,notify}=ctx;const sounds=getContent().sounds.map(soundInfo);const [mode,M]=useStudyMode(ctx,'imitate'),[query,Q]=useState(''),[savingAccent,setSavingAccent]=useState(false);async function changeAccent(accent){if(accent===data.accent)return;setSavingAccent(true);try{await patch({accent})}catch{}finally{setSavingAccent(false)}}let symbol;try{symbol=parts[1]==='i-long'?'iː':decodeURIComponent(parts[1]||'')}catch{}const info=sounds.find(s=>s.symbol===symbol);if(parts[1]&&!info)return <Empty back="/phat-am"/>;if(info){const id='phat-am/'+parts[1];return <><Head title={'Luyện âm /'+info.symbol+'/'} kind="Pronunciation" sub={info.group} back="/phat-am"/><section className="study-card"><div className="study-between"><h2>Vị trí miệng và luồng hơi</h2><span className="study-ipa">/{info.symbol}/</span></div><p className="study-rule">{info.note}</p><p className="muted">Bảng IPA minh họa Anh-Anh; một số âm khác theo giọng. Hai mục t/d và s/z là nhóm đuôi từ, không phải âm vị riêng.</p>{info.targets.map((w,i)=><div className="study-example" key={w}><b>{w}</b><AudioButton text={w} {...{data,notify}}>🔊 Nghe</AudioButton>{info.contrasts[i]&&<><span>Đối chiếu: {info.contrasts[i]}</span><AudioButton text={info.contrasts[i]} {...{data,notify}}>🔊</AudioButton></>}</div>)}</section><Modes modes={[["imitate","Nghe & nhại"],...(info.contrasts.length?[["contrast","Phân biệt từ"]]:[])]} mode={mode} M={M}/><Runner key={id+mode} activity={soundActivity(info,id,mode)} ctx={ctx} back="/phat-am"/></>}
+export function PronunciationPage(ctx){const {parts,data,patch,notify}=ctx;const sounds=getContent().sounds.map(soundInfo);const [mode,M]=useStudyMode(ctx,'imitate'),[query,Q]=useState(''),[savingAccent,setSavingAccent]=useState(false);async function changeAccent(accent){if(accent===data.accent)return;setSavingAccent(true);try{await patch({accent});notify('Đã đổi giọng học mặc định toàn hệ thống sang '+accent+'.')}catch{}finally{setSavingAccent(false)}}let symbol;try{symbol=parts[1]==='i-long'?'iː':decodeURIComponent(parts[1]||'')}catch{}const info=sounds.find(s=>s.symbol===symbol);if(parts[1]&&!info)return <Empty back="/phat-am"/>;if(info){const id='phat-am/'+parts[1];return <><Head title={'Luyện âm /'+info.symbol+'/'} kind="Pronunciation" sub={info.group} back="/phat-am"/><section className="study-card"><div className="study-between"><h2>Vị trí miệng và luồng hơi</h2><span className="study-ipa">/{info.symbol}/</span></div><p className="study-rule">{info.note}</p><p className="muted">Bảng IPA minh họa Anh-Anh; một số âm khác theo giọng. Hai mục t/d và s/z là nhóm đuôi từ, không phải âm vị riêng.</p>{info.targets.map((w,i)=><div className="study-example" key={w}><b>{w}</b><AudioButton text={w} {...{data,notify}}>🔊 Nghe</AudioButton>{info.contrasts[i]&&<><span>Đối chiếu: {info.contrasts[i]}</span><AudioButton text={info.contrasts[i]} {...{data,notify}}>🔊</AudioButton></>}</div>)}</section><Modes modes={[["imitate","Nghe & nhại"],...(info.contrasts.length?[["contrast","Phân biệt từ"]]:[])]} mode={mode} M={M}/><Runner key={id+mode} activity={soundActivity(info,id,mode)} ctx={ctx} back="/phat-am"/></>}
  const rows=sounds.filter(s=>includes(s.symbol+' '+s.example+' '+s.group,query));return <><Head title="Phát âm" kind="Pronunciation"/><Stats ctx={ctx} kind="Pronunciation"/><section className="study-card"><div className="study-between"><h2>Bảng âm IPA & âm cuối</h2><Modes modes={[["Anh-Anh","🇬🇧 Anh-Anh"],["Anh-Mỹ","🇺🇸 Anh-Mỹ"]]} mode={data.accent} M={changeAccent} disabled={savingAccent}/></div><Filter {...{query,Q}} count={rows.length}/>{[...new Set(rows.map(s=>s.group))].map(group=><div key={group}><h3>{group}</h3><div className="study-sounds">{rows.filter(s=>s.group===group).map(s=><a key={s.symbol} href={'#/phat-am/'+(s.symbol==='iː'?'i-long':encodeURIComponent(s.symbol))}><b>/{s.symbol}/</b><small>{s.example}</small></a>)}</div></div>)}</section><History ctx={ctx} kind="Pronunciation"/></>}
 export function ReadingPage(ctx){const {parts,data,notify,openDictionary}=ctx;const catalog=readingCatalog(getContent());const [query,Q]=useState(''),[level,L]=useState(''),[mode,M]=useStudyMode(ctx,'comprehension'),[bilingual,B]=useState(false),[group,G]=useState('lo-trinh-'+data.level.toLowerCase());if(parts[1]==='tung-cau'){const pack=packs.find(p=>p.id===group)||packs[0];return <><Head title="Luyện dịch từng câu" kind="Reading" back="/luyen-dich-thuat"/><section className="study-card"><label>Chọn bộ câu <select value={pack.id} onChange={e=>G(e.target.value)}>{packs.map(p=><option key={p.id} value={p.id}>{p.title} · {p.level}</option>)}</select></label><p>So sánh với bản dịch tham chiếu, không chấm ngữ nghĩa tự do.</p></section><Runner key={pack.id} activity={translationActivity(pack.pairs,'luyen-dich-thuat/tung-cau/'+pack.id)} ctx={ctx} back="/luyen-dich-thuat"/></>}
- const a=catalog.find(a=>a.id===parts[2]);const readingMode=a&&!a.questions.length&&mode==='comprehension'?'read':mode;if(parts[1]&&!a)return <Empty back="/luyen-dich-thuat"/>;if(a)return <><Head title={a.title} kind="Reading" sub={`${a.level} · ${a.topic} · ${a.paragraphs.join(' ').length? a.paragraphs.map(x=>x[0]).join(' ').split(/\s+/).length:0} từ`} back="/luyen-dich-thuat"/><section className="study-card"><div className="study-between"><h2>Bài đọc</h2><div className="study-actions"><AudioButton text={a.paragraphs.map(x=>x[0]).join(' ')} {...{data,notify}}>🔊 Nghe toàn bài</AudioButton><Button onClick={()=>B(!bilingual)}>{bilingual?'Ẩn bản dịch':'Hiện bản dịch'}</Button></div></div>{a.paragraphs.map(([en,vi],i)=><div className="study-paragraph" key={i}><p>{en.split(/([A-Za-z]+(?:['’][A-Za-z]+)?)/).map((w,n)=>/^[A-Za-z]/.test(w)?<button key={n} className="study-inline-word" onClick={()=>openDictionary(w)}>{w}</button>:<React.Fragment key={n}>{w}</React.Fragment>)}</p>{bilingual&&<p className="muted">{vi||'Chưa có bản dịch.'}</p>}<AudioButton text={en} {...{data,notify}}>🔊 Nghe đoạn {i+1}</AudioButton></div>)}<div className="study-actions">{a.words.map(w=><Button key={w} onClick={()=>openDictionary(w)}>{w} ↗</Button>)}</div><small>Chạm vào từ để tra ngay bằng cú EStudy.</small></section><Modes modes={[["read","Xác nhận đã đọc"],...(a.questions.length?[["comprehension","Đọc hiểu"]]:[]),["translate","Dịch sang Anh"]]} mode={readingMode} M={M}/><Runner key={a.id+readingMode} activity={readingActivity(a,readingMode)} ctx={ctx} back="/luyen-dich-thuat"/></>;
+ const a=catalog.find(a=>a.id===parts[2]);const readingMode=a&&!a.questions.length&&mode==='comprehension'?'read':mode;if(parts[1]&&!a)return <Empty back="/luyen-dich-thuat"/>;if(a)return <><Head title={a.title} kind="Reading" sub={`${a.level} · ${a.topic} · ${a.paragraphs.join(' ').length? a.paragraphs.map(x=>x[0]).join(' ').split(/\s+/).length:0} từ`} back="/luyen-dich-thuat"/>{readingMode!=='translate'&&<section className="study-card"><div className="study-between"><h2>Bài đọc</h2><div className="study-actions"><AudioButton text={a.paragraphs.map(x=>x[0]).join(' ')} {...{data,notify}}>🔊 Nghe toàn bài</AudioButton><Button onClick={()=>B(!bilingual)}>{bilingual?'Ẩn bản dịch':'Hiện bản dịch'}</Button></div></div>{a.paragraphs.map(([en,vi],i)=><div className="study-paragraph" key={i}><p>{en.split(/(\p{L}[\p{L}\p{M}]*(?:['’\-‐‑]\p{L}[\p{L}\p{M}]*)*)/u).map((w,n)=>/^\p{L}/u.test(w)?<button key={n} className="study-inline-word" onClick={()=>openDictionary(w)}>{w}</button>:<React.Fragment key={n}>{w}</React.Fragment>)}</p>{bilingual&&<p className="muted">{vi||'Chưa có bản dịch.'}</p>}<AudioButton text={en} {...{data,notify}}>🔊 Nghe đoạn {i+1}</AudioButton></div>)}<div className="study-actions">{a.words.map(w=><Button key={w} onClick={()=>openDictionary(w)}>{w} ↗</Button>)}</div><small>Chạm vào từ để tra ngay bằng cú EStudy.</small></section>}<Modes modes={[["read","Xác nhận đã đọc"],...(a.questions.length?[["comprehension","Đọc hiểu"]]:[]),["translate","Dịch sang Anh"]]} mode={readingMode} M={M}/><Runner key={a.id+readingMode} activity={readingActivity(a,readingMode)} ctx={ctx} back="/luyen-dich-thuat"/></>;
  const filtered=catalog.filter(a=>includes(a.title+' '+a.topic,query)&&(!level||a.level===level));return <><Head title="Đọc & dịch" kind="Reading"/><Stats ctx={ctx} kind="Reading"/><section className="study-card"><div className="study-between"><h2>Thư viện bài đọc</h2><Link to="/luyen-dich-thuat/tung-cau/theo-bai">Luyện dịch từng câu →</Link></div><Filter {...{query,Q,level,L}} count={filtered.length}/><div className="study-grid">{filtered.map(a=><CardLink key={a.id} title={a.title} sub={`${a.paragraphs.length} đoạn · ${a.questions.length} câu đọc hiểu`} tag={a.level} to={'/luyen-dich-thuat/bai-doc/'+a.id} icon="📰"/>)}</div></section><History ctx={ctx} kind="Reading"/></>}
 function VideoPlayer({ v, ctx }) {
   const video = useRef(null);
   const end = useRef(null);
-  const [mode, setMode] = useStudyMode(ctx, 'dictation');
+  const played = useRef(null);
+  const [selection, setMode] = useStudyMode(ctx, 'watch');
+  const activeTest = ctx.data.sessions?.find(row => row.activityId === 'video/' + v.id &&
+    row.status === 'InProgress' && row.intent === 'Test');
+  const mode = activeTest?.mode ?? selection;
+  const watching = mode === 'watch';
   const [caption, setCaption] = useState('off');
   const [captionStatus, setCaptionStatus] = useState({});
   const [cue, setCue] = useState(0);
@@ -66,15 +71,21 @@ function VideoPlayer({ v, ctx }) {
   const [transcript, setTranscript] = useState(false);
   const tracks = v.media.replace('.mp4', '');
 
-  function play(index, rate = 1) {
+  function play(index, rate = 1, onFinished) {
     const element = video.current;
     const clip = v.cues[index];
     if (!element || !clip) return;
     setCue(index);
+    setError('');
     end.current = clip.end;
+    played.current = onFinished;
+    if (!watching) element.muted = false;
     element.currentTime = clip.start;
     element.playbackRate = rate;
-    element.play().catch(() => setError('Không thể phát video. Kiểm tra trình duyệt hoặc mở tệp media.'));
+    element.play().catch(() => {
+      played.current = null;
+      setError('Không thể phát đoạn video. Hãy thử lại.');
+    });
   }
 
   function updateTime() {
@@ -82,6 +93,9 @@ function VideoPlayer({ v, ctx }) {
     if (end.current !== null && element.currentTime >= end.current) {
       element.pause();
       end.current = null;
+      const finished = played.current;
+      played.current = null;
+      finished?.();
     }
     const index = v.cues.findIndex(clip => element.currentTime >= clip.start && element.currentTime < clip.end);
     if (index >= 0) setCue(index);
@@ -89,7 +103,7 @@ function VideoPlayer({ v, ctx }) {
 
   useEffect(() => {
     for (const track of video.current?.textTracks ?? []) track.mode = caption === track.language ? 'showing' : 'disabled';
-  }, [caption]);
+  }, [caption, watching]);
   useEffect(() => {
     const element = video.current;
     if (!element) return;
@@ -112,16 +126,16 @@ function VideoPlayer({ v, ctx }) {
         track.removeEventListener('error', failed);
       }
     };
-  }, [v.media]);
+  }, [v.media, watching]);
 
   return <><section className="study-card"><div className="study-video-layout"><div>
-    <video ref={video} controls preload="metadata" playsInline src={v.media} onTimeUpdate={updateTime}
+    <video ref={video} hidden={!watching} controls={watching} preload="metadata" playsInline src={v.media} onTimeUpdate={updateTime}
       onError={() => setError('Video không tải được. Tệp nội bộ nằm trong public/media.')}>
-      {[['en', 'English'], ['vi', 'Tiếng Việt']].map(([language, label]) => <track key={language} kind="subtitles"
+      {watching && [['en', 'English'], ['vi', 'Tiếng Việt']].map(([language, label]) => <track key={language} kind="subtitles"
         srcLang={language} label={label} src={`${tracks}-${language}.vtt`}/>)}
     </video>
-    {error && <p role="alert">{error} <a href={v.media} target="_blank" rel="noreferrer">Mở video</a></p>}
-    <div className="study-actions">
+    {error && <p role="alert">{error}</p>}
+    {watching && <><div className="study-actions">
       <label>Phụ đề <select aria-label="Phụ đề" value={caption} onChange={event => setCaption(event.target.value)}>
         <option value="off">Tắt</option><option value="en">English</option><option value="vi">Tiếng Việt</option>
       </select></label>
@@ -134,17 +148,18 @@ function VideoPlayer({ v, ctx }) {
     </div>
     {caption !== 'off' && !captionStatus[caption] && <p role="status">Đang tải phụ đề…</p>}
     {captionStatus[caption] === 'failed' && <p role="status">Không tải được phụ đề. Bạn có thể xem lời thoại.</p>}
-    <small>Video minh họa tự tạo, giọng đọc tổng hợp. Phụ đề có thể tiết lộ đáp án.</small>
+    <small>Video minh họa tự tạo, giọng đọc tổng hợp.</small></>}
+    {!watching && <p>Bài luyện phát từng đoạn. Với Học hoặc Luyện tập, đáp án hỗ trợ chỉ mở cho câu đang làm và câu đó nhận 0 điểm.</p>}
   </div><div><h3>Đoạn nghe</h3>
-    <Button onClick={() => setTranscript(value => !value)}>{transcript ? 'Ẩn lời thoại' : 'Xem lời thoại'}</Button>
+    {watching && <Button onClick={() => setTranscript(value => !value)}>{transcript ? 'Ẩn lời thoại' : 'Xem lời thoại'}</Button>}
     {v.cues.map((clip, index) => <div key={clip.start} className={'study-cue ' + (cue === index ? 'active' : '')}>
-      <Button onClick={() => play(index)}>▶ {clip.start}s–{clip.end}s</Button>
-      {transcript && <><p>{clip.en}</p><small>{clip.vi}</small></>}
+      {mode !== 'translate' && <Button onClick={() => play(index)}>▶ {clip.start}s–{clip.end}s</Button>}
+      {watching && transcript && <><p>{clip.en}</p><small>{clip.vi}</small></>}
     </div>)}
   </div></div></section>
-    <Modes modes={[["dictation", "Nghe chép"], ["shadowing", "Nghe & nhại"], ["quiz", "Chọn nghĩa"], ["translate", "Dịch"]]}
-      mode={mode} M={value => { setMode(value); setCaption('off'); setTranscript(false); video.current?.pause(); } }/>
-    <Runner key={v.id + mode} activity={videoActivity(v, mode)} ctx={ctx} onPlay={play} back="/video"/>
+    <Modes modes={[["watch", "Xem video"], ["dictation", "Nghe chép"], ["shadowing", "Nghe & nhại"], ["quiz", "Chọn nghĩa"], ["translate", "Dịch"]]}
+      mode={mode} disabled={Boolean(activeTest)} M={value => { setMode(value); setCaption('off'); setTranscript(false); end.current = null; played.current = null; video.current?.pause(); } }/>
+    {!watching && <Runner key={v.id + mode} activity={videoActivity(v, mode)} ctx={ctx} onPlay={play} back="/video"/>}
   </>;
 }
 export function VideoPage(ctx){const {parts,data,patch,notify,params}=ctx;const content=getContent();const [query,Q]=useState(''),[level,L]=useState(''),[url,U]=useState(''),[tab,T]=useState(params.get('tab')==='cua-toi'?'mine':'explore');useEffect(()=>T(params.get('tab')==='cua-toi'?'mine':'explore'),[params.get('tab')]);const v=videoLessons.find(v=>v.id===parts[1]&&content.videos.some(x=>x[0]===v.title));if(parts[1]){if(v)return <><Head title={v.title} kind="Video" sub={`${v.level} · ${v.duration} giây · ${v.cues.length} đoạn`} back="/video"/><VideoPlayer v={v} ctx={ctx}/></>;const personal=parts[1].startsWith('ca-nhan-')?data.videos[Number(parts[1].slice(8))]:null;const meta=content.videos.find(x=>slug(x[0])===parts[1]);return <><Head title={meta?.[0]||'Video cá nhân'} kind="Video" back="/video"/><section className="study-card"><p>Chưa có transcript và media được cấp quyền cho bài này; chưa tạo bài tập hoặc điểm số.</p>{personal&&/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(personal)&&<a href={personal} target="_blank" rel="noreferrer">Mở video ngoài ↗</a>}</section></>}

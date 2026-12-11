@@ -48,7 +48,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     private sealed record CompletionFact(string CompletionKey, string Module, DateTimeOffset StartedAt, DateTimeOffset CompletedAt,
         long PausedMilliseconds);
     private sealed record HistoryItem(Guid Id, string Title, string? CourseTitle, string Module, DateTimeOffset CompletedAt,
-        long DurationSeconds, decimal? Percent);
+        long DurationSeconds, decimal? Percent, string? Mode = null, bool IsRetry = false);
     private sealed record Answer(string Value, bool? Correct, int? Earned, bool Assisted, bool Skipped, DateTimeOffset AnsweredAt);
     private sealed record Result(int Answered, int TotalItems, int? Earned, int? Total, int? Percent, int Assisted, string[] MissedIds);
     private sealed record State(Guid Id, Activity Activity, string Intent, DateTimeOffset StartedAt)
@@ -603,7 +603,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 var reveal = completed || (showFeedback && (s.Answers.ContainsKey(item.Id) || s.Hints.ContainsKey(item.Id))) ||
                     (item.Visible && s.Intent != "Test");
                 return reveal || item.Type is "confirm" or "rating" ? item :
-                    item with { Accepted = null, Correct = null, Reference = null, Explanation = null, Translation = null };
+                    item with { Accepted = null, Correct = null, Reference = null, Explanation = null, Translation = null,
+                        Audio = s.Activity.Module == "Video" || s.Activity.Mode == "translate" ? null : item.Audio };
             }),
         };
     }

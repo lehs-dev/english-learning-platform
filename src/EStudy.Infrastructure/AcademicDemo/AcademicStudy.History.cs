@@ -1,3 +1,4 @@
+using EStudy.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace EStudy.Infrastructure.AcademicDemo;
@@ -41,6 +42,24 @@ public sealed partial class AcademicStudy
         return new { items, page, pageSize, hasMore = rows.Count > pageSize };
     }
 
+    public async Task<object> HistoryDetailAsync(Guid learner, Guid id, CancellationToken ct)
+    {
+        var row = await db.Set<AcademicSession>().AsNoTracking()
+            .SingleOrDefaultAsync(s => s.LearnerId == learner && s.Id == id, ct) ?? throw Missing();
+        var state = Decode<State>(row.Payload);
+        if (state.Status != "Completed") throw Missing();
+        var xpAwards = await db.Set<XpLedgerEntry>().AsNoTracking()
+            .Where(grant => grant.LearnerId == learner && grant.AcademicSessionId == id)
+            .GroupBy(grant => grant.Kind).Select(items => new { Kind = items.Key, Delta = items.Sum(grant => grant.Delta) })
+            .ToListAsync(ct);
+        var xpReason = state.IsRetry ? "Retry" : state.Activity.Mode == "review" ? "Srs" :
+            state.Activity.CompletionKey.StartsWith("tu-vung/set-", StringComparison.Ordinal) ? "PersonalSet" : "Completion";
+        return new
+        {
+            session = Project(state), xpAwards = xpAwards.Select(award => new { kind = award.Kind.ToString(), award.Delta }), xpReason
+        };
+    }
+
     private async Task<IReadOnlyList<StoredHistory>> ReadHistoryAsync(Guid learner, int skip, int take,
         bool includeCourses, string module, string scope, string activity, string mode, CancellationToken ct) =>
         await db.Database.SqlQuery<StoredHistory>($"""
@@ -53,7 +72,9 @@ public sealed partial class AcademicStudy
                 WHERE s.[LearnerId] = {learner} AND JSON_VALUE(s.[Payload], '$.status') = N'Completed'
                     AND ({module} = N'' OR JSON_VALUE(s.[Payload], '$.activity.module') = {module})
                     AND ({scope} = N'' OR LEFT(JSON_VALUE(s.[Payload], '$.activity.id'), LEN({scope})) COLLATE Latin1_General_100_BIN2 = {scope})
-                    AND ({activity} = N'' OR JSON_VALUE(s.[Payload], '$.activity.id') COLLATE Latin1_General_100_BIN2 = {activity})
+                    AND ({activity} = N'' OR JSON_VALUE(s.[Payload], '$.activity.id') COLLATE Latin1_General_100_BIN2 = {activity}
+                        OR LEFT(JSON_VALUE(s.[Payload], '$.activity.id'), LEN({activity}) + 7) COLLATE Latin1_General_100_BIN2
+                            = CONCAT({activity}, N':retry:'))
                     AND ({mode} = N'' OR JSON_VALUE(s.[Payload], '$.activity.mode') COLLATE Latin1_General_100_BIN2 = {mode})
                 UNION ALL
                 SELECT s.[Id], NULL, s.[LessonTitle], v.[Title], s.[StartedAt], s.[CompletedAt], c.[ScorePercent]
@@ -76,6 +97,6 @@ public sealed partial class AcademicStudy
                 DurationSeconds(row.StartedAt!.Value, row.CompletedAt), row.Percent);
         var state = Decode<State>(row.Payload);
         return new(row.Id, state.Activity.Title, null, state.Activity.Module, row.CompletedAt,
-            SessionDurationSeconds(state, row.CompletedAt), Grade(state).Percent);
+            SessionDurationSeconds(state, row.CompletedAt), Grade(state).Percent, state.Activity.Mode, state.IsRetry);
     }
 }
