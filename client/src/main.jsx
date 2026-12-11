@@ -24,6 +24,7 @@ import './v61.css';
 import './study/study.css';
 import './academic.css';
 import './study/study-workspace.css';
+import './learner-settings.css';
 
 const pages = {
   'go-cau': TypingPage, 'tu-vung': VocabularyPage, 'ngu-phap': GrammarPage,
@@ -567,51 +568,129 @@ function History({ data, short }) {
 function Profile({ data, refresh, notify, setDark }) {
   const [name, setName] = useState(data.name);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const joined = data.joinedAt
+    ? new Date(data.joinedAt).toLocaleDateString('vi-VN', { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' })
+    : null;
+
   async function save(e) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
+    setError('');
     try {
       await academic('/demo/profile', { ...data.preferences, name }, data.id);
       await refresh();
       notify('Đã cập nhật hồ sơ');
-    } catch (error) { notify(error.message); }
+    } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
   }
-  return <><header className="study-head study-grammar"><div><h1>⚙ Cài đặt</h1><p>Quản lý hồ sơ và tùy chọn học tập.</p></div></header>
-  <Panel title="Hồ sơ học viên"><LearnerAvatar data={data} refresh={refresh}/><form className="academic-form" onSubmit={save}>
-    <label>Tên hiển thị<input required minLength={2} maxLength={40} value={name} onChange={e => setName(e.target.value)}/></label>
-    <label>Email<input value={data.email} readOnly/></label>
-    <dl><dt>Trạng thái tài khoản</dt><dd>{data.accountStatus}</dd>
-      {data.joinedAt && <><dt>Ngày tham gia</dt><dd>{dateTime.format(new Date(data.joinedAt))}</dd></>}</dl>
-    <p>Trình độ {data.level} · {data.minutes} phút/ngày · {data.accent}</p>
-    <button className="btn dark" type="submit" disabled={busy}>Lưu hồ sơ</button>
-    <a className="btn" href="#/chao-mung">Thiết lập lại hành trình học →</a>
-    <label className="academic-checkbox"><input type="checkbox" checked={data.dark} onChange={e => {
-      localStorage.setItem('estudy:dark', e.target.checked ? 'yes' : 'no'); setDark(e.target.checked);
-    }}/> Giao diện tối</label>
-  </form></Panel><TeacherApplication data={data}/></>;
+
+  function changeTheme(event) {
+    const checked = event.target.checked;
+    localStorage.setItem('estudy:dark', checked ? 'yes' : 'no');
+    setDark(checked);
+  }
+
+  return <div className="study-workspace learner-settings">
+    <StudyHero kind="Settings" title="Cài đặt & hồ sơ" sub="Quản lý thông tin cá nhân và tùy chọn học tập."/>
+    <div className="settings-layout">
+      <section className="study-card settings-card" aria-labelledby="settings-profile">
+        <h2 id="settings-profile">Hồ sơ học viên</h2>
+        <LearnerAvatar data={data} refresh={refresh}/>
+        <form className="settings-profile-form" onSubmit={save}>
+          <div className="settings-fields">
+            <label>Tên hiển thị
+              <input required minLength={2} maxLength={40} autoComplete="nickname" disabled={busy}
+                value={name} onChange={event => setName(event.target.value)}/>
+            </label>
+            <label>Email<input type="email" value={data.email} readOnly/></label>
+          </div>
+          <dl className="settings-facts">
+            <div><dt>Trạng thái tài khoản</dt><dd><span className="settings-account-status">{data.accountStatus}</span></dd></div>
+            {joined && <div><dt>Ngày tham gia</dt><dd><time dateTime={data.joinedAt}>{joined}</time></dd></div>}
+          </dl>
+          {error && <p className="study-error" role="alert">{error}</p>}
+          <button className="btn study-button study-primary" type="submit" disabled={busy}>
+            {busy ? 'Đang lưu…' : 'Lưu hồ sơ'}
+          </button>
+        </form>
+      </section>
+      <div className="settings-side">
+        <section className="study-card settings-card" aria-labelledby="settings-learning">
+          <h2 id="settings-learning">Tùy chọn học tập</h2>
+          <dl className="settings-learning-facts">
+            <div><dt>Trình độ hiện tại</dt><dd><span className="study-tag">{data.level}</span></dd></div>
+            <div><dt>Mục tiêu mỗi ngày</dt><dd>{data.minutes} phút</dd></div>
+            <div><dt>Giọng đọc</dt><dd>{data.accent}</dd></div>
+          </dl>
+          <a className="btn study-button settings-setup" href="#/chao-mung">Thiết lập lại hành trình học</a>
+        </section>
+        <section className="study-card settings-card" aria-labelledby="settings-appearance">
+          <h2 id="settings-appearance">Giao diện</h2>
+          <label className="settings-theme">
+            <span>Giao diện tối</span>
+            <input type="checkbox" role="switch" checked={data.dark} onChange={changeTheme}/>
+            <span className="settings-toggle" aria-hidden="true"/>
+          </label>
+        </section>
+      </div>
+    </div>
+    <div className="settings-teacher"><TeacherApplication data={data}/></div>
+  </div>;
 }
 
 function LearnerAvatar({ data, refresh }) {
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const input = useRef(null);
+  const hintId = useId();
   const path = '/demo/profile/avatar';
+  const initials = data.name.trim().split(/\s+/).slice(-2).map(part => part[0]).join('').toLocaleUpperCase('vi-VN');
+  const image = preview || (data.avatarRevision ? '/api/v1' + path + '?v=' + data.avatarRevision : '');
+
+  useEffect(() => {
+    if (!file) {
+      setPreview('');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  function selectPhoto(event) {
+    const selected = event.target.files?.[0] || null;
+    setMessage('');
+    if (selected && selected.size > 2 * 1024 * 1024) {
+      event.target.value = '';
+      setFile(null);
+      setError('Ảnh đại diện phải từ 2 MB trở xuống.');
+      return;
+    }
+    setFile(selected);
+    setError('');
+  }
+
+  function clearPhoto() {
+    input.current.value = '';
+    setFile(null);
+  }
 
   async function change(event) {
     event.preventDefault();
     if (busy) return;
-    const file = event.nativeEvent.submitter?.value === 'remove' ? null : input.current.files?.[0];
-    if (file === undefined) { setError('Chọn tệp ảnh để tải lên.'); return; }
-    if (file && file.size > 2 * 1024 * 1024) { setError('Ảnh đại diện phải từ 2 MB trở xuống.'); return; }
+    const removing = event.nativeEvent.submitter?.value === 'remove';
+    if (!removing && !file) return;
     setBusy(true);
     setMessage('');
     setError('');
     const command = { expectedAccountId: data.id, expectedRevision: data.avatarRevision };
     try {
-      if (file) {
+      if (!removing) {
         const { token } = await academic('/auth/csrf');
         const query = new URLSearchParams({ expectedAccountId: data.id });
         if (data.avatarRevision) query.set('expectedRevision', data.avatarRevision);
@@ -622,21 +701,41 @@ function LearnerAvatar({ data, refresh }) {
           throw new Error(problem.title || 'Không lưu được ảnh đại diện.');
         }
       } else await academic(path + '/remove', command, data.id);
-      input.current.value = '';
+      clearPhoto();
       await refresh();
-      setMessage(file ? 'Đã lưu ảnh đại diện.' : 'Đã gỡ ảnh đại diện.');
+      setMessage(removing ? 'Đã gỡ ảnh đại diện.' : 'Đã lưu ảnh đại diện.');
     } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
   }
 
-  return <form className="academic-form" onSubmit={change}>
-    {data.avatarRevision && <img className="academic-avatar-preview" alt="Ảnh đại diện hiện tại"
-      src={'/api/v1' + path + '?v=' + data.avatarRevision}/>}
-    <label>Ảnh đại diện <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}/></label>
-    <small>JPG, PNG hoặc WebP tĩnh, tối đa 2 MB.</small>
-    <div className="study-actions"><button className="btn" type="submit" value="upload" disabled={busy}>Tải ảnh lên</button>
-      {data.avatarRevision && <button className="btn" type="submit" value="remove" disabled={busy}>Gỡ ảnh</button>}</div>
-    {message && <p role="status">{message}</p>}{error && <p className="study-error" role="alert">{error}</p>}
+  return <form className="settings-avatar-form" onSubmit={change} aria-label="Ảnh đại diện">
+    <div className="settings-avatar">
+      {image ? <img src={image} alt={preview ? 'Ảnh đã chọn' : 'Ảnh đại diện hiện tại'}/> : <span aria-hidden="true">{initials}</span>}
+    </div>
+    <div className="settings-avatar-content">
+      <b>Ảnh đại diện</b>
+      <small id={hintId}>JPG, PNG hoặc WebP tĩnh, tối đa 2 MB.</small>
+      <div className="settings-avatar-actions">
+        <label className="btn study-button settings-file" aria-disabled={busy || undefined}>
+          Chọn ảnh
+          <input className="study-sr-only" ref={input} type="file" accept="image/jpeg,image/png,image/webp"
+            disabled={busy} aria-describedby={hintId} onChange={selectPhoto}/>
+        </label>
+        {file && <button className="btn study-button study-primary" type="submit" value="upload" disabled={busy}>
+          {busy ? 'Đang tải ảnh…' : 'Tải ảnh lên'}
+        </button>}
+        {file && <button className="btn study-button" type="button" disabled={busy} onClick={() => {
+          clearPhoto();
+          setError('');
+        }}>Bỏ chọn</button>}
+        {data.avatarRevision && !file && <button className="btn study-button" type="submit" value="remove" disabled={busy}>
+          {busy ? 'Đang gỡ ảnh…' : 'Gỡ ảnh'}
+        </button>}
+      </div>
+      {file && <small role="status">{file.name}</small>}
+      {message && <p className="settings-avatar-message" role="status">{message}</p>}
+      {error && <p className="study-error" role="alert">{error}</p>}
+    </div>
   </form>;
 }
 
