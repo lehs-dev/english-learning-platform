@@ -58,3 +58,43 @@ Diễn tập trên bản Docker local dùng SQL Server `EStudyM0DemoV62`. Thao t
 - Ở 390 px, các nút soạn bài và số lượng nội dung của Learner nằm trong chiều rộng màn hình. API từ chối câu thiếu CEFR, C2 và bốn lựa chọn trùng, chọn tự động có phân bố theo cấp và bỏ qua câu đã chọn. Kết quả đếm dùng đúng phiên bản, kể cả đề cương phiên bản cũ mà Learner đã ghi danh.
 - SQL Server `EStudyM0DemoV62` xác nhận khóa kiểm thử có một bài, một Quiz, một MP4 và một MP3 ở trạng thái `Ready`, cùng hai vòng duyệt `Returned` và `Approved`. Sau khi ẩn khóa kiểm thử, 14 phiên bản đang hiển thị có 41 bài và 41 Quiz. Các API Giao bài demo trả 404 và 68 bản ghi lịch sử vẫn còn trong SQL. Có 13 câu cũ chưa có trình độ, chờ Teacher bổ sung để đưa vào bộ mới.
 - Build API và frontend qua Docker thành công. 61 unit test có trọng tâm về soạn khóa, duyệt và ghi danh đã qua. [Cách vận hành và tài khoản demo](../integration/ACADEMIC-DEMO-RUNBOOK.md)
+
+## Kiểm tiếp khóa QA 1212 K7 trên trình duyệt tích hợp
+
+Kiểm thử ngày 12/12/2026 (UTC+7) bằng chuột và bàn phím trên một tab của bản demo Docker local. Khóa **QA 1212 K7 - Greetings**, A2, v1, do Ms. Linh soạn. Tài khoản kiểm thử là `teacher@estudy.test`, `admin@estudy.test` và học viên riêng `qa-1212-k7@estudy.test`. Học viên mới dùng mật khẩu Learner của cấu hình demo và chọn trình độ A2 trong bước thiết lập. [Runbook](../integration/ACADEMIC-DEMO-RUNBOOK.md#tài-khoản-giả) · [Khóa ở Teacher](http://localhost:5173/#/teacher/courses/128129b9-42d9-45e1-8330-fd45034cbf9a) · [Khóa ở Học viên](http://localhost:5173/#/khoa-hoc/128129b9-42d9-45e1-8330-fd45034cbf9a)
+
+### Thao tác và kết quả
+
+| Thao tác | Kết quả quan sát được |
+| --- | --- |
+| Teacher đăng nhập lại, mở đúng v1 và bấm **Gửi duyệt**. | Ban đầu là **Yêu cầu sửa**, còn góp ý của Admin và tóm tắt `Browser QA demo. Example: Good morning, I am Linh. Nice to meet you.` Sau khi bấm, trang báo **Đã gửi kiểm duyệt** và chuyển sang **Chờ duyệt**. |
+| Admin tìm `QA 1212 K7` trong hàng chờ, mở hồ sơ, bấm **Duyệt khóa học**, mở lại và bấm **Xuất bản khóa học**. | Hồ sơ v1 hiển thị đúng tóm tắt đã sửa. Duyệt chuyển sang **Đã duyệt · Chờ xuất bản**. Xuất bản chuyển khóa sang danh sách **Khóa đã xuất bản** với trạng thái **Hiện hành**. Cả hai nút thực thi ngay sau một lần bấm nên không có bước **Hủy** tại hai thao tác này. |
+| Đăng ký học viên với xác nhận mật khẩu khác mật khẩu, đóng form rồi mở lại. Đăng ký đúng và nhấn Enter ở màn đăng nhập. | Lần sai hiện **Mật khẩu xác nhận chưa khớp**. Mở lại thấy form trống. Lần hợp lệ cho đăng nhập và hoàn tất thiết lập 6 bước. |
+| Vào **Học cùng giáo viên**, tìm `QA 1212 K7`, mở khóa, bấm tên **Hello and introductions** trước khi ghi danh rồi chọn **Ghi danh**. | Trước ghi danh, tên bài là văn bản và bấm vào vẫn ở trang khóa. Sau ghi danh, hai bài thành liên kết và mở được. Khóa hiển thị **2 bài học · 1 bài test · 0 video · 0 audio**. Bài 1 có 1 bài test, bài 2 có 0. |
+| Mở **Hello and introductions**, chỉ chọn `Good night` cho câu 1 rồi thử bấm **Nộp bài**. Chọn thêm `is` cho câu 2 và nộp. | Khi thiếu câu 2, nút bị khóa và bấm không gửi. Nộp đủ hai câu sai được **0/2 câu đúng · 0/2 điểm (0%)**, hiện lựa chọn đã nộp, đáp án `Good morning`, `am` và lời giải của cả hai câu. |
+| Bấm **Hoàn thành bài học** sau lượt 0 điểm, sang **Goodbye and recap**, mở nội dung và bấm **Tạm dừng**. | Bài 1 hoàn thành với **+20 XP**. Mở được nội dung bài 2 và thấy **Bài học đã tạm dừng** sau khi bấm. Tiến độ khóa là **1/2**. |
+| Quay lại bài 1, bấm **Học lại bài**, chọn `Good morning` và `am`, nộp rồi tải lại khi đang ở kết quả. | Lượt mới đạt **2/2 câu đúng · 2/2 điểm (100%)**. Dùng lệnh tải lại của trình duyệt tích hợp, thấy màn hình **Đang tải hồ sơ…** rồi cùng URL mở lại. Điểm, hai lựa chọn, hai lời giải và một mục lịch sử của lượt học này còn hiển thị. Hoàn thành lượt học lại nhận **+10 XP** do lần đầu đạt điểm hoàn hảo, tổng **30 XP**. |
+| Học viên thử gửi bình luận toàn khoảng trắng, nhập một nháp và bấm **Hủy**, rồi mở lại và gửi câu hỏi hợp lệ. | Khoảng trắng không tạo bình luận. **Hủy** đóng form và mở lại thấy ô trống. Câu hỏi `QA 1212 K7: Can I say “Good morning” at 11 a.m.?` xuất hiện trong thảo luận bài 1. |
+| Teacher tìm **Học viên QA 1212 K7**, mở lượt ghi danh, rồi vào **Báo cáo** áp dụng bộ lọc đúng v1. | Học viên có một ghi danh vào khóa QA, hoàn thành **1/2** bài và điểm Quiz cao nhất **100%**. Tổng quan hiện hai kết quả **0%** và **100%**. Báo cáo bài 1 hiện **2 lượt nộp**, trung bình **50%** và một bình luận chờ phản hồi. |
+| Teacher mở thảo luận từ Báo cáo, nhập nháp trả lời và bấm **Hủy**, sau đó mở lại và gửi câu trả lời. Đăng nhập lại bằng học viên và mở bài 1. | Mở lại ô trả lời thấy trống. Học viên thấy phản hồi của **Ms. Linh · Giảng viên** ngay dưới câu hỏi, xác nhận dùng `Good morning` lúc 11 giờ và chuyển sang `Good afternoon` từ trưa. Tiến độ **1/2**, **30 XP** và liên kết **Kết quả gần nhất** còn hiển thị. |
+
+### Lỗi giao diện
+
+**Bộ lọc Tất cả bỏ sót hồ sơ Yêu cầu sửa**
+
+- **Tái hiện ở phiên trước.** Trong Admin → **Kiểm duyệt khóa**, tìm `QA 1212 K7`, mở hồ sơ đang **Chờ duyệt** và gửi **Yêu cầu sửa** với góp ý hợp lệ. Giữ từ khóa và lần lượt chọn **Tất cả**, **Yêu cầu sửa**, rồi **Tất cả**.
+- **Mong đợi.** Cả hai bộ lọc đều hiện hồ sơ khớp từ khóa trong trạng thái **Yêu cầu sửa**.
+- **Thực tế.** **Tất cả** trả `0/0 mục`. **Yêu cầu sửa** trả `1/1` và hiện đúng khóa. Trở về **Tất cả** thì khóa biến mất. Lần kiểm tiếp đã đưa v1 qua vòng duyệt thứ hai đến **Hiện hành**. Số liệu tái hiện của trạng thái **Yêu cầu sửa** thuộc phiên trước.
+
+**Gửi bình luận khoảng trắng thiếu phản hồi**
+
+- **Tái hiện.** Dùng học viên đã ghi danh, mở **Hello and introductions** → **Viết bình luận**, nhập ba dấu cách, bấm **Gửi**.
+- **Mong đợi.** Giao diện khóa nút **Gửi** hoặc yêu cầu nhập nội dung hợp lệ.
+- **Thực tế.** Nút vẫn bật. Bấm **Gửi** giữ form mở và danh sách vẫn trống. Không thấy thông báo hướng dẫn trong form.
+
+### Đối chiếu SQL Server và mục chưa xác minh
+
+- Truy vấn chỉ đọc trên `EStudyM0DemoV62` qua `127.0.0.1` xác nhận v1 `Published`, đúng tóm tắt, hai vòng duyệt `Returned` và `Approved`, hai bài và một bộ `quiz/1`. Học viên có một ghi danh `Active`. Hai lượt nộp bài 1 có điểm `0/2` và `2/2`, cả hai phiên là `Completed` và lưu lời giải. Phiên bài 2 là `Paused`. Sổ XP ghi `LessonCompleted +20` và `LessonPerfect +10`. Thảo luận có đúng câu hỏi của Learner và một bản ghi Teacher trỏ đến câu hỏi qua `ParentId`.
+- **Tải lại.** Lệnh tải lại của trình duyệt tích hợp đã xác minh dữ liệu. F5 và Ctrl+R giữ nguyên trạng thái mở của lịch sử trên màn hình, nên hai phím tắt chưa được xác nhận là đã tải lại tài liệu.
+- **Media.** Phiên trước đã mở và đóng hộp tải, kiểm tra nút khi thiếu tệp. Tải lên thành công và phát video/audio chưa được kiểm trên khóa QA này. Bản v1 có **0 video · 0 audio**.
+- Giữ khóa, ghi danh, lượt học và thảo luận trong DB demo để đối chiếu. Tab cuối mở đúng bài 1 bằng học viên QA. [Bài 1](http://localhost:5173/#/khoa-hoc/128129b9-42d9-45e1-8330-fd45034cbf9a/ebe0d5ee-4ee4-4b1a-8733-7c41b33daa1e) · [Kết quả 0/2](http://localhost:5173/#/khoa-hoc/128129b9-42d9-45e1-8330-fd45034cbf9a/ebe0d5ee-4ee4-4b1a-8733-7c41b33daa1e/56f598de-bd9c-4021-9159-ada284069f9a) · [Kết quả 2/2](http://localhost:5173/#/khoa-hoc/128129b9-42d9-45e1-8330-fd45034cbf9a/ebe0d5ee-4ee4-4b1a-8733-7c41b33daa1e/e4656d9e-5a44-4881-9aea-95ede081445c)
