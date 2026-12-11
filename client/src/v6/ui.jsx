@@ -27,7 +27,13 @@ export function Form({ initial = {}, fields, onSave, onCancel, children, submit 
 export const NAV_ICONS={overview:'⌂',courses:'▤',resources:'▧',bank:'?',exams:'☑',students:'♧',assignments:'▣',schedule:'◷',qa:'◌',reports:'▥',notifications:'♢',profile:'☺',users:'♧',accounts:'♙',roles:'⚿',cms:'▦',review:'✓',enrollments:'▤',results:'▥',orders:'₫',tickets:'⚑',audit:'≡'};
 export function NavIcon({id}){return <span className="v6-nav-icon" aria-hidden="true">{NAV_ICONS[id]||'•'}</span>}
 export function AccountFooter({user,role,logout,children}){return <div className="v6-account"><div className="v6-account-person"><span className="v6-account-avatar" aria-hidden="true">{user.name?.trim().split(/\s+/).slice(-2).map(x=>x[0]).join('').toUpperCase()||'ES'}</span><div><b title={user.name}>{user.name}</b><small>{role}</small></div></div>{children&&<details className="v6-account-extra"><summary aria-label="Thao tác tài khoản">Tùy chọn tài khoản <span>⋯</span></summary><div>{children}</div></details>}<Button onClick={logout}>↪ Đăng xuất</Button></div>}
-export function SearchField({value,onChange,placeholder='Tìm kiếm…',ariaLabel='Tìm kiếm'}){return <div className="v61-search"><SearchIcon/><input type="search" aria-label={ariaLabel} placeholder={placeholder} value={value} onChange={e=>onChange(e.target.value)}/>{value&&<button type="button" aria-label="Xóa từ khóa" onClick={()=>onChange('')}>×</button>}</div>}
+export function SearchField({value,onChange,placeholder='Tìm kiếm…',ariaLabel='Tìm kiếm',disabled,maxLength}){
+ return <div className="v61-search"><SearchIcon/>
+  <input type="search" aria-label={ariaLabel} placeholder={placeholder} value={value} disabled={disabled}
+   maxLength={maxLength} onChange={event=>onChange(event.target.value)}/>
+  {value&&<button type="button" aria-label="Xóa từ khóa" disabled={disabled} onClick={()=>onChange('')}>×</button>}
+ </div>;
+}
 export function FilterSelect({title,value,onChange,items}){return <label className="v61-filter"><span>{title}</span><select aria-label={title} value={value} onChange={e=>onChange(e.target.value)}><option value="">Tất cả</option>{options(items).map(o=><option key={o.value} value={o.value}>{o.title}</option>)}</select></label>}
 export function Table({columns,rows,search=x=>JSON.stringify(x),filterKey,filterOptions=[],filterTitle='Trạng thái',filters=[],placeholder='Tìm kiếm…'}){
  const [q,Q]=useState(''),[values,V]=useState({}),[page,P]=useState(0),[size,Z]=useState(8);

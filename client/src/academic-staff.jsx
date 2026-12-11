@@ -12,7 +12,7 @@ import { StudioMediaForm } from './app/StudioMediaForm';
 import { TeacherProfileEditor, TeacherProfileReview } from './app/TeacherProfilesPage';
 import { CountBars, dateTime, moduleName } from './academic-activity';
 import { LoadState } from './academic-courses';
-import { AccountFooter, Button, Card, ConfirmAction, FilterSelect, Form, Metrics, Modal, NavIcon, Table, f } from './v6/ui';
+import { AccountFooter, Button, Card, ConfirmAction, FilterSelect, Form, Metrics, Modal, NavIcon, SearchField, Table, f } from './v6/ui';
 import './teacher-workspace.css';
 
 const teacherNav = [
@@ -780,7 +780,11 @@ function ReviewCourses({ account, reloadDashboard }) {
   const queue = useRemote('/admin/courses/queue?' + queueQuery, account.id);
   const moderators = useRemote('/admin/demo/discussion-reports/moderators', account.id);
   const [publishedPage, setPublishedPage] = useState(1);
-  const published = useRemote(`/admin/courses/published?page=${publishedPage}`, account.id);
+  const [publishedSearch, setPublishedSearch] = useState('');
+  const publishedTerm = publishedSearch.trim();
+  const publishedQuery = new URLSearchParams({ page: String(publishedPage) });
+  if (publishedTerm) publishedQuery.set('q', publishedTerm);
+  const published = useRemote('/admin/courses/published?' + publishedQuery, account.id);
   const [selected, setSelected] = useState(null);
   const [returnNote, setReturnNote] = useState(null);
   const [decisionError, setDecisionError] = useState('');
@@ -899,21 +903,33 @@ function ReviewCourses({ account, reloadDashboard }) {
         <Button type="submit" primary disabled={busy}>Lưu phân công</Button>
       </form>
     </Modal>}
-    <Card title="Khóa đã xuất bản"><LoadState remote={published}/>
+    <Card title="Khóa đã xuất bản">
+      <div className="v6-toolbar"><SearchField value={publishedSearch} ariaLabel="Tìm khóa đã xuất bản"
+        placeholder="Tìm theo tên khóa…" maxLength={160} disabled={busy}
+        onChange={value => { setPublishedSearch(value); setPublishedPage(1); }}/></div>
+      <LoadState remote={published}/>
       {takedownError && !takedown && <p role="alert" className="v6-error">{takedownError}</p>}
       {takedownNotice && <p role="status" className="v6-notice">{takedownNotice}</p>}
-      {published.value && <><Table rows={published.value.items || []} columns={[
-        ['Khóa học', row => row.title], ['Phiên bản', row => 'v' + row.number],
-        ['Trạng thái', row => `${row.isArchived ? 'Lưu trữ' : row.isActive ? 'Hiện hành' : 'Đã thay thế'}${row.isBlocked ? ' · Đã ẩn' : ''}`],
-        ['Kiểm duyệt', row => (!row.isBlocked || row.isActive && published.value.canRestore) && <Button danger={!row.isBlocked} disabled={busy} onClick={() => {
-          setTakedownError(''); setTakedownNotice('');
-          setTakedown({ row, reason: '', requestKey: crypto.randomUUID() });
-        }}>{row.isBlocked ? 'Khôi phục' : 'Ẩn khóa'}</Button>],
-      ]}/><div className="v6-actions">
-        <Button disabled={publishedPage === 1 || busy} onClick={() => setPublishedPage(publishedPage - 1)}>Trang trước</Button>
+      {published.value && (published.value.items.length > 0 ? <div className="ws-table-wrap"><table className="ws-table">
+        <thead><tr>
+          {['Khóa học', 'Phiên bản', 'Trạng thái', 'Kiểm duyệt'].map(label => <th key={label} scope="col">{label}</th>)}
+        </tr></thead>
+        <tbody>{published.value.items.map(row => <tr key={row.id}>
+          <td>{row.title}</td><td>v{row.number}</td>
+          <td>{row.isArchived ? 'Lưu trữ' : row.isActive ? 'Hiện hành' : 'Đã thay thế'}{row.isBlocked && ' · Đã ẩn'}</td>
+          <td>{(!row.isBlocked || row.isActive && published.value.canRestore) && <Button danger={!row.isBlocked}
+            disabled={busy} onClick={() => {
+              setTakedownError(''); setTakedownNotice('');
+              setTakedown({ row, reason: '', requestKey: crypto.randomUUID() });
+            }}>{row.isBlocked ? 'Khôi phục' : 'Ẩn khóa'}</Button>}</td>
+        </tr>)}</tbody>
+      </table></div> : <p role="status">{publishedTerm ? 'Không tìm thấy khóa phù hợp.' : 'Chưa có khóa đã xuất bản trên trang này.'}</p>)}
+      <nav className="v6-actions" aria-label="Phân trang khóa đã xuất bản">
+        <Button disabled={publishedPage === 1 || busy || published.loading} onClick={() => setPublishedPage(publishedPage - 1)}>Trang trước</Button>
         <span>Trang {publishedPage}</span>
-        <Button disabled={!published.value.hasMore || busy} onClick={() => setPublishedPage(publishedPage + 1)}>Trang sau</Button>
-      </div></>}</Card>
+        <Button disabled={!published.value?.hasMore || busy || published.loading} onClick={() => setPublishedPage(publishedPage + 1)}>Trang sau</Button>
+      </nav>
+    </Card>
     {takedown && <Modal title={`${takedown.row.isBlocked ? 'Khôi phục' : 'Ẩn'} ${takedown.row.title} · v${takedown.row.number}`}
       close={() => { if (!busy) setTakedown(null); }}>
       <p>{takedown.row.isBlocked ? 'Phiên bản sẽ xuất hiện lại trong danh mục và tiếp tục phục vụ các phiên đã ghi danh.' :

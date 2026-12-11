@@ -1,4 +1,4 @@
-import React,{useEffect,useId,useRef,useState} from 'react';
+import React,{useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import {start,update} from './store.js';
 import {answerDiff} from './model.js';
 import {speak} from './speech.js';
@@ -30,7 +30,7 @@ export function AudioButton({text,data,notify,children='🔊 Nghe mẫu',rate=1,
   </>;
 }
 
-export function Runner({activity,ctx,back,onPlay,onComplete,onTestState,flashCards}){
+export function Runner({activity,ctx,back,onPlay,onComplete,onTestState,flashCards,onSessionHeadingChange}){
  const {data,patch,notify,openDictionary,refresh}=ctx;
  const history=data.sessions||[];
  const videoTest = activity.module === 'Video';
@@ -64,12 +64,22 @@ export function Runner({activity,ctx,back,onPlay,onComplete,onTestState,flashCar
  const completedDetail=useRemote(s?.status==='Completed'?'/demo/history/'+s.id:null,data.id);
  const preview = active?.items[active.index] ?? activity.preview?.sample ?? activity.items[0];
  const itemCount = activity.preview?.count ?? activity.items.length;
+ const displayedSession = s ?? active ?? (activity.resumeOnly ? activeRetry : null);
+ const sessionTitle = displayedSession?.title;
+ const sessionItemCount = displayedSession?.items.length;
+ const title = sessionTitle ?? activity.title;
  const isScored = activity.preview?.scored ?? activity.items.some(i=>i.type==='choice'||i.type==='text');
  const sample = item ?? preview;
  const sampleKey = sample && JSON.stringify([sample.id, sample.cue ?? sample.audio, data.accent]);
  const audioBlocked = speechRequired && heard !== sampleKey;
  const expected=item?.type==='choice'?item.correct:item?.accepted?.[0];
  const draftKey=item&&('estudy:study-draft:'+data.id+':'+s.id+':'+item.id);
+
+ useLayoutEffect(() => {
+   onSessionHeadingChange?.(sessionTitle ? {
+     activityId: activity.id, mode: activity.mode, title: sessionTitle, itemCount: sessionItemCount,
+   } : null);
+ }, [onSessionHeadingChange, activity.id, activity.mode, sessionTitle, sessionItemCount]);
 
  useEffect(()=>{
    if(!item)return;
@@ -259,7 +269,7 @@ export function Runner({activity,ctx,back,onPlay,onComplete,onTestState,flashCar
  }
  const submitLabel=graded?'Tiếp tục →':s?.intent==='Test'?(r.answered===r.totalItems-1?'Nộp bài':'Tiếp tục →'):'Kiểm tra';
  if(!itemCount&&!active&&!activeRetry&&!s)return <p className="study-empty">Chưa có học liệu phù hợp. Hãy chọn bài khác.</p>;
- if(!s)return <><section className="study-card study-setup"><div className="study-between"><div><span className="study-kicker">PHIÊN LUYỆN TẬP</span><h2>{activity.title}</h2><p className="muted">{active?.items.length||itemCount} mục · {activity.level||'Luyện tập cá nhân'} · Lưu tự động theo tài khoản</p></div><div className="study-actions">{activity.mode!=='review'&&<label>Hình thức <select value={intent} disabled={busy||activeVideoTest||activity.resumeOnly} onChange={e=>I(e.target.value)}><option value="Study">Học</option><option value="Practice">Luyện tập</option>{activity.mode!=='copy'&&(isScored||intent==='Test')&&<option value="Test">Kiểm tra</option>}</select></label>}{(!activity.resumeOnly||active)&&<Button primary disabled={busy||audioBlocked} onClick={()=>begin()}>{active?'Tiếp tục phiên đang học':'Bắt đầu luyện →'}</Button>}</div></div>{activity.resumeOnly&&<p>Chế độ này chỉ mở để tiếp tục phiên đã bắt đầu.</p>}{speechRequired&&sample&&<div className="study-actions">
+ if(!s)return <><section className="study-card study-setup"><div className="study-between"><div><span className="study-kicker">PHIÊN LUYỆN TẬP</span><h2>{title}</h2><p className="muted">{sessionItemCount ?? itemCount} mục · {activity.level||'Luyện tập cá nhân'} · Lưu tự động theo tài khoản</p></div><div className="study-actions">{activity.mode!=='review'&&<label>Hình thức <select value={intent} disabled={busy||activeVideoTest||activity.resumeOnly} onChange={e=>I(e.target.value)}><option value="Study">Học</option><option value="Practice">Luyện tập</option>{activity.mode!=='copy'&&(isScored||intent==='Test')&&<option value="Test">Kiểm tra</option>}</select></label>}{(!activity.resumeOnly||active)&&<Button primary disabled={busy||audioBlocked} onClick={()=>begin()}>{active?'Tiếp tục phiên đang học':'Bắt đầu luyện →'}</Button>}</div></div>{activity.resumeOnly&&<p>Chế độ này chỉ mở để tiếp tục phiên đã bắt đầu.</p>}{speechRequired&&sample&&<div className="study-actions">
    {audioSample()}<small>Nghe mẫu trước khi {active?'tiếp tục':'bắt đầu'} bài luyện.</small>
    {back&&<Link to={back}>Chọn bài khác</Link>}</div>}{activeRetry&&<div className="study-actions"><Button disabled={busy} onClick={()=>resumeRetry(activeRetry)}>Tiếp tục lượt ôn</Button>
    <small>Đã trả lời {Object.keys(activeRetry.answers).length}/{activeRetry.items.length}</small></div>}
@@ -367,7 +377,7 @@ export function Runner({activity,ctx,back,onPlay,onComplete,onTestState,flashCar
  return <section className="study-card study-runner">
    <div className="study-between">
      <div>
-       {!writtenAnswer && <span className="study-kicker">{activity.title}</span>}
+       {!writtenAnswer && <span className="study-kicker">{title}</span>}
        <h2>Câu {s.index + 1}/{s.items.length}</h2>
      </div>
      <span className="study-tag">{r.answered}/{r.totalItems} đã làm{r.percent !== null ? ' · ' + r.earned + ' điểm' : ''}</span>

@@ -600,10 +600,10 @@ AdminAnalyticsEndpoints.Map(api);
 ScoringPolicyEndpoints.Map(api);
 MediaEndpoints.Map(api);
 var admin = api.MapGroup("/admin/courses").RequireAuthorization();
-admin.MapGet("/published", async (int? page, HttpContext http, ClaimsPrincipal user, IIdentityAccess identity, CourseTakedownUseCases useCases, IGovernedAdminRead read, CancellationToken ct) =>
+admin.MapGet("/published", async (int? page, string? q, HttpContext http, ClaimsPrincipal user, IIdentityAccess identity, CourseTakedownUseCases useCases, IGovernedAdminRead read, CancellationToken ct) =>
 {
     http.Response.Headers.CacheControl = "no-store";
-    return await read.ExecuteAsync(Permissions.Unpublish, false, async () => await useCases.ListAsync(await GetActor(user, identity, ct), page ?? 1, ct), ct);
+    return await read.ExecuteAsync(Permissions.Unpublish, false, async () => await useCases.ListAsync(await GetActor(user, identity, ct), page ?? 1, q, ct), ct);
 });
 admin.MapPost("/{id:guid}/takedown", async (Guid id, TakedownInput input, HttpContext http, ClaimsPrincipal user, IIdentityAccess identity, CourseTakedownUseCases useCases, CancellationToken ct) =>
 {

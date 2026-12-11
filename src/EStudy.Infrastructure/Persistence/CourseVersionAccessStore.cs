@@ -14,8 +14,13 @@ internal sealed class CourseVersionAccessStore(StudyDbContext db, CoursePublicat
     public Task<CourseVersionAccessBlock?> FindBlockAsync(Guid versionId, CancellationToken ct) =>
         db.Set<CourseVersionAccessBlock>().AsNoTracking().SingleOrDefaultAsync(row => row.CourseVersionId == versionId, ct);
 
-    public async Task<IReadOnlyList<PublishedVersionItem>> ReadPublishedAsync(int offset, int take, CancellationToken ct) =>
-        await db.CourseVersions.AsNoTracking().Where(version => version.Status == PublicationStatus.Published)
+    public async Task<IReadOnlyList<PublishedVersionItem>> ReadPublishedAsync(string? search, int offset, int take, CancellationToken ct)
+    {
+        var query = db.CourseVersions.AsNoTracking().Where(version => version.Status == PublicationStatus.Published);
+        if (!string.IsNullOrEmpty(search))
+            query = query.Where(version => EF.Functions.Collate(version.Title, "Latin1_General_100_CI_AI").Contains(search));
+
+        return await query
             .OrderByDescending(version => version.PublishedAt).ThenBy(version => version.Id)
             .Skip(offset).Take(take)
             .Select(version => new PublishedVersionItem(version.Id, version.Title, version.Number, version.Revision,
@@ -24,6 +29,7 @@ internal sealed class CourseVersionAccessStore(StudyDbContext db, CoursePublicat
                 db.Set<PublicationWindow>().Any(window => window.CourseVersionId == version.Id && window.EndedAt == null),
                 version.ArchivedAt != null))
             .ToListAsync(ct);
+    }
 
     public void AddWithAudit(CourseVersionAccessBlock block)
     {

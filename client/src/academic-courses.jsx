@@ -169,12 +169,13 @@ function TeacherAvatar({ teacher }) {
 }
 
 function CourseTile({ course, enrolled }) {
-  const status = enrolled && { Active: 'Đang học', Completed: 'Đã hoàn thành', Withdrawn: 'Đã hủy ghi danh' }[course.status];
+  const state = course.status === 'Active' && course.isCompleted ? 'Completed' : course.status;
+  const status = enrolled && { Active: 'Đang học', Completed: 'Đã hoàn thành', Withdrawn: 'Đã hủy ghi danh' }[state];
   return <a className="course-hub__course" data-level={course.level}
     href={href('/khoa-hoc/' + (enrolled ? course.courseVersionId : course.id))}>
     <div className="course-hub__course-meta">
       <span className="course-hub__level" aria-label={`Trình độ ${course.level}`}>{course.level}</span>
-      {status && <span className="course-hub__chip" data-status={course.status}>{status}</span>}
+      {status && <span className="course-hub__chip" data-status={state}>{status}</span>}
     </div>
     <div className="course-hub__course-body">
       <h3>{course.title}</h3>

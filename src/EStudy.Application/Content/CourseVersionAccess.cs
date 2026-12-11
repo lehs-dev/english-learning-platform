@@ -20,7 +20,7 @@ public interface ICourseVersionAccess
 public interface ICourseTakedownStore
 {
     Task<CourseVersionAccessBlock?> FindBlockAsync(Guid versionId, CancellationToken ct);
-    Task<IReadOnlyList<PublishedVersionItem>> ReadPublishedAsync(int offset, int take, CancellationToken ct);
+    Task<IReadOnlyList<PublishedVersionItem>> ReadPublishedAsync(string? search, int offset, int take, CancellationToken ct);
     void AddWithAudit(CourseVersionAccessBlock block);
     void RemoveWithAudit(CourseVersionAccessBlock block, Guid actorId, DateTimeOffset restoredAt, string reason);
 }
@@ -34,7 +34,7 @@ public sealed class CourseVersionAccess(ICourseVersionAccess access)
 
     public Task<bool> IsBlockedAsync(Guid versionId, CancellationToken ct) => access.IsBlockedAsync(versionId, ct);
 
-    public static UseCaseException Denied() => new(404, "content.not_found", "Content is unavailable.");
+    public static UseCaseException Denied() => new(404, "content.not_found", "Nội dung học hiện không truy cập được.");
 }
 
 public sealed class CourseTakedownUseCases(ICoursePublications publications, ICourseRepository versions,
@@ -42,12 +42,15 @@ public sealed class CourseTakedownUseCases(ICoursePublications publications, ICo
 {
     private const int PageSize = 20;
 
-    public async Task<PublishedVersionPage> ListAsync(Actor actor, int page, CancellationToken ct)
+    public async Task<PublishedVersionPage> ListAsync(Actor actor, int page, string? search, CancellationToken ct)
     {
         RequireGrant(actor);
         if (page is < 1 or > 1000)
             throw new UseCaseException(400, "content.invalid_page", "Choose a page from 1 to 1,000.");
-        var rows = await store.ReadPublishedAsync((page - 1) * PageSize, PageSize + 1, ct);
+        search = search?.Trim();
+        if (search?.Length > 160)
+            throw new UseCaseException(400, "content.invalid_search", "Tìm kiếm tối đa 160 ký tự.");
+        var rows = await store.ReadPublishedAsync(search, (page - 1) * PageSize, PageSize + 1, ct);
         return new(actor.Id, rows.Take(PageSize).ToArray(), page, rows.Count > PageSize, actor.Has(Permissions.Publish));
     }
 

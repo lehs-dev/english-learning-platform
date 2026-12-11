@@ -18,7 +18,7 @@ internal sealed class EnrollmentStore(StudyDbContext db, CourseStore courses) : 
 
     public async Task<IReadOnlyList<EnrollmentDto>> ListAsync(Guid userId, CancellationToken ct) =>
         await Project(db.Enrollments.AsNoTracking().Where(e => e.UserId == userId)
-            .OrderByDescending(e => e.EnrolledAt).ThenBy(e => e.Id)).Take(50).ToListAsync(ct);
+            .OrderByDescending(e => e.EnrolledAt).ThenBy(e => e.Id), includeProgress: true).Take(50).ToListAsync(ct);
 
     public Task<EnrollmentDto?> GetForVersionAsync(Guid userId, Guid courseVersionId, CancellationToken ct) =>
         Project(db.Enrollments.AsNoTracking().Where(e => e.UserId == userId && e.CourseVersionId == courseVersionId))
@@ -32,9 +32,14 @@ internal sealed class EnrollmentStore(StudyDbContext db, CourseStore courses) : 
     public Task<CoursePreview?> GetOutlineAsync(Guid courseVersionId, CancellationToken ct) =>
         courses.PinnedOutlineAsync(courseVersionId, ct);
 
-    private IQueryable<EnrollmentDto> Project(IQueryable<Enrollment> enrollments) =>
-        from enrollment in enrollments
-        join version in db.CourseVersions.AsNoTracking() on enrollment.CourseVersionId equals version.Id
-        select new EnrollmentDto(enrollment.Id, enrollment.CourseVersionId, version.CourseId, version.Title,
-            version.Level.ToString(), enrollment.Status.ToString(), enrollment.EnrolledAt);
+    private IQueryable<EnrollmentDto> Project(IQueryable<Enrollment> enrollments, bool includeProgress = false)
+    {
+        var completed = ProgressStore.CompletedSessions(db);
+        return from enrollment in enrollments
+               join version in db.CourseVersions.AsNoTracking() on enrollment.CourseVersionId equals version.Id
+               select new EnrollmentDto(enrollment.Id, enrollment.CourseVersionId, version.CourseId, version.Title,
+                   version.Level.ToString(), enrollment.Status.ToString(), enrollment.EnrolledAt,
+                   includeProgress ? version.Lessons.Any() && version.Lessons.All(lesson => completed.Any(session =>
+                       session.EnrollmentId == enrollment.Id && session.CourseVersionId == version.Id && session.LessonId == lesson.Id)) : null);
+    }
 }

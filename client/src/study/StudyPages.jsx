@@ -105,6 +105,7 @@ export function TypingPage(ctx) {
   const { parts, data } = ctx;
   const [query, Q] = useState('');
   const [level, L] = useState('');
+  const [sessionHeading, setSessionHeading] = useState(null);
   const [selection, M] = useStudyMode(ctx, 'translate');
   const catalog = typingGroups(data.materials);
   const group = catalog.find(pack => pack.id === parts[1]);
@@ -118,10 +119,12 @@ export function TypingPage(ctx) {
 
     if (lesson) {
       const mode = availableMode(lesson, selection);
+      const heading = sessionHeading?.activityId === lesson.id && sessionHeading.mode === mode ? sessionHeading : null;
       return <>
-        <Head title={lesson.title} kind="Typing" sub={lesson.itemCount + ' câu'} back={groupRoute}/>
+        <Head title={heading?.title ?? lesson.title} kind="Typing"
+          sub={(heading?.itemCount ?? lesson.itemCount) + ' câu'} back={groupRoute}/>
         <MaterialModes material={lesson} {...{ mode, M }}/>
-        <MaterialRunner material={lesson} {...{ mode, ctx }} back={groupRoute}/>
+        <MaterialRunner material={lesson} {...{ mode, ctx }} back={groupRoute} onSessionHeadingChange={setSessionHeading}/>
         <p className="study-note">Bài gõ đối chiếu với kho đáp án mẫu. Một số cách dịch đúng có thể chưa có trong kho.</p>
       </>;
     }

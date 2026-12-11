@@ -211,7 +211,7 @@ def verify_browser(moderator, reviewer, course, screenshots):
             page.screenshot(path=screenshots / "uc24-admin-takedown-390.png", full_page=True)
         context.close()
         lesson.goto(lesson_url)
-        expect(lesson.get_by_role("alert")).to_contain_text("Content is unavailable")
+        expect(lesson.get_by_role("alert")).to_contain_text("Nội dung học hiện không truy cập được.")
         expect(lesson.get_by_role("button", name="Tạm dừng", exact=True)).to_have_count(0)
         learner_context.close()
         context = browser.new_context(viewport={"width": 1280, "height": 900})

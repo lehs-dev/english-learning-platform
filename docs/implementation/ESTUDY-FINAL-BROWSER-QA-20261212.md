@@ -44,3 +44,17 @@ Kiểm trên stack Docker local đang chạy, bằng chuột và bàn phím tron
 - Bằng chứng của lượt này lấy từ thao tác giao diện trên stack có SQL Server đang chạy. Phần kiểm chứng trực tiếp bằng truy vấn SQL và các bộ test tự động nằm ngoài lượt kiểm thủ công này. [Giới hạn tài nguyên](../integration/RESOURCE-LIMITS-16GB.md)
 
 [Landing Guest](http://guest.localhost:5173/) đang mở với **18 khóa học** như lúc bắt đầu. Giữ lượt học, hồ sơ và nhật ký QA trong DB demo để đối chiếu. Học liệu QA đã được lưu trữ và câu QA đã được lưu trữ trong ngân hàng.
+
+## Kiểm thử lại sau khi sửa
+
+Kiểm trên Chromium, API và SQL Server `EStudyM0DemoV62` của stack Docker local. Build ảnh API và frontend lần lượt rồi cập nhật hai container ứng dụng. Tài khoản giả dùng để kiểm là `qa-five-f2d1b868@estudy.test` và `qa-typing-3f715948@estudy.test`. Stack dùng lại dữ liệu demo hiện có.
+
+| Ca kiểm | Kết quả |
+| --- | --- |
+| Admin tìm khóa đã xuất bản | Tên có dấu và không dấu đều tìm được ba phiên bản của **Phỏng vấn và chăm sóc khách hàng**. **QA Demo 1212 - Bridge** trả hai phiên bản, gồm bản đã ẩn. Từ khóa `a` giữ nguyên khi chuyển qua ba trang và quay lại. SQL đối chiếu 48 dòng theo từng trang 20, 20 và 8. Kiểm thêm tìm không khớp, xóa từ khóa, giới hạn 160 ký tự và ô tìm ở chiều rộng 390 px. |
+| Learner xem trạng thái khóa | Nộp Quiz 0/2 và hoàn thành bài duy nhất của **Studio Browser aa896fa7**. Thẻ hiện **Đã hoàn thành** sau khi đăng nhập lại và tải lại. **QA 1212 K7 - Greetings** hoàn thành 1/2 bài vẫn hiện **Đang học**. |
+| Học liệu Gõ câu có hai phiên bản | Tạm dừng v1 ở câu 3 có bản nháp, công bố v2 rồi xóa bản nháp phía trình duyệt và mở lại. Phiên cũ khôi phục bản nháp từ server, hiển thị đúng tên v1, câu cũ và kết quả 33%. Lượt mới hiển thị tên v2, câu mới và kết quả 100%. SQL lưu riêng v1 đạt 1/3 điểm và v2 đạt 4/4 điểm. Lịch sử còn hai kết quả sau tải lại. Học liệu thử đã được lưu trữ. |
+| Tải lại media | Hai nút **Tải lại âm thanh** và **Tải lại video** xuất hiện dưới đúng trình phát MP3 và MP4. Chromium tải lại và đưa vị trí phát của cả hai về 0. |
+| Bài học thuộc phiên bản bị ẩn | Ẩn khóa Studio thử rồi mở đường dẫn bài và đường dẫn phiên. Cả hai hiển thị tiếng Việt, có nút **Thử lại** và API trả `404 content.not_found`. Sau khi khôi phục, đường dẫn cũ mở lại đúng phiên. SQL xác nhận phiên bản đã mở truy cập. |
+
+Kiểm bổ sung bốn cổng Guest, Learner, Teacher và Admin bằng `tests/academic_demo_portals.cjs`. Chạy 88 kiểm thử có trọng tâm trong `EStudy.Application.UnitTests` theo `tests/demo-light.runsettings`, tất cả đạt. Phạm vi xác minh lại là năm lỗi trên và các kiểm tra hồi quy liên quan.

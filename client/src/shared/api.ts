@@ -12,7 +12,7 @@ export type CatalogPage = { items: CatalogItem[]; total: number; page: number; p
 type LessonContentCounts = { quizCount: number; videoCount: number; audioCount: number };
 export type CoursePreview = LessonContentCounts & { id: string; courseId: string; title: string; level: string;
   publishedAt: string | null; lessonCount: number; lessons: ({ id: string; title: string; position: number } & LessonContentCounts)[] };
-export type Enrollment = { id: string; courseVersionId: string; courseId: string; title: string; level: string; status: string; enrolledAt: string };
+export type Enrollment = { id: string; courseVersionId: string; courseId: string; title: string; level: string; status: string; enrolledAt: string; isCompleted?: boolean | null };
 export type SessionMode = 'Study' | 'Practice' | 'Test';
 export type SessionActivity = { blockId: string | null; exerciseId: string | null; position: number; type: 'Instruction' | 'Exercise'; schemaVersion: string; evaluatorVersion: string | null; payload: { hasVideo?: boolean; text?: string; prompt?: string; options?: { id: string; text: string }[]; questions?: QuizQuestion[] }; required: boolean; maxPoints: number; acknowledgedAt?: string | null;
   canRequestHint?: boolean; canReveal?: boolean; hint?: string[] | null; revealedAnswer?: string[] | null };
