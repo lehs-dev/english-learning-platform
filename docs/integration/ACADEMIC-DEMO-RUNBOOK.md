@@ -136,6 +136,8 @@ Nếu chạy từ Windows hoặc dùng setup khác, API nhận `ConnectionString
 
 Dừng API trước khi chạy seed hoặc reset. `seed` áp dụng migration còn thiếu và bổ sung các bản ghi fixture khi chưa có. Dùng `reset` để xóa và tạo lại đúng DB `EStudyM0DemoV62` trên SQL loopback, sau đó seed từ đầu. Hai lệnh tương ứng `--seed-demo` và `--reset-demo` của API.
 
+Kho từ Oxford được đóng gói cùng bản build API. Sau khi pull, chạy lại `bash scripts/academic-demo.sh up` nếu dùng Compose. Nếu chạy API trên host, build lại API rồi chạy `seed` trước khi mở phiên mới. Seed bổ sung kho từ vào SQL Server và giữ tiến độ đã lưu. File Excel gốc không cần cho các bước này.
+
 Tại mốc Hotfix DOT1, `seed` trên DB demo hiện có công bố bản mới của hai khóa mẫu khi nhận đúng fixture đang hoạt động. Ghi danh và kết quả đã có tiếp tục trỏ tới phiên bản cũ. [Báo cáo DOT1](../implementation/ESTUDY-MANUAL-QA-ROUND1.md)
 
 ```bash

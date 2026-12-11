@@ -10,18 +10,17 @@ public sealed partial class AcademicStudy
     private async Task<(Word Word, LearnerVocabulary Card)[]> SavedBankAsync(Guid learner, Word[] words, CancellationToken ct)
     {
         var byEntry = words.Where(word => word.EntryId.HasValue).ToDictionary(word => word.EntryId!.Value);
-        var ids = byEntry.Keys.ToArray();
         var cards = await db.Set<LearnerVocabulary>().AsNoTracking().Where(card => card.UserId == learner &&
-            !card.IsSuspended && ids.Contains(card.EntryId)).OrderBy(card => card.AddedAt).ThenBy(card => card.Id).ToArrayAsync(ct);
-        return cards.Select(card => (byEntry[card.EntryId], card)).ToArray();
+            !card.IsSuspended).OrderBy(card => card.AddedAt).ThenBy(card => card.Id).ToArrayAsync(ct);
+        return cards.Where(card => byEntry.ContainsKey(card.EntryId)).Select(card => (byEntry[card.EntryId], card)).ToArray();
     }
 
     private async Task UpdateBankAsync(Guid learner, Word[] catalogue, Word[] selected, DateTimeOffset now, CancellationToken ct)
     {
-        var visible = catalogue.Where(word => word.EntryId.HasValue).Select(word => word.EntryId!.Value).ToArray();
+        var visible = catalogue.Where(word => word.EntryId.HasValue).Select(word => word.EntryId!.Value).ToHashSet();
         var wanted = selected.Where(word => word.EntryId.HasValue).Select(word => word.EntryId!.Value).ToHashSet();
-        var existing = await db.Set<LearnerVocabulary>().Where(card => card.UserId == learner && visible.Contains(card.EntryId))
-            .ToDictionaryAsync(card => card.EntryId, ct);
+        var cards = await db.Set<LearnerVocabulary>().Where(card => card.UserId == learner).ToArrayAsync(ct);
+        var existing = cards.Where(card => visible.Contains(card.EntryId)).ToDictionary(card => card.EntryId);
         foreach (var card in existing.Values)
         {
             var suspend = !wanted.Contains(card.EntryId);

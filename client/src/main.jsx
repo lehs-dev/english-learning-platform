@@ -11,7 +11,8 @@ import { CourseHub, CurriculumPanel, CurriculumVocabularyPage, LoadState } from 
 import { StaffPortal } from './academic-staff';
 import { contentDefault } from './authored';
 import { typingPath } from './study/managed-materials';
-import { GrammarPage, PronunciationPage, ReadingPage, RoadmapStudy, TypingPage, VideoPage, VocabularyPage } from './study/StudyPages';
+import { GrammarPage, PronunciationPage, ReadingPage, RoadmapStudy, TypingPage, VideoPage } from './study/StudyPages';
+import { isVocabularyFocus, VocabularyPage } from './study/VocabularyPage';
 import { HistoryPager, StudyHistoryDetail } from './study/StudyHistory';
 import { CompletionResult } from './app/CompletionResult';
 import { ACCENTS, GOALS, LEVELS, MINUTES } from './preferences';
@@ -294,7 +295,6 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   const base = parts[0] || '';
   const params = new URLSearchParams(route.split('?')[1]);
   const home = useRemote('/demo/home', account.id);
-  const dictionary = useRemote('/demo/dictionary', account.id);
   const typingOverview = ['', 'landing', 'tu-dien', 'lo-trinh'].includes(base);
   const materialModule = typingOverview ? 'Typing' : base !== 'tu-vung' && pages[base] ? skillByRoute[base] : null;
   const materials = useRemote(materialModule ? '/demo/study-materials?module=' + materialModule : null, account.id);
@@ -311,7 +311,7 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   const queue = useRef(Promise.resolve());
   const data = { ...home.value, ...home.value?.preferences, id: account.id, email: account.email, dark,
     joinedAt: account.joinedAt, accountStatus: account.isSuspended ? 'Tạm khóa' : account.activationState === 'Active' ? 'Đang hoạt động' : 'Chờ kích hoạt',
-    onboardingDraft: draft, words: dictionary.value, materials: materials.value, saved: home.value?.saved || [] };
+    onboardingDraft: draft, materials: materials.value, saved: home.value?.saved || [] };
   current.current = data;
   const setup = home.value && (!data.onboarded || base === 'chao-mung');
   const tour = useGuidedTour('learner', account.id, Boolean(home.value && !setup && !base));
@@ -384,7 +384,6 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
 
   function openDictionary(query = '') {
     setLookup({ query, key: Date.now() });
-    if (dictionary.error) dictionary.reload().catch(() => {});
   }
 
   if (!home.value) return <div className="academic-loading" role={home.error ? 'alert' : 'status'}><Brand/>
@@ -408,7 +407,6 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   const skill = vocabularyGroup ? undefined : skillByRoute[base];
   if (!base || base === 'landing' || base === 'tu-dien') page = <Home {...{ data, catalog, site, check, busy, openDictionary, materials }}/>;
   else if (base === 'tu-vung' && vocabularyGroup) page = <CurriculumVocabularyPage key={vocabularyGroup} groupId={vocabularyGroup} context={context}/>;
-  else if (base === 'tu-vung' && !dictionary.value) page = <Panel title="Từ vựng">{dictionary.error ? <p role="alert">{dictionary.error} <button className="btn" onClick={() => dictionary.reload().catch(() => {})}>Thử lại</button></p> : <p role="status">Đang tải kho từ…</p>}</Panel>;
   else if (Study) page = materialModule && !materials.value
     ? <LoadState remote={materials} loading="Đang tải học liệu…"/> : <Study key={parts.join('/')} {...context}/>;
   else if (teacherArea) page = <CourseHub {...{ parts, params, catalog, account }} refresh={home.reload}/>;
@@ -431,7 +429,8 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   else if (base === 'phap-ly') page = <Panel title="Thông tin bản demo"><p>{contentDefault.site.legal}</p></Panel>;
   else page = <Panel title="Không tìm thấy trang"><a href="#/">Về trang chủ →</a></Panel>;
 
-  return <div className="app" onKeyDown={event => { if (event.key === 'Escape') { setMenu(false); setGear(false); } }}>
+  return <div className={isVocabularyFocus(parts) ? 'app vocabulary-focus' : 'app'}
+    onKeyDown={event => { if (event.key === 'Escape') { setMenu(false); setGear(false); } }}>
     {menu && <button type="button" className="academic-menu-shade" aria-label="Đóng điều hướng" onClick={() => setMenu(false)}/>}
     <aside className={menu ? 'sidebar open' : 'sidebar'}>
     <a href="#/" className="brand"><Brand/></a>
@@ -457,11 +456,8 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     {home.error && <p role="alert" className="academic-error">{home.error}</p>}
     {skill ? <div key={base} className="study-workspace" data-skill={skill}>{page}</div> : page}
     <footer>{contentDefault.site.footer} · <a href="#/phap-ly">Thông tin bản demo</a></footer>
-  </main>{lookup && !dictionary.value && <div className="academic-lookup-status">
-    <LoadState remote={dictionary} loading="Đang tải kho từ…"/>
-    <button className="btn" onClick={() => setLookup(null)}>Đóng tra từ</button>
-  </div>}
-  <OwlAssistant data={data} patch={patch} words={dictionary.value || []} notify={notify} lookup={dictionary.value ? lookup : null}
+  </main>
+  <OwlAssistant data={data} patch={patch} notify={notify} lookup={lookup}
     onLookup={openDictionary} closeLookup={() => setLookup(null)}
     onTasks={() => { go('/'); setTimeout(() => document.querySelector('[data-tour=learner-plan]')?.scrollIntoView(), 100); }}
     onReport={() => notify('Báo lỗi: gửi mô tả cho nhóm EStudy trong buổi demo.')}

@@ -42,6 +42,10 @@ internal static class AcademicEndpoints
             vocabulary.DictionaryAsync(q, language, ct));
         learner.MapGet("/study-materials", (HttpContext http, string? module, AcademicMaterials materials, CancellationToken ct) =>
             materials.LearnerLessonsAsync(AccountId(http), module, ct));
+        learner.MapGet("/vocabulary", (string? bank, string? level, string? topic, string? q, string? language, int? page,
+            AcademicVocabulary vocabulary, CancellationToken ct) => vocabulary.PageAsync(bank, level, topic, q, language, page ?? 1, ct));
+        learner.MapGet("/vocabulary/overview", (HttpContext http, AcademicStudy study, CancellationToken ct) =>
+            study.VocabularyOverviewAsync(AccountId(http), ct));
         learner.MapGet("/curriculum-vocabulary/{groupId:guid}", (Guid groupId, HttpContext http,
             AcademicStudy study, CancellationToken ct) => study.CurriculumVocabularyAsync(AccountId(http), groupId, ct));
         learner.MapGet("/assignments", (HttpContext http, AcademicStaff staff, CancellationToken ct) =>
