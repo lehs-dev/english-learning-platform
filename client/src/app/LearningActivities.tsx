@@ -11,8 +11,8 @@ function viewOf(activity: SessionActivity): ActivityView {
     options: activity.payload.options, questions: activity.payload.questions, blankCount: activity.payload.prompt?.match(/___/g)?.length,
     maxPoints: activity.maxPoints, required: activity.required };
 }
-export function LearningActivities({ session, busy, onSubmit, onAcknowledge, onAssistance }: {
-  session: Session; busy: boolean;
+export function LearningActivities({ session, busy, onSubmit, onAcknowledge, onAssistance, accountId }: {
+  session: Session; busy: boolean; accountId?: string;
   onSubmit: (exerciseId: string, answer: ActivityAnswer) => Promise<AnswerResult>;
   onAcknowledge: (blockId: string) => void;
   onAssistance: (action: 'hint' | 'reveal', exerciseId: string) => void;
@@ -27,7 +27,8 @@ export function LearningActivities({ session, busy, onSubmit, onAcknowledge, onA
     const revealed = activity.revealedAnswer;
     return <section key={activity.blockId ?? 'legacy'} aria-label={`Hoạt động ${activity.position}`}>
       <p className="muted">Hoạt động {activity.position}/{session.activityCount ?? activities.length}</p>
-      <ActivityRenderer activity={viewOf(activity)} locked={finalized} scoreCapped={!!revealed} onSubmit={busy ? undefined : onSubmit}
+      <ActivityRenderer activity={viewOf(activity)}
+        draftKey={accountId && exerciseId && !finalized ? `estudy:course-draft:${accountId}:${session.id}:${exerciseId}` : undefined} locked={finalized} scoreCapped={!!revealed} onSubmit={busy ? undefined : onSubmit}
         previousResult={attempt?.quizReview ? attempt : undefined}
         questionAudioUrl={questionId => `/api/v1/sessions/${session.id}/quiz/${activity.blockId}/${encodeURIComponent(questionId)}/audio`} />
       {activity.type === 'Instruction' && activity.blockId && activity.payload.hasVideo && <SessionVideo key={session.id + ':' + activity.blockId} sessionId={session.id} blockId={activity.blockId} />}

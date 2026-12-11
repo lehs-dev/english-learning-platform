@@ -31,18 +31,30 @@ export function QuestionAudio({ src }: { src: string }) {
     <audio controls preload="none" src={src} aria-label="Âm thanh câu hỏi" onError={() => setUnavailable(true)}/>;
 }
 
-export function ActivityRenderer({ activity, onSubmit, locked = false, scoreCapped = false, previousResult, questionAudioUrl }: {
+type AnswerDraft = { text?: string; selected?: string[]; answers?: string[]; quizSelection?: Record<string, string> };
+function loadAnswerDraft(key?: string): AnswerDraft {
+  try { return key ? JSON.parse(sessionStorage.getItem(key) || '{}') : {}; }
+  catch { return {}; }
+}
+function saveAnswerDraft(key: string | undefined, draft: AnswerDraft | null) {
+  if (!key) return;
+  try {
+    if (draft) sessionStorage.setItem(key, JSON.stringify(draft));
+    else sessionStorage.removeItem(key);
+  } catch { /* storage may be blocked by browser settings */ }
+}
+
+export function ActivityRenderer({ activity, onSubmit, locked = false, scoreCapped = false, previousResult, questionAudioUrl, draftKey }: {
   activity: ActivityView;
   onSubmit?: (exerciseId: string, answer: ActivityAnswer) => Promise<ActivityResult>;
   locked?: boolean;
   scoreCapped?: boolean;
   previousResult?: ActivityResult;
   questionAudioUrl?: (questionId: string) => string;
+  draftKey?: string;
 }) {
-  const [selected, setSelected] = useState<string[]>([]);
-  const [answers, setAnswers] = useState<string[]>([]);
-  const [text, setText] = useState('');
-  const [quizSelection, setQuizSelection] = useState<Record<string, string>>({});
+  const [draft, setDraft] = useState(() => loadAnswerDraft(draftKey));
+  const { selected = [], answers = [], text = '', quizSelection = {} } = draft;
   const [edited, setEdited] = useState(false);
   const [result, setResult] = useState<ActivityResult | null>(null);
   const [error, setError] = useState('');
@@ -64,11 +76,18 @@ export function ActivityRenderer({ activity, onSubmit, locked = false, scoreCapp
     const answer: ActivityAnswer = activity.type === 'quiz' ? { selectedOptionIds: activity.questions!.map(question => quizSelection[question.id]) } :
       activity.type === 'mcq' ? { selectedOptionIds: selected } :
       activity.type === 'fill-blank' ? { answers: Array.from({ length: activity.blankCount ?? 0 }, (_, i) => answers[i] ?? '') } : { text };
-    try { setResult(await onSubmit(activity.exerciseId, answer)); }
+    try { setResult(await onSubmit(activity.exerciseId, answer)); saveAnswerDraft(draftKey, null); }
     catch (e) { setError(e instanceof Error ? e.message : 'Không thể chấm câu trả lời.'); }
     finally { setPending(false); }
   };
-  const changed = () => { setResult(null); setError(''); setEdited(true); };
+  function change(next: AnswerDraft) {
+    const updated = {...draft, ...next};
+    setDraft(updated);
+    saveAnswerDraft(draftKey, updated);
+    setResult(null);
+    setError('');
+    setEdited(true);
+  }
   const displayed = result ?? (edited ? null : previousResult);
   const valid = activity.type === 'mcq' ? selected.length > 0 : activity.type === 'fill-blank' ?
     Array.from({ length: activity.blankCount ?? 0 }, (_, i) => answers[i]?.trim()).every(Boolean) :
@@ -81,17 +100,17 @@ export function ActivityRenderer({ activity, onSubmit, locked = false, scoreCapp
       {question.hasAudio && questionAudioUrl && <QuestionAudio src={questionAudioUrl(question.id)}/>}
       {question.options.map(option => <label key={option.id}><input type="radio" name={`${activity.exerciseId}-${question.id}`}
         checked={quizSelection[question.id] === option.id} onChange={() => {
-          changed(); setQuizSelection(value => ({ ...value, [question.id]: option.id }));
+          change({quizSelection: {...quizSelection, [question.id]: option.id}});
         }}/> {option.text}</label>)}
     </fieldset>) : <fieldset disabled={pending || locked}>
-      <legend>{activity.type === 'mcq' ? 'Chọn đáp án' : activity.type === 'fill-blank' ? 'Điền khuyết' : 'Gõ đáp án'}</legend>
+      <legend>{activity.type === 'mcq' ? 'Chọn đáp án' : activity.type === 'fill-blank' ? 'Điền từ còn thiếu' : 'Viết câu trả lời'}</legend>
       {activity.type === 'mcq' && activity.options?.map(o => <label key={o.id}><input type="checkbox"
-        checked={selected.includes(o.id)} onChange={e => { changed(); setSelected(p => e.target.checked ? [...p, o.id] : p.filter(id => id !== o.id)); }} /> {o.text}</label>)}
+        checked={selected.includes(o.id)} onChange={e => change({selected: e.target.checked ? [...selected, o.id] : selected.filter(id => id !== o.id)})} /> {o.text}</label>)}
       {activity.type === 'fill-blank' && Array.from({ length: activity.blankCount ?? 0 }, (_, i) =>
-        <label key={i}>Chỗ trống {i + 1}<input required maxLength={4000} value={answers[i] ?? ''}
-          onChange={e => { changed(); setAnswers(p => { const next = [...p]; next[i] = e.target.value; return next; }); }} /></label>)}
-      {activity.type === 'typing' && <label>Câu trả lời<textarea required maxLength={4000} value={text}
-        onChange={e => { changed(); setText(e.target.value); }} /></label>}
+        <label key={i}>Chỗ trống {i + 1}<input required placeholder="Nhập từ hoặc cụm từ…" maxLength={4000} value={answers[i] ?? ''}
+          onChange={e => { const next = [...answers]; next[i] = e.target.value; change({answers: next}); }} /></label>)}
+      {activity.type === 'typing' && <label>Câu trả lời<textarea required placeholder="Viết câu theo yêu cầu…" maxLength={4000} value={text}
+        onChange={e => change({text: e.target.value})} /></label>}
     </fieldset>}
     <button disabled={pending || locked || !valid || !onSubmit}>{pending ? 'Đang chấm…' : activity.type === 'quiz' ? 'Nộp Quiz' : 'Kiểm tra đáp án'}</button>
     {error && <p role="alert">{error}</p>}

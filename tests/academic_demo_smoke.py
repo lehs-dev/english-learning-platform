@@ -235,9 +235,10 @@ def learner_flow(base, suffix):
     session = learner.request("/sessions", {"enrollmentId": enrollment["id"], "lessonId": lesson, "mode": "Study",
                                             "requestKey": str(uuid4()), "forceNew": False})
     exercise = next(activity for activity in session["activities"] if activity["type"] == "Exercise")
+    assert exercise["schemaVersion"] == "fill-blank/1"
     result_v3 = learner.request(f"/sessions/{session['id']}/answers", {"revision": session["revision"],
                                 "requestKey": str(uuid4()), "exerciseId": exercise["exerciseId"],
-                                "answer": {"text": "She is a student."}})
+                                "answer": {"answers": ["is"]}})
     assert result_v3["correct"]
     final = learner.request(f"/sessions/{session['id']}/complete", {
         "revision": result_v3["revision"], "requestKey": str(uuid4()),

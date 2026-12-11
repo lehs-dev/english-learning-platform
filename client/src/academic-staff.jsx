@@ -242,7 +242,10 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
   const select = id => { location.hash = '/teacher/courses/' + id; };
   const courseFields = [f('Tên khóa học', 'title', 'text', null, true), f('Tóm tắt', 'summary', 'textarea'),
     f('Mục tiêu', 'objective', 'textarea'), f('Trình độ', 'level', 'select', courseLevels, true),
-    f('Kỹ năng và chủ đề (tối đa 3)', 'topics', 'multi', [...courseSkills, ...courseTopics]),
+    f('Kỹ năng và chủ đề (tối đa 3)', 'topics', 'multi', [
+      ...courseSkills.map(tag => ({ ...tag, title: 'Kỹ năng · ' + tag.title })),
+      ...courseTopics.map(tag => ({ ...tag, title: 'Chủ đề · ' + tag.title })),
+    ]),
     f('Học phí', 'feeType', 'select', [{ value: 'free', title: 'Miễn phí' }, { value: 'paid', title: 'Có phí' }], true)];
 
   function reorder(url, items, itemId, offset) {

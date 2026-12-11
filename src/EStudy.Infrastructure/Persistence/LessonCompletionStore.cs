@@ -37,6 +37,14 @@ internal sealed class LessonCompletionStore(StudyDbContext db, IUnitOfWork unitO
         await transaction.CommitAsync(ct);
     }
 
+    public async Task<IReadOnlyList<CompletionXpDto>> ReadXpAsync(Guid learnerId, Guid sessionId, CancellationToken ct)
+    {
+        var awards = await db.Set<XpLedgerEntry>().AsNoTracking()
+            .Where(row => row.LearnerId == learnerId && row.SessionId == sessionId)
+            .OrderBy(row => row.Kind).Select(row => new { row.Kind, row.Delta }).ToListAsync(ct);
+        return awards.Select(row => new CompletionXpDto(row.Kind.ToString(), row.Delta)).ToArray();
+    }
+
     private async Task StageSectionAwardAsync(Guid learnerId, Session completed, DateTimeOffset at,
         Guid logicalLessonId, CancellationToken ct)
     {

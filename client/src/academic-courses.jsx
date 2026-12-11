@@ -42,7 +42,11 @@ export function CourseHub({ parts, params, catalog, account, onLogin, refresh })
   if (teacher) filters.set('teacher', teacher);
   if (paid) filters.set('paid', paid);
   if (account) filters.set('excludeEnrolled', 'true');
-  const filtered = filters.size > 1 || page !== 1;
+  const hasFilters = Boolean(query.trim() || level || skill || topic || teacher || paid);
+  const filtered = hasFilters || page !== 1 || Boolean(account);
+  function clearFilters() {
+    setQuery(''); setLevel(''); setSkill(''); setTopic(''); setTeacher(''); setPaid(''); setPage(1);
+  }
   const explore = !selected && !assignmentsRoute && !directoryRoute && !ownedRoute;
   const search = useRemote(filtered && explore ? '/catalog?' + filters : null, account?.id);
   const source = filtered ? search : catalog;
@@ -86,9 +90,11 @@ export function CourseHub({ parts, params, catalog, account, onLogin, refresh })
               items={teachers.value?.map(row => ({ value: row.id, title: row.name })) ?? []}/>
             <FilterSelect title="Học phí" value={paid} onChange={value => { setPaid(value); setPage(1); }}
               items={[{ value: 'false', title: 'Miễn phí' }, { value: 'true', title: 'Có phí' }]}/>
+            {hasFilters && <button type="button" className="btn" onClick={clearFilters}>Xóa bộ lọc</button>}
           </div>
           {teachers.error && <LoadState remote={teachers}/>}
           <LoadState remote={source}/>
+          {source.value && <p role="status">{source.value.total} kết quả</p>}
           {source.value?.items.length === 0 && <p>Không có khóa học phù hợp.</p>}
           <div className="study-grid">{source.value?.items.map(course => <CourseTile key={course.id} course={course}/>)}</div>
           {source.value?.totalPages > 1 && <div className="study-actions">
@@ -145,6 +151,7 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
   const summary = useRemote(enrollmentId && !sessionOpen ? `/progress/${enrollmentId}/summary` : null, account?.id);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
   const [mode, setMode] = useState('Study');
 
   async function enroll() {
@@ -153,7 +160,10 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
     try {
       const enrolled = await academic('/enrollments', { courseVersionId: id, expectedAccountId: account.id });
       if (enrolled.courseVersionId !== id) open('/khoa-hoc/' + enrolled.courseVersionId);
-      else await enrollment.reload();
+      else {
+        setNotice('Đã ghi danh. Mở một bài để bắt đầu học.');
+        await enrollment.reload();
+      }
     }
     catch (error) { setError(error.message); }
     finally { setBusy(false); }
@@ -181,7 +191,7 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
       {course.value && <p>Trình độ {course.value.level} · {coursePrice(course.value.priceVnd)}</p>}</div>
       <a className="btn" href="#/khoa-hoc">← Danh mục</a></header>
     <LoadState remote={course}/><LoadState remote={enrollment}/>
-    {error && <p role="alert" className="study-error">{error}</p>}
+    {notice && <p role="status">{notice}</p>}{error && <p role="alert" className="study-error">{error}</p>}
     {course.value && <section className="study-card">
       {course.value.summary && <p>{course.value.summary}</p>}
       {course.value.objective && <p><strong>Mục tiêu học tập</strong> · {course.value.objective}</p>}
@@ -268,7 +278,7 @@ function CourseSession({ id, account, courseId, lessons, refresh }) {
       {current.status === 'Completed' ? <><LoadState remote={result}/>{result.value && <CompletionResult result={result.value}/>}</>
         : current.status === 'Paused' ? <button className="btn dark" onClick={() => issue('resume')} disabled={busy}>Tiếp tục bài học</button>
         : current.status === 'Active' ? <>
-          <LearningActivities session={current} busy={busy}
+          <LearningActivities session={current} busy={busy} accountId={account.id}
             onSubmit={(exerciseId, answer) => command('answers', { exerciseId, answer })}
             onAcknowledge={block => issue('instructions/' + block + '/acknowledge')}
             onAssistance={(action, exercise) => issue('exercises/' + exercise + '/' + action)}/>
@@ -311,7 +321,13 @@ export function CurriculumPanel({ account, parts, notify, refresh }) {
       open('/tu-vung/giao-trinh-' + target.vocabularyGroupId);
       return;
     }
-    if (!target.enrollmentId) await academic('/enrollments', { courseVersionId: target.courseVersionId, expectedAccountId: account.id });
+    if (!target.enrollmentId) {
+      const enrolled = await academic('/enrollments', { courseVersionId: target.courseVersionId, expectedAccountId: account.id });
+      if (enrolled.courseVersionId !== target.courseVersionId) {
+        open('/khoa-hoc/' + enrolled.courseVersionId);
+        return;
+      }
+    }
     open('/khoa-hoc/' + target.courseVersionId + '/' + target.lessonId);
   }
 
