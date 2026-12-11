@@ -22,7 +22,7 @@ export function QuizReviewList({ review }: { review: QuizReview[] }) {
     <strong>{row.prompt} · {row.correct ? 'Đúng' : 'Chưa đúng'}</strong>
     <p className="breakable">Bạn chọn · {row.submitted}</p>
     <p className="breakable">Đáp án · {row.reference}</p>
-    {row.explanation && <p className="breakable" style={{ whiteSpace: 'pre-wrap' }}>
+    {row.explanation && <p className="breakable quiz-answer-explanation" style={{ whiteSpace: 'pre-wrap' }}>
       <strong>Giải thích đáp án</strong> · <span>{row.explanation}</span>
     </p>}
   </li>)}</ol>;

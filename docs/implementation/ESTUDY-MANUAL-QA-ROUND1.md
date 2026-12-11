@@ -121,6 +121,12 @@ Chạy hồi quy HTTP bằng `python tests/academic_demo_manual_qa.py before <ev
 - [Chromium Studio](../../tests/academic_demo_studio.cjs) qua luồng Teacher soạn, Admin công bố và Learner ghi danh. Teacher tạo, sửa và xóa lời giải. Sửa câu gốc và đổi thứ tự trong Quiz vẫn giữ lời giải đã ghim. Learner nộp 1/2, tải lại thấy lời giải, làm lại đạt 2/2 và mở lại kết quả đã lưu. Chuỗi giao bài, báo cáo và nhật ký cũng qua.
 - HTTP kiểm giới hạn 2.000 ký tự, cắt khoảng trắng, giữ dữ liệu khi client cũ bỏ qua trường và xóa được bằng `null`. Bài mẫu **Ôn động từ to be** đạt 4/5 trong lượt thử, trả đủ năm lời giải sau khi nộp. Sau restart API, kết quả đọc lại khớp. SQL xác nhận một phiên bản công bố, một bản ghi công bố và năm lời giải trùng ngân hàng. Chromium 390 px mở đủ năm lời giải trong kết quả sau restart. [Kịch bản mở bài mẫu](../integration/ACADEMIC-DEMO-RUNBOOK.md#kịch-bản-chấm)
 
+### Giao diện Học cùng giáo viên ngày 11/12/2026
+
+- Chỉnh danh mục, khóa đã ghi danh, giảng viên, bài được giao, chi tiết khóa và màn học Learner theo hướng sổ tay pastel. Minh họa dùng ImageGen với mô tả sổ tay giấy cắt, thẻ học xanh sage và vàng đất, tai nghe tím nhạt trên nền trong suốt. [WebP](../../client/public/media/course-hub-stationery.webp)
+- Build Vite production qua Compose. Chromium 1280 px kiểm lọc học phí, tìm kiếm, xóa bộ lọc, danh sách khóa đã ghi danh, giảng viên, nhiệm vụ và trang chi tiết. Mở Quiz hai cột, nộp 4/5, hoàn thành rồi tải lại để đọc năm lời giải. SQL của lượt thử ghi `Completed`, 4/5 điểm và năm lời giải trong dữ liệu phiên.
+- Kiểm tra chế độ tối trên desktop, thao tác mở bộ lọc và đọc kết quả ở 390 px. Trang xem trước Guest vẫn mở được cùng nút đăng nhập. Lượt thử dùng API và SQL demo đang chạy.
+
 ## Checklist cho Muse
 
 1. Guest trả lời sai rồi mở Gợi ý. Hoàn tất 5 câu, sau đó chơi lại và bỏ qua câu cuối. Thử nút Đăng ký trong modal Login ở 390 px.
