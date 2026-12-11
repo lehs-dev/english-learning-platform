@@ -11,7 +11,8 @@ import { CourseHub, CurriculumPanel, CurriculumVocabularyPage, LoadState } from 
 import { StaffPortal } from './academic-staff';
 import { contentDefault } from './authored';
 import { packs, typingLessons } from './study/catalog';
-import { GrammarPage, PronunciationPage, ReadingPage, RoadmapStudy, TypingPage, VideoPage, VocabularyPage } from './study/StudyPages';
+import { GrammarPage, PronunciationPage, ReadingPage, RoadmapStudy, TypingPage, VideoPage } from './study/StudyPages';
+import { VocabularyPage } from './study/VocabularyPage';
 import { HistoryPager, StudyHistoryDetail } from './study/StudyHistory';
 import { CompletionResult } from './app/CompletionResult';
 import { ACCENTS, GOALS, LEVELS, MINUTES } from './preferences';
@@ -294,7 +295,6 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   const base = parts[0] || '';
   const params = new URLSearchParams(route.split('?')[1]);
   const home = useRemote('/demo/home', account.id);
-  const dictionary = useRemote('/demo/dictionary', account.id);
   const [menu, setMenu] = useState(false);
   const [gear, setGear] = useState(false);
   const [lookup, setLookup] = useState(null);
@@ -308,7 +308,7 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   const queue = useRef(Promise.resolve());
   const data = { ...home.value, ...home.value?.preferences, id: account.id, email: account.email, dark,
     joinedAt: account.joinedAt, accountStatus: account.isSuspended ? 'Tạm khóa' : account.activationState === 'Active' ? 'Đang hoạt động' : 'Chờ kích hoạt',
-    onboardingDraft: draft, words: dictionary.value, saved: home.value?.saved || [] };
+    onboardingDraft: draft, saved: home.value?.saved || [] };
   current.current = data;
   const setup = home.value && (!data.onboarded || base === 'chao-mung');
   const tour = useGuidedTour('learner', account.id, Boolean(home.value && !setup && !base));
@@ -381,7 +381,6 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
 
   function openDictionary(query = '') {
     setLookup({ query, key: Date.now() });
-    if (dictionary.error) dictionary.reload().catch(() => {});
   }
 
   if (!home.value) return <div className="academic-loading" role={home.error ? 'alert' : 'status'}><Brand/>
@@ -405,7 +404,6 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   const skill = vocabularyGroup ? undefined : skillByRoute[base];
   if (!base || base === 'landing' || base === 'tu-dien') page = <Home {...{ data, catalog, site, check, busy, openDictionary }}/>;
   else if (base === 'tu-vung' && vocabularyGroup) page = <CurriculumVocabularyPage key={vocabularyGroup} groupId={vocabularyGroup} context={context}/>;
-  else if (base === 'tu-vung' && !dictionary.value) page = <Panel title="Từ vựng">{dictionary.error ? <p role="alert">{dictionary.error} <button className="btn" onClick={() => dictionary.reload().catch(() => {})}>Thử lại</button></p> : <p role="status">Đang tải kho từ…</p>}</Panel>;
   else if (Study) page = <Study key={parts.join('/')} {...context}/>;
   else if (teacherArea) page = <CourseHub {...{ parts, params, catalog, account }} refresh={home.reload}/>;
   else if (base === 'lo-trinh') page = <>
@@ -451,11 +449,8 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     {home.error && <p role="alert" className="academic-error">{home.error}</p>}
     {skill ? <div key={base} className="study-workspace" data-skill={skill}>{page}</div> : page}
     <footer>{contentDefault.site.footer} · <a href="#/phap-ly">Thông tin bản demo</a></footer>
-  </main>{lookup && !dictionary.value && <div className="academic-lookup-status">
-    <LoadState remote={dictionary} loading="Đang tải kho từ…"/>
-    <button className="btn" onClick={() => setLookup(null)}>Đóng tra từ</button>
-  </div>}
-  <OwlAssistant data={data} patch={patch} words={dictionary.value || []} notify={notify} lookup={dictionary.value ? lookup : null}
+  </main>
+  <OwlAssistant data={data} patch={patch} notify={notify} lookup={lookup}
     onLookup={openDictionary} closeLookup={() => setLookup(null)}
     onTasks={() => { go('/'); setTimeout(() => document.querySelector('[data-tour=learner-plan]')?.scrollIntoView(), 100); }}
     onReport={() => notify('Báo lỗi: gửi mô tả cho nhóm EStudy trong buổi demo.')}

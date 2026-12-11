@@ -112,7 +112,7 @@ public sealed class AcademicCatalog
 
     internal static string SearchKey(string text) =>
         Regex.Replace(text.Normalize(System.Text.NormalizationForm.FormD), @"\p{Mn}", "")
-            .Trim().ToLowerInvariant().Replace('đ', 'd');
+            .Trim().ToLowerInvariant().Replace('đ', 'd').Replace('’', '\'');
 
     private sealed record Fixture(Activity[] Activities, Word[] Words, JsonElement[][] Plan);
     public sealed record PlanItem(string Type, string Title, string Id, int Minutes, string? ActivityCompletionKey = null,
@@ -127,8 +127,9 @@ public sealed class AcademicCatalog
     public sealed record Word(string Id, string En, string Vi, string? Ipa, string? IpaUS, string? Type,
         string? Example, string? Trans, string? Topic, string? Level, string? Collocation, string[]? Forms,
         string[]? Synonyms, Sense[]? Senses, bool Oxford3, bool Oxford5,
-        Guid? EntryId = null, string? Source = null, string? Attribution = null);
-    public sealed record Sense(string? Id, string Vi, string? Type, string? Example, string? Trans);
+        Guid? EntryId = null, string? Source = null, string? Attribution = null, string[]? Levels = null);
+    public sealed record Sense(string? Id, string Vi, string? Type, string? Example, string? Trans,
+        string? Level = null, string? Context = null, string? IpaUS = null);
     internal sealed record Activity(string Id, string CompletionKey, string Module, string Title, string? Level,
         string Mode, int Version, Item[] Items);
     internal sealed record Item(string Id, string Type, string Prompt, string[]? Options, string? Correct,

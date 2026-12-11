@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Security.Cryptography;
-using System.Text.RegularExpressions;
 using EStudy.Application.Common;
 using EStudy.Application.Content;
 using EStudy.Application.Engagement;
@@ -133,6 +132,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             day = profile.CheckIns.Contains(today) ? today.ToString("yyyy-MM-dd") : "",
             done,
             saved = savedBank.Select(pair => pair.Word.En),
+            savedWords = savedBank.Select(pair => pair.Word),
             srs = savedBank.ToDictionary(pair => pair.Word.En,
                 pair => new { pair.Card.Stage, pair.Card.DueAt, due = pair.Card.DueAt.ToOffset(DemoOffset).ToString("dd/MM HH:mm") }),
             customSets = profile.Sets,
@@ -525,14 +525,9 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             "review" when input.Mode == "review" => savedBank.Where(pair => pair.Card.DueAt <= now).Select(pair => pair.Word.Id),
             _ when input.Mode == "review" => [],
             "saved" => savedBank.Select(pair => pair.Word.Id),
-            "oxford-3000" => words.Where(w => w.Level is "A1" or "A2" or "B1").Select(w => w.Id),
-            "oxford-5000" => words.Where(w => w.Level is "B2" or "C1" or "C2").Select(w => w.Id),
-            _ when Regex.IsMatch(source, @"^(ielts|toeic|mo-rong)-(a1|a2|b1|b2|c1|c2)$") =>
-                words.Where(w => w.Level == source.Split('-')[^1].ToUpperInvariant()).Select(w => w.Id),
             _ when source.StartsWith("set-", StringComparison.Ordinal) =>
                 words.Where(word => state.Sets.Any(set => "set-" + set.Id == source && set.Words.Contains(word.En))).Select(word => word.Id),
-            _ when source.StartsWith("chu-de-", StringComparison.Ordinal) => words
-                .Where(w => "chu-de-" + SearchKey(w.Topic ?? "").Replace(' ', '-') == source).Select(w => w.Id),
+            _ when source.Length > 0 => AcademicVocabulary.InBank(words, source).Select(word => word.Id),
             _ => [],
         };
         var ids = allowed.ToHashSet();

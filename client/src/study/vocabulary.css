@@ -1,0 +1,45 @@
+.vocab-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0; }
+.vocab-tabs a {
+  padding: 9px 13px;
+  border: 1px solid var(--skill-edge);
+  border-radius: 10px;
+  color: var(--skill-ink);
+  background: var(--skill-surface);
+  font-weight: 700;
+}
+.vocab-tabs [aria-current="page"] { color: var(--skill-surface); background: var(--skill-ink); }
+.vocab-featured {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+.study-workspace .vocab-deck {
+  display: grid;
+  grid-template-rows: auto auto minmax(2.7em, 1fr) auto auto auto;
+  align-items: start;
+  gap: 7px;
+  padding: 16px;
+  background: linear-gradient(135deg, var(--skill-wash), var(--skill-surface) 70%);
+}
+.study-workspace .vocab-own-deck { border-color: var(--skill-edge); }
+.vocab-deck b { font-size: 1.05rem; }
+.vocab-deck p { margin: 0; color: var(--skill-muted); }
+.vocab-deck-count { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; }
+.vocab-deck-count strong { font-size: 1.5rem; color: var(--skill-ink); }
+.vocab-deck-count .study-tag { margin-inline-start: auto; }
+.vocab-deck progress { width: 100%; height: 8px; accent-color: var(--skill-accent); }
+.vocab-review-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--skill-wash);
+  color: var(--skill-ink);
+}
+.owl-example ol { padding-inline-start: 20px; }
+.owl-example li + li { margin-block-start: 9px; }
+.owl-example li p { margin-block: 2px; }

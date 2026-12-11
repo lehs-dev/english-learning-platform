@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="AcademicDemo/catalog.json" />
+    <EmbeddedResource Include="AcademicDemo/oxford-vocabulary.json" />
     <EmbeddedResource Include="AcademicDemo/published-lessons.json" />
     <EmbeddedResource Include="AcademicDemo/LessonMedia/*" />
   </ItemGroup>
