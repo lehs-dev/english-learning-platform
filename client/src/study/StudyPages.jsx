@@ -40,12 +40,12 @@ function Filter({ query, Q, level, L, levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C
     <small aria-live="polite">{count} kết quả</small>
   </div>;
 }
-function CardLink({ title, sub, tag, to, icon, kind, feature = false }) {
+function CardLink({ title, sub, tag, to, icon, kind, feature = false, showArrow = true }) {
   return <a className={'study-tile' + (feature ? ' study-feature-tile' : '')} href={'#' + to}>
     <span className="study-tile-icon" aria-hidden="true">{icon || <StudyGlyph kind={kind}/>}</span>
     <div><b>{title}</b><small>{sub}</small></div>
     {tag && <span className="study-tag">{tag}</span>}
-    <span className="study-arrow" aria-hidden="true">→</span>
+    {showArrow && <span className="study-arrow" aria-hidden="true">→</span>}
   </a>;
 }
 function useStudyMode(ctx, fallback) {
@@ -115,13 +115,14 @@ export function TypingPage(ctx) {
         <h3>Lộ trình theo trình độ</h3>
         <div className="study-feature-grid">{routes.map(pack =>
           <CardLink key={pack.id} title={pack.title} sub={typingLessons(pack).length + ' bài'} icon={pack.level}
-            to={'/go-cau/' + pack.id} tag={pack === recommended ? 'Cấp của bạn' : undefined} feature/>)}</div>
+            to={'/go-cau/' + pack.id} tag={pack === recommended ? 'Cấp của bạn' : undefined}
+            feature showArrow={pack.level !== 'C2'}/>)}</div>
       </section>}
       {topics.length > 0 && <section className="study-catalog-section">
         <h3>Luyện theo tình huống</h3>
         <div className="study-grid">{topics.map(pack =>
           <CardLink key={pack.id} title={pack.title} sub={pack.pairs.length + ' câu · ' + typingLessons(pack).length + ' bài'}
-            tag={pack.level === '—' ? undefined : pack.level} to={'/go-cau/' + pack.id} kind="Typing"/>)}</div>
+            tag={pack.level === '—' ? undefined : pack.level} to={'/go-cau/' + pack.id} kind="Typing" showArrow={false}/>)}</div>
       </section>}
       {!filtered.length && <p className="study-empty">Không có bài phù hợp.</p>}
     </section>
@@ -141,9 +142,9 @@ export function VocabularyPage(ctx){const {data,parts,params,patch,notify,openDi
      <CardLink title="Ôn từ đến hạn" sub={due.length + ' từ cần ôn'} to="/tu-vung/review" kind="Vocabulary"/>
      <CardLink title="Từ đã lưu" sub={saved.length + ' từ'} to="/tu-vung/saved" kind="Vocabulary"/>
    </div><section className="study-card"><h2>Bộ từ theo trình độ</h2><div className="study-feature-grid">
-   {vocabularyLevels.map(level => <CardLink key={level} title={'Từ vựng '+level} icon={level} feature
+   {vocabularyLevels.map(level => <CardLink key={level} title={'Từ vựng '+level} icon={level} feature showArrow={false}
      sub={words.filter(word => word.level === level).length+' từ'} to={'/tu-vung/mo-rong-'+level.toLowerCase()}/>)}
- </div></section><section className="study-card"><h2>Học theo chủ đề</h2><div className="study-grid">{vocabTopics.map((t,i)=><CardLink key={t} title={viTopics[i]} sub={words.filter(w=>w.topic===t).length + ' từ'} kind="Vocabulary" to={'/tu-vung/chu-de-'+slug(t)}/>)}</div></section><section className="study-card"><h2>Kho từ EStudy · {words.length} mục</h2><Filter {...{query,Q,level,L}} count={filtered.length}/><div className="study-wordlist">{filtered.map(w=><div key={w.id}><button className="study-word" onClick={()=>openDictionary(w.en)}><b>{w.en}</b><small>{w.vi} · {w.type}</small></button><span className="study-tag">{w.level||'—'}</span><Button disabled={data.saved.includes(w.en)} onClick={()=>patch(d=>({saved:[...new Set([...d.saved,w.en])]}))}>{data.saved.includes(w.en)?'✓ Đã lưu':'☆ Lưu'}</Button></div>)}</div>{!filtered.length&&<p>Không có từ phù hợp.</p>}</section></>}<History ctx={ctx} kind="Vocabulary"/></>}
+ </div></section><section className="study-card"><h2>Học theo chủ đề</h2><div className="study-grid">{vocabTopics.map((t,i)=><CardLink key={t} title={viTopics[i]} sub={words.filter(w=>w.topic===t).length + ' từ'} kind="Vocabulary" showArrow={false} to={'/tu-vung/chu-de-'+slug(t)}/>)}</div></section><section className="study-card"><h2>Kho từ EStudy · {words.length} mục</h2><Filter {...{query,Q,level,L}} count={filtered.length}/><div className="study-wordlist">{filtered.map(w=><div key={w.id}><button className="study-word" onClick={()=>openDictionary(w.en)}><b>{w.en}</b><small>{w.vi} · {w.type}</small></button><span className="study-tag">{w.level||'—'}</span><Button disabled={data.saved.includes(w.en)} onClick={()=>patch(d=>({saved:[...new Set([...d.saved,w.en])]}))}>{data.saved.includes(w.en)?'✓ Đã lưu':'☆ Lưu'}</Button></div>)}</div>{!filtered.length&&<p>Không có từ phù hợp.</p>}</section></>}<History ctx={ctx} kind="Vocabulary"/></>}
 export function GrammarPage(ctx){const {parts,data,notify}=ctx;const content=getContent();const catalog=[...grammarCatalog(content),{id:'kho-cau-hoi-chung',title:'Kho câu hỏi ngữ pháp chung',level:'—',rule:'Câu hỏi mẫu để ôn nhiều chủ điểm ngữ pháp.',examples:[],errors:[],items:content.questions.filter(q=>q[0]&&Array.isArray(q[1])&&q[1].includes(q[2])&&new Set(q[1]).size===q[1].length).map(([prompt,options,correct],i)=>({id:'shared-q-'+i,type:'choice',prompt,options,correct,explanation:'Đáp án theo kho câu hỏi chung.'}))}];const [query,Q]=useState(''),[level,L]=useState(''),[mode,M]=useStudyMode(ctx,'choice');const g=catalog.find(g=>g.id===parts[1]);if(parts[1]&&!g)return <Empty back="/ngu-phap"/>;if(g)return <><Head title={g.title} kind="Grammar" sub={`${g.level} · ${g.items.length} câu luyện riêng`} back="/ngu-phap"/><section className="study-card"><h2>Quy tắc cần nhớ</h2><p className="study-rule">{g.rule||'Chưa có nội dung lý thuyết.'}</p><h3>Ví dụ</h3>{g.examples.map(x=><div key={x} className="study-example"><span>{x}</span><AudioButton text={x} {...{data,notify}}>🔊</AudioButton></div>)}{g.errors.length>0&&<><h3>Lỗi thường gặp</h3>{g.errors.map(e=><p key={e} className="study-hint">{e}</p>)}</>}</section><section className="study-card"><h2>Luyện tập chủ điểm</h2><Modes modes={[["choice","Trắc nghiệm"],["fill","Điền từ"]]} mode={mode} M={M}/></section><Runner key={g.id+mode} activity={grammarActivity(g,mode)} ctx={ctx} back="/ngu-phap"/></>;
  const filtered = catalog.filter(item => includes(item.title, query) && (!level || item.level === level));
  return <>
@@ -157,7 +158,7 @@ export function GrammarPage(ctx){const {parts,data,notify}=ctx;const content=get
        <div className="study-grid">{filtered.filter(item => item.level === groupLevel).map(item =>
          <CardLink key={item.id} title={item.title} sub={item.items.length + ' câu · Lý thuyết và bài tập'}
            tag={data.done.includes('ngu-phap/' + item.id) ? 'Đã học' : undefined}
-           kind="Grammar" to={'/ngu-phap/' + item.id}/>)}</div>
+           kind="Grammar" to={'/ngu-phap/' + item.id} showArrow={false}/>)}</div>
      </section>)}
      {!filtered.length && <p className="study-empty">Chưa có chủ điểm phù hợp.</p>}
    </section>
