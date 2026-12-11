@@ -676,7 +676,7 @@ function LearnerAvatar({ data, refresh }) {
   }
 
   function clearPhoto() {
-    input.current.value = '';
+    if (input.current) input.current.value = '';
     setFile(null);
   }
 
@@ -710,7 +710,8 @@ function LearnerAvatar({ data, refresh }) {
 
   return <form className="settings-avatar-form" onSubmit={change} aria-label="Ảnh đại diện">
     <div className="settings-avatar">
-      {image ? <img src={image} alt={preview ? 'Ảnh đã chọn' : 'Ảnh đại diện hiện tại'}/> : <span aria-hidden="true">{initials}</span>}
+      {image ? <img className="academic-avatar-preview" src={image}
+        alt={preview ? 'Ảnh đã chọn' : 'Ảnh đại diện hiện tại'}/> : <span aria-hidden="true">{initials}</span>}
     </div>
     <div className="settings-avatar-content">
       <b>Ảnh đại diện</b>
@@ -719,7 +720,7 @@ function LearnerAvatar({ data, refresh }) {
         <label className="btn study-button settings-file" aria-disabled={busy || undefined}>
           Chọn ảnh
           <input className="study-sr-only" ref={input} type="file" accept="image/jpeg,image/png,image/webp"
-            disabled={busy} aria-describedby={hintId} onChange={selectPhoto}/>
+            disabled={busy} aria-label="Ảnh đại diện" aria-describedby={hintId} onChange={selectPhoto}/>
         </label>
         {file && <button className="btn study-button study-primary" type="submit" value="upload" disabled={busy}>
           {busy ? 'Đang tải ảnh…' : 'Tải ảnh lên'}
