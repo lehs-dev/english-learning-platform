@@ -115,7 +115,8 @@ public static partial class AcademicBootstrap
     {
         var id = Stable($"published-lesson-media-asset-{ownerId}-{file.Sha256}");
         var assets = db.Set<MediaAsset>();
-        var existing = await assets.SingleOrDefaultAsync(asset => asset.Id == id, ct);
+        // A second lesson can reference the same file before the first insert is saved.
+        var existing = await assets.FindAsync([id], ct);
         if (existing is not null)
         {
             // Never republish a quarantined or changed fixture.

@@ -29,3 +29,12 @@ export function completionPatch(userId,values,now=Date.now()){
 }
 export function searchKey(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'d').toLowerCase().trim();}
 export function dictionaryMatches(words,query){const q=searchKey(query);if(!q)return [];return words.filter(w=>searchKey(w.en).includes(q)||searchKey(w.vi).includes(q)).sort((a,b)=>Number(searchKey(b.en)===q)-Number(searchKey(a.en)===q)||Number(searchKey(b.en).startsWith(q))-Number(searchKey(a.en).startsWith(q)));}
+
+export function savedVideoLinks(raw) {
+  try {
+    const links = JSON.parse(raw);
+    return Array.isArray(links) ? links.filter(link => typeof link === 'string' && link.trim()) : [];
+  } catch {
+    return [];
+  }
+}

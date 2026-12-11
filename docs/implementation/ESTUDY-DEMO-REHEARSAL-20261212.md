@@ -115,3 +115,26 @@ Kiểm thử ngày 12/12/2026 (UTC+7) bằng chuột và bàn phím trên một 
 
 - Ô nhập, vùng văn bản và hộp chọn dùng nền nhẹ và viền rõ khi có focus. Checkbox và radio giữ thẻ input gốc, có dấu chọn riêng và trạng thái bị khóa. Nhãn Teacher và lựa chọn đáp án Admin đổi nền khi được chọn. [CSS chung](../../client/src/staff-workspace.css)
 - Build và cập nhật frontend Docker local. Trên trình duyệt tích hợp, Teacher chọn đủ ba nhãn bằng chuột và Space, thấy các nhãn còn lại bị khóa, rồi bỏ chọn để mở lại. Admin nhập bốn phương án và chọn đáp án bằng Space và các phím mũi tên. Cả bốn nhãn đáp án cùng chiều rộng trên desktop. Khung hẹp giữ nội dung trong hộp thoại, còn trang nền Học liệu tự học vẫn có cuộn ngang. Đã đóng hai form thử và đối chiếu SQL Server, cả hai mẫu có `0` bản ghi. Ảnh desktop của hai form được gửi trong cuộc trò chuyện.
+
+## Kiểm tra seed, SQL Server và độ ổn định demo
+
+### Dữ liệu mới
+
+| Khóa | Trình độ | Trạng thái | Số bài và quiz |
+| --- | --- | --- | --- |
+| Hỏi giờ và hẹn gặp bằng tiếng Anh | A1 | Đã công bố | 3 |
+| Báo hành lý thất lạc tại sân bay | A2 | Đã công bố | 3 |
+| Cập nhật tiến độ dự án bằng tiếng Anh | B1 | Đã công bố | 3 |
+| Góp ý lịch sự trong nhóm | B1 | Chờ duyệt | 2 |
+| Thảo luận cách giảm rác nhựa | B2 | Yêu cầu sửa | 2 |
+
+Mỗi bài có hướng dẫn và hai câu hỏi biên soạn riêng cho demo. Mỗi câu có bốn lựa chọn khác nhau, một đáp án và lời giải. Seed thêm hai học liệu Gõ câu, hai Ngữ pháp, hai Đọc & dịch và ba ghi danh mẫu cho Minh Anh và Ngọc Hà. [Nguồn fixture](../../src/EStudy.Infrastructure/AcademicDemo/AcademicBootstrap.Rehearsal.cs)
+
+### Kết quả kiểm tra
+
+- Build API và frontend Docker theo lượt và cập nhật stack local hiện có. API tự nạp seed khi khởi động. Khởi động lại API lần hai trên cùng SQL Server `EStudyM0DemoV62` qua loopback cho cùng số bản ghi và cùng fingerprint của ID, phiên bản và revision. Danh mục từ 15 lên 18 phiên bản đang hiện. SQL đọc được 13 bài, 13 quiz, 26 câu hợp lệ và 6 học liệu mới. Khóa `QA 1212 K7` vẫn có hai bài đăng và hai lượt nộp đã lưu.
+- `DBCC CHECKDB` ở chế độ `PHYSICAL_ONLY`, `MAXDOP = 1` báo 0 lỗi cấp phát và 0 lỗi nhất quán trong phạm vi lệnh. SQL không có khóa ngoại bị tắt hoặc mất trust. Giáo trình đang hiện có một bài QA `Goodbye and recap` chủ ý chỉ có bài giảng. Ngân hàng còn 13 câu cũ thiếu CEFR, giữ để tra cứu và chưa đủ điều kiện chọn tự động.
+- `academic_demo_readiness.py` chạy tuần tự và đạt 84 ca HTTP, gồm mở hết 18 khóa trong danh mục và các nhóm API chính theo bốn vai trò. Hai bản ghi danh của Minh Anh thuộc khóa đã bị ẩn trả `404 content.not_found` khi mở giáo trình, đúng với bản ghi chặn trong SQL. [Lệnh kiểm trước buổi demo](../integration/ACADEMIC-DEMO-RUNBOOK.md#kiểm-tra-nhanh)
+- Trình duyệt tích hợp mở danh mục Guest, đủ 13 mục Admin, 7 mục Teacher và 10 mục Learner. Admin đọc quiz và đáp án của hồ sơ mới đang chờ duyệt, rồi mở nội dung song ngữ của học liệu đã công bố. Teacher đọc đúng góp ý trên khóa B2 cần sửa. Minh Anh thấy ghi danh seed, hoàn thành bài **Báo chưa thấy vali** với 2/2 điểm và xem lại lời giải sau tải lại. SQL xác nhận lượt `Completed` cùng 20 XP hoàn thành và 10 XP điểm hoàn hảo. Clip **English greetings** phát từ tệp local và tải track phụ đề English. Log lỗi của tab trống trong lượt kiểm.
+- Sửa cách đọc danh sách video cá nhân có định dạng cũ để tab **Video của tôi** luôn nhận một danh sách. Hai kiểm thử Node về dữ liệu cũ và dữ liệu sai dạng đã qua. Sửa tra cứu media seed để dùng lại entity EF đã được theo dõi khi cùng tệp được tham chiếu trước khi lưu. Lượt này đã kiểm tích hợp với fixture media hiện hành. [Kiểm thử video cá nhân](../../client/tests/saved-video-links.test.mjs) · [Seed media](../../src/EStudy.Infrastructure/AcademicDemo/AcademicBootstrap.PublishedLessons.cs)
+- Phạm vi còn lại gồm tải lên tệp Teacher mới, âm thanh và mic trên thiết bị trình chiếu, luồng Mailpit đặt lại mật khẩu và diễn tập trên DB trống. Lượt kiểm dùng DB demo hiện hành và tập trung vào các màn hình và API kể trên.

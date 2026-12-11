@@ -15,7 +15,7 @@ import { GrammarPage, PronunciationPage, ReadingPage, RoadmapStudy, TypingPage, 
 import { isVocabularyFocus, VocabularyPage } from './study/VocabularyPage';
 import { HistoryPager, StudyHistoryDetail } from './study/StudyHistory';
 import { CompletionResult } from './app/CompletionResult';
-import { ACCENTS, GOALS, LEVELS, MINUTES } from './preferences';
+import { ACCENTS, GOALS, LEVELS, MINUTES, savedVideoLinks } from './preferences';
 import { skillByRoute, StudyGlyph, StudyHero } from './study/StudyUI';
 import './style.css';
 import './upgrade.css';
@@ -394,7 +394,7 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   if (setup) return <Onboarding61 data={data} userId={account.id} required={!data.onboarded}
     patch={patch} onFinish={finishOnboarding} onLogout={logout}/>;
 
-  try { data.videos = JSON.parse(localStorage.getItem('estudy:local-video:' + account.id)) || []; }
+  try { data.videos = savedVideoLinks(localStorage.getItem('estudy:local-video:' + account.id)); }
   catch { data.videos = []; }
 
   const context = { data, parts, params, route, patch, notify, refresh: home.reload, openDictionary };

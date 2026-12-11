@@ -156,6 +156,7 @@ public static partial class AcademicBootstrap
         }
         await SeedPolishAsync(db, catalog, study, EnsureAccount, now, ct);
         await SeedManualQaCoursesAsync(services, scope.ServiceProvider, now, ct);
+        await SeedRehearsalAsync(db, scope.ServiceProvider.GetRequiredService<AcademicMaterialCatalog>(), now, ct);
         await study.MigrateStudyBanksAsync(ct);
         Console.WriteLine($"Academic demo seeded in {DatabaseName}.");
 

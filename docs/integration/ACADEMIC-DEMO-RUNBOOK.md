@@ -176,6 +176,8 @@ Các bước dưới đây mô tả hành vi cần xác minh trước buổi ch�
 
 Seed cập nhật năm khóa Teacher mẫu còn dùng bài dịch chấm điểm. Khóa mẫu đã gửi duyệt được mở vòng duyệt mới cho nội dung cập nhật, cùng lịch sử các quyết định trước đó. Đối chiếu cục bộ trên SQL Server cho thấy 17 khóa mẫu với 53 bài, mỗi bài có một bộ trắc nghiệm. Kiểm thử trình duyệt đã gửi góp ý cho khóa QA, tải lại để xem trạng thái **Yêu cầu sửa** và đối chiếu góp ý với dữ liệu Teacher cùng nhật ký SQL.
 
+Cụm seed diễn tập bổ sung **Hỏi giờ và hẹn gặp bằng tiếng Anh**, **Báo hành lý thất lạc tại sân bay** và **Cập nhật tiến độ dự án bằng tiếng Anh** đã công bố. Admin có **Góp ý lịch sự trong nhóm** ở hàng chờ. Ms. Linh có **Thảo luận cách giảm rác nhựa** ở trạng thái **Yêu cầu sửa** kèm góp ý. Minh Anh đã ghi danh hai khóa đầu, Ngọc Hà đã ghi danh khóa tiến độ dự án. Sáu học liệu tự học mới nằm trong Gõ câu, Ngữ pháp, Đọc & dịch. Cụm seed dùng ID ổn định và giữ các phiên bản đã có qua các lần khởi động API. [Bằng chứng chạy lại seed](../implementation/ESTUDY-DEMO-REHEARSAL-20261212.md#kiểm-tra-seed-sql-server-và-độ-ổn-định-demo)
+
 ### Trình diễn vai trò Teacher và Admin
 
 - **Teacher soạn khóa.** Đăng nhập Ms. Linh và mở **Khóa học → Bước đầu giao tiếp tiếng Anh**. Bản v3 đang công bố có bốn bài, mỗi bài có trắc nghiệm. Bản v1 và v2 xuất hiện trong lịch sử phiên bản để tra cứu các lượt học cũ. Mở **Nói chuyện hằng ngày** để thử soạn và xem trước từ bản nháp.
@@ -193,12 +195,15 @@ Seed cập nhật năm khóa Teacher mẫu còn dùng bài dịch chấm điểm
 
 ## Kiểm tra nhanh
 
-Sau khi app sẵn sàng, nạp `.env` đã tạo theo mẫu vào Bash để smoke HTTP dùng thông tin đăng nhập fixture. Script tạo dữ liệu kiểm tra trong DB demo. Chạy lại với `--verify` sau restart API để kiểm dữ liệu còn nguyên.
+Sau khi app sẵn sàng, nạp `.env` đã tạo theo mẫu vào Bash. `academic_demo_readiness.py` kiểm tra tuần tự các API đọc của Guest, Learner, Teacher và Admin. Dùng `academic_demo_smoke.py` trên DB demo khi cần kịch bản tạo dữ liệu kiểm thử. Chế độ `--verify` của script thứ hai đọc lại snapshot sau restart API.
 
 ```bash
 set -a
 source ./.env
 set +a
+python3 tests/academic_demo_readiness.py --base "http://127.0.0.1:${GUEST_PORT:-5173}"
+
+# Kịch bản có ghi dữ liệu kiểm thử
 python3 tests/academic_demo_smoke.py --base "http://127.0.0.1:${GUEST_PORT:-5173}" --snapshot /tmp/estudy-v62-state.json
 # Sau khi dừng và khởi động lại API
 python3 tests/academic_demo_smoke.py --base "http://127.0.0.1:${GUEST_PORT:-5173}" --snapshot /tmp/estudy-v62-state.json --verify
