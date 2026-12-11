@@ -115,6 +115,12 @@ Chạy hồi quy HTTP bằng `python tests/academic_demo_manual_qa.py before <ev
 - Sau khi khởi động lại API, đọc lại từ SQL kết quả typing cũ và Quiz 2/2 vừa tạo trong Chromium. HTTP xác nhận giữ điểm, đáp án tham chiếu và lượt nộp, đồng thời kiểm hợp đồng câu hỏi văn bản.
 - Áp migration từ đầu và seed hai lần trên volume riêng `estudy-qa-course-quiz-fresh`. Truy vấn SQL xác nhận đúng sáu câu ngân hàng của fixture, hai phiên bản khóa v3 đã công bố và migration hiện hành.
 
+### Lời giải Quiz Teacher ngày 11/12/2026
+
+- Build API Release và Vite production qua Compose. API còn cảnh báo CS9107 có sẵn. Cập nhật hai dịch vụ ứng dụng trên volume SQL demo hiện có. Migration vẫn là `20261211120137_AllowUnclassifiedCourseScores`.
+- [Chromium Studio](../../tests/academic_demo_studio.cjs) qua luồng Teacher soạn, Admin công bố và Learner ghi danh. Teacher tạo, sửa và xóa lời giải. Sửa câu gốc và đổi thứ tự trong Quiz vẫn giữ lời giải đã ghim. Learner nộp 1/2, tải lại thấy lời giải, làm lại đạt 2/2 và mở lại kết quả đã lưu. Chuỗi giao bài, báo cáo và nhật ký cũng qua.
+- HTTP kiểm giới hạn 2.000 ký tự, cắt khoảng trắng, giữ dữ liệu khi client cũ bỏ qua trường và xóa được bằng `null`. Bài mẫu **Ôn động từ to be** đạt 4/5 trong lượt thử, trả đủ năm lời giải sau khi nộp. Sau restart API, kết quả đọc lại khớp. SQL xác nhận một phiên bản công bố, một bản ghi công bố và năm lời giải trùng ngân hàng. Chromium 390 px mở đủ năm lời giải trong kết quả sau restart. [Kịch bản mở bài mẫu](../integration/ACADEMIC-DEMO-RUNBOOK.md#kịch-bản-chấm)
+
 ## Checklist cho Muse
 
 1. Guest trả lời sai rồi mở Gợi ý. Hoàn tất 5 câu, sau đó chơi lại và bỏ qua câu cuối. Thử nút Đăng ký trong modal Login ở 390 px.

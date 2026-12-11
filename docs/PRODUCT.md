@@ -20,9 +20,9 @@ EStudy là nền tảng học tiếng Anh phục vụ đồ án sinh viên. Ưu 
 
 - Tạo và quản lý khóa học, gồm các bài học trong từng khóa. Trong trình soạn bài, Teacher có thể thêm văn bản, video, audio và tối đa một bộ trắc nghiệm.
 - Phần bài tập có điểm trong bài Teacher dùng trắc nghiệm. Áp dụng quy tắc này cho phiên bản đang công bố của toàn bộ khóa mẫu. Bảo toàn lịch sử và kết quả học đã lưu theo phiên bản ghi danh.
-- Mỗi Teacher có ngân hàng câu hỏi cá nhân. Mỗi câu hỏi có nội dung văn bản và đúng bốn lựa chọn, trong đó chỉ một lựa chọn đúng.
+- Mỗi Teacher có ngân hàng câu hỏi cá nhân. Mỗi câu hỏi có nội dung văn bản, đúng bốn lựa chọn, một đáp án đúng và phần giải thích tùy chọn.
 - Một bộ trắc nghiệm thường có khoảng 20 câu. Số lượng câu hỏi linh hoạt.
-- Học viên nộp bài, xem điểm và đáp án ngay, và có thể làm lại. Không yêu cầu điểm tối thiểu để tiếp tục học hoặc hoàn thành bài học.
+- Học viên nộp bài, xem điểm, đáp án và phần giải thích đã biên soạn ngay, và có thể làm lại. Kết quả cũ giữ lời giải của lượt đã nộp. Không yêu cầu điểm tối thiểu để tiếp tục học hoặc hoàn thành bài học.
 - Học viên và Teacher có thể thảo luận theo bài học.
 
 ## Admin

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.ComponentModel.DataAnnotations;
 using EStudy.Application.Common;
 using EStudy.Application.Identity;
@@ -115,6 +116,7 @@ public static partial class AcademicBootstrap
                 "Dịch: Tôi muốn một ly cà phê.", "I would like a cup of coffee.", false, null);
             await EnsureCourse("paid-travel", Stable("version-paid-travel"), "Tiếng Anh khi đi du lịch", "Hỏi đường",
                 "Dịch: Nhà ga ở đâu?", "Where is the station?", true, "travel", 149000);
+            await EnsureQuizExplanationDemoAsync(db, now, ct);
             await db.SaveChangesAsync(ct);
 
             foreach (var learner in new[] { Student, Ha })
@@ -242,6 +244,65 @@ public static partial class AcademicBootstrap
             version.Publish(Admin, now, Guid.NewGuid());
             db.Set<PublicationWindow>().Add(PublicationWindow.Open(Stable("publication-" + key), version, Admin, now));
         }
+    }
+
+    private static async Task EnsureQuizExplanationDemoAsync(StudyDbContext db, DateTimeOffset now, CancellationToken ct)
+    {
+        const string key = "a1-verb-to-be-quiz-review";
+        var versionId = Stable("version-" + key);
+        if (await db.CourseVersions.AnyAsync(row => row.Id == versionId, ct)) return;
+
+        var topics = await db.Topics.Where(topic => topic.Slug == "grammar").ToArrayAsync(ct);
+        var version = CourseVersion.Create(Stable("course-" + key), versionId, Teacher,
+            "Ôn động từ to be", ProficiencyLevel.A1, Guid.NewGuid(),
+            "Luyện chọn động từ to be trong câu khẳng định và câu hỏi đơn giản.",
+            "Dùng đúng am, is, are theo chủ ngữ và đặt câu hỏi với động từ to be.", topics, createdAt: now);
+        var lessonId = Stable("lesson-" + key);
+        version.AddLesson(lessonId, "Dùng am, is, are",
+            "Đọc từng tình huống rồi chọn một đáp án. Sau khi nộp, đối chiếu lý do và thử lại nếu cần.",
+            Guid.NewGuid(), null, Stable("section-" + key), Stable("instruction-" + key));
+
+        (string Prompt, string[] Options, int CorrectIndex, string Explanation)[] items =
+        [
+            ("Điền vào chỗ trống trong câu “I ___ ready for class.”", ["is", "am", "are", "be"], 1,
+                "Ở hiện tại đơn, chủ ngữ I đi với am trong câu “I am ready for class.”"),
+            ("Điền vào chỗ trống trong câu “She ___ a student.”", ["are", "be", "am", "is"], 3,
+                "She là ngôi thứ ba số ít nên đi với is. Câu đầy đủ là “She is a student.”"),
+            ("Điền vào chỗ trống trong câu “My friends ___ in the library.”", ["are", "is", "be", "am"], 0,
+                "My friends chỉ nhiều người, có thể thay bằng they. Chủ ngữ số nhiều đi với are."),
+            ("Câu nào có nghĩa “Chúng tôi không đến muộn”?",
+                ["We is not late.", "We am not late.", "We are not late.", "We not are late."], 2,
+                "We đi với are. Trong câu phủ định, đặt not ngay sau are để thành “We are not late.”"),
+            ("Chọn câu hỏi đúng khi muốn hỏi bạn mình đã sẵn sàng chưa.",
+                ["Are you ready?", "Is you ready?", "You are ready.", "Do you are ready?"], 0,
+                "You đi với are. Đưa are lên trước chủ ngữ để hỏi “Are you ready?”")
+        ];
+        var questions = new List<QuizQuestion>(items.Length);
+        var answers = new List<QuizKey>(items.Length);
+        foreach (var (item, index) in items.Select((question, index) => (question, index)))
+        {
+            var id = Stable($"{key}-question-{index + 1}");
+            db.Set<AcademicQuestion>().Add(new()
+            {
+                Id = id, TeacherId = Teacher, Level = "A1", Prompt = item.Prompt,
+                OptionsJson = JsonSerializer.Serialize(item.Options, AcademicCatalog.Json),
+                CorrectIndex = item.CorrectIndex, Explanation = item.Explanation, UpdatedAt = now, Revision = Guid.NewGuid()
+            });
+            var questionId = id.ToString("N");
+            var options = item.Options.Select((text, optionIndex) => new QuizOption($"{questionId}-{optionIndex}", text)).ToArray();
+            questions.Add(new(questionId, item.Prompt, options));
+            answers.Add(new(questionId, options[item.CorrectIndex].Id, item.Explanation));
+        }
+
+        version.AddExercise(lessonId, ExerciseType.Quiz,
+            JsonSerializer.Serialize(new QuizPrompt("Ôn am, is, are", questions.ToArray()), AcademicCatalog.Json),
+            JsonSerializer.Serialize(new QuizRubric(answers.ToArray()), AcademicCatalog.Json),
+            null, questions.Count, false, Guid.NewGuid(), Stable("block-" + key), Stable("exercise-" + key));
+        version.SubmitForReview(Guid.NewGuid(), Stable("review-" + key), now);
+        version.Approve(Admin, Guid.NewGuid(), now);
+        version.Publish(Admin, now, Guid.NewGuid());
+        db.CourseVersions.Add(version);
+        db.Set<PublicationWindow>().Add(PublicationWindow.Open(Stable("publication-" + key), version, Admin, now));
     }
 
     private static async Task EnsureRole(RoleManager<IdentityRole<Guid>> manager, string name, string[] permissions)

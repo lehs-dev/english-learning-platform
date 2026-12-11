@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { academic, useRemote } from './academic';
 import { Button, Card, Modal, SearchField } from './v6/ui';
 import { QuestionAudio } from './shared/ActivityRenderer';
@@ -11,10 +11,14 @@ function QuestionEditor({ row, busy, onSave, onCancel }) {
   const [prompt, setPrompt] = useState(row?.prompt ?? '');
   const [options, setOptions] = useState(() => optionLabels.map((_, index) => row?.options[index] ?? ''));
   const [correctIndex, setCorrectIndex] = useState(row?.correctIndex < optionLabels.length ? row.correctIndex : null);
+  const [explanation, setExplanation] = useState(row?.explanation ?? '');
+  const explanationHelp = useId();
 
   return <form className="academic-form" onSubmit={event => {
     event.preventDefault();
-    if (!busy && correctIndex !== null) onSave({ prompt, options, correctIndex, revision: row?.revision });
+    if (!busy && correctIndex !== null) {
+      onSave({ prompt, options, correctIndex, explanation: explanation.trim(), revision: row?.revision });
+    }
   }}>
     <label>Câu hỏi<textarea required maxLength={2000} value={prompt} onChange={event => setPrompt(event.target.value)}/></label>
     <fieldset><legend>Chọn một đáp án đúng</legend>
@@ -25,6 +29,11 @@ function QuestionEditor({ row, busy, onSave, onCancel }) {
           onChange={event => setOptions(values => values.map((value, i) => i === index ? event.target.value : value))}/></label>
       </div>)}
     </fieldset>
+    <label>Giải thích đáp án (tùy chọn)
+      <textarea maxLength={2000} value={explanation} aria-describedby={explanationHelp}
+        onChange={event => setExplanation(event.target.value)}/>
+    </label>
+    <small id={explanationHelp}>Học viên xem lý do đáp án đúng sau khi nộp bài.</small>
     <div className="v6-actions"><Button type="submit" primary disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu câu hỏi'}</Button>
       <Button disabled={busy} onClick={onCancel}>Hủy</Button></div>
   </form>;
@@ -85,7 +94,9 @@ export function TeacherQuestionBank({ accountId }) {
         {row.passage && <p className="breakable">{row.passage}</p>}
         {row.audioAssetId && <QuestionAudio src={`/api/v1/studio/media/${row.audioAssetId}/content`}/>}
         <ol type="A">{row.options.map((option, index) => <li key={index}>{option}{row.correctIndex === index ? ' · Đáp án đúng' : ''}</li>)}</ol>
-        {row.explanation && <p className="breakable">{row.explanation}</p>}
+        {row.explanation && <p className="breakable" style={{ whiteSpace: 'pre-wrap' }}>
+          <strong>Giải thích đáp án</strong> · <span>{row.explanation}</span>
+        </p>}
         <div className="v6-actions">
           {!row.archivedAt && <Button disabled={busy} onClick={() => { setError(''); setEditor({ row }); }}>Sửa câu hỏi</Button>}
           {!row.canUseInQuiz && <Button disabled={busy} onClick={() => { setError(''); setEditor({ template: row }); }}>Tạo bản văn bản</Button>}

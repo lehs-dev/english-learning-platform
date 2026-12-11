@@ -35,7 +35,21 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
     private const int PageSize = 15;
 
     public sealed record QuestionInput(string? Prompt, string[]? Options, int? CorrectIndex, Guid? Revision,
-        string? Passage = null, Guid? AudioAssetId = null);
+        string? Passage = null, Guid? AudioAssetId = null)
+    {
+        public string? Explanation
+        {
+            get;
+            init
+            {
+                field = value;
+                ExplanationSpecified = true;
+            }
+        }
+
+        internal bool ExplanationSpecified { get; private set; }
+    }
+
     public sealed record QuestionCommand(Guid Revision);
     public sealed record QuizInput(Guid Revision, string? Title, Guid[]? QuestionIds, Guid[]? RefreshQuestionIds = null);
 
@@ -80,11 +94,15 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
             options.Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Length ||
             input.CorrectIndex is not (>= 0 and <= 3))
             throw AcademicStudy.Invalid("Nhập đúng bốn lựa chọn khác nhau và chọn một đáp án đúng.");
+        var explanation = input.Explanation?.Trim();
+        if (explanation is { Length: > 2000 })
+            throw AcademicStudy.Invalid("Giải thích đáp án được nhập tối đa 2000 ký tự.");
         var fresh = row is null;
         row ??= new() { Id = Guid.NewGuid(), TeacherId = actor.Id };
         row.Prompt = Required(input.Prompt, 2000);
         row.OptionsJson = JsonSerializer.Serialize(options, Json);
         row.CorrectIndex = input.CorrectIndex.Value;
+        if (input.ExplanationSpecified) row.Explanation = string.IsNullOrEmpty(explanation) ? null : explanation;
         row.Revision = Guid.NewGuid();
         row.UpdatedAt = clock.GetUtcNow();
         if (fresh) db.Add(row);
@@ -97,7 +115,8 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         {
             var row = await FindOwnedAsync(current, id, ct);
             if (row.Revision != command.Revision) throw Conflict();
-            return await SaveCoreAsync(current, null, new(row.Prompt, Options(row), row.CorrectIndex, null), ct);
+            var input = new QuestionInput(row.Prompt, Options(row), row.CorrectIndex, null) { Explanation = row.Explanation };
+            return await SaveCoreAsync(current, null, input, ct);
         }, ct);
 
     public Task ArchiveAsync(Actor actor, Guid id, QuestionCommand command, CancellationToken ct) =>
@@ -145,7 +164,7 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
                 throw AcademicStudy.Invalid("Hãy dùng câu hỏi văn bản có bốn lựa chọn khi thêm vào trắc nghiệm.");
             var options = texts.Select((text, index) => new QuizOption($"{questionId}-{index}", text)).ToArray();
             questions.Add(new(questionId, row.Prompt, options));
-            keys.Add(new(questionId, options[row.CorrectIndex].Id, null));
+            keys.Add(new(questionId, options[row.CorrectIndex].Id, row.Explanation));
         }
         var prompt = JsonSerializer.Serialize(new QuizPrompt(title, questions.ToArray()), Json);
         var rubric = JsonSerializer.Serialize(new QuizRubric(keys.ToArray()), Json);

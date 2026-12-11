@@ -61,8 +61,22 @@ async function main() {
     const mark = randomUUID().slice(0, 8);
     const directory = process.env.ESTUDY_SMOKE_STUDIO_MEDIA_DIR;
     const prompts = ['Câu chào', 'Câu đọc', 'Câu thay thế'].map(title => `${title} ${mark}`);
+    const initialExplanation = 'Good morning là lời chào buổi sáng.';
+    const pinnedExplanation = 'Good morning chào người gặp vào buổi sáng.';
+    const updatedExplanation = 'Good morning được dùng khi gặp nhau trước buổi trưa.';
+    const clearedExplanation = 'Câu này sẽ bỏ phần giải thích.';
+    const explanationField = form => form.getByRole('textbox', { name: 'Giải thích đáp án (tùy chọn)', exact: true });
+    const bankSearch = page.getByPlaceholder('Tìm theo câu hỏi');
+    const bankEntry = prompt => page.locator('.academic-list > details').filter({ hasText: prompt });
+    async function editBankQuestion(prompt) {
+      await bankSearch.fill(prompt);
+      const entry = bankEntry(prompt);
+      await entry.locator('summary').click();
+      await button(entry, 'Sửa câu hỏi').click();
+      return dialog('Sửa câu hỏi');
+    }
     const questions = [];
-    for (const prompt of prompts) {
+    for (const [index, prompt] of prompts.entries()) {
       await button(page, 'Thêm câu hỏi').click();
       const form = dialog('Thêm câu hỏi');
       await form.getByLabel('Câu hỏi', { exact: true }).fill(prompt);
@@ -70,25 +84,34 @@ async function main() {
         await form.getByLabel('Lựa chọn ' + 'ABCD'[index], { exact: true }).fill(option);
       }
       await form.getByRole('radio', { name: 'Đáp án đúng A' }).check();
-      questions.push(await submit(form, 'Lưu câu hỏi', '/teacher/demo/questions'));
+      const explanation = [initialExplanation, '', clearedExplanation][index];
+      await explanationField(form).fill(explanation);
+      const question = await submit(form, 'Lưu câu hỏi', '/teacher/demo/questions');
+      assert.equal(question.explanation ?? null, explanation || null);
+      questions.push(question);
       await form.waitFor({ state: 'hidden' });
     }
-    await page.getByPlaceholder('Tìm theo câu hỏi').fill('không có câu hỏi ' + mark);
+    await bankSearch.fill('không có câu hỏi ' + mark);
     await page.getByText('Chưa tìm thấy câu hỏi.', { exact: true }).waitFor();
-    await page.getByPlaceholder('Tìm theo câu hỏi').fill(prompts[0]);
-    const bankEntry = page.locator('details').filter({ hasText: prompts[0] });
-    await bankEntry.locator('summary').click();
-    await button(bankEntry, 'Sửa câu hỏi').click();
-    const editQuestion = dialog('Sửa câu hỏi');
+    const editQuestion = await editBankQuestion(prompts[0]);
+    assert.equal(await explanationField(editQuestion).inputValue(), initialExplanation);
     await editQuestion.getByLabel('Lựa chọn D', { exact: true }).fill('See you next time');
-    await submit(editQuestion, 'Lưu câu hỏi', '/questions/' + questions[0].id);
+    await explanationField(editQuestion).fill(pinnedExplanation);
+    const savedQuestion = await submit(editQuestion, 'Lưu câu hỏi', '/questions/' + questions[0].id);
+    assert.equal(savedQuestion.explanation, pinnedExplanation);
     await editQuestion.waitFor({ state: 'hidden' });
-    if (!await button(bankEntry, 'Sửa câu hỏi').isVisible()) await bankEntry.locator('summary').click();
-    await bankEntry.getByText('See you next time', { exact: true }).waitFor();
-    await page.getByPlaceholder('Tìm theo câu hỏi').fill('');
-    await page.getByPlaceholder('Tìm theo câu hỏi').fill(prompts[0]);
+    const editedEntry = bankEntry(prompts[0]);
+    if (!await button(editedEntry, 'Sửa câu hỏi').isVisible()) await editedEntry.locator('summary').click();
+    await editedEntry.getByText('See you next time', { exact: true }).waitFor();
+    await editedEntry.getByText(pinnedExplanation, { exact: true }).waitFor();
+    const clearQuestion = await editBankQuestion(prompts[2]);
+    assert.equal(await explanationField(clearQuestion).inputValue(), clearedExplanation);
+    await explanationField(clearQuestion).fill('');
+    const clearedQuestion = await submit(clearQuestion, 'Lưu câu hỏi', '/questions/' + questions[2].id);
+    assert.equal(clearedQuestion.explanation ?? null, null);
+    await clearQuestion.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);
-    console.log('PASS Question Bank creates, searches and edits four-option questions in Chromium');
+    console.log('PASS Question Bank creates, searches and edits four-option questions and optional explanations in Chromium');
 
     await page.goto(new URL('/#/teacher/courses', base).href);
     await button(page, '+ Tạo khóa học').click();
@@ -122,8 +145,20 @@ async function main() {
     const quizPath = `/teacher/demo/courses/${course.id}/lessons/${lesson.id}/quiz`;
     const created = await submit(createQuiz, 'Lưu trắc nghiệm', quizPath);
     const quizBlock = created.lessons[0].blocks.find(block => block.schemaVersion === 'quiz/1');
+    const pinnedId = questions[0].id.replaceAll('-', '');
+    assert.equal(quizBlock.exercise.answer.answers.find(key => key.questionId === pinnedId).explanation, pinnedExplanation);
     await createQuiz.waitFor({ state: 'hidden' });
     assert.equal(await button(page, '+ Trắc nghiệm').count(), 0);
+
+    await page.goto(new URL('/#/teacher/bank', base).href);
+    const updateBank = await editBankQuestion(prompts[0]);
+    assert.equal(await explanationField(updateBank).inputValue(), pinnedExplanation);
+    await explanationField(updateBank).fill(updatedExplanation);
+    const updated = await submit(updateBank, 'Lưu câu hỏi', '/questions/' + questions[0].id);
+    assert.equal(updated.explanation, updatedExplanation);
+    await updateBank.waitFor({ state: 'hidden' });
+    await page.goto(new URL(`/#/teacher/courses/${course.id}`, base).href);
+    await page.getByText('Bài 1 · Bài kiểm tra thao tác Quiz', { exact: true }).click();
     await button(page, 'Sửa trắc nghiệm').click();
     const editQuiz = dialog('Sửa trắc nghiệm');
     assert.equal(await editQuiz.getByLabel('Tên bộ trắc nghiệm', { exact: true }).inputValue(), 'Quiz ban đầu');
@@ -137,6 +172,7 @@ async function main() {
     const block = saved.lessons[0].blocks.find(row => row.id === quizBlock.id);
     assert.deepEqual(block.payload.questions.map(question => question.prompt), [prompts[2], prompts[0]]);
     assert.equal(block.exercise.id, quizBlock.exercise.id);
+    assert.equal(block.exercise.answer.answers.find(key => key.questionId === pinnedId).explanation, pinnedExplanation);
     await editQuiz.waitFor({ state: 'hidden' });
     await page.reload();
     await page.getByText('Bài 1 · Bài kiểm tra thao tác Quiz', { exact: true }).click();
@@ -215,15 +251,35 @@ async function main() {
         await submit(page, 'Ghi danh miễn phí →', '/enrollments');
         await page.getByRole('link', { name: 'Bài 1 · Bài kiểm tra thao tác Quiz' }).click();
         const session = await submit(page, 'Mở bài học →', '/sessions');
+        assert.ok(!JSON.stringify(session).includes(pinnedExplanation));
         await play(page.locator('video'));
         await play(page.locator('audio[aria-label="Âm thanh học tập"]'));
+        assert.equal(await page.getByText(pinnedExplanation, { exact: true }).count(), 0);
         const correct = page.getByRole('radio', { name: 'A. Good morning', exact: true });
+        await correct.nth(0).check();
+        await page.getByRole('radio', { name: 'B. Good night', exact: true }).nth(1).check();
+        const partial = await submit(page, 'Nộp bài', `/sessions/${session.id}/answers`);
+        assert.equal(partial.earnedPoints, 1);
+        assert.deepEqual(partial.quizReview.map(row => row.explanation ?? null), [null, pinnedExplanation]);
+        const wrongReview = page.locator('form [role="status"]').filter({ hasText: '1/2 câu đúng' });
+        await wrongReview.getByText('Đáp án · Good morning', { exact: true }).last().waitFor();
+        await wrongReview.getByText(pinnedExplanation, { exact: true }).waitFor();
+        await page.reload();
+        await wrongReview.getByText(pinnedExplanation, { exact: true }).waitFor();
+
+        await button(page, 'Làm lại trắc nghiệm').click();
         await correct.nth(0).check();
         await correct.nth(1).check();
         await submit(page, 'Nộp bài', `/sessions/${session.id}/answers`);
         await page.getByText('2/2 câu đúng · 2/2 điểm (100%)', { exact: true }).waitFor();
         await page.getByText('Đáp án · Good morning', { exact: true }).first().waitFor();
         await submit(page, 'Hoàn thành bài học', `/sessions/${session.id}/complete`);
+        await page.getByRole('heading', { name: 'Đã hoàn thành bài học' }).waitFor();
+        await page.reload();
+        const result = page.getByRole('region', { name: 'Kết quả hoàn thành' });
+        await result.getByText('Kết quả từng câu', { exact: true }).click();
+        await result.locator('details[open]').getByText(pinnedExplanation, { exact: true }).waitFor();
+        console.log('PASS Learner sees the pinned explanation only after grading and can reopen it after reload');
 
         const discussion = page.getByRole('region', { name: 'Thảo luận bài học' });
         const discussionPath = `/lesson-discussions/${course.id}/${lesson.id}`;
@@ -295,7 +351,7 @@ async function main() {
         await button(page, 'Áp dụng').click();
         const teacherReport = await (await report).json();
         assert.equal(teacherReport.assignments, 4);
-        assert.ok(teacherReport.rows.some(row => row.completed === 1 && row.quizAttempts === 1 && row.averageQuiz === 100));
+        assert.ok(teacherReport.rows.some(row => row.completed === 1 && row.quizAttempts === 2 && row.averageQuiz === 75));
         assert.deepEqual(teacherReport.courseRows.map(row => [row.id, row.completed, row.enrollments]), [[course.id, 1, 2]]);
         const byActivity = page.locator('.v6-card').filter({ has: page.getByRole('heading', { name: 'Kết quả theo nội dung được giao' }) });
         const quizReport = byActivity.getByRole('row').filter({ hasText: 'Quiz · Quiz chỉnh sửa' });

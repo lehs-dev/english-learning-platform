@@ -156,6 +156,8 @@ Các bước dưới đây mô tả hành vi cần xác minh trước buổi ch�
 6. Admin mở **Kiểm duyệt khóa**, duyệt và xuất bản. Learner chọn **Học cùng giáo viên** trên sidebar, tìm khóa kèm thông tin Teacher, mở chi tiết, ghi danh và vào bài học.
 7. Learner nộp trắc nghiệm, xem điểm và đáp án, rồi làm lại. Kiểm tra có thể hoàn thành bài ngay cả khi được 0 điểm. Tải lại trang và đối chiếu kết quả đã lưu trong SQL.
 
+Để trình diễn lời giải, vào **Học cùng giáo viên**, tìm khóa miễn phí **Ôn động từ to be** của Ms. Linh và mở bài **Dùng am, is, are**. Chọn sai một câu trong bộ năm câu, nộp và xem **Giải thích đáp án** ở kết quả. Tải lại để đọc lời giải của lượt đã lưu. Trong ngân hàng Teacher, trường **Giải thích đáp án (tùy chọn)** lưu vào câu hỏi. Nếu câu hỏi đã có trong một bộ Quiz nháp, dùng **Cập nhật từ ngân hàng** để lấy nội dung sửa mới vào bản nháp.
+
 ## Phạm vi demo
 
 - V3 tiếp tục xử lý Identity, cookie/CSRF, ghi danh, phiên thuộc khóa, tiến độ và kiểm duyệt phiên bản. Phiên tự học có snapshot riêng trong SQL và ghi vào cùng ledger XP với V3. Kho từ V6.2 và V3 dùng chung ID SQL của từng mục từ và cùng lịch SRS P-05/v1. Học liệu cố định và đáp án tham chiếu build từ catalog V6.2.
