@@ -235,15 +235,24 @@ def learner_flow(base, suffix):
     session = learner.request("/sessions", {"enrollmentId": enrollment["id"], "lessonId": lesson, "mode": "Study",
                                             "requestKey": str(uuid4()), "forceNew": False})
     exercise = next(activity for activity in session["activities"] if activity["type"] == "Exercise")
-    assert exercise["schemaVersion"] == "fill-blank/1"
+    assert exercise["schemaVersion"] == "quiz/1"
+    questions = exercise["payload"]["questions"]
+    assert [question["prompt"] for question in questions] == [
+        "She ___ a student.", "I ___ ready for class.", "They ___ in the classroom.",
+    ]
+    assert all(len(question["options"]) == 4 for question in questions)
+    choices = [
+        next(option["id"] for option in question["options"] if option["text"] == answer)
+        for question, answer in zip(questions, ("is", "am", "are"), strict=True)
+    ]
     result_v3 = learner.request(f"/sessions/{session['id']}/answers", {"revision": session["revision"],
                                 "requestKey": str(uuid4()), "exerciseId": exercise["exerciseId"],
-                                "answer": {"answers": ["is"]}})
-    assert result_v3["correct"]
+                                "answer": {"selectedOptionIds": choices}})
+    assert result_v3["correct"] and result_v3["earnedPoints"] == 3
     final = learner.request(f"/sessions/{session['id']}/complete", {
         "revision": result_v3["revision"], "requestKey": str(uuid4()),
     })
-    assert final["scorePercent"] == 100
+    assert final["scorePercent"] == 100 and final["passed"] is None
     home = learner.request("/demo/home")
     assert home["streak"] >= 1
     assert home["history"][0]["id"] == session["id"] and home["history"][0]["courseTitle"]
@@ -375,8 +384,9 @@ def teacher_flow(base, suffix):
     quiz_block = next(row for row in created_quiz["lessons"][0]["blocks"] if row["schemaVersion"] == "quiz/1")
     update_quiz = f"{quiz_path}/{quiz_block['id']}"
     preview = teacher.request(lesson_route + "/preview?" + urlencode({"revision": refresh()["revision"]}))
-    assert next(row for row in preview["activities"] if row["type"] == "quiz")["questions"][0]["prompt"] == first_input["prompt"]
-    assert "Morning là buổi sáng." not in json.dumps(preview, ensure_ascii=False)
+    preview_quiz = next(row for row in preview["activities"] if row["type"] == "quiz")
+    assert preview_quiz["questions"][0]["prompt"] == first_input["prompt"]
+    assert "optionId" not in json.dumps(preview_quiz) and "correctIndex" not in json.dumps(preview_quiz)
     teacher.request(f"{bank}/{first_question['id']}", first_input | {"revision": first_question["revision"], "correctIndex": 1})
     third = teacher.request(bank, first_input | {"prompt": "Câu mới để thử bộ chọn " + suffix})
     revised = teacher.request(update_quiz, quiz | {"revision": created_quiz["revision"], "title": "Quiz đang sửa",
@@ -478,7 +488,10 @@ def admin_flow(base, course, application, teacher):
         "revision": item["revision"], "requestId": item["reviewRequestId"],
     }))
     review_quiz = next(row for row in detail["content"]["lessons"][0]["blocks"] if row["schemaVersion"] == "quiz/1")
-    assert review_quiz["exercise"]["answer"]["answers"][0]["explanation"] == "Morning là buổi sáng."
+    first_question = review_quiz["payload"]["questions"][0]
+    first_answer = review_quiz["exercise"]["answer"]["answers"][0]
+    assert first_answer["questionId"] == first_question["id"]
+    assert first_answer["optionId"] == first_question["options"][0]["id"]
     payload = {"revision": item["revision"], "reviewRequestId": item["reviewRequestId"]}
     teacher.request(prefix + "/approve", payload, expected=403)
     returned = admin.request(prefix + "/return", payload | {"note": "Bổ sung mục tiêu ôn tập."})
