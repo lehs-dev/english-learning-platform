@@ -552,11 +552,14 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             saved => saved.UserId == learner && saved.EntryId == entryId && !saved.IsSuspended, ct) : null;
         if (card is null) throw Invalid("Từ này đã được bỏ lưu.");
         if (card.DueAt > now) throw Invalid("Từ này đã được ôn. Hãy cập nhật danh sách đến hạn.");
-        var requestKey = AcademicBootstrap.Stable($"review:{sessionId:D}:{item.Id}").ToString("N");
+        var requestKey = ReviewRequestKey(sessionId, item.Id);
         var result = await reviews.ReviewAsync(new Actor(learner, new HashSet<string>()), card.Id,
             new(rating.ToString(), requestKey, card.Revision), ct);
         return XpGrant.Review(result.Id, result.PreviousDueAt, result.ReviewedAt, rating)?.Delta ?? 0;
     }
+
+    private static string ReviewRequestKey(Guid sessionId, string itemId) =>
+        AcademicBootstrap.Stable($"review:{sessionId:D}:{itemId}").ToString("N");
 
     private static Answer Evaluate(Item item, string value, bool skip, bool assisted, DateTimeOffset now)
     {

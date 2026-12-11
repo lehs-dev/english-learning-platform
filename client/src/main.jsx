@@ -544,7 +544,9 @@ function HistoryRow({ row, accountId }) {
   const detail = useRemote(open ? course ? `/sessions/${row.id}/result` : `/demo/history/${row.id}` : null, accountId);
   const category = row.isRetry ? 'Ôn câu sai' : row.mode === 'review' ? 'Ôn từ đến hạn' : row.courseTitle || moduleName(row.module);
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="breakable"><b>{row.title}</b> · {row.percent === null ? 'Không tính điểm' : Number(row.percent.toFixed(1)) + '%'}</summary>
+    <summary className="breakable"><b>{row.title}</b>
+      {(row.isRetry || row.mode === 'review') && row.title !== category && ` · ${category}`} ·{' '}
+      {row.percent === null ? 'Không tính điểm' : Number(row.percent.toFixed(1)) + '%'}</summary>
     <small>{category} · {dateTime.format(new Date(row.completedAt))} · {duration(row.durationSeconds)}</small>
     {open && <><LoadState remote={detail} loading="Đang tải chi tiết phiên…"/>
       {detail.value && (course ? <CompletionResult result={detail.value}/> : <StudyHistoryDetail detail={detail.value}/>)}</>}

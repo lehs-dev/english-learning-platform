@@ -48,9 +48,17 @@ public sealed partial class AcademicStudy
             .SingleOrDefaultAsync(s => s.LearnerId == learner && s.Id == id, ct) ?? throw Missing();
         var state = Decode<State>(row.Payload);
         if (state.Status != "Completed") throw Missing();
-        var xpAwards = await db.Set<XpLedgerEntry>().AsNoTracking()
-            .Where(grant => grant.LearnerId == learner && grant.AcademicSessionId == id)
-            .GroupBy(grant => grant.Kind).Select(items => new { Kind = items.Key, Delta = items.Sum(grant => grant.Delta) })
+        var learnerLedger = db.Set<XpLedgerEntry>().AsNoTracking().Where(grant => grant.LearnerId == learner);
+        var awards = learnerLedger.Where(grant => grant.AcademicSessionId == id);
+        if (state.Activity.Mode == "review" && state.Answers.Count > 0)
+        {
+            // The shared review engine attaches DueReview XP to its review log.
+            var requests = state.Answers.Keys.Select(itemId => ReviewRequestKey(id, itemId)).ToArray();
+            var reviews = db.Set<ReviewLog>().Where(review => requests.Contains(review.RequestKey))
+                .Select(review => (Guid?)review.Id);
+            awards = awards.Concat(learnerLedger.Where(grant => grant.ReviewLogId.HasValue && reviews.Contains(grant.ReviewLogId)));
+        }
+        var xpAwards = await awards.GroupBy(grant => grant.Kind).Select(items => new { Kind = items.Key, Delta = items.Sum(grant => grant.Delta) })
             .ToListAsync(ct);
         var xpReason = state.IsRetry ? "Retry" : state.Activity.Mode == "review" ? "Srs" :
             state.Activity.CompletionKey.StartsWith("tu-vung/set-", StringComparison.Ordinal) ? "PersonalSet" : "Completion";

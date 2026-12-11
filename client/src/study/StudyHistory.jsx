@@ -51,7 +51,7 @@ function ScopedHistory({ accountId, module, scope, activity, mode, hideWhenEmpty
 
 export function StudyXp({ awards, reason }) {
   if (awards.length) return <ul>{awards.map(({kind, delta}) => <li key={kind}>
-    +{delta} XP · {kind === 'SelfStudyReview' ? 'Ôn từ đến hạn đủ điều kiện' : 'Lần đầu hoàn thành hoạt động'}
+    +{delta} XP · {['SelfStudyReview', 'DueReview'].includes(kind) ? 'Ôn từ đến hạn đủ điều kiện' : 'Lần đầu hoàn thành hoạt động'}
   </li>)}</ul>;
   return <p>0 XP · {{
     Retry: 'Phiên ôn câu sai.',
@@ -70,7 +70,7 @@ function StudyAnswers({row}) {
     const answer = row.answers[item.id];
     const references = item.accepted?.length ? item.accepted : item.correct ? [item.correct] : [];
     if (item.type === 'rating') return <div className="study-review" key={item.id}>
-      <b>{item.prompt}</b><p>Mức nhớ · {{Again:'Quên', Hard:'Khó', Good:'Nhớ', Easy:'Dễ'}[answer?.rating]}</p>
+      <b>{item.prompt}</b><p>Mức nhớ · {{Again:'Quên', Hard:'Khó', Good:'Nhớ', Easy:'Dễ'}[answer?.value] || 'Chưa ghi nhận'}</p>
     </div>;
     if (!references.length && answer?.earned == null) return null;
     return <div className="study-review" key={item.id}>
