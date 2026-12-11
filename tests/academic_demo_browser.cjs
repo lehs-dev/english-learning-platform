@@ -190,7 +190,7 @@ async function checkSelfStudy(page, context) {
       }
     };
   });
-  await recorder.getByRole('button', { name: /Thu âm/ }).click();
+  await recorder.getByRole('button', { name: /Thử thu âm lại/ }).click();
   await recorder.getByText(/Đang ghi âm/).waitFor();
   await recorder.getByRole('button', { name: 'Dừng', exact: true }).click();
   await recorder.getByText(/Nghe lại để tự đối chiếu/).waitFor();
