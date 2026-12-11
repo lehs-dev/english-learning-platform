@@ -65,7 +65,7 @@ Projection phiên tự học trả `id`, `activityId`, `completionKey`, `module`
 | `POST /sessions/{id}/exercises/{exerciseId}/hint` | L | `revision`, `requestKey` | `AssistanceResultDto` với nội dung gợi ý, `409` nếu chế độ/trạng thái không cho phép |
 | `POST /sessions/{id}/exercises/{exerciseId}/reveal` | L | `revision`, `requestKey` | `AssistanceResultDto` với đáp án hiển thị. Ảnh hưởng điểm hiệu lực |
 | `POST /sessions/{id}/instructions/{blockId}/acknowledge` | L | `revision`, `requestKey` | `SessionDto`. `404` block ngoài snapshot, `409` revision/trạng thái |
-| `POST /sessions/{id}/complete` | L | `revision`, `requestKey` | `CompletionResultDto`, có điểm/ngưỡng/passed nếu có. `409` còn mục bắt buộc hoặc trạng thái đã đổi |
+| `POST /sessions/{id}/complete` | L | `revision`, `requestKey` | `CompletionResultDto`. Phiên Teacher mới trả `isCourseLesson=true`, `passed=null` và lịch sử `quizAttempts` khi Learner có quyền xem đáp án. `409` nếu còn mục cũ bắt buộc hoặc trạng thái đã đổi |
 | `GET /sessions/{id}/result` | L | ID phiên | `CompletionResultDto`. `404 learning.result_not_found` nếu chưa chốt. Một kết quả thuộc khóa bị chặn có thể được trả với feedback đã lược |
 | `GET /sessions/{sessionId}/video/{blockId}` | L, phiên có block video | ID phiên và block | `VideoPlaybackDto` mô tả khả dụng và metadata. `404` ngoài phạm vi. Gọi có điều kiện qua `SessionVideo` |
 | `GET /sessions/{sessionId}/video/{blockId}/{slot}` | L, phiên có block video | Slot `content` hoặc `captions` | Binary đúng MIME. Video WebM hỗ trợ Range. Trả `404` ngoài phạm vi hoặc tài sản không khả dụng |
@@ -78,6 +78,15 @@ Projection phiên tự học trả `id`, `activityId`, `completionKey`, `module`
 | `POST /teacher-applications/me` | L đủ điều kiện ứng tuyển | `expectedAccountId`, `requestId`, `previousApplicationId?`, `previousRevision?`, `fullName`, `bio`, `teachingExperience`, `motivation`, `qualificationSummary` | `TeacherApplicationView`. `403` không đủ điều kiện, `400` form sai, `409` trạng thái cũ hoặc hồ sơ đang chờ |
 
 `EnrollmentDto` gồm `id,courseVersionId,courseId,title,level,status,enrolledAt`. `SessionDto` chứa `id`, thông tin enrollment/bài, mode/status/cursor/revision, ngưỡng, thời gian và hoạt động, lần trả lời gần nhất khi được phép. `CompletionResultDto` có `sessionId,enrollmentId,courseVersionId,lessonId,lessonTitle,mode,status,completedAt,effectivePassThreshold,earnedPoints,maxPoints,scorePercent,passed,finalAttempts,perfect`. [UI khóa và giáo trình](../../client/src/academic-courses.jsx) · [Media endpoints](../../src/EStudy.Api/MediaEndpoints.cs) · [V3 kết quả](../../src/EStudy.Application/Learning/SessionUseCases.Completion.cs)
+
+Phiên mới của khóa do tài khoản Teacher sở hữu dùng `Study`, kể cả khi client cũ gửi mode khác. `snapshotVersion=2` lưu quy tắc của phiên học khóa mới. `modeSettings` rỗng và Learner có thể nộp lại. Quiz nhận `answer.selectedOptionIds` với một ID cho mỗi câu. API trả số câu đúng qua `earnedPoints`, tổng qua `maxPoints` và đáp án qua `quizReview` sau nộp. Các phiên đã mở từ trước tiếp tục theo mode và snapshot cũ. [Xử lý phiên và lượt nộp](../../src/EStudy.Application/Learning/SessionUseCases.cs)
+
+| Ngân hàng câu hỏi Teacher | Dữ liệu |
+| --- | --- |
+| `GET /teacher/demo/questions` | Tìm theo `q`, lọc `archived`, phân trang `page` trong ngân hàng của Teacher hiện tại |
+| `POST /teacher/demo/questions[/{id}]` | `prompt,options,correctIndex,revision`. `options` có đúng bốn chuỗi khác nhau. `correctIndex` là 0–3. Cần revision để sửa |
+| `POST /teacher/demo/questions/{id}/archive` | `revision`. Lưu trữ mềm, các Quiz đã ghim vẫn đọc được |
+| `POST /teacher/demo/courses/{versionId}/lessons/{lessonId}/quiz[/{blockId}]` | `title,revision,questionIds` theo thứ tự và `refreshQuestionIds` tùy chọn khi sửa. Thêm bộ thứ hai vào cùng bài trả `409` |
 
 ### Studio và kiểm duyệt được UI gọi
 

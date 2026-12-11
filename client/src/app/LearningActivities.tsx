@@ -1,5 +1,5 @@
 import type { AnswerResult, Session, SessionActivity } from '../shared/api';
-import { ActivityRenderer, QuizReviewList } from '../shared/ActivityRenderer';
+import { ActivityRenderer, QuizAttemptHistory } from '../shared/ActivityRenderer';
 import { SessionVideo } from './SessionVideo';
 import type { ActivityAnswer, ActivityView } from '../shared/ActivityRenderer';
 
@@ -20,14 +20,17 @@ export function LearningActivities({ session, busy, onSubmit, onAcknowledge, onA
   const activities = session.activities ?? (session.currentActivity ? [session.currentActivity] : []);
   return <div className="learning-activities">{activities.map(activity => {
     const attempt = session.latestAttempts?.find(item => item.exerciseId === activity.exerciseId);
+    const isQuiz = activity.schemaVersion === 'quiz/1';
     const finalized = session.mode === 'Test' && attempt !== undefined;
     const blockId = activity.type === 'Instruction' && activity.required ? activity.blockId : null;
     const exerciseId = activity.exerciseId;
-    const earlier = session.quizAttempts?.filter(row => row.exerciseId === exerciseId && row.submissionId !== attempt?.submissionId);
+    const quizHistory = session.quizAttempts?.filter(row => row.exerciseId === exerciseId &&
+      (session.isCourseLesson || row.submissionId !== attempt?.submissionId));
     const revealed = activity.revealedAnswer;
     return <section key={activity.blockId ?? 'legacy'} aria-label={`Hoạt động ${activity.position}`}>
       <p className="muted">Hoạt động {activity.position}/{session.activityCount ?? activities.length}</p>
       <ActivityRenderer activity={viewOf(activity)}
+        repeatableQuiz={isQuiz && session.isCourseLesson}
         draftKey={accountId && exerciseId && !finalized ? `estudy:course-draft:${accountId}:${session.id}:${exerciseId}` : undefined} locked={finalized} scoreCapped={!!revealed} onSubmit={busy ? undefined : onSubmit}
         previousResult={attempt?.quizReview ? attempt : undefined}
         questionAudioUrl={questionId => `/api/v1/sessions/${session.id}/quiz/${activity.blockId}/${encodeURIComponent(questionId)}/audio`} />
@@ -35,11 +38,8 @@ export function LearningActivities({ session, busy, onSubmit, onAcknowledge, onA
       {blockId && (activity.acknowledgedAt
         ? <p role="status">Đã xác nhận hướng dẫn</p>
         : <button type="button" disabled={busy} onClick={() => onAcknowledge(blockId)}>Xác nhận đã đọc</button>)}
-      {attempt && <p className="muted">Lần trả lời {attempt.attemptNumber}: {attempt.correct === null ? 'Đã ghi nhận' : attempt.correct ? 'Chính xác' : 'Chưa chính xác'}</p>}
-      {earlier?.length ? <details><summary>Lượt làm Quiz trước đó</summary>{earlier.map(row => <details key={row.submissionId}>
-        <summary>Lượt {row.attemptNumber} · {row.earnedPoints}/{row.maxPoints} điểm</summary>
-        {row.quizReview && <QuizReviewList review={row.quizReview}/>}
-      </details>)}</details> : null}
+      {attempt && !isQuiz && <p className="muted">Lần trả lời {attempt.attemptNumber}: {attempt.correct === null ? 'Đã ghi nhận' : attempt.correct ? 'Chính xác' : 'Chưa chính xác'}</p>}
+      {quizHistory?.length ? <QuizAttemptHistory attempts={quizHistory}/> : null}
       {exerciseId && (activity.canRequestHint || activity.canReveal) && <div className="actions">
         {activity.canRequestHint && <button type="button" className="secondary" disabled={busy}
           onClick={() => onAssistance('hint', exerciseId)}>Gợi ý</button>}

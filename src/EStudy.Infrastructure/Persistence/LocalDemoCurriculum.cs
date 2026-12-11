@@ -17,8 +17,8 @@ public static class LocalDemoCurriculum
     public static Task SeedAsync(IServiceProvider services, IConfiguration configuration, CancellationToken ct = default) =>
         SeedAsync(services, configuration, 1, ct);
 
-    internal static Task SeedManualQaAsync(IServiceProvider services, IConfiguration configuration, CancellationToken ct) =>
-        SeedAsync(services, configuration, 2, ct);
+    internal static Task SeedAcademicRevisionAsync(IServiceProvider services, IConfiguration configuration, int number, CancellationToken ct) =>
+        SeedAsync(services, configuration, number, ct);
 
     private static async Task SeedAsync(IServiceProvider services, IConfiguration configuration, int number, CancellationToken ct)
     {
@@ -42,7 +42,7 @@ public static class LocalDemoCurriculum
             """, ct);
 
         var versions = db.Set<CurriculumVersion>();
-        var versionId = number == 1 ? VersionId : AcademicDemo.AcademicBootstrap.Stable("manual-qa-curriculum-v2");
+        var versionId = number == 1 ? VersionId : AcademicDemo.AcademicBootstrap.Stable($"manual-qa-curriculum-v{number}");
         var prior = await versions.AsNoTracking().Include(version => version.Chapters).ThenInclude(chapter => chapter.Items)
             .SingleOrDefaultAsync(version => version.PathId == PathId && version.Number == number, ct);
         if (prior is not null)
@@ -78,7 +78,7 @@ public static class LocalDemoCurriculum
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
-        Guid Physical(Guid id) => number == 1 ? id : AcademicDemo.AcademicBootstrap.Stable($"manual-qa-curriculum-v2-{id}");
+        Guid Physical(Guid id) => number == 1 ? id : AcademicDemo.AcademicBootstrap.Stable($"manual-qa-curriculum-v{number}-{id}");
 
         void Add(string id, Guid chapter, CurriculumResource resource)
         {
@@ -105,7 +105,8 @@ public static class LocalDemoCurriculum
                          select new { version, lesson };
         var available = resource.Kind == CurriculumResourceKind.GrammarLesson
             ? await candidates.AnyAsync(row => row.version.Topics.Any(topic => topic.Slug == "grammar"), ct)
-            : await candidates.AnyAsync(row => row.lesson.Blocks.Any(block => block.SchemaVersion == "typing/1" || block.SchemaVersion == "typing/2"), ct);
+            : await candidates.AnyAsync(row => row.lesson.Blocks.Any(block => block.SchemaVersion == "typing/1" ||
+                block.SchemaVersion == "typing/2" || block.SchemaVersion == QuizExercise.Version), ct);
         if (!available)
             throw new InvalidOperationException("The demo requires an active A1 publication with an exact lesson of the requested kind.");
     }

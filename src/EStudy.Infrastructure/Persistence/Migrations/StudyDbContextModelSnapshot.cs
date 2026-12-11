@@ -1995,7 +1995,7 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
                     b.ToTable("SessionCompletions", "learning", t =>
                         {
-                            t.HasCheckConstraint("CK_SessionCompletions_Score", "[EarnedPoints] BETWEEN 0 AND [MaxPoints] AND (([MaxPoints] = 0 AND [ScorePercent] IS NULL AND [Passed] IS NULL) OR ([MaxPoints] > 0 AND [ScorePercent] IS NOT NULL AND [ScorePercent] BETWEEN 0 AND 100 AND [Passed] IS NOT NULL))");
+                            t.HasCheckConstraint("CK_SessionCompletions_Score", "[EarnedPoints] BETWEEN 0 AND [MaxPoints] AND (([MaxPoints] = 0 AND [ScorePercent] IS NULL AND [Passed] IS NULL) OR ([MaxPoints] > 0 AND [ScorePercent] IS NOT NULL AND [ScorePercent] BETWEEN 0 AND 100))");
                         });
                 });
 

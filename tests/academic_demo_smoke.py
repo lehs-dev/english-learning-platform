@@ -355,19 +355,14 @@ def teacher_flow(base, suffix):
     lesson = refresh()["lessons"][0]
     lesson_route = route + "/lessons/" + lesson["id"]
     teacher.request(lesson_route + "/edit", {"revision": refresh()["revision"], "title": "Bài gõ đã sửa", "instruction": "Gõ lại câu."})
-    for text in ["Hello!", "Good morning!"]:
-        teacher.request(lesson_route + "/exercises", {"revision": refresh()["revision"], "type": "typing",
-            "prompt": {"prompt": "Viết: " + text}, "answer": {"expected": text}, "maxPoints": 1, "required": True})
-    blocks = [x for x in refresh()["lessons"][0]["blocks"] if x["exercise"]]
-    edit("delete-exercise", lessonId=lesson["id"], blockId=blocks[0]["id"])
-    edit("edit-exercise", lessonId=lesson["id"], blockId=blocks[1]["id"], prompt="Viết lời chào buổi sáng.", answer="Good morning.")
-    assert refresh()["lessons"][0]["blocks"][-1]["exercise"]["answer"]["expected"] == "Good morning."
+    teacher.request(lesson_route + "/exercises", {"revision": refresh()["revision"], "type": "typing",
+        "prompt": {"prompt": "Viết lời chào buổi sáng."}, "answer": {"expected": "Good morning."}}, expected=400)
     bank = "/teacher/demo/questions"
-    first_input = {"prompt": "Lời chào buổi sáng " + suffix, "level": "A1", "skill": "speaking", "topic": "Lời chào",
-                   "options": ["Good morning", "Good night"], "correctIndex": 0, "explanation": "Morning là buổi sáng."}
+    first_input = {"prompt": "Lời chào buổi sáng " + suffix,
+                   "options": ["Good morning", "Good night", "Goodbye", "See you later"], "correctIndex": 0}
     first_question = teacher.request(bank, first_input)
     second_question = teacher.request(bank, first_input | {"prompt": "Câu tạm biệt " + suffix,
-        "options": ["Hello", "Goodbye"], "correctIndex": 1, "explanation": "Goodbye dùng khi tạm biệt."})
+        "options": ["Hello", "Goodbye", "Good morning", "Nice to meet you"], "correctIndex": 1})
     duplicate = teacher.request(f"{bank}/{first_question['id']}/clone", {"revision": first_question["revision"]})
     teacher.request(f"{bank}/{duplicate['id']}/archive", {"revision": duplicate["revision"]}, expected=204)
     assert any(row["id"] == duplicate["id"] for row in teacher.request(bank + "?archived=true")["items"])
@@ -375,6 +370,8 @@ def teacher_flow(base, suffix):
     quiz = {"revision": refresh()["revision"], "title": "Quiz lời chào", "questionIds": [first_question["id"], second_question["id"]]}
     teacher.request(quiz_path, quiz | {"questionIds": [first_question["id"]] * 2}, expected=400)
     created_quiz = teacher.request(quiz_path, quiz)
+    error = teacher.request(quiz_path, quiz | {"revision": created_quiz["revision"]}, expected=409)
+    assert error["code"] == "content.lesson_quiz_exists"
     quiz_block = next(row for row in created_quiz["lessons"][0]["blocks"] if row["schemaVersion"] == "quiz/1")
     update_quiz = f"{quiz_path}/{quiz_block['id']}"
     preview = teacher.request(lesson_route + "/preview?" + urlencode({"revision": refresh()["revision"]}))
@@ -571,52 +568,35 @@ def check_guided_score(learner, course_id):
     assert suggestion["id"] == lesson_link and suggestion["remainingMinutes"] == 5
     session = learner.request("/sessions", {"enrollmentId": enrolled["id"], "lessonId": lesson_id,
                                            "mode": "Study", "requestKey": str(uuid4())})
-    exercise = next(row for row in session["activities"] if row["type"] == "Exercise")
-    assert exercise["evaluatorVersion"] == "typing/2"
     path = "/sessions/" + session["id"]
-    command = {"revision": session["revision"], "requestKey": str(uuid4()), "exerciseId": exercise["exerciseId"],
-               "answer": {"text": "  GOOD   morning! : "}}
-    learner.request(path + "/answers", command | {"answer": {"text": " "}}, expected=400)
-    wrong = learner.request(path + "/answers", command | {"answer": {"text": "Good night."}})
-    assert wrong["correct"] is False and wrong["earnedPoints"] == 0
-    command = command | {"revision": wrong["revision"], "requestKey": str(uuid4())}
-    submission = learner.request(path + "/answers", command)
-    assert submission["correct"] is True and submission["earnedPoints"] == 1
+    assert session["mode"] == "Study" and session["modeSettings"] is None
     open_plan = planned_lesson()
-    assert open_plan["id"] == f"{lesson_link}/{session['id']}" and 1 <= open_plan["remainingMinutes"] < 5
-    assert learner.request(path + "/answers", command) == submission
-    row = next(row for row in learner.request(path)["activities"] if row["exerciseId"] == exercise["exerciseId"])
-    assert row["canReveal"] is False and row["revealedAnswer"] is None
-    reveal = learner.request(f"{path}/exercises/{exercise['exerciseId']}/reveal", {
-        "revision": submission["revision"], "requestKey": str(uuid4())}, expected=409)
-    assert reveal["code"] == "learning.answer_already_credited"
+    assert open_plan["id"] == f"{lesson_link}/{session['id']}" and 1 <= open_plan["remainingMinutes"] <= 5
     quiz = next(row for row in session["activities"] if row["schemaVersion"] == "quiz/1")
     assert not quiz["canReveal"] and quiz["revealedAnswer"] is None
     assert "explanation" not in json.dumps(quiz) and "correctIndex" not in json.dumps(quiz)
     first, second = quiz["payload"]["questions"]
-    quiz_attempt = {"revision": submission["revision"], "requestKey": str(uuid4()), "exerciseId": quiz["exerciseId"],
+    quiz_attempt = {"revision": session["revision"], "requestKey": str(uuid4()), "exerciseId": quiz["exerciseId"],
                     "answer": {"selectedOptionIds": [first["options"][0]["id"], second["options"][0]["id"]]}}
     partial = learner.request(path + "/answers", quiz_attempt)
     assert partial["earnedPoints"] == 1 and partial["maxPoints"] == 2
     assert partial["quizReview"][0]["reference"] == "Good morning"
-    assert partial["quizReview"][1]["explanation"] == "Goodbye dùng khi tạm biệt."
+    assert partial["quizReview"][1]["reference"] == "Goodbye"
     assert learner.request(path + "/answers", quiz_attempt) == partial
     retake = learner.request(path + "/answers", quiz_attempt | {"revision": partial["revision"], "requestKey": str(uuid4()),
         "answer": {"selectedOptionIds": [first["options"][0]["id"], second["options"][1]["id"]]}})
     assert retake["attemptNumber"] == 2 and retake["earnedPoints"] == 2
     assert [row["earnedPoints"] for row in learner.request(path)["quizAttempts"]] == [2, 1]
     result = learner.request(path + "/complete", {"revision": retake["revision"], "requestKey": str(uuid4())})
-    assert result["scorePercent"] == 100 and result["finalAttempts"][0]["earnedPoints"] == 1
-    assert result["finalAttempts"][0]["submittedAnswers"] == [command["answer"]["text"]]
-    assert result["finalAttempts"][0]["referenceAnswers"] == ["Good morning."]
-    assert result["finalAttempts"][0]["typingComparison"] == {"submitted": "good morning", "reference": "good morning"}
+    assert result["scorePercent"] == 100 and result["passed"] is None
+    assert result["finalAttempts"][0]["earnedPoints"] == 2
+    assert [attempt["earnedPoints"] for attempt in result["quizAttempts"]] == [2, 1]
     assert learner.request(path + "/result") == result
     dashboard = learner.request("/demo/home")
     completed_task = planned_lesson()
     assert completed_task["remainingMinutes"] == 0 and completed_task["completionKey"] in dashboard["todayDone"]
     assert any(item["id"] == f"khoa-hoc/{course_id}/{course['lessons'][1]['id']}" for item in dashboard["dailyPlan"])
     print("PASS Daily Plan suggests next course lesson, resumes open session and retains today's completion")
-    print("PASS Guided typing normalization, reveal protection, submitted answer and reference readback")
     print("PASS Question Bank private snapshots, partial Quiz grading, no pre-submit rubric, replay, retake and history")
     return course["lessons"][0]["id"], quiz["exerciseId"]
 
@@ -715,7 +695,7 @@ def check_staff_evidence(learner, teacher, other_teacher, admin, course, teacher
     row = next(row for row in enrollments if row["versionId"] == course)
     assert row["completedLessons"] == 1 and row["totalLessons"] == 2 and not row["completedAt"] and row["bestQuizPercent"] == 100
     progress_path = f"/progress/{row['id']}/summary"
-    assert learner.request(progress_path) == {"totalLessons": 2, "completedLessons": 1, "passedLessons": 1, "firstCompletedAt": None}
+    assert learner.request(progress_path) == {"totalLessons": 2, "completedLessons": 1, "passedLessons": 0, "firstCompletedAt": None}
     outline = learner.request(f"/enrollments/{course}/outline")
     assert len(outline["lessons"]) == 2 and outline["lessons"][1]["title"] == "Bài ôn tiếp theo"
     final_lesson = learner.request("/sessions", {"enrollmentId": row["id"], "lessonId": outline["lessons"][1]["id"],
@@ -924,10 +904,8 @@ def check_batch_assignments(teacher, learner, student, course, lesson, quiz):
         return session, submission, path
 
     def complete(client, session, submission, run):
-        text = next(block["exerciseId"] for block in session["activities"] if block["schemaVersion"] == "typing/2")
-        answer = client.request(run + "/answers", {"revision": submission["revision"], "exerciseId": text,
-            "requestKey": str(uuid4()), "answer": {"text": "Good morning."}})
-        client.request(run + "/complete", {"revision": answer["revision"], "requestKey": str(uuid4())})
+        completed = client.request(run + "/complete", {"revision": submission["revision"], "requestKey": str(uuid4())})
+        assert completed["passed"] is None
 
     complete(student, *do_quiz(student, student_enrollment))
     assert assigned(student)["quiz:" + quiz]["status"] == "Late"

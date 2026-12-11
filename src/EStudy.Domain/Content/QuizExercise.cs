@@ -15,7 +15,7 @@ public sealed record QuizReview(string Prompt, string Submitted, string Referenc
 public sealed class QuizExercise
 {
     public const string Version = "quiz/1";
-    public const int MaxQuestions = 20;
+    public const int MaxQuestions = 100;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     public QuizPrompt Prompt { get; }
     private readonly Dictionary<string, QuizKey> answers;

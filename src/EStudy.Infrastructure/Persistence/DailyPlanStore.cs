@@ -296,7 +296,8 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
                     ? a.AcknowledgedAt == null && (a.RequiresAcknowledgment || a.Position > s.Cursor)
                     : !db.AnswerSubmissions.Any(x => x.SessionId == s.Id && x.ExerciseId == a.ExerciseId)))
                 .Select(a => a.SchemaVersion).ToListAsync(ct);
-            var seconds = s.SnapshotVersion == 1 ? PlanDurationV1.Lesson(remaining.Select(schema => PlanDurationV1.Activity(schema))) : null;
+            var seconds = s.SnapshotVersion is 1 or Session.CourseLessonSnapshotVersion
+                ? PlanDurationV1.Lesson(remaining.Select(schema => PlanDurationV1.Activity(schema))) : null;
             yield return new(PlanTaskKind.Resume, LessonScope(s.CourseVersionId, s.LessonId), s.LessonTitle, seconds,
                 s.Id, s.CourseVersionId, s.LessonId, s.EnrollmentId);
         }

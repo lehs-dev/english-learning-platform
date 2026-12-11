@@ -13,7 +13,7 @@ EStudy hỗ trợ luyện tiếng Anh theo CEFR A1–C2 bằng học liệu mẫ
 | Guest | Trải nghiệm thử, tìm khóa miễn phí, xem giảng viên có khóa công bố và mở form đăng ký/đăng nhập |
 | Learner | Thiết lập hồ sơ, tự học, ôn từ, xem tiến độ, chọn giáo trình, học khóa đã ghi danh, làm bài được giao và nộp hồ sơ ứng tuyển giảng viên |
 | Teacher | Dùng workspace giáo viên, xem học viên thuộc khóa mình, giao bài tự luyện. Quyền soạn khóa cần được cấp riêng |
-| Admin | Đăng nhập tại `/admin`, kiểm duyệt và xuất bản khóa, quản lý tài khoản, hồ sơ ứng tuyển, thông báo và số liệu demo theo quyền |
+| Admin | Đăng nhập tại `/admin`, kiểm duyệt khóa Teacher, quản lý tài khoản, báo cáo, thống kê và nhật ký. Vai trò sản phẩm còn phụ trách biên soạn học liệu tự học |
 
 ## Yêu cầu chức năng
 
@@ -33,13 +33,14 @@ EStudy hỗ trợ luyện tiếng Anh theo CEFR A1–C2 bằng học liệu mẫ
 | FR-12 | Learner | Mở Cú EStudy để tra từ authored, phát âm bằng TTS, lưu từ và xem lịch sử tra | Đã triển khai trong dữ liệu mẫu |
 | FR-13 | Learner | Chọn một phiên bản giáo trình công bố, mở bài V3 hoặc đúng nhóm từ SQL đang chọn. Hiển thị **Đã học** và **Đã đạt** theo kết quả | Đã triển khai với giáo trình seed |
 | FR-14 | Learner | Ghi danh miễn phí vào phiên bản khóa đang mở, xem khóa của mình và trạng thái bài | Đã triển khai |
-| FR-15 | Learner | Mở phiên khóa V3 có snapshot, học theo Học/Luyện tập/Kiểm tra, nộp đáp án, tạm dừng/tiếp tục, hoàn thành và đọc kết quả thuộc quyền sở hữu | Đã triển khai |
-| FR-16 | Teacher | Có quyền soạn thì tạo nháp, thêm/sửa bài và bài tập gõ câu, gửi duyệt, tạo bản sửa từ khóa đã xuất bản. Xóa nháp theo điều kiện | Đã triển khai cho nội dung demo |
+| FR-15 | Learner | Học theo lộ trình, dùng video/audio, thảo luận. Trắc nghiệm trong bài chấm tự động, hiện điểm và đáp án ngay, có thể làm lại và đọc lịch sử. Điểm độc lập với hoàn thành khóa | Đã triển khai |
+| FR-16 | Teacher | Tạo bản nháp và sắp thứ tự bài/tài nguyên. Tạo, sửa, tìm, lưu trữ câu hỏi bốn lựa chọn. Dùng ngân hàng riêng để soạn tối đa một bộ trắc nghiệm mỗi bài. Gửi duyệt và tạo bản sửa từ khóa đã xuất bản | Đã triển khai |
 | FR-17 | Teacher, Learner | Xem roster khóa của Teacher, giao hoạt động tự học cho Learner đang ghi danh và theo dõi điểm, hạn, trạng thái | Đã triển khai |
 | FR-18 | Admin | Xem hàng chờ, trả bản sửa hoặc duyệt, xuất bản một phiên bản, ẩn khóa có lý do. Guest đọc danh mục sau công bố | Đã triển khai |
 | FR-19 | Learner, Admin | Learner nộp hồ sơ ứng tuyển. Admin lưu quyết định duyệt/từ chối trên hồ sơ đang chờ | Một phần. Kích hoạt Teacher mới thuộc quy trình V3 riêng |
 | FR-20 | Admin | Xem và lọc người dùng, khóa/mở tài khoản Learner hoặc Teacher, cấp/thu quyền soạn cho Teacher | Đã triển khai trong phạm vi demo |
 | FR-21 | Teacher, Admin | Xem số liệu SQL theo phạm vi vai trò. Admin xem bảng khóa, ghi danh, kết quả và cập nhật thông báo website | Đã triển khai. CMS giới hạn ở thông báo |
+| FR-22 | Admin | Trực tiếp soạn, quản lý và công bố học liệu do EStudy cung cấp cho phân hệ tự học | Còn thiếu giao diện và thao tác quản lý từ cổng Admin |
 
 ## Yêu cầu phi chức năng
 

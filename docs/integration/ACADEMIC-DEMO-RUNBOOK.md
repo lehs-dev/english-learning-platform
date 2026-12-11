@@ -122,6 +122,8 @@ Nếu chạy từ Windows hoặc dùng setup khác, API nhận `ConnectionString
 
 Dừng API trước khi chạy seed hoặc reset. `seed` áp dụng migration còn thiếu và bổ sung các bản ghi fixture khi chưa có. Dùng `reset` để xóa và tạo lại đúng DB `EStudyM0DemoV62` trên SQL loopback, sau đó seed từ đầu. Hai lệnh tương ứng `--seed-demo` và `--reset-demo` của API.
 
+Để cập nhật Hotfix DOT1, chạy `seed` trên DB demo hiện có. Hai khóa mẫu được công bố thành bản mới khi seed nhận đúng fixture đang hoạt động. Ghi danh và kết quả đã có tiếp tục trỏ tới phiên bản cũ. Dùng một Learner chưa ghi danh hai khóa đó để trình diễn trắc nghiệm mới. [Báo cáo DOT1](../implementation/ESTUDY-MANUAL-QA-ROUND1.md)
+
 ```bash
 bash scripts/academic-demo.sh seed    # giữ dữ liệu hiện có
 bash scripts/academic-demo.sh reset   # chủ động đưa DB demo về fixture gốc

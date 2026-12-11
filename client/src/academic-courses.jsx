@@ -152,7 +152,7 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
-  const [mode, setMode] = useState('Study');
+  const starting = useRef(false);
 
   async function enroll() {
     setBusy(true);
@@ -169,22 +169,25 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
     finally { setBusy(false); }
   }
 
-  async function start(forceNew = false) {
+  async function start(targetLessonId) {
+    if (!enrollmentId || !targetLessonId || starting.current) return;
+    starting.current = true;
     setBusy(true);
     setError('');
     try {
-      const session = await academic('/sessions', { enrollmentId, lessonId,
-        mode, forceNew, requestKey: crypto.randomUUID() }, account.id);
-      open('/khoa-hoc/' + id + '/' + lessonId + '/' + session.id);
+      const session = await academic('/sessions', { enrollmentId, lessonId: targetLessonId,
+        mode: 'Study', requestKey: crypto.randomUUID() }, account.id);
+      open('/khoa-hoc/' + id + '/' + targetLessonId + '/' + session.id);
     } catch (error) { setError(error.message); }
-    finally { setBusy(false); }
+    finally { starting.current = false; setBusy(false); }
   }
 
   if (sessionOpen) return <CourseSession key={sessionId} id={sessionId} account={account} refresh={refresh}
-    courseId={id} lessons={course.value?.lessons}/>;
+    courseId={id} lessons={course.value?.lessons} restart={start} starting={busy} startError={error}/>;
 
   const selected = course.value?.lessons.find(lesson => lesson.id === lessonId);
-  const openLessonSession = progress.value?.items.find(item => item.lessonId === lessonId)?.openSessionId;
+  const lessonProgress = progress.value?.items.find(item => item.lessonId === lessonId);
+  const openLessonSession = lessonProgress?.openSessionId;
   const paidCourse = course.value?.priceVnd > 0;
   return <>
     <header className="study-head study-reading"><div><h1>{course.value?.title || 'Khóa học'}</h1>
@@ -199,7 +202,7 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
       {course.value.teacherId && <p>Giảng viên <a href={href('/giao-vien?tab=courses&teacher=' + course.value.teacherId)}>{course.value.teacherName || 'Xem hồ sơ'}</a></p>}
       <h2>{selected?.title || 'Giáo trình khóa học'}</h2>
       <LoadState remote={summary}/>
-      {summary.value && <p>{summary.value.completedLessons}/{summary.value.totalLessons} bài hoàn thành · {summary.value.passedLessons} bài đạt
+      {summary.value && <p>{summary.value.completedLessons}/{summary.value.totalLessons} bài hoàn thành
         {summary.value.firstCompletedAt && ` · Hoàn thành khóa ngày ${dateTime.format(new Date(summary.value.firstCompletedAt))}`}</p>}
       {pinned && <a className="btn dark" href={href('/khoa-hoc/' + pinned.courseVersionId)}>Mở khóa đã ghi danh →</a>}
       {currentEnrollment?.status === 'Withdrawn' && !pinned && <p>Ghi danh này đã được hủy.</p>}
@@ -208,12 +211,9 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
       {!paidCourse && account && enrollment.value && !currentEnrollment && !pinned &&
         <button className="btn dark" onClick={enroll} disabled={busy}>Ghi danh miễn phí →</button>}
       {selected && enrollmentId && <div className="study-actions">
-        <label>Hình thức <select value={mode} disabled={busy} onChange={e => setMode(e.target.value)}>
-          <option value="Study">Học</option><option value="Practice">Luyện tập</option><option value="Test">Kiểm tra</option>
-        </select></label>
         {openLessonSession ? <a className="btn dark" href={href(`/khoa-hoc/${id}/${lessonId}/${openLessonSession}`)}>Tiếp tục bài học →</a>
-          : <button className="btn dark" onClick={() => start()} disabled={busy}>Mở bài học →</button>}
-        {error && <button className="btn" onClick={() => start(true)} disabled={busy}>Bắt đầu lại</button>}
+          : <button className="btn dark" onClick={() => start(lessonId)} disabled={busy}>{lessonProgress?.isCompleted ? 'Học lại bài' : 'Mở bài học'} →</button>}
+        {lessonProgress?.lastSessionId && <a className="btn" href={href(`/khoa-hoc/${id}/${lessonId}/${lessonProgress.lastSessionId}`)}>Kết quả gần nhất</a>}
       </div>}
       {selected && enrollmentId && <LessonNavigation versionId={id} lessonId={lessonId} lessons={course.value.lessons}/>}
       <div className="study-grid">{course.value.lessons.map((lesson, index) => {
@@ -240,7 +240,7 @@ function LessonNavigation({ versionId, lessonId, lessons }) {
   </nav>;
 }
 
-function CourseSession({ id, account, courseId, lessons, refresh }) {
+function CourseSession({ id, account, courseId, lessons, refresh, restart, starting, startError }) {
   const remote = useRemote('/sessions/' + id, account.id);
   const [session, setSession] = useState(null);
   const current = session || remote.value;
@@ -273,9 +273,11 @@ function CourseSession({ id, account, courseId, lessons, refresh }) {
 
   return <>
     <header className="study-head study-typing"><div><h1>{current?.lessonTitle || 'Bài học'}</h1></div><a href={href(`/khoa-hoc/${courseId}`)} className="btn">← Về khóa học</a></header>
-    <LoadState remote={remote}/>{error && <p className="study-error" role="alert">{error}</p>}
+    <LoadState remote={remote}/>{(error || startError) && <p className="study-error" role="alert">{error || startError}</p>}
     {current && <section className="study-card">
-      {current.status === 'Completed' ? <><LoadState remote={result}/>{result.value && <CompletionResult result={result.value}/>}</>
+      {current.status === 'Completed' ? <><LoadState remote={result}/>{result.value && <CompletionResult result={result.value}/>}
+        {current.courseVersionId === courseId && <button className="btn dark" disabled={starting}
+          onClick={() => restart(current.lessonId)}>Học lại bài</button>}</>
         : current.status === 'Paused' ? <button className="btn dark" onClick={() => issue('resume')} disabled={busy}>Tiếp tục bài học</button>
         : current.status === 'Active' ? <>
           <LearningActivities session={current} busy={busy} accountId={account.id}

@@ -818,7 +818,7 @@ function Workspace() {
           {session.status === 'Abandoned' && <p>Phiên đã kết thúc.</p>}
           <div className="actions">
             {session.status === 'Active' && <>
-              {session.snapshotVersion === 1 && <button disabled={busy || sessionBusy}
+              {(session.snapshotVersion === 1 || session.snapshotVersion === 2) && <button disabled={busy || sessionBusy}
                 onClick={() => void commandLearning('complete')}>Hoàn thành bài</button>}
               <button className="secondary" disabled={busy || sessionBusy} onClick={() => void commandLearning('pause')}>Tạm dừng</button>
             </>}

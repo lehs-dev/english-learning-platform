@@ -580,7 +580,7 @@ function Profile({ data, refresh, notify, setDark }) {
   <Panel title="Hồ sơ học viên"><LearnerAvatar data={data} refresh={refresh}/><form className="academic-form" onSubmit={save}>
     <label>Tên hiển thị<input required minLength={2} maxLength={40} value={values.name} onChange={e => change('name', e.target.value)}/></label>
     <label>Email<input value={data.email} readOnly/></label>
-    <dl><dt>Trạng thái tài khoản</dt><dd>{data.accountStatus}</dd>
+    <dl className="academic-account-details"><dt>Trạng thái tài khoản</dt><dd>{data.accountStatus}</dd>
       {data.joinedAt && <><dt>Ngày tham gia</dt><dd>{dateTime.format(new Date(data.joinedAt))}</dd></>}</dl>
     <label>Trình độ hiện tại<select value={values.level} onChange={e => change('level', e.target.value)}>
       {LEVELS.map(level => <option key={level}>{level}</option>)}</select></label>
@@ -599,10 +599,11 @@ function Profile({ data, refresh, notify, setDark }) {
       catch (failure) { setError(failure.message); }
     }}>Tải hồ sơ mới nhất</button></p>}
     <button className="btn dark" type="submit" disabled={busy}>Lưu hồ sơ</button>
-    <label className="academic-checkbox"><input type="checkbox" checked={data.dark} onChange={e => {
+  </form></Panel>
+  <Panel title="Giao diện"><label className="academic-checkbox"><input type="checkbox" checked={data.dark} onChange={e => {
       localStorage.setItem('estudy:dark', e.target.checked ? 'yes' : 'no'); setDark(e.target.checked);
     }}/> Giao diện tối</label>
-  </form></Panel><TeacherApplication data={data}/></>;
+  </Panel><TeacherApplication data={data}/></>;
 }
 
 function LearnerAvatar({ data, refresh }) {

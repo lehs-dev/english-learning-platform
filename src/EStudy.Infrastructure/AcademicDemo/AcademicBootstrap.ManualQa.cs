@@ -12,6 +12,9 @@ public static partial class AcademicBootstrap
 {
     private static Guid QaV2(Guid id) => Stable($"manual-qa-v2-{id}");
 
+    private static Guid QuizV3(Guid id) => Stable($"course-quiz-v3-{id}");
+
+    private sealed record DemoQuizQuestion(string Prompt, string[] Options, int CorrectIndex);
     private sealed record QaCourse(Guid CourseId, Guid SourceId, Guid AuthorId, string[] Tags);
     private static async Task SeedManualQaCoursesAsync(IServiceProvider root, IServiceProvider services, DateTimeOffset now, CancellationToken ct)
     {
@@ -35,39 +38,9 @@ public static partial class AcademicBootstrap
 
         foreach (var sample in samples)
         {
-            // The same publication lock protects concurrent enrollments and Teacher/Admin changes.
-            await publications.InTransactionAsync(sample.CourseId, PublicationLock.Exclusive, async () =>
+            await PublishFixtureAsync(sample, 2, QaV2, draft =>
             {
-                var active = await publications.FindActiveAsync(sample.CourseId, ct);
-                if (active is null || active.IsBlocked || active.Window.CourseVersionId != sample.SourceId
-                    || await db.CourseVersions.AnyAsync(v => v.CourseId == sample.CourseId && v.Number != 1, ct))
-                    return false;
-
-                var source = await courses.FindAsync(sample.SourceId, ct);
-                if (source is null || source.CourseId != sample.CourseId || source.AuthorId != sample.AuthorId
-                    || source.Status != PublicationStatus.Published || source.Number != 1)
-                    return false;
-
-                var ids = new Dictionary<Guid, Guid> { [source.Id] = QaV2(source.Id) };
-                foreach (var section in source.Sections)
-                {
-                    ids.Add(section.Id, QaV2(section.Id));
-                    foreach (var lesson in section.Lessons)
-                    {
-                        ids.Add(lesson.Id, QaV2(lesson.Id));
-                        foreach (var block in lesson.Blocks)
-                        {
-                            ids.Add(block.Id, QaV2(block.Id));
-                            if (block.Exercise is { } exercise)
-                                ids.Add(exercise.Id, QaV2(exercise.Id));
-                        }
-                    }
-                }
-
-                var draft = source.CloneAsDraft(2, Guid.NewGuid(), ids, now);
-                var tags = await db.Topics.Where(topic => sample.Tags.Contains(topic.Slug)).ToArrayAsync(ct);
-                draft.EditDetails(source.Title, source.Summary, source.Objective, Guid.NewGuid(), topics: tags);
-                if (source.Id == GrammarCourse)
+                if (draft.CourseId == samples[1].CourseId)
                 {
                     var lesson = draft.Lessons.Single();
                     var block = lesson.Blocks.Single(b => b.Exercise is not null);
@@ -79,7 +52,7 @@ public static partial class AcademicBootstrap
                         "Dùng is với chủ ngữ she.", 1, true, Guid.NewGuid(),
                         Stable("manual-qa-grammar-fill-block"), Stable("manual-qa-grammar-fill-exercise"));
                 }
-                else if (source.Id == SentenceCourse)
+                else if (draft.CourseId == samples[0].CourseId)
                 {
                     var lesson = draft.Lessons.Single();
                     var block = lesson.Blocks.Single(b => b.Exercise is not null);
@@ -90,7 +63,66 @@ public static partial class AcademicBootstrap
                         "Dịch sang tiếng Anh. Viết lại toàn bộ câu hoàn chỉnh.\nXin chào, tôi là Minh.",
                         "Hello, I am Minh.", Guid.NewGuid());
                 }
+            });
+        }
+        await SeedCurriculumAsync(2, QaV2);
 
+        var sentenceV2 = samples[0] with { SourceId = QaV2(SentenceCourse) };
+        var grammarV2 = samples[1] with { SourceId = QaV2(GrammarCourse) };
+        await PublishFixtureAsync(sentenceV2, 3, QuizV3, draft => ReplaceWithQuiz(draft, "Làm quen và chào hỏi",
+            "Trong mục Video luyện tập, mở bài English greetings · EStudy. Nghe mẫu, rồi chọn lời chào hoặc lời giới thiệu phù hợp.",
+            [
+                new("Minh gặp bạn mới. Câu nào có nghĩa “Xin chào, tôi là Minh”?",
+                    ["Goodbye, Minh.", "Hello, I am Minh.", "How are you, Minh?", "Hello, you are Minh."], 1),
+                new("Chọn lời chào phù hợp khi gặp một người vào buổi sáng.",
+                    ["Good night.", "See you later.", "Good morning.", "Goodbye."], 2),
+                new("Bạn vừa được giới thiệu với một người. Bạn có thể nói gì?",
+                    ["Nice to meet you.", "I am at home.", "It is late.", "Where is the station?"], 0)
+            ]));
+        await PublishFixtureAsync(grammarV2, 3, QuizV3, draft => ReplaceWithQuiz(draft, "Động từ to be",
+            "Dùng am với I, is với he, she, it và are với you, we, they. Chọn từ phù hợp để hoàn chỉnh từng câu.",
+            [
+                new("She ___ a student.", ["am", "are", "be", "is"], 3),
+                new("I ___ ready for class.", ["am", "is", "are", "be"], 0),
+                new("They ___ in the classroom.", ["is", "be", "are", "am"], 2)
+            ]));
+        await SeedCurriculumAsync(3, id => QuizV3(QaV2(id)));
+
+        async Task PublishFixtureAsync(QaCourse sample, int number, Func<Guid, Guid> physicalId, Action<CourseVersion> prepare)
+        {
+            // The same publication lock protects concurrent enrollments and Teacher/Admin changes.
+            await publications.InTransactionAsync(sample.CourseId, PublicationLock.Exclusive, async () =>
+            {
+                var active = await publications.FindActiveAsync(sample.CourseId, ct);
+                if (active is null || active.IsBlocked || active.Window.CourseVersionId != sample.SourceId ||
+                    await db.CourseVersions.AnyAsync(v => v.CourseId == sample.CourseId && v.Number >= number, ct))
+                    return false;
+
+                var source = await courses.FindAsync(sample.SourceId, ct);
+                if (source is null || source.CourseId != sample.CourseId || source.AuthorId != sample.AuthorId ||
+                    source.Status != PublicationStatus.Published || source.Number != number - 1)
+                    return false;
+
+                var ids = new Dictionary<Guid, Guid> { [source.Id] = physicalId(source.Id) };
+                foreach (var section in source.Sections)
+                {
+                    ids.Add(section.Id, physicalId(section.Id));
+                    foreach (var lesson in section.Lessons)
+                    {
+                        ids.Add(lesson.Id, physicalId(lesson.Id));
+                        foreach (var block in lesson.Blocks)
+                        {
+                            ids.Add(block.Id, physicalId(block.Id));
+                            if (block.Exercise is { } exercise)
+                                ids.Add(exercise.Id, physicalId(exercise.Id));
+                        }
+                    }
+                }
+
+                var draft = source.CloneAsDraft(number, Guid.NewGuid(), ids, now);
+                var tags = await db.Topics.Where(topic => sample.Tags.Contains(topic.Slug)).ToArrayAsync(ct);
+                draft.EditDetails(source.Title, source.Summary, source.Objective, Guid.NewGuid(), topics: tags);
+                prepare(draft);
                 draft.SubmitForReview(Guid.NewGuid(), Stable($"manual-qa-review-{draft.Id}"), now);
                 draft.Approve(Admin, Guid.NewGuid(), now);
                 draft.Publish(Admin, now, Guid.NewGuid());
@@ -105,18 +137,53 @@ public static partial class AcademicBootstrap
             }, ct);
         }
 
-        var sentence = await publications.FindActiveAsync(samples[0].CourseId, ct);
-        var grammar = await publications.FindActiveAsync(samples[1].CourseId, ct);
-        if (sentence?.Window.CourseVersionId == QaV2(SentenceCourse) && grammar?.Window.CourseVersionId == QaV2(GrammarCourse))
+        async Task SeedCurriculumAsync(int number, Func<Guid, Guid> physicalId)
         {
+            var sentence = await publications.FindActiveAsync(samples[0].CourseId, ct);
+            var grammar = await publications.FindActiveAsync(samples[1].CourseId, ct);
+            if (sentence?.Window.CourseVersionId != physicalId(SentenceCourse) ||
+                grammar?.Window.CourseVersionId != physicalId(GrammarCourse))
+                return;
+
             var curriculum = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["DemoCurriculum:SentenceVersionId"] = QaV2(SentenceCourse).ToString(),
-                ["DemoCurriculum:SentenceLessonId"] = QaV2(Stable("lesson-sentence")).ToString(),
-                ["DemoCurriculum:GrammarVersionId"] = QaV2(GrammarCourse).ToString(),
-                ["DemoCurriculum:GrammarLessonId"] = QaV2(Stable("lesson-grammar")).ToString()
+                ["DemoCurriculum:SentenceVersionId"] = physicalId(SentenceCourse).ToString(),
+                ["DemoCurriculum:SentenceLessonId"] = physicalId(Stable("lesson-sentence")).ToString(),
+                ["DemoCurriculum:GrammarVersionId"] = physicalId(GrammarCourse).ToString(),
+                ["DemoCurriculum:GrammarLessonId"] = physicalId(Stable("lesson-grammar")).ToString()
             }).Build();
-            await LocalDemoCurriculum.SeedManualQaAsync(root, curriculum, ct);
+            await LocalDemoCurriculum.SeedAcademicRevisionAsync(root, curriculum, number, ct);
+        }
+
+        void ReplaceWithQuiz(CourseVersion draft, string title, string instruction, DemoQuizQuestion[] items)
+        {
+            var lesson = draft.Lessons.Single();
+            var existing = lesson.Blocks.Single(block => block.Exercise is not null);
+            draft.EditLesson(lesson.Id, lesson.Title, instruction, Guid.NewGuid(), Guid.Empty);
+            draft.RemoveExercise(lesson.Id, existing.Id, Guid.NewGuid());
+
+            var questions = new List<QuizQuestion>();
+            var answers = new List<QuizKey>();
+            for (var index = 0; index < items.Length; index++)
+            {
+                var item = items[index];
+                var id = Stable($"course-quiz-bank-{draft.CourseId}-{index}");
+                db.Add(new AcademicQuestion
+                {
+                    Id = id, TeacherId = draft.AuthorId, Prompt = item.Prompt,
+                    OptionsJson = JsonSerializer.Serialize(item.Options, AcademicCatalog.Json),
+                    CorrectIndex = item.CorrectIndex, UpdatedAt = now, Revision = Guid.NewGuid()
+                });
+                var key = id.ToString("N");
+                var options = item.Options.Select((text, i) => new QuizOption($"{key}-{i}", text)).ToArray();
+                questions.Add(new(key, item.Prompt, options));
+                answers.Add(new(key, options[item.CorrectIndex].Id, null));
+            }
+            draft.AddExercise(lesson.Id, ExerciseType.Quiz,
+                JsonSerializer.Serialize(new QuizPrompt(title, questions.ToArray()), AcademicCatalog.Json),
+                JsonSerializer.Serialize(new QuizRubric(answers.ToArray()), AcademicCatalog.Json),
+                null, items.Length, false, Guid.NewGuid(),
+                Stable($"course-quiz-block-{draft.Id}"), Stable($"course-quiz-exercise-{draft.Id}"));
         }
 
         static QaCourse Polish(string key, int teacherIndex, string[] tags) =>

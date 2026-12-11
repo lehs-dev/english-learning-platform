@@ -22,4 +22,12 @@ public sealed record AnswerResultDto(Guid SubmissionId, Guid ExerciseId, int Att
         var activity = session.Activities.Single(activity => activity.ExerciseId == attempt.ExerciseId);
         return result with { QuizReview = ExerciseEvaluator.ReviewQuiz(activity.Payload, activity.AnswerJson!, attempt.ResponseJson) };
     }
+
+    internal static AnswerResultDto[] QuizHistory(Session session)
+    {
+        var attempts = session.AnswerSubmissions.Where(attempt => attempt.EvaluatorVersion == QuizExercise.Version)
+            .OrderByDescending(attempt => attempt.OccurredAt).ThenByDescending(attempt => attempt.AttemptNumber);
+        return (session.IsCourseLesson ? attempts : attempts.Take(30))
+            .Select(attempt => FromSession(session, attempt)).ToArray();
+    }
 }

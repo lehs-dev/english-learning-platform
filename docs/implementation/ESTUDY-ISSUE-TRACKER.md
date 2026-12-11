@@ -2,6 +2,21 @@
 
 Nhánh `feat/estudy-completion` bắt đầu tại `d150e70`. Trạng thái áp dụng cho toàn bộ checklist của từng issue. Báo cáo kiểm thử ghi kết quả theo từng luồng, kể cả các luồng đã chạy trong những issue còn mở. [Kế hoạch và phụ thuộc](ESTUDY-COMPLETION-PLAN.md) · [Kết quả kiểm thử](ESTUDY-TEST-REPORT.md) · [GitHub](https://github.com/lehs-dev/english-learning-platform/issues)
 
+## Phạm vi cập nhật ngày 11/12/2026
+
+| Mục | Trạng thái hiện hành |
+| --- | --- |
+| #86 · Ngân hàng Teacher | Triển khai tạo, sửa, tìm kiếm, lưu trữ mềm và tái sử dụng câu hỏi văn bản với bốn lựa chọn. Đọc dữ liệu và snapshot cũ. Audio/video được gắn ở cấp bài học. |
+| #87, #94 · Course Studio và Learner | Tối đa một bộ trắc nghiệm mỗi bài. Cho chọn, bỏ và sắp thứ tự câu. Phiên mới chấm và hiện đáp án ngay, có làm lại, lịch sử và hoàn thành độc lập với điểm. Hai học liệu Muse báo lỗi có phiên bản mới. |
+| #92, #93 · Admin hiện có | Kiểm duyệt khóa Teacher, quản lý tài khoản và quyền, báo cáo, thống kê và nhật ký. Tab Nội dung website quản lý thông báo. |
+| Quản lý học liệu tự học từ Admin | **CÒN THIẾU** màn biên soạn, cập nhật, lưu trữ và công bố học liệu tự học. Bài tập hiện có chạy bằng catalog, tài nguyên bundle và dữ liệu SQL được seed. [Rà soát theo BR-27](../academic-release/BUSINESS-RULES.md#học-liệu-tự-học-từ-cổng-admin) |
+| #97 · Thiết bị thật | **IN PROGRESS**. Cần kiểm TTS Anh–Anh/Anh–Mỹ, micro và chất lượng thu/phát trên máy bảo vệ. |
+| #100 · Thanh toán | **DEFERRED**. |
+
+Bằng chứng theo phạm vi mới nằm trong bảng DOT1. Bảng Issues bên dưới giữ kết quả kiểm thử lịch sử của vòng trước. [Hotfix DOT1](ESTUDY-MANUAL-QA-ROUND1.md)
+
+## Bằng chứng vòng trước
+
 | Issue | Trạng thái | Checklist đã xử lý, file và commit | Bằng chứng và phần còn thiếu |
 | --- | --- | --- | --- |
 | #79 | VERIFIED | Result giữ câu thực tế, đáp án tham chiếu và dùng chuẩn hóa theo evaluator ghim phiên để tô phần khác. Quiz bảo toàn lời giải và điểm. | 66 unit evaluator/assistance/Quiz, soát cấu trúc toàn bộ bản xuất. HTTP kiểm sai hoặc bỏ trắng, dấu câu, retry, Reveal giữ điểm và đáp án sau nộp. Chromium hoàn thành bài có câu sai, đọc câu đã gõ, tham chiếu và phần khác sau reload. |

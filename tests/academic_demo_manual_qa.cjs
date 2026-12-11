@@ -273,11 +273,12 @@ async function removalAndDraft(page, accountId) {
   await send(page, root, {requestId: comment, text: 'QA browser root'}, 204);
   await send(page, root, {requestId: reply, parentId: comment, text: 'QA browser reply'}, 204);
   await page.goto(address(`/#/khoa-hoc/${course.id}/${lessonId}/${session.id}`));
-  const draft = page.getByLabel('Chỗ trống 1');
-  await draft.fill('draft is');
+  const draft = page.getByRole('group', {name:/She ___ a student/});
+  const wrongOption = draft.getByRole('radio', {name:'B. are', exact:true});
+  await wrongOption.check();
   await page.reload();
-  await draft.waitFor();
-  assert.equal(await draft.inputValue(), 'draft is');
+  await wrongOption.waitFor();
+  assert.ok(await wrongOption.isChecked());
 
   const thread = page.locator('.academic-comment').filter({hasText:'QA browser root'});
   const confirm = page.getByRole('dialog', {name:'Gỡ bình luận'});
@@ -302,14 +303,22 @@ async function removalAndDraft(page, accountId) {
   const stored = (await read(page, root)).items.find(row => row.comment.id === comment);
   assert.ok(stored?.comment.removedAt);
   assert.ok(stored.replies.find(row => row.id === reply)?.removedAt);
-  await draft.fill('are');
-  await page.getByRole('button', {name:'Kiểm tra đáp án', exact:true}).click();
-  await page.getByText('0/1 điểm · Chưa chính xác', {exact:true}).waitFor();
-  await draft.fill('is');
-  await page.getByRole('button', {name:'Kiểm tra đáp án', exact:true}).click();
-  await page.getByText('1/1 điểm · Chính xác', {exact:true}).waitFor();
+  async function selectOtherAnswers() {
+    await page.getByRole('group', {name:/I ___ ready/}).getByRole('radio', {name:'A. am', exact:true}).check();
+    await page.getByRole('group', {name:/They ___ in/}).getByRole('radio', {name:'C. are', exact:true}).check();
+  }
+  await selectOtherAnswers();
+  await page.getByRole('button', {name:'Nộp bài', exact:true}).click();
+  await page.getByText(/^2\/3 câu đúng · 2\/3 điểm/).waitFor();
+  await page.getByRole('status').getByText('Đáp án · is', {exact:true}).waitFor();
+  await page.getByRole('button', {name:'Làm lại trắc nghiệm', exact:true}).click();
+  await draft.getByRole('radio', {name:'D. is', exact:true}).check();
+  await selectOtherAnswers();
+  await page.getByRole('button', {name:'Nộp bài', exact:true}).click();
+  await page.getByText(/^3\/3 câu đúng · 3\/3 điểm/).waitFor();
   await page.getByRole('button', {name:'Hoàn thành bài học', exact:true}).click();
   await page.getByRole('heading', {name:'Đã hoàn thành bài học', exact:true}).waitFor();
+  await page.getByText('Lịch sử làm trắc nghiệm (2 lượt)', {exact:true}).waitFor();
   const xp = page.getByRole('list', {name:'XP của bài học'});
   for (const delta of [20, 10, 50]) await xp.getByText(new RegExp('^\\+' + delta + ' XP')).waitFor();
 
@@ -366,6 +375,18 @@ async function videoAndProfile(page) {
   await page.getByLabel('Giọng đọc mặc định').waitFor();
   assert.equal(await page.getByLabel('Giọng đọc mặc định').inputValue(), 'Anh-Mỹ');
   assert.equal(await page.getByLabel('Thời lượng mỗi ngày').inputValue(), '45');
+  await page.setViewportSize({width:390,height:844});
+  const dark = page.getByLabel('Giao diện tối');
+  await dark.check();
+  assert.ok(await dark.isChecked());
+  const wraps = await dark.evaluate(input => {
+    const text = document.createRange();
+    text.selectNode(input.nextSibling);
+    return text.getClientRects().length > 1;
+  });
+  assert.equal(wraps, false);
+  await dark.uncheck();
+  await page.setViewportSize({width:1280,height:850});
   console.log('PASS normal captions and transcript, Test redaction through reload, direct LearningProfile edit');
 }
 

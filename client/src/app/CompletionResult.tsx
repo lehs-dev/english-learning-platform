@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api, ApiError } from '../shared/api';
 import type { Actor } from '../shared/api';
-import { QuizReviewList } from '../shared/ActivityRenderer';
+import { QuizAttemptHistory, QuizReviewList } from '../shared/ActivityRenderer';
 import type { QuizReview } from '../shared/ActivityRenderer';
+import type { AnswerResult } from '../shared/api';
 import { answerDiff } from '../study/model.js';
 
 export type CompletionResultData = Readonly<{
@@ -10,6 +11,8 @@ export type CompletionResultData = Readonly<{
   maxPoints: number;
   scorePercent: number | null;
   passed: boolean | null;
+  isCourseLesson?: boolean;
+  quizAttempts?: AnswerResult[] | null;
   xpAwards?: { kind: string; delta: number }[] | null;
   finalAttempts: { exerciseId: string; correct: boolean; earnedPoints: number; maxPoints: number; feedback: string | null;
     submittedAnswers?: string[] | null; referenceAnswers?: string[] | null; quizReview?: QuizReview[] | null;
@@ -23,7 +26,7 @@ export function CompletionResult({ result }: { result: CompletionResultData }) {
   return <section aria-label="Kết quả hoàn thành">
     <article className="panel" role="status">
       <h2>Đã hoàn thành bài học</h2>
-      <p>{assessment}</p>
+      {!result.isCourseLesson && <p>{assessment}</p>}
       {result.scorePercent !== null &&
         <p>Điểm: {result.earnedPoints} / {result.maxPoints} ({result.scorePercent}%)</p>}
     </article>
@@ -47,6 +50,7 @@ export function CompletionResult({ result }: { result: CompletionResultData }) {
         {attempt.feedback && <p className="breakable">{attempt.feedback}</p>}
       </li>)}</ol>
     </details>}
+    {result.quizAttempts?.length ? <QuizAttemptHistory attempts={result.quizAttempts}/> : null}
   </section>;
 }
 

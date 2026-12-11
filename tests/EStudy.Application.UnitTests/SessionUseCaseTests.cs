@@ -1,3 +1,4 @@
+using System.Text.Json;
 using EStudy.Application.Common;
 using EStudy.Application.Content;
 using EStudy.Application.Engagement;
@@ -92,6 +93,50 @@ public sealed class SessionUseCaseTests
         Assert.Equal("Say hello", dto.LessonInstruction);
         Assert.Single(store.Sessions);
         Assert.Equal(1, store.Commits);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TeacherLessonCompletesWithoutThresholdAndKeepsQuizRetakes(bool submitQuiz)
+    {
+        var store = ReadyStore();
+        store.AcademicTeacher = true;
+        var clock = new TestClock(Now);
+        var service = Service(store, clock);
+        var open = await service.StartAsync(Learner(), EnrollmentId, Lesson2, "Test", "teacher-start", false, default);
+        Assert.Equal("Study", open.Mode);
+        Assert.Equal(Session.CourseLessonSnapshotVersion, open.SnapshotVersion);
+        Assert.Null(open.ModeSettings);
+
+        clock.Now = Now.AddMinutes(20);
+        var current = await service.StartAsync(Learner(), EnrollmentId, Lesson2, "Study", "teacher-resume", false, default);
+        Assert.Equal(open.Id, current.Id);
+        Assert.Equal("Active", current.Status);
+        var revision = current.Revision;
+        if (submitQuiz)
+        {
+            var exerciseId = current.Activities!.Single(activity => activity.SchemaVersion == QuizExercise.Version).ExerciseId!.Value;
+            var wrongChoice = JsonSerializer.SerializeToElement(new { selectedOptionIds = new[] { "b" } });
+            var first = await service.SubmitAnswerAsync(Learner(), open.Id, exerciseId, revision, "wrong", wrongChoice, default);
+            Assert.Equal(0, first.EarnedPoints);
+            Assert.Equal("Bye", Assert.Single(first.QuizReview!).Reference);
+            var replay = await service.SubmitAnswerAsync(Learner(), open.Id, exerciseId, revision, "wrong", wrongChoice, default);
+            Assert.Equal(first.SubmissionId, replay.SubmissionId);
+            var correctChoice = JsonSerializer.SerializeToElement(new { selectedOptionIds = new[] { "a" } });
+            var second = await service.SubmitAnswerAsync(Learner(), open.Id, exerciseId, first.Revision, "correct", correctChoice, default);
+            Assert.Equal(1, second.EarnedPoints);
+            var third = await service.SubmitAnswerAsync(Learner(), open.Id, exerciseId, second.Revision, "again", wrongChoice, default);
+            revision = third.Revision;
+        }
+
+        var result = await service.CompleteAsync(Learner(), open.Id, revision, "teacher-complete", default);
+        Assert.True(result.IsCourseLesson);
+        Assert.Null(result.Passed);
+        if (submitQuiz) Assert.Equal(0m, result.ScorePercent);
+        else Assert.Null(result.ScorePercent);
+        var persisted = await service.GetResultAsync(Learner(), open.Id, default);
+        Assert.Equal(submitQuiz ? new int?[] { 0, 1, 0 } : [], persisted.QuizAttempts!.Select(attempt => attempt.EarnedPoints));
     }
 
     [Fact]
@@ -491,6 +536,9 @@ public sealed class SessionUseCaseTests
         course.AddExercise(Lesson1, ExerciseType.Typing,
             """{"prompt":"Type a word"}""", """{"expected":"ANSWER_SECRET"}""",
             null, 3, false, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        course.AddExercise(Lesson2, ExerciseType.Quiz,
+            """{"prompt":"Farewell","questions":[{"id":"farewell","prompt":"Choose a farewell","options":[{"id":"a","text":"Bye"},{"id":"b","text":"Hi"},{"id":"c","text":"Hello"},{"id":"d","text":"Good morning"}]}]}""",
+            """{"answers":[{"questionId":"farewell","optionId":"a"}]}""", null, 1, true, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         course.SubmitForReview(Guid.NewGuid(), Guid.NewGuid(), Now);
         course.Approve(Guid.NewGuid(), Guid.NewGuid(), Now);
         course.Publish(Guid.NewGuid(), Now, Guid.NewGuid());
@@ -519,6 +567,7 @@ public sealed class SessionUseCaseTests
         public void Add(LearningProfile profile) => throw new NotSupportedException();
 
         public CourseVersion? Course { get; set; }
+        public bool AcademicTeacher { get; set; }
         public List<Enrollment> Enrollments { get; } = new();
         public List<Session> Sessions { get; } = new();
         public List<SessionStartRequest> Requests { get; } = new();
@@ -542,6 +591,8 @@ public sealed class SessionUseCaseTests
             Task.FromResult(Enrollments.SingleOrDefault(e => e.Id == enrollmentId));
         void IEnrollmentRepository.Add(Enrollment enrollment) => Enrollments.Add(enrollment);
         public Task<ScoringPolicyPin> ReadActiveScoringPolicyAsync(CancellationToken ct) => Task.FromResult(new ScoringPolicyPin(Guid.Parse("86df126a-470f-4d41-9a40-14c5a088ab17"), 80m));
+        public Task<bool> IsAcademicTeacherAsync(Guid authorId, CancellationToken ct) =>
+            Task.FromResult(AcademicTeacher && Course?.AuthorId == authorId);
         public Task<Session?> FindOpenAsync(Guid enrollmentId, Guid lessonId, CancellationToken ct) =>
             Task.FromResult(_findOpenCalls++ == 0 && RaceWinner is not null
                 ? null

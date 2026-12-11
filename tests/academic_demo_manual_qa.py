@@ -68,6 +68,42 @@ def finish(client, session, revision):
     return client.request(f"/sessions/{session['id']}/complete", {"revision": revision, "requestKey": str(uuid4())})
 
 
+def check_teacher_bank(base, teacher, learner):
+    bank = "/teacher/demo/questions"
+    marker = uuid4().hex[:8]
+    draft = {"prompt": "Chọn lời chào " + marker, "options": ["Hi", "Bye", "Yes", "No"], "correctIndex": 0}
+    teacher.request(bank, draft | {"options": draft["options"][:2]}, expected=400)
+    teacher.request(bank, draft | {"correctIndex": None}, expected=400)
+    teacher.request(bank, draft | {"audioAssetId": str(uuid4())}, expected=400)
+    learner.request(bank, expected=403)
+    first = teacher.request(bank, draft)
+    second = teacher.request(bank, draft | {"prompt": "Chọn lời tạm biệt " + marker, "correctIndex": 1})
+    foreign = Client(base)
+    foreign.login("teacher2@estudy.test", role="Teacher")
+    assert not foreign.request(bank + "?" + urlencode({"q": marker}))["items"]
+    foreign.request(f"{bank}/{first['id']}/archive", {"revision": first["revision"]}, expected=404)
+
+    course = teacher.request("/studio/courses", {"level": "A1", "title": marker})
+    studio = f"/studio/courses/{course['id']}"
+    lesson = teacher.request(studio + "/lessons", {"title": "Lời chào", "instruction": "Chọn câu phù hợp.", "revision": course["revision"]})
+    path = f"/teacher/demo/courses/{course['id']}/lessons/{lesson['lessons'][0]['id']}/quiz"
+    quiz = {"title": "Chào hỏi", "revision": lesson["revision"], "questionIds": [first["id"], second["id"]]}
+    created = teacher.request(path, quiz)
+    conflict = teacher.request(path, quiz | {"revision": created["revision"]}, expected=409)
+    assert conflict["code"] == "content.lesson_quiz_exists"
+    block = created["lessons"][0]["blocks"][-1]
+    changed = teacher.request(f"{bank}/{first['id']}", draft | {"correctIndex": 2, "revision": first["revision"]})
+    teacher.request(f"{bank}/{first['id']}/archive", {"revision": changed["revision"]}, expected=204)
+    assert [row["id"] for row in teacher.request(bank + "?" + urlencode({"q": marker, "archived": "true"}))["items"]] == [first["id"]]
+    revised = teacher.request(path + "/" + block["id"], quiz | {
+        "revision": created["revision"], "questionIds": [second["id"], first["id"]]
+    })
+    updated = revised["lessons"][0]["blocks"][-1]
+    assert [question["id"] for question in updated["payload"]["questions"]] == [row["id"].replace("-", "") for row in [second, first]]
+    assert updated["exercise"]["answer"]["answers"][1] == block["exercise"]["answer"]["answers"][0]
+    print("PASS Teacher bank validation and ownership, archive, one Quiz per lesson, reorder and frozen rubric")
+
+
 def before(base, evidence):
     client, email = signup(base)
     row = course(client, GRAMMAR)
@@ -147,24 +183,31 @@ def after(base, evidence):
     print("PASS neutral duplicate registration and restricted demo account")
 
     _, session, item = lesson(learner, row)
-    assert item["schemaVersion"] == "fill-blank/1" and item["payload"]["prompt"] == "She ___ a student."
-    assert "acceptedAnswers" not in item["payload"]
-    wrong = answer(learner, session, item, session["revision"], {"answers": ["are"]})
-    assert not wrong["correct"]
-    correct = answer(learner, session, item, wrong["revision"], {"answers": ["is"]})
-    assert correct["correct"]
+    assert item["schemaVersion"] == "quiz/1"
+    questions = item["payload"]["questions"]
+    assert len(questions) == 3 and questions[0]["prompt"] == "She ___ a student."
+    assert all(len(question["options"]) == 4 for question in questions)
+    assert "correctIndex" not in json.dumps(item) and "answerJson" not in json.dumps(item)
+    def selections(indices):
+        return {"selectedOptionIds": [question["options"][index]["id"] for question, index in zip(questions, indices)]}
+    answer(learner, session, item, session["revision"], selections([1]), expected=400)
+    wrong = answer(learner, session, item, session["revision"], selections([1, 0, 2]))
+    assert wrong["earnedPoints"] == 2 and wrong["maxPoints"] == 3
+    assert wrong["quizReview"][0]["reference"] == "is" and not wrong["quizReview"][0]["correct"]
+    correct = answer(learner, session, item, wrong["revision"], selections([3, 0, 2]))
+    assert correct["correct"] and correct["attemptNumber"] == 2
     result = finish(learner, session, correct["revision"])
-    assert result["scorePercent"] == 100
+    assert result["scorePercent"] == 100 and result["passed"] is None and result["isCourseLesson"]
+    assert [attempt["earnedPoints"] for attempt in result["quizAttempts"]] == [3, 2]
     assert {grant["kind"]: grant["delta"] for grant in result["xpAwards"]} == {
         "LessonCompleted": 20, "LessonPerfect": 10, "SectionCompleted": 50,
     }
     assert result == learner.request("/sessions/" + session["id"] + "/result")
-    _, sentence, typing = lesson(learner, course(guest, SENTENCE))
-    assert typing["schemaVersion"] == "typing/2" and "Viết lại toàn bộ câu hoàn chỉnh" in typing["payload"]["prompt"]
-    short = answer(learner, sentence, typing, sentence["revision"], {"text": "Minh"})
-    assert not short["correct"]
-    assert answer(learner, sentence, typing, short["revision"], {"text": "Hello, I am Minh."})["correct"]
-    print("PASS separate full-sentence and fill-blank rubric, historical and current XP breakdown")
+    _, sentence, greeting = lesson(learner, course(guest, SENTENCE), mode="Test")
+    assert greeting["schemaVersion"] == "quiz/1" and sentence["mode"] == "Study" and sentence["modeSettings"] is None
+    no_quiz = finish(learner, sentence, sentence["revision"])
+    assert no_quiz["scorePercent"] is None and no_quiz["passed"] is None
+    print("PASS both revised samples, optional Quiz, immediate partial score, retakes, history and current XP breakdown")
 
     discussion = f"/lesson-discussions/{row['id']}/{row['lessons'][0]['id']}"
     comment, reply = str(uuid4()), str(uuid4())
@@ -184,6 +227,7 @@ def after(base, evidence):
     assert thread["comment"]["removedAt"] and thread["replies"][0]["id"] == reply
     print("PASS SQL comment ownership, stale revision, soft removal and reply preservation")
     teacher.request("/teacher/demo")
+    check_teacher_bank(base, teacher, learner)
     admin = Client(base)
     admin.login(demo_setting("AdminEmail"), role="Admin")
     admin.request("/admin/demo")
@@ -206,7 +250,7 @@ def after(base, evidence):
         assert initial[key] == updated[key], key
     assert updated["preferences"]["level"] == "A2" and updated["preferences"]["minutes"] == 45
     assert updated["dailyPlan"] != initial["dailyPlan"]
-    assert next(row for row in learner.request("/curricula")["items"] if row["title"] == "Tiếng Anh hằng ngày")["number"] == 2
+    assert next(row for row in learner.request("/curricula")["items"] if row["title"] == "Tiếng Anh hằng ngày")["number"] == 3
     print("PASS Test redaction, profile revision, unchanged progress and refreshed Daily Plan")
 
     word = next(row for row in learner.request("/demo/dictionary") if row["en"] == "hello")

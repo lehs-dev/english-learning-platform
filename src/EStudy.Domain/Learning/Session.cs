@@ -21,7 +21,10 @@ public sealed class Session
     public IReadOnlyList<SessionAssistance> Assistance => _assistance.AsReadOnly();
     private Session() { }
     // Null for pre-UC-20 sessions; their saved text remains authoritative.
+    public const int CourseLessonSnapshotVersion = 2;
     public int? SnapshotVersion { get; private set; }
+    public bool IsCourseLesson => SnapshotVersion == CourseLessonSnapshotVersion;
+    private bool HasActivitySnapshot => SnapshotVersion is 1 or CourseLessonSnapshotVersion;
     public int? IdleTimeoutSeconds { get; private set; }
     public string? AttemptSelection { get; private set; }
     public IReadOnlyList<SessionActivity> Activities => _activities.OrderBy(a => a.Position).ToList().AsReadOnly();
@@ -95,7 +98,7 @@ public sealed class Session
     // mutable authoring DTO. Only approved settings are pinned (P-01/02/03/06).
     public static Session CreateFromLesson(Guid id, Guid enrollmentId, CourseVersion version, Lesson lesson,
         SessionMode mode, string requestKey, string payloadHash, decimal threshold, ThresholdSource thresholdSource,
-        Guid revision, DateTimeOffset now, Guid? scorePolicyId = null)
+        Guid revision, DateTimeOffset now, Guid? scorePolicyId = null, bool courseLesson = false)
     {
         if (!version.Lessons.Contains(lesson))
             throw new DomainException("learning.invalid_snapshot", "Lesson does not belong to the version.");
@@ -106,11 +109,11 @@ public sealed class Session
             || blocks.Where(b => b.Exercise is not null).Select(b => b.Exercise!.Id).Distinct().Count()
                 != blocks.Count(b => b.Exercise is not null))
             throw new DomainException("learning.invalid_snapshot", "Lesson activity order is invalid.");
-        var session = Create(id, enrollmentId, version.Id, lesson.Id, mode, lesson.Title,
+        var session = Create(id, enrollmentId, version.Id, lesson.Id, courseLesson ? SessionMode.Study : mode, lesson.Title,
             lesson.InstructionText, requestKey, payloadHash, threshold, revision, now, thresholdSource, scorePolicyId);
         session._activities.AddRange(blocks.Select(b => SessionActivity.Capture(id, b)));
-        session.SnapshotVersion = 1;
-        session.IdleTimeoutSeconds = 120;
+        session.SnapshotVersion = courseLesson ? CourseLessonSnapshotVersion : 1;
+        session.IdleTimeoutSeconds = courseLesson ? null : 120;
         session.AttemptSelection = "LatestValidFinal";
         return session;
     }
@@ -121,7 +124,7 @@ public sealed class Session
     // arrival frequency. Reads and background heartbeats never refresh it.
     public bool AutoPauseIfIdle(DateTimeOffset now, Guid revision)
     {
-        if (Status != SessionStatus.Active || now - LastActivityAt < IdleLimit)
+        if (IsCourseLesson || Status != SessionStatus.Active || now - LastActivityAt < IdleLimit)
             return false;
         PauseAt(LastActivityAt + IdleLimit, now, revision);
         return true;
@@ -155,7 +158,7 @@ public sealed class Session
     // never call this method.
     public void RecordAcceptedActivity(DateTimeOffset now, Guid revision)
     {
-        if (Status != SessionStatus.Active || now - LastActivityAt >= IdleLimit)
+        if (Status != SessionStatus.Active || (!IsCourseLesson && now - LastActivityAt >= IdleLimit))
             throw new DomainException("learning.session_paused", "Resume the session before recording learning activity.");
         SetRevision(revision, now);
         if (now > LastActivityAt) LastActivityAt = now;
@@ -341,15 +344,18 @@ public sealed class Session
             throw new DomainException("learning.required_activity_incomplete", "Acknowledge the required instructions before completing.");
         return CompletionScoring.Calculate(
             _activities.Where(a => a.ExerciseId.HasValue).Select(a =>
-                new CompletionExercise(a.ExerciseId!.Value, a.Required, a.MaxPoints)),
+            {
+                var optionalQuiz = IsCourseLesson && a.SchemaVersion == QuizExercise.Version;
+                return new CompletionExercise(a.ExerciseId!.Value, a.Required && !optionalQuiz, a.MaxPoints, optionalQuiz);
+            }),
             _answerSubmissions.Select(a => new CompletionAttempt(a.ExerciseId, a.AttemptNumber, true, EffectiveEarnedPoints(a))),
-            EffectivePassThreshold);
+            EffectivePassThreshold, classifyPass: !IsCourseLesson);
     }
 
     private void RequireActiveSnapshot(Guid expectedRevision)
     {
         RequireActiveRevision(expectedRevision);
-        if (SnapshotVersion != 1)
+        if (!HasActivitySnapshot)
             throw new DomainException("learning.snapshot_required", "Start a new session to use these activities.");
     }
 
@@ -395,7 +401,7 @@ public sealed class Session
     private (SessionActivity Activity, ExerciseEvaluation Grade) ValidateNewAnswer(Guid exerciseId, Guid expectedRevision, string responseJson)
     {
         RequireActiveRevision(expectedRevision);
-        var activity = SnapshotVersion == 1
+        var activity = HasActivitySnapshot
             ? _activities.SingleOrDefault(a => a.Type == BlockType.Exercise && a.ExerciseId == exerciseId)
             : null;
         if (activity is null)

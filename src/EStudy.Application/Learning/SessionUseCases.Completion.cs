@@ -25,7 +25,8 @@ public sealed record TypingComparisonDto(string Submitted, string Reference);
 public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid CourseVersionId, Guid LessonId,
     string LessonTitle, string Mode, string Status, DateTimeOffset CompletedAt, decimal EffectivePassThreshold,
     decimal EarnedPoints, decimal MaxPoints, decimal? ScorePercent, bool? Passed,
-    IReadOnlyList<CompletionExerciseResultDto> FinalAttempts, bool Perfect, IReadOnlyList<CompletionXpDto>? XpAwards = null)
+    IReadOnlyList<CompletionExerciseResultDto> FinalAttempts, bool Perfect, IReadOnlyList<CompletionXpDto>? XpAwards = null,
+    bool IsCourseLesson = false, IReadOnlyList<AnswerResultDto>? QuizAttempts = null)
 {
     public static CompletionResultDto FromSession(Session session, bool includeFeedback = true)
     {
@@ -54,7 +55,8 @@ public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid
         return new(session.Id, session.EnrollmentId, session.CourseVersionId, session.LessonId,
             session.LessonTitle, session.Mode.ToString(), session.Status.ToString(), session.CompletedAt!.Value,
             session.EffectivePassThreshold, result.EarnedPoints, result.MaxPoints, result.ScorePercent, result.Passed, attempts,
-            session.IsPerfect);
+            session.IsPerfect, IsCourseLesson: session.IsCourseLesson,
+            QuizAttempts: session.IsCourseLesson && includeFeedback ? AnswerResultDto.QuizHistory(session) : null);
     }
 
     private static IReadOnlyList<string> ReadSubmission(AnswerSubmission attempt, SessionActivity activity)

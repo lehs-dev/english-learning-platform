@@ -57,7 +57,7 @@ jobs:
           docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml up -d --no-build --wait
           python3 -u tests/academic_demo_smoke.py --snapshot "$RUNNER_TEMP/estudy-smoke.json" --verify
           python3 -u tests/academic_demo_smoke.py --snapshot "$RUNNER_TEMP/estudy-smoke.json" --access-races
-      - name: Validate live upload, pinned enrollment and Quiz audio on SQL
+      - name: Validate lesson media, pinned enrollment and text questions on SQL
         shell: bash
         run: |
           python3 -u tests/academic_demo_media.py --base "$ESTUDY_SMOKE_URL" --direct "$ESTUDY_SMOKE_STUDIO_MEDIA_DIR"

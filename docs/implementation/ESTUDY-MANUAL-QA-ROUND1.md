@@ -14,7 +14,7 @@ ID QA dùng riêng cho từng phát hiện. B5 và B6 có hai nghĩa theo mức 
 | QA-04 | B4 · G02 | FIXED — VERIFIED | Phản hồi sai trước đây che hint. Hint độc lập, báo số từ và ký tự đầu. [Trial](../../client/src/Landing51.jsx#L56) |
 | QA-05 | B5/P1 · L01/L03/L04/L06/L07/L09 | FIXED — NEEDS MANUAL RETEST | Danh sách voice rỗng hoặc đến chậm, giới hạn chờ ngắn và lỗi phát chung. Chờ voice tiếng Anh, công bố locale thực tế, thử lại, fallback WAV. Nghe chép/phân biệt từ khóa đầu vào đến khi âm thanh phát xong. [Speech](../../client/src/study/speech.js#L5) · [Runner](../../client/src/study/Runner.jsx#L34) |
 | QA-06 | B6/P1 · L06/L08 | FIXED — NEEDS MANUAL RETEST | `getUserMedia` pending giữ nút ở trạng thái bận. Recorder có timeout, hủy, timer ghi, phát lại và đóng stream đến muộn. Bản ghi chỉ tồn tại trong câu mở. [Recorder](../../client/src/study/Recorder.jsx#L16) |
-| QA-07 | C1 · L11/L12 | FIXED — VERIFIED | Phiên bản cũ dùng `typing/2` cả cho đề có chỗ trống. Bản mới dùng `fill-blank/1` với `is`. Bài dịch vẫn yêu cầu câu đầy đủ. [Seed](../../src/EStudy.Infrastructure/AcademicDemo/AcademicBootstrap.ManualQa.cs#L63) · [UI bài tập](../../client/src/shared/ActivityRenderer.tsx#L100) |
+| QA-07 | C1 · L11/L12 | FIXED — VERIFIED | Hai bài mẫu có bản công bố v3 dùng trắc nghiệm A–D. HTTP đã kiểm điểm từng lượt, làm lại và hoàn thành khi bỏ qua trắc nghiệm. Lượt typing và nội dung bản cũ vẫn đọc theo bản ghim. [Seed](../../src/EStudy.Infrastructure/AcademicDemo/AcademicBootstrap.ManualQa.cs) · [UI](../../client/src/shared/ActivityRenderer.tsx) |
 | QA-08 | C2 · L13 | FIXED — VERIFIED | Xác nhận native ngoài DOM gây khó thao tác với Muse. Thay modal có hủy, trạng thái đang gỡ, lỗi mạng và revision cũ. API giữ xác thực chủ sở hữu và gỡ mềm. [Modal](../../client/src/CourseDiscussion.jsx#L74) · [API](../../src/EStudy.Infrastructure/AcademicDemo/AcademicDiscussions.cs#L78) |
 | QA-09 | B5/P2 · G02 | FIXED — VERIFIED | Trial dùng cùng chuẩn hóa và đối chiếu từ của Runner. Từ thiếu có chỉ dấu, đáp án đầy đủ xuất hiện khi trả lời đúng. [Trial](../../client/src/Landing51.jsx#L29) |
 | QA-10 | B6/P2 · G03 | FIXED — VERIFIED | Hai khóa du lịch khác trình độ và học phí. Cả hai bản hiện hành có tag `travel`. Thẻ danh mục hiện trình độ và giá để phân biệt. [Seed](../../src/EStudy.Infrastructure/AcademicDemo/AcademicBootstrap.ManualQa.cs#L22) |
@@ -29,7 +29,7 @@ ID QA dùng riêng cho từng phát hiện. B5 và B6 có hai nghĩa theo mức 
 | QA-19 | P3-01 · G04 | FEATURE GAP — DEFERRED | Avatar Teacher là tùy chọn. Hồ sơ mẫu lặp tiểu sử hoặc thiếu chuyên môn cần biên soạn mới. |
 | QA-20 | P3-02 · G04 | FEATURE GAP — DEFERRED | Lời giới thiệu, mục tiêu và độ dài khóa mẫu thuộc phần biên soạn. Seed đợt này tập trung vào dạng bài và metadata. |
 | QA-21a | P3-03 | FIXED — VERIFIED | Trial có khoảng trắng sau “Chính xác!”. [Landing](../../client/src/Landing51.jsx#L56) |
-| QA-21b | P3-03 | CONFIRMED BUG — NOT FIXED | Các cụm tiếng Anh trong hero và eyebrow “bản đồ án” chưa sửa. |
+| QA-21b | P3-03 | FIXED | Việt hóa phần giới thiệu về cách ôn tập và bỏ nhãn “bản đồ án” ở đầu landing. [Nội dung](../../client/src/authored.js) |
 | QA-22 | P3-04a · B12 | FIXED — VERIFIED | Có tổng kết quả SQL và xóa toàn bộ lọc về trang 1. Số dữ liệu dưới kích thước trang vẫn chỉ có một trang. [Danh mục](../../client/src/academic-courses.jsx#L84) |
 | QA-23 | P3-04b | TOOLING LIMITATION | Muse không đổi được viewport. Modal đăng ký cuộn tới trường xác nhận mật khẩu ở kiểm thử 390 px. |
 | QA-24 | P3-05 | FEATURE GAP — DEFERRED | IPA A1/C2 và cụm từ còn thiếu trong nguồn biên soạn. |
@@ -51,7 +51,7 @@ ID QA dùng riêng cho từng phát hiện. B5 và B6 có hai nghĩa theo mức 
 | QA-40 | P3-20b · L02 | EXPECTED BEHAVIOR | Bí danh giữ quyền riêng tư. Dễ đọc hơn là đề xuất trình bày. |
 | QA-41 | P3-20c · L10 | FIXED — NEEDS MANUAL RETEST | Hiện thông báo sau khi API xác nhận ghi danh. [Chi tiết khóa](../../client/src/academic-courses.jsx#L157) |
 | QA-42 | P3-20d | FIXED — NEEDS MANUAL RETEST | Sidebar dùng route `#/hoat-dong`. Route cũ vẫn điều hướng được. [Điều hướng](../../client/src/main.jsx#L388) |
-| QA-43 | P3-20e | CONFIRMED BUG — NOT FIXED | Cụm trạng thái dark mode bị xuống dòng ở viewport của Muse. |
+| QA-43 | P3-20e | FIXED — VERIFIED | Đưa công tắc vào mục Giao diện. Chromium 390 px kiểm bật/tắt và xác nhận nhãn nằm trên một dòng. [Cài đặt](../../client/src/main.jsx) |
 | QA-44 | P3-20f · G06 | TOOLING LIMITATION | Nút chuyển form đã dùng `type="button"` trong baseline. Ca Chromium bấm đúng nút trong dialog, mở Đăng ký và ghi nhận 0 POST login. [Auth](../../client/src/main.jsx#L270) |
 | QA-45 | L11 nháp | FIXED — VERIFIED | Khôi phục đáp án chưa gửi theo tài khoản, phiên và bài tập trong cùng tab. Báo điểm và tiến độ vẫn đọc từ SQL. [Editor](../../client/src/shared/ActivityRenderer.tsx#L36) |
 | QA-46 | L16 ôn SRS | FIXED — VERIFIED | Lịch sử tổng hợp có nhãn ôn từ và mở chi tiết phiên đã hoàn tất. Có link về Ôn từ đến hạn và phản hồi khi phát sinh +2 XP. [Lịch sử](../../client/src/main.jsx#L525) |
@@ -73,6 +73,10 @@ Khoá dùng cùng bảng taxonomy `Topics` và quan hệ theo CourseVersionId. C
 
 Seed Development chỉ supersede bản v1 đang hoạt động của các fixture có đúng ID khóa, version, tác giả và chưa có bản khác. Bản v2 có physical ID mới, logical ID bài/chương được giữ để đọc tiến độ và áp dụng điều kiện XP đúng. Seed tạo bản giáo trình mới để tham chiếu các bản hoạt động. Ghi danh, rubric, lời giải, điểm và các chọn giáo trình trước đó vẫn ghim vào bản cũ. Dữ liệu ba bình luận `[QA MUSE]` không bị gỡ trong lượt này. Dừng API trước khi áp dụng `bash scripts/academic-demo.sh seed`. Sau đó chạy `bash scripts/academic-demo.sh api` và `npm --prefix client run preview` với bản Release đã build. [Runbook](../integration/ACADEMIC-DEMO-RUNBOOK.md)
 
+### Cập nhật phạm vi ngày 11/12/2026
+
+Seed phát hành v3 riêng cho hai khóa mẫu Muse đã kiểm, `Ngữ pháp A1 nền tảng` và `Giao tiếp tiếng Anh hằng ngày`. Mỗi bài dùng ba câu bốn lựa chọn từ ngân hàng của Teacher mẫu. Seed chỉ nâng bản v2 đúng ID của fixture đang công bố. Các bản curriculum v1/v2, ghi danh, bình luận, điểm và lời giải đã ghim vẫn đọc được. Bản giáo trình mới trỏ tới hai bài v3 cho Learner chọn sau. Học liệu typing cũ ở các khóa khác tiếp tục dùng như dữ liệu tương thích. [Quy tắc nghiệp vụ](../academic-release/BUSINESS-RULES.md)
+
 ## Audio và thiết bị
 
 Tệp WAV dùng văn bản mẫu do EStudy biên soạn, tổng hợp offline bằng eSpeak NG 1.52.0, `en-gb`, 148 từ/phút. Âm “live” dạng động từ trong clip một từ dùng âm eSpeak `[[lIv]]`. bài phân biệt phát “I live.” và “I leave.” để giọng hệ thống có ngữ cảnh. Không có clip IPA đứng riêng. Phạm vi chính xác gồm mẫu onboarding, câu A1, ví dụ `to be`, đoạn đọc A1, vài từ tra cứu và cụm /iː/–/ɪ/. Các mục khác cần giọng tiếng Anh của hệ điều hành. Video dùng media gói kèm riêng. [Danh sách WAV](../../client/src/study/speech-clips.json) · [eSpeak NG](https://github.com/espeak-ng/espeak-ng)
@@ -80,6 +84,8 @@ Tệp WAV dùng văn bản mẫu do EStudy biên soạn, tổng hợp offline b�
 Trên máy bảo vệ, mở bằng localhost hoặc HTTPS, cho phép micro và cài giọng Anh-Anh / Anh-Mỹ trong dịch vụ tổng hợp giọng của hệ điều hành. Trên Linux kiểm tra Speech Dispatcher hoặc trình điều khiển giọng tương ứng của bản phân phối. Khởi động lại trình duyệt sau khi thêm voice và kiểm tra `speechSynthesis.getVoices().map(({lang,name})=>({lang,name}))`. Bấm Nghe thử để thấy locale thực tế. Nếu cần chứng minh âm thanh vật lý, nghe bằng loa hoặc tai nghe và thu lại một câu qua micro của máy.
 
 ## Kiểm chứng và commit
+
+Bảng dưới ghi bằng chứng của các commit Hotfix ban đầu, trước khi quyết định sản phẩm chuyển hai học liệu mẫu sang trắc nghiệm.
 
 | Nhóm | Commit | Kết quả |
 | --- | --- | --- |
@@ -99,11 +105,21 @@ Trên máy bảo vệ, mở bằng localhost hoặc HTTPS, cho phép micro và c
 
 Chạy hồi quy HTTP bằng `python tests/academic_demo_manual_qa.py before <evidence.json>` trên baseline, rồi `python tests/academic_demo_manual_qa.py after <evidence.json>` sau seed hotfix. Bộ Chromium chạy bằng `node tests/academic_demo_manual_qa.cjs` với Playwright đã cài. Các tài khoản demo mẫu là `student@estudy.test`, `demo@estudy.test`, `teacher@estudy.test` và `admin@estudy.test`, mật khẩu tương ứng trong `.env.example` hoặc cấu hình demo cục bộ.
 
+### Hồi quy theo quyết định ngày 11/12/2026
+
+- Build API Release và Vite production đạt. API còn cảnh báo CS9107 vốn có trong `AccountKindIdentity.cs`.
+- `SessionUseCaseTests` đạt 35/35 theo `tests/demo-light.runsettings`, gồm hai ca mới về phiên không tự tạm dừng vì nhàn rỗi, hoàn thành với 0 điểm hoặc chưa nộp, và giữ ba lượt sau khi hoàn thành.
+- HTTP qua đủ 10 nhóm kiểm tra trên SQL Server 2022, project QA `estudy-qa-course-quiz` giới hạn 3 GiB và SQL memory 2048 MB. Lưu kết quả typing 100% từ baseline, áp migration `AllowUnclassifiedCourseScores` rồi seed lại. Kết quả, đáp án tham chiếu, XP và ghi danh cũ khớp bằng chứng. Hai khóa mới dùng các bản v3. Ca Learner xác minh Quiz 2/3 rồi 3/3, lịch sử và hoàn thành bài chào hỏi dù chưa nộp Quiz. Ca Teacher xác minh bốn lựa chọn, ngân hàng riêng, từ chối media cấp câu, lưu trữ, chặn bộ thứ hai và đổi thứ tự giữ rubric đã ghim. [HTTP](../../tests/academic_demo_manual_qa.py)
+- Chromium một trang chạy Guest 390 px và Learner 1280 px, kiểm lại mobile cho công tắc chế độ tối. Ca DOT1 kiểm nháp Quiz sau reload, nộp và làm lại, đáp án, XP, thảo luận gỡ mềm, Test tự học, lịch sử SRS và hồ sơ. WAV phát được. Chromium không có voice hệ điều hành và ca mic dùng stream giả lập. [Chromium DOT1](../../tests/academic_demo_manual_qa.cjs)
+- Chromium Course Studio tạo câu hỏi, sửa và tìm kiếm. Teacher chọn, sắp thứ tự, lưu và xem trước bài có MP4/MP3. Admin phân công, duyệt và xuất bản. Learner ghi danh, phát media, nộp Quiz, hoàn thành và thảo luận. Teacher đọc tiến độ và báo cáo, Admin xử lý báo cáo bình luận và đọc audit. [Chromium Studio](../../tests/academic_demo_studio.cjs)
+- Sau khi khởi động lại API, đọc lại từ SQL kết quả typing cũ và Quiz 2/2 vừa tạo trong Chromium. HTTP xác nhận giữ điểm, đáp án tham chiếu và lượt nộp, đồng thời kiểm hợp đồng câu hỏi văn bản.
+- Áp migration từ đầu và seed hai lần trên volume riêng `estudy-qa-course-quiz-fresh`. Truy vấn SQL xác nhận đúng sáu câu ngân hàng của fixture, hai phiên bản khóa v3 đã công bố và migration hiện hành.
+
 ## Checklist cho Muse
 
 1. Guest trả lời sai rồi mở Gợi ý. Hoàn tất 5 câu, sau đó chơi lại và bỏ qua câu cuối. Thử nút Đăng ký trong modal Login ở 390 px.
 2. Khám phá lọc lần lượt bốn kỹ năng, lọc Du lịch với A2/Miễn phí/Tìm kiếm/Giảng viên rồi xóa lọc. Kiểm tra số lượng và khóa đã ghi danh.
-3. Ghi danh mới vào Ngữ pháp A1, thử `are` rồi `is`. Với bài Giới thiệu, thử `Minh` rồi câu đầy đủ. Phiên đã ghim giữ yêu cầu v1. Mở lại kết quả, đối chiếu XP theo từng loại.
+3. Ghi danh mới vào Ngữ pháp A1, chọn `are` ở câu đầu, nộp rồi làm lại với `is`. Kiểm tra điểm, đáp án và cả hai lượt trong lịch sử. Mở bài chào hỏi và hoàn thành dù chưa nộp trắc nghiệm. Mở lại một kết quả typing từ ghi danh cũ.
 4. Tạo bình luận và reply bằng tài khoản thử, thử Hủy rồi Gỡ. Tải lại và kiểm tra cấu trúc. Dùng đúng tài khoản sở hữu hoặc chức năng moderation được cấp quyền cho ba bình luận cũ.
 5. Nghe mẫu UK/US, thử máy thiếu voice, bài nghe chép và phân biệt âm. Từ chối rồi cấp quyền micro, thu/dừng/nghe lại và chuyển câu. Ghi kết quả **thiết bị vật lý** riêng với mô phỏng trình duyệt.
 6. Xem Video có phụ đề, chuyển Nghe chép/Test, tải lại và kiểm phụ đề/lời thoại. Thử câu có hỗ trợ trong Study để kiểm 0 điểm. Sửa hồ sơ và mở lại Daily Plan, lịch sử và SRS.
