@@ -1,0 +1,36 @@
+# EStudy
+
+EStudy là nền tảng học tiếng Anh phục vụ đồ án sinh viên. Ưu tiên bản demo ổn định, dễ dùng, chỉn chu và khớp phạm vi tiểu luận để bảo vệ ngày 12/12/2026.
+
+Đây là nguồn yêu cầu nghiệp vụ hiện hành duy nhất trong repo. Khi yêu cầu thay đổi, áp dụng quyết định mới nhất của chủ dự án.
+
+## Guest
+
+- Xem trang Landing, học thử và khám phá khóa học.
+- Đăng ký và đăng nhập.
+
+## Learner
+
+- Tự học qua các mục gõ câu, từ vựng, ngữ pháp, phát âm, đọc và dịch, video và từ điển.
+- Theo dõi lộ trình, tiến độ, XP, streak và lịch sử học.
+- Ghi danh khóa học và học cùng Teacher.
+
+## Teacher
+
+- Tạo và quản lý khóa học. Mỗi khóa có nhiều bài học.
+- Một bài học có thể có văn bản, video, audio và tối đa một bộ trắc nghiệm. Quy tắc này áp dụng cho mọi khóa Teacher, gồm toàn bộ khóa mẫu hiện hành.
+- Mỗi Teacher có ngân hàng câu hỏi cá nhân. Mỗi câu hỏi có nội dung văn bản và đúng bốn lựa chọn, trong đó chỉ một lựa chọn đúng.
+- Một bộ trắc nghiệm thường có khoảng 20 câu. Số lượng câu hỏi linh hoạt.
+- Học viên nộp bài, xem điểm và đáp án ngay, và có thể làm lại. Không yêu cầu điểm tối thiểu để tiếp tục học hoặc hoàn thành bài học.
+- Học viên và Teacher có thể thảo luận theo bài học.
+
+## Admin
+
+- Quản lý tài khoản và quyền.
+- Kiểm duyệt khóa học của Teacher.
+- Xem thống kê, báo cáo và nhật ký.
+- Quản lý học liệu tự học thuộc định hướng sản phẩm. CMS biên soạn hiện chưa hoàn thiện. Giữ nguyên phạm vi CMS đến sau buổi bảo vệ.
+
+## Phạm vi bản bảo vệ
+
+Không triển khai thêm thanh toán, kỳ thi, Assessment độc lập, chứng chỉ hoặc nghiệp vụ phức tạp.
