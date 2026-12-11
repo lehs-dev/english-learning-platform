@@ -15,6 +15,7 @@ import { packs, typingLessons } from './study/catalog';
 import { GrammarPage, PronunciationPage, ReadingPage, RoadmapStudy, TypingPage, VideoPage, VocabularyPage } from './study/StudyPages';
 import { HistoryPager } from './study/StudyHistory';
 import { speak } from './study/Runner';
+import { skillByRoute, StudyGlyph, StudyHero } from './study/StudyUI';
 import './style.css';
 import './upgrade.css';
 import './workspace-v4.css';
@@ -22,6 +23,7 @@ import './v6/v6.css';
 import './v61.css';
 import './study/study.css';
 import './academic.css';
+import './study/study-workspace.css';
 
 const pages = {
   'go-cau': TypingPage, 'tu-vung': VocabularyPage, 'ngu-phap': GrammarPage,
@@ -224,7 +226,7 @@ function Auth({ mode, setMode, close, submit, resetLink, onPasswordReset, admin 
     const inputId = `${title}-${key}`;
     return <div className="academic-auth-field">
       <label htmlFor={inputId}>{label}</label>
-      <div className="academic-auth-input">
+      <div className={'academic-auth-input' + (secret ? ' academic-password-input' : '')}>
         <input {...attrs} id={inputId} name={key} value={values[key]} required disabled={busy}
           type={secret ? (visible[key] ? 'text' : 'password') : attrs.type}
           aria-invalid={message ? true : undefined} aria-describedby={message ? errorId : undefined}
@@ -234,10 +236,18 @@ function Auth({ mode, setMode, close, submit, resetLink, onPasswordReset, admin 
             setServerFields({});
             setError('');
           }}/>
-        {secret && <button type="button" className="text-link" aria-controls={inputId}
+        {secret && <button type="button" className="academic-password-toggle" aria-controls={inputId}
           aria-label={`${visible[key] ? 'Ẩn' : 'Hiện'} ${label.toLowerCase()}`} disabled={busy}
           onClick={() => setVisible(previous => ({ ...previous, [key]: !previous[key] }))}>
-          {visible[key] ? 'Ẩn' : 'Hiện'}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {visible[key] ? <>
+              <path d="m3 3 18 18M10.7 10.7a1.8 1.8 0 0 0 2.6 2.6M9.2 5.4a10 10 0 0 1 2.8-.4c5.1 0 8.3 5 9 7a13 13 0 0 1-2 3.3M6.2 6.8A15 15 0 0 0 3 12c.7 2 3.9 7 9 7a9 9 0 0 0 4.1-1"/>
+            </> : <>
+              <path d="M3 12s3.2-7 9-7 9 7 9 7-3.2 7-9 7-9-7-9-7Z"/>
+              <circle cx="12" cy="12" r="2.5"/>
+            </>}
+          </svg>
         </button>}
       </div>
       {message && <small className="academic-error" id={errorId} role="alert">{message}</small>}
@@ -392,15 +402,23 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     { id: 'giao-vien', name: 'Học cùng giáo viên', icon: '👩🏻‍🏫', color: 'pink' }];
   let page;
   const vocabularyGroup = parts[1]?.match(/^giao-trinh-([0-9a-f-]{36})$/i)?.[1];
+  const skill = vocabularyGroup ? undefined : skillByRoute[base];
   if (!base || base === 'landing' || base === 'tu-dien') page = <Home {...{ data, catalog, site, check, busy, openDictionary }}/>;
   else if (base === 'tu-vung' && vocabularyGroup) page = <CurriculumVocabularyPage key={vocabularyGroup} groupId={vocabularyGroup} context={context}/>;
   else if (base === 'tu-vung' && !dictionary.value) page = <Panel title="Từ vựng">{dictionary.error ? <p role="alert">{dictionary.error} <button className="btn" onClick={() => dictionary.reload().catch(() => {})}>Thử lại</button></p> : <p role="status">Đang tải kho từ…</p>}</Panel>;
   else if (Study) page = <Study key={parts.join('/')} {...context}/>;
   else if (teacherArea) page = <CourseHub {...{ parts, params, catalog, account }} refresh={home.reload}/>;
-  else if (base === 'lo-trinh') page = <><CurriculumPanel account={account} parts={parts} notify={notify} refresh={home.reload}/><RoadmapStudy {...context}/></>;
+  else if (base === 'lo-trinh') page = <>
+    {!parts[1] && <RoadmapStudy {...context}/>}
+    <CurriculumPanel account={account} parts={parts} notify={notify} refresh={home.reload}/>
+    {parts[1] && <RoadmapStudy {...context}/>}
+  </>;
   else if (base === 'ban-be' || base === 'hoat-dong') page = <>
-    <header className="study-head study-typing"><div><h1>🏆 Tiến độ học tập</h1><p>Theo dõi hoạt động, kết quả và XP của bạn.</p></div></header>
-    <LearningActivity data={data}/><div className="split"><History data={data}/><Ranking account={account}/></div>
+    <StudyHero title="Tiến độ & xếp hạng" kind="Progress"
+      sub="Xem nhịp học 7 ngày, kết quả các buổi luyện và thứ hạng XP."
+      action={{ to: '/lo-trinh', label: 'Mở lộ trình' }}/>
+    <LearningActivity data={data}/>
+    <div className="study-progress-layout"><Ranking account={account}/><History data={data}/></div>
   </>;
   else if (base === 'cai-dat' && params.get('tab') === 'activity') page = <History data={data}/>;
   else if (base === 'cai-dat' && params.get('tab') === 'payments') page = <Panel title="Lịch sử giao dịch"><p>Thanh toán chưa mở trong bản demo.</p></Panel>;
@@ -415,7 +433,9 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     <nav data-tour="learner-nav">{nav.map(item => <a data-tour={item.id === 'giao-vien' ? 'learner-assignment' : undefined}
       key={item.id} href={'#/' + item.id} aria-current={item.id === base || (item.id === 'giao-vien' && teacherArea) ? 'page' : undefined}
       className={'nav ' + (item.id === base || (item.id === 'giao-vien' && teacherArea) ? 'active' : '')}>
-      <span className={'nav-icon ' + item.color}>{item.icon}</span>{item.name}</a>)}</nav>
+      <span className={'nav-icon ' + item.color} aria-hidden="true">
+        {skillByRoute[item.id] ? <StudyGlyph kind={skillByRoute[item.id]}/> : item.icon}
+      </span>{item.name}</a>)}</nav>
     <div className="profile"><div className="profile-top"><span className="avatar">{data.avatarRevision ?
       <img className="academic-avatar" src={'/api/v1/demo/profile/avatar?v=' + data.avatarRevision} alt=""/> : '🌱'}</span>
       <div><b>{data.name}</b><small>Trình độ {data.level} · Học viên</small></div>
@@ -429,7 +449,8 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     </div>
   </aside><main><div className="mobile-head"><button data-tour="learner-mobile" aria-label="Mở điều hướng" aria-expanded={menu}
     onClick={() => setMenu(!menu)}>☰</button><Brand/></div>
-    {home.error && <p role="alert" className="academic-error">{home.error}</p>}{page}
+    {home.error && <p role="alert" className="academic-error">{home.error}</p>}
+    {skill ? <div key={base} className="study-workspace" data-skill={skill}>{page}</div> : page}
     <footer>{contentDefault.site.footer} · <a href="#/phap-ly">Thông tin bản demo</a></footer>
   </main>{lookup && !dictionary.value && <div className="academic-lookup-status">
     <LoadState remote={dictionary} loading="Đang tải kho từ…"/>
@@ -519,8 +540,11 @@ function Ranking({ account }) {
   const ranking = useRemote('/leaderboard?period=all-time', account.id);
   return <Panel title="🏆 Bảng xếp hạng XP" color="peach">
     <LoadState remote={ranking} loading="Đang tải bảng xếp hạng…"/>
-    <div className="rows">{ranking.value?.items?.slice(0, 8).map((item, index) =>
-      <div className="line" key={index}><b>#{item.rank} {item.displayName}{item.isYou ? ' · Bạn' : ''}</b><span>{item.xp} XP</span></div>)}</div>
+    <ol className="rows study-ranking">{ranking.value?.items?.slice(0, 8).map((item, index) =>
+      <li className={'line study-rank-row' + (item.isYou ? ' is-you' : '')} key={index}>
+        <span className="study-rank-number" aria-label={'Hạng ' + item.rank}>{item.rank}</span>
+        <b>{item.displayName}{item.isYou ? ' · Bạn' : ''}</b><span>{item.xp} XP</span>
+      </li>)}</ol>
     {ranking.value?.items?.length === 0 && <p>Chưa có học viên đạt XP.</p>}
   </Panel>;
 }
