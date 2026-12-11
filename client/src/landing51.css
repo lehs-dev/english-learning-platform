@@ -2,3 +2,23 @@
 /* Account controls and nested learner areas */
 .sidebar .brand{padding-bottom:16px}.sidebar .nav{padding-top:5px;padding-bottom:5px;margin:2px 0}.profile{position:relative}.profile-gear{background:transparent;border:1px solid transparent;border-radius:8px;padding:5px;font-size:17px;line-height:1}.profile-gear:hover,.profile-gear[aria-expanded=true]{background:var(--paper);border-color:var(--border)}.profile-menu{background:var(--paper);border:1px solid var(--border);padding:5px;border-radius:10px;margin:8px 0;display:grid;gap:2px;box-shadow:var(--shadow)}.profile-menu a,.profile-menu button{background:transparent;text-align:left;color:var(--ink);border:0;padding:8px;border-radius:6px;font-size:12px}.profile-menu a:hover,.profile-menu button:hover{background:#e9dfc5;color:#302d27}.profile-top .avatar{overflow:hidden;flex-shrink:0}.profile-top .avatar img{width:100%;height:100%;object-fit:cover}.hub-tabs{display:flex;flex-wrap:wrap;gap:7px;padding:10px 0 16px}.hub-tabs a{background:var(--paper);border:1px solid var(--border);border-radius:999px;padding:9px 14px;font-weight:650;font-size:13px}.hub-tabs a.selected{background:#2d2e2a;color:#fff;border-color:#2d2e2a}.area-back{margin:10px 0 14px;font-weight:650}.course-schedule{border-left:3px solid #b1c6b0;padding:8px 12px;margin:10px 0;background:var(--paper);border-radius:5px;font-size:12px}.course-schedule p{margin:4px 0}.course-schedule small{line-height:1.5}.ws-form fieldset{border:1px solid var(--border);border-radius:8px;padding:12px}.ws-form fieldset label{display:flex;align-items:center;gap:5px}.ws-form fieldset input{width:auto}.estudy-landing .landing51-main{width:100%;min-width:0}.estudy-landing input{color:#252724}.estudy-landing small{color:#666}.estudy-landing .preview-paper small{color:#666}
 .estudy-landing{--ink:#252724;--paper:#fffdf8;--muted:#666;--border:#deddd6}.estudy-landing .estudy-brand{color:#252724}html[data-dark=yes] .estudy-landing .blue{background:#d3e6f3}html[data-dark=yes] .estudy-landing .purple{background:#e3daf4}html[data-dark=yes] .estudy-landing .peach{background:#f8d9c7}html[data-dark=yes] .estudy-landing .yellow{background:#eee1be}html[data-dark=yes] .estudy-landing .mint{background:#d5eadb}html[data-dark=yes] .estudy-landing .teal{background:#cde8e7}html[data-dark=yes] .estudy-landing .pink{background:#f4d4e3}html[data-dark=yes] .estudy-landing .pill{background:#fffdf8;color:#45453e}.landing51-header{z-index:10}
+.landing-courses-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px 28px;
+  margin-bottom: 22px;
+}
+.landing-section .landing-courses-heading h2 { margin: 0 0 8px; }
+.landing-courses-heading p { margin: 0; color: #62645c; }
+.landing-courses-heading > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  text-decoration: none;
+  background: #286753;
+  border-color: #286753;
+}
+.landing-courses-heading > a:hover { background: #205742; }

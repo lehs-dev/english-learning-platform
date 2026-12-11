@@ -80,6 +80,7 @@ builder.Services.ConfigureApplicationCookie(o =>
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
+    o.AddConcurrencyLimiter("demo-speech", options => { options.PermitLimit = 2; options.QueueLimit = 0; });
     // Account-scoped request abuse limits plus transactional rolling accepted-command limits.
     o.AddPolicy("course-review", context => RateLimitPartition.GetSlidingWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",

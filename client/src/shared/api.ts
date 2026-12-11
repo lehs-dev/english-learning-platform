@@ -35,11 +35,11 @@ export type VocabularyCollectionDetail = {
   accountId: string; collection: VocabularyCollection; groups: VocabularyCollectionGroup[];
 };
 export class ApiError extends Error { constructor(public status: number, message: string, public code: string | null = null, public existingMode: string | null = null) { super(message); } }
-export async function api<T>(path: string, body?: object, signal?: AbortSignal, accountId?: string): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+export async function api<T>(path: string, body?: object, signal?: AbortSignal, accountId?: string, format: 'json' | 'blob' = 'json'): Promise<T> {
+  const headers: Record<string, string> = { Accept: format === 'blob' ? 'audio/wav, application/problem+json' : 'application/json' };
   if (accountId) headers['X-EStudy-Account'] = accountId;
   if (body !== undefined) {
-    const csrf = await fetch('/api/v1/auth/csrf', { credentials: 'same-origin', cache: 'no-store' });
+    const csrf = await fetch('/api/v1/auth/csrf', { credentials: 'same-origin', cache: 'no-store', signal });
     if (!csrf.ok) throw new ApiError(csrf.status, 'Không lấy được CSRF token.');
     const { token } = await csrf.json() as { token: string };
     headers['X-CSRF-TOKEN'] = token; headers['Content-Type'] = 'application/json';
@@ -49,7 +49,8 @@ export async function api<T>(path: string, body?: object, signal?: AbortSignal, 
     const error = await response.json().catch(() => ({})) as { title?: string; message?: string; code?: string; existingMode?: string };
     throw new ApiError(response.status, error.title ?? error.message ?? `Yêu cầu thất bại (${response.status}).`, error.code ?? null, error.existingMode ?? null);
   }
-  return (response.status === 204 ? undefined : await response.json()) as T;
+  if (response.status === 204) return undefined as T;
+  return (format === 'blob' ? await response.blob() : await response.json()) as T;
 }
 
 export async function addVocabularyEntry(entryId: string, accountId: string, signal?: AbortSignal) {

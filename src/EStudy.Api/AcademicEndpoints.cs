@@ -40,6 +40,10 @@ internal static class AcademicEndpoints
             study.DashboardAsync(AccountId(http), ct));
         learner.MapGet("/dictionary", (string? q, string? language, AcademicVocabulary vocabulary, CancellationToken ct) =>
             vocabulary.DictionaryAsync(q, language, ct));
+        learner.MapPost("/speech", async (AcademicSpeech.Input input, CancellationToken ct) =>
+            Results.File(await AcademicSpeech.SynthesizeAsync(input, ct), "audio/wav"))
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(32 * 1024))
+            .RequireRateLimiting("demo-speech");
         learner.MapGet("/study-materials", (HttpContext http, string? module, AcademicMaterials materials, CancellationToken ct) =>
             materials.LearnerLessonsAsync(AccountId(http), module, ct));
         learner.MapGet("/vocabulary", (string? bank, string? level, string? topic, string? q, string? language, int? page,

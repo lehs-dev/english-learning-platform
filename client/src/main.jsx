@@ -77,11 +77,6 @@ function App() {
     await enterWorkspace();
   }
 
-  async function tryDemo() {
-    await academic('/auth/demo-trial', {});
-    await enterWorkspace();
-  }
-
   async function enterWorkspace() {
     const user = await academic('/auth/demo-account');
     if (!user) throw new Error('Không mở được phiên đăng nhập. Hãy kiểm tra cookie của trình duyệt và thử lại.');
@@ -119,11 +114,13 @@ function App() {
       <a href="#/landing"><Brand/></a><div className="v6-actions">
         <button className="btn" onClick={() => setAuth('login')}>Đăng nhập</button>
         <button className="btn dark" onClick={() => setAuth('register')}>Đăng ký</button>
-      </div></header><CourseHub parts={parts} params={new URLSearchParams(query)} catalog={catalog} onLogin={() => setAuth('login')}/></div>;
+      </div></header><main className="guest-course-main">
+        <CourseHub parts={parts} params={new URLSearchParams(query)} catalog={catalog} onLogin={() => setAuth('login')}/>
+      </main></div>;
   } else {
     content = <Landing51 open={setAuth} catalog={catalog.value?.items} catalogCount={catalog.value?.total} catalogLoading={catalog.loading}
       catalogError={catalog.error || site.error} retryCatalog={() => Promise.allSettled([catalog.reload(), site.reload()])}
-      announcement={site.value?.announcement} demo={() => tryDemo().catch(e => notify(e.message))}/>;
+      announcement={site.value?.announcement}/>;
   }
 
   return <>{error && <p className="academic-error" role="alert">{error} <button className="btn" onClick={loadAccount}>Thử lại</button></p>}
@@ -262,7 +259,7 @@ function Auth({ mode, setMode, close, submit, resetLink, onPasswordReset, admin 
       onKeyDown={event => { if (event.key === 'Escape' && !busy) close?.(); }}>
       {close && <button className="close" type="button" aria-label="Đóng" onClick={close} disabled={busy}>×</button>}
       <Brand/><h1 id={title}>{admin ? 'Quản trị EStudy' : register ? 'Tạo tài khoản' : forgot ? 'Quên mật khẩu?' : reset ? 'Đặt lại mật khẩu' : 'Chào mừng trở lại!'}</h1>
-      <p className="muted">{register ? 'Dùng email giả kết thúc bằng @estudy.test. Bản demo mô phỏng xác nhận email.'
+      <p className="muted">{register ? 'Bản demo mô phỏng xác nhận email.'
         : forgot ? 'Nhập email đã đăng ký. Trên máy chạy demo, thư được giữ trong Mailpit.'
         : reset ? 'Nhập mật khẩu mới cho tài khoản EStudy.'
         : admin ? 'Cổng quản trị cho bản demo cục bộ.' : 'Học viên và giáo viên đăng nhập tại đây.'}</p>
@@ -568,7 +565,7 @@ function HistoryRow({ row, accountId }) {
   const [open, setOpen] = useState(false);
   const course = row.module === 'Course';
   const detail = useRemote(open ? course ? `/sessions/${row.id}/result` : `/demo/history/${row.id}` : null, accountId);
-  const category = row.isRetry ? 'Ôn câu sai' : row.mode === 'review' ? 'Ôn từ đến hạn' : row.courseTitle || moduleName(row.module);
+  const category = row.isRetry ? 'Ôn lại' : row.mode === 'review' ? 'Ôn từ đến hạn' : row.courseTitle || moduleName(row.module);
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
     <summary className="breakable"><b>{row.title}</b>
       {(row.isRetry || row.mode === 'review') && row.title !== category && ` · ${category}`} ·{' '}

@@ -18,9 +18,10 @@ public sealed partial class AcademicAccounts(StudyDbContext db, UserManager<Iden
     public async Task RegisterAsync(Registration input, CancellationToken ct)
     {
         var (name, email, password) = ValidateRegistration(input);
+        var id = Guid.NewGuid();
         var user = new IdentityUser<Guid>
         {
-            Id = Guid.NewGuid(), UserName = email, Email = email, EmailConfirmed = true, LockoutEnabled = true
+            Id = id, UserName = $"l_{id:N}", Email = email, EmailConfirmed = true, LockoutEnabled = true
         };
         try
         {
@@ -57,7 +58,8 @@ public sealed partial class AcademicAccounts(StudyDbContext db, UserManager<Iden
         if (name is not { Length: >= 2 and <= 40 } || name.Any(char.IsControl))
             throw new UseCaseException(400, "academic.invalid_display_name", "Tên hiển thị phải có từ 2 đến 40 ký tự và không chứa ký tự điều khiển.");
         if (email is not { Length: > 0 and <= 254 } || email.Any(char.IsControl) ||
-            !MailAddress.TryCreate(email, out var address) || address.Address != email || address.Host != "estudy.test")
+            !MailAddress.TryCreate(email, out var address) || address.Address != email || address.User.Length > 64 ||
+            !address.Host.Contains('.') || Uri.CheckHostName(address.Host) != UriHostNameType.Dns)
             throw InvalidEmail();
         if (input.Password is not { Length: >= 8 and <= 128 } password) throw InvalidPassword();
         if (!string.Equals(input.ConfirmPassword, password, StringComparison.Ordinal))
@@ -126,7 +128,7 @@ public sealed partial class AcademicAccounts(StudyDbContext db, UserManager<Iden
         new(401, "academic.invalid_credentials", "Thông tin đăng nhập chưa đúng hoặc tài khoản chưa thể đăng nhập.");
 
     private static UseCaseException InvalidEmail() =>
-        new(400, "academic.invalid_email", "Nhập địa chỉ email hợp lệ kết thúc bằng @estudy.test.");
+        new(400, "academic.invalid_email", "Nhập địa chỉ email hợp lệ.");
 
     private static UseCaseException InvalidPassword() =>
         new(400, "academic.invalid_password", "Mật khẩu phải dài 8–128 ký tự, có chữ hoa, chữ thường, chữ số và ký tự đặc biệt.");

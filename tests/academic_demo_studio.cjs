@@ -119,7 +119,9 @@ async function main() {
     const courseTitle = `Studio Browser ${mark}`;
     await draft.getByLabel(/Tên khóa học/).fill(courseTitle);
     assert.equal(await draft.getByLabel(/Học phí|Giá khóa học/).count(), 0);
-    const course = await submit(draft, 'Lưu', '/studio/courses');
+    for (const label of ['Nghe', 'Nói', 'Từ vựng']) await draft.getByRole('checkbox', { name: label, exact: true }).check();
+    assert.ok(await draft.getByRole('checkbox', { name: 'Viết', exact: true }).isDisabled());
+    const course = await submit(draft, 'Tạo bản nháp', '/studio/courses');
     await draft.waitFor({ state: 'hidden' });
     await button(page, '+ Thêm bài học').click();
     const newLesson = dialog('Thêm bài học');

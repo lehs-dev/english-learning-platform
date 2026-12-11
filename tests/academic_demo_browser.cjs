@@ -229,23 +229,27 @@ async function main() {
         const url = new URL(response.url());
         return url.pathname === '/api/v1/catalog' && url.searchParams.get('level') === 'A1';
       });
+      const filterToggle = page.getByRole('button', { name: /^Bộ lọc/ });
+      if (await filterToggle.isVisible()) await filterToggle.click();
       await page.getByLabel('Trình độ', { exact: true }).selectOption('A1');
       assert.equal((await filtered).status(), 200);
-      const course = page.getByRole('link', { name: /Tiếng Anh khi đi du lịch.*A1/ });
+      const course = page.locator('a.course-hub__course[data-level=A1]').filter({
+        has: page.getByRole('heading', { name: 'Tiếng Anh khi đi du lịch', exact: true }),
+      });
       await course.waitFor();
       assert.doesNotMatch(await course.innerText(), /149[.\s]000|miễn phí|có phí/i);
       travelCourseHref = await course.getAttribute('href');
       await course.click();
       await page.getByText(/Thời lượng dự kiến.*\d+ phút/).waitFor();
-      await page.getByRole('button', { name: 'Đăng nhập để ghi danh →', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Đăng nhập để ghi danh', exact: true }).waitFor();
       assert.equal(await page.getByText(/149[.\s]000|Khóa học có phí/).count(), 0);
       console.log(`PASS catalog and A1 travel course preview without tuition at ${width}px`);
     }
 
     await openGuestSession(page, context, '/#/khoa-hoc');
     if (process.env.ESTUDY_SMOKE_CATALOG_PAGES === '1') {
-      const catalog = page.locator('section.study-card').filter({ has: page.getByRole('heading', { name: 'Khóa học đã xuất bản' }) });
-      const tiles = catalog.locator('a.study-tile');
+      const catalog = page.locator('.course-hub__section').filter({ has: page.getByRole('heading', { name: 'Khóa học đã xuất bản' }) });
+      const tiles = catalog.locator('a.course-hub__course');
       const links = () => tiles.evaluateAll(elements => elements.map(element => element.href));
       await catalog.getByText(/Trang 1\/\d+/).waitFor();
       const firstPage = await links();
@@ -261,13 +265,14 @@ async function main() {
     }
     await page.getByRole('button', { name: 'Đăng ký', exact: true }).click();
     const dialog = page.getByRole('dialog');
-    const email = `browser-${randomUUID().slice(0, 8)}@estudy.test`;
+    const emailDomain = process.env.ESTUDY_SMOKE_MAILPIT ? 'estudy.test' : 'example.test';
+    const email = `browser-${randomUUID().slice(0, 8)}@${emailDomain}`;
     const password = `${randomUUID()}Aa1!`;
     await dialog.getByLabel('Tên hiển thị', { exact: true }).fill('Học viên Browser Smoke');
     const emailField = dialog.getByLabel('Email', { exact: true });
-    await emailField.fill('example@example.com');
+    await emailField.fill('email-sai-dinh-dang');
     await dialog.getByLabel('Mật khẩu', { exact: true }).focus();
-    await dialog.getByText(/Nhập địa chỉ email hợp lệ kết thúc bằng @estudy\.test/).waitFor();
+    await dialog.getByText('Nhập địa chỉ email hợp lệ.', { exact: true }).waitFor();
     await emailField.fill(email);
     const passwordField = dialog.getByLabel('Mật khẩu', { exact: true });
     await passwordField.fill(password);
@@ -374,7 +379,7 @@ async function main() {
       await runner.getByRole('heading', { name: 'Câu 3/3' }).waitFor();
       await answer.fill('is');
       await runner.getByRole('button', { name: 'Nộp bài', exact: true }).click();
-      await page.getByRole('heading', { name: '100% chính xác' }).waitFor();
+      await page.getByRole('heading', { name: 'Kết quả 100%' }).waitFor();
       console.log('PASS mobile Test advances in one action, pauses, reloads and resumes the draft');
 
       await page.goto(new URL('/#/tu-vung', base).href);

@@ -13,6 +13,7 @@ import { TeacherProfileEditor, TeacherProfileReview } from './app/TeacherProfile
 import { assignmentStatus, CountBars, dateTime, moduleName } from './academic-activity';
 import { LoadState } from './academic-courses';
 import { AccountFooter, Button, Card, ConfirmAction, FilterSelect, Form, Metrics, Modal, NavIcon, Table, f } from './v6/ui';
+import './teacher-workspace.css';
 
 const teacherNav = [
   ['overview', 'Tổng quan'], ['courses', 'Khóa học'], ['bank', 'Ngân hàng câu hỏi'], ['students', 'Học viên'],
@@ -39,6 +40,7 @@ export function StaffPortal({ account, parts, logout, onRename }) {
   const requestedTab = admin ? parts[0] : parts[1];
   const legacyCms = admin && requestedTab === 'cms';
   const tab = legacyCms ? 'overview' : requestedTab || 'overview';
+  const teacherOverview = !admin && tab === 'overview';
   const link = key => '#/' + (admin ? '' : 'teacher/') + key;
   const dashboard = useRemote(admin ? '/admin/demo' : '/teacher/demo', account.id);
   const data = dashboard.value;
@@ -51,6 +53,11 @@ export function StaffPortal({ account, parts, logout, onRename }) {
   useEffect(() => {
     if (legacyCms) location.replace('#/overview');
   }, [legacyCms]);
+
+  useEffect(() => {
+    setNotice('');
+    setError('');
+  }, [tab]);
 
   async function run(path, body, after, message = 'Đã lưu thay đổi.') {
     if (pending.current) return;
@@ -73,20 +80,13 @@ export function StaffPortal({ account, parts, logout, onRename }) {
     panel = <AcademicAudit accountId={account.id}/>;
   } else if (!admin && tab === 'reports') {
     panel = <TeacherReports accountId={account.id}/>;
+  } else if (teacherOverview) {
+    panel = data && <TeacherOverview data={data} link={link}/>;
   } else if (tab === 'overview') {
-    const metrics = admin ? [
+    const metrics = [
       ['Tài khoản', data?.accounts.length, () => go('users')], ['Phiên bản khóa', data?.courses, () => go('courses')],
       ['Đã xuất bản', data?.published], ['Chờ duyệt', data?.pending, () => go('review')],
       ['Lượt ghi danh', data?.enrollments, () => go('enrollments')], ['Phiên học', data && data.studySessions + data.courseSessions, () => go('reports')],
-    ] : [
-      ['Phiên bản khóa', data?.courseCount, () => go('courses')],
-      ['Khóa đang công bố', data?.publishedCourseCount, data?.canCreateCourses ? () => go('courses') : undefined],
-      ['Học viên ghi danh', data?.learnerCount, () => go('students')],
-      ['Lượt ghi danh', data?.enrollmentCount, () => go('students')],
-      ['Lượt ghi danh đã hoàn thành khóa', data?.completedCourseEnrollments, () => go('reports')],
-      ['Bài đã giao', data?.assignments.length, () => go('assignments')],
-      ['Tỷ lệ hoàn thành bài giao', data?.assignments.length ? `${Math.round(100 * data.assignmentCompleted / data.assignments.length)}%` : '—'],
-      ['Điểm trung bình · 30 ngày', data?.averageScore != null ? `${Number(data.averageScore.toFixed(1))}%` : '—'],
     ];
     panel = data && <><Card title={'Chào ' + account.name}><Metrics items={metrics}/></Card>
       <StaffActivity data={data} admin={admin}/></>;
@@ -137,12 +137,57 @@ export function StaffPortal({ account, parts, logout, onRename }) {
     <AccountFooter user={account} role={admin ? 'Quản trị viên' : 'Giảng viên'} logout={logout}>
       {admin && <a href="/">← Website EStudy</a>}
     </AccountFooter>
-  </aside><main className="ws-main v6-main"><header className="v6-top"><div>
-    <small>{admin ? 'QUẢN TRỊ NỀN TẢNG' : 'KHÔNG GIAN GIẢNG VIÊN'}</small>
-    <h1>{nav.find(([key]) => key === tab)?.[1] || 'EStudy'}</h1></div><span>Demo · UTC+7</span></header>
+  </aside><main className={`ws-main v6-main${teacherOverview ? ' teacher-overview' : ''}`}>
+    {teacherOverview ? <header className="teacher-overview-heading">
+      <p>Chào {account.name}</p><h1>Tổng quan giảng dạy</h1>
+    </header> : <header className="v6-top"><div>
+      <small>{admin ? 'QUẢN TRỊ NỀN TẢNG' : 'KHÔNG GIAN GIẢNG VIÊN'}</small>
+      <h1>{nav.find(([key]) => key === tab)?.[1] || 'EStudy'}</h1></div><span>Demo · UTC+7</span></header>}
     <LoadState remote={dashboard}/>{error && <p role="alert" className="v6-error">{error}</p>}
     {notice && <p role="status" className="v6-notice">{notice}</p>}{panel}
   </main></div>;
+}
+
+function TeacherOverview({ data, link }) {
+  const completion = data.assignments.length ? Math.round(100 * data.assignmentCompleted / data.assignments.length) + '%' : '—';
+  const average = data.averageScore != null ? Number(data.averageScore.toFixed(1)) + '%' : '—';
+  const metrics = [
+    { title: 'Khóa đang công bố', value: data.publishedCourseCount, detail: `${data.courseCount} phiên bản khóa`,
+      path: data.canCreateCourses ? link('courses') : undefined },
+    { title: 'Học viên ghi danh', value: data.learnerCount, detail: `${data.enrollmentCount} lượt ghi danh · ${data.completedCourseEnrollments} lượt hoàn thành`,
+      path: link('students') },
+    { title: 'Bài đã giao', value: data.assignments.length, detail: `${data.assignmentCompleted} bài đã hoàn thành`, path: link('assignments') },
+    { title: 'Tỷ lệ hoàn thành bài giao', value: completion, detail: `Điểm trung bình 30 ngày · ${average}`, path: link('reports') },
+  ];
+  return <>
+    <div className="teacher-overview-actions">
+      <section className="teacher-course-flow">
+        <h2>Soạn khóa học và gửi duyệt</h2>
+        {data.canCreateCourses ? <>
+          <ol>
+            <li><strong>Tạo bản nháp</strong><span>Đặt tên và chọn trình độ.</span></li>
+            <li><strong>Thêm bài học</strong><span>Soạn bài giảng và trắc nghiệm.</span></li>
+            <li><strong>Gửi duyệt</strong><span>Admin duyệt và xuất bản.</span></li>
+          </ol>
+          <a href={link('courses')} className="btn dark">Mở trình soạn khóa <span aria-hidden="true">→</span></a>
+        </> : <p>Quản trị viên có thể cấp quyền soạn khóa cho tài khoản này.</p>}
+      </section>
+      <nav className="teacher-overview-shortcuts" aria-label="Công việc giảng viên">
+        <a href={link('bank')}><NavIcon id="bank"/><div><strong>Ngân hàng câu hỏi</strong>
+          <span>Soạn câu hỏi dùng lại trong trắc nghiệm.</span></div><span aria-hidden="true">→</span></a>
+        <a href={link('assignments')}><NavIcon id="assignments"/><div><strong>Giao bài cho học viên</strong>
+          <span>Chọn học viên, đặt hạn và theo dõi kết quả.</span></div><span aria-hidden="true">→</span></a>
+      </nav>
+    </div>
+    <section className="teacher-overview-summary">
+      <h2>Hoạt động giảng dạy</h2>
+      <div className="teacher-overview-metrics">{metrics.map(({ title, value, detail, path }) => {
+        const contents = <><span>{title}</span><strong>{value}</strong><small>{detail}</small></>;
+        return path ? <a href={path} key={title}>{contents}</a> : <div key={title}>{contents}</div>;
+      })}</div>
+    </section>
+    <StaffActivity data={data} admin={false}/>
+  </>;
 }
 
 const enrollmentSources = { SelfEnrollment: 'Tự ghi danh', DemoSeed: 'Dữ liệu mẫu', Unknown: 'Chưa ghi nhận nguồn' };
@@ -249,13 +294,6 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
   const afterConfirmation = async () => { closeConfirmation(); await finish(); };
   const confirmRemoval = (title, message, action, values, after = afterConfirmation) =>
     setConfirmation({ title, message, confirmLabel: title, danger: true, onConfirm: () => edit(action, values, after) });
-  const courseFields = [f('Tên khóa học', 'title', 'text', null, true), f('Tóm tắt', 'summary', 'textarea'),
-    f('Mục tiêu', 'objective', 'textarea'), f('Trình độ', 'level', 'select', courseLevels, true),
-    f('Kỹ năng và chủ đề (tối đa 3)', 'topics', 'multi', [
-      ...courseSkills.map(tag => ({ ...tag, title: 'Kỹ năng · ' + tag.title })),
-      ...courseTopics.map(tag => ({ ...tag, title: 'Chủ đề · ' + tag.title })),
-    ])];
-
   function reorder(url, items, itemId, offset) {
     const ids = items.map(item => item.id);
     const index = ids.indexOf(itemId);
@@ -269,6 +307,7 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
 
   return <><LoadState remote={remote}/>
     {remote.value && !course && <Card title="Khóa học của tôi" extra={<Button primary onClick={() => setForm({ type: 'course-new' })}>+ Tạo khóa học</Button>}>
+      <p className="teacher-studio-intro">Mở bản nháp để thêm bài học và gửi duyệt. Với khóa đã xuất bản, chọn <strong>Tạo bản sửa</strong> để cập nhật nội dung.</p>
       <Table rows={remote.value} columns={[
         ['Khóa học', row => row.title], ['Trình độ', row => row.level], ['Phiên bản', row => 'v' + row.versionNumber],
         ['Trạng thái', row => status(row.status)],
@@ -382,16 +421,11 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
           fields={[f('Chương mới', 'sectionId', 'select', course.sections.filter(section => section.id !== form.lesson.sectionId)
             .map(section => ({ value: section.id, title: section.title })), true)]}
           onSave={values => run(`${path}/lessons/${form.lesson.id}/move`, { ...values, revision: course.revision }, finish)}/>
-        : form.type.startsWith('course') ? <Form busy={busy} key={form.type}
-        initial={form.type === 'course-new' ? { level: 'A1' } : {
-          ...course, topics: course.topics?.map(topic => topic.slug),
-        }} fields={courseFields}
-        onSave={({ title, level, summary, objective, topics = [] }) => {
-          const values = { title, level, summary, objective, topics };
-          return form.type === 'course-new'
-            ? run(root, values, async value => { await finish(); select(value.id); })
-            : edit('edit-course', values);
-        }}/>
+        : form.type.startsWith('course') ? <TeacherCourseForm busy={busy} key={form.type}
+          course={form.type === 'course-edit' ? course : null} onCancel={() => setForm(null)}
+          onSave={values => form.type === 'course-new'
+            ? run(root, values, async value => { await finish(); select(value.id); }, 'Đã tạo bản nháp. Bạn có thể thêm bài học ngay.')
+            : edit('edit-course', values)}/>
         : form.type.startsWith('lesson') ? <Form busy={busy} key={form.type} initial={form.lesson && {
           title: form.lesson.title, instruction: form.lesson.blocks.find(block => block.type === 'Instruction')?.payload.text,
         }} fields={[f('Tên bài học', 'title', 'text', null, true), f('Hướng dẫn', 'instruction', 'textarea', null, true),
@@ -405,6 +439,61 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
     </Modal>}
     {confirmation && <ConfirmAction {...confirmation} close={closeConfirmation} {...{ busy, error }}/>}
   </>;
+}
+
+function TeacherCourseForm({ course, busy, onCancel, onSave }) {
+  const [values, setValues] = useState(() => ({
+    title: course?.title ?? '', level: course?.level ?? 'A1', summary: course?.summary ?? '',
+    objective: course?.objective ?? '', topics: course?.topics?.map(topic => topic.slug) ?? [],
+  }));
+  const maxTopics = 3;
+  const tagGroups = [['Kỹ năng', courseSkills], ['Chủ đề', courseTopics]];
+  const set = (key, value) => setValues(previous => ({ ...previous, [key]: value }));
+
+  function toggleTag(value) {
+    setValues(previous => {
+      const topics = previous.topics;
+      if (topics.includes(value)) return { ...previous, topics: topics.filter(topic => topic !== value) };
+      return topics.length < maxTopics ? { ...previous, topics: [...topics, value] } : previous;
+    });
+  }
+
+  return <form className="teacher-course-form" aria-busy={busy} onSubmit={event => {
+    event.preventDefault();
+    if (!busy && values.title.trim()) onSave(values);
+  }}>
+    {!course && <p>Sau khi lưu bản nháp, bạn có thể thêm bài học và gửi khóa cho Admin duyệt.</p>}
+    <div className="teacher-course-fields">
+      <label>Tên khóa học<input required maxLength={160} disabled={busy} value={values.title}
+        placeholder="Ví dụ Giao tiếp tiếng Anh khi đi du lịch" onChange={event => set('title', event.target.value)}/></label>
+      <label>Trình độ<select aria-label="Trình độ" required disabled={busy} value={values.level}
+        onChange={event => set('level', event.target.value)}>
+        {courseLevels.map(level => <option key={level}>{level}</option>)}
+      </select></label>
+      <label className="teacher-course-wide">Tóm tắt<textarea rows={2} maxLength={2000} disabled={busy} value={values.summary}
+        placeholder="Giới thiệu ngắn nội dung và đối tượng học." onChange={event => set('summary', event.target.value)}/></label>
+      <label className="teacher-course-wide">Mục tiêu học tập<textarea rows={2} maxLength={1000} disabled={busy} value={values.objective}
+        placeholder="Học viên có thể làm được gì sau khóa học?" onChange={event => set('objective', event.target.value)}/></label>
+    </div>
+    <div className="teacher-course-tags">
+      <div className="teacher-course-tags-heading"><strong>Nhãn tìm kiếm</strong>
+        <span aria-live="polite">Đã chọn {values.topics.length}/{maxTopics}</span></div>
+      {tagGroups.map(([label, tags]) => <fieldset key={label} disabled={busy}>
+        <legend>{label}</legend>
+        <div>{tags.map(tag => {
+          const checked = values.topics.includes(tag.value);
+          return <label key={tag.value}><input type="checkbox" checked={checked}
+            disabled={!checked && values.topics.length >= maxTopics} onChange={() => toggleTag(tag.value)}/>{tag.title}</label>;
+        })}</div>
+      </fieldset>)}
+    </div>
+    <div className="teacher-course-form-actions">
+      <Button onClick={onCancel} disabled={busy}>Hủy</Button>
+      <Button primary type="submit" disabled={busy || !values.title.trim()}>
+        {busy ? 'Đang lưu…' : course ? 'Lưu thay đổi' : 'Tạo bản nháp'}
+      </Button>
+    </div>
+  </form>;
 }
 
 function Roster({ rows }) {

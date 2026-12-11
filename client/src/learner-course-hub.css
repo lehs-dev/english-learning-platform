@@ -18,6 +18,14 @@
   padding: 12px 0 2px;
 }
 
+.v6-guest .guest-course-main, .v6-guest .v6-guest-head {
+  max-width: 1160px;
+  margin-inline: auto;
+}
+
+.v6-guest .guest-course-main, .v6-guest .guest-course-hub { padding: 0; }
+.v6-guest .guest-course-hub { max-width: none; }
+
 .course-hub__intro h1 {
   margin: 0;
   color: var(--hub-ink);

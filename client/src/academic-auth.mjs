@@ -13,8 +13,9 @@ export function registrationErrors({ name, email, password, confirmation }) {
   if (displayName.length < 2 || displayName.length > 40 || /\p{Cc}/u.test(displayName)) {
     errors.name = 'Tên hiển thị phải có từ 2 đến 40 ký tự và không chứa ký tự điều khiển.';
   }
-  if (address.length > 254 || !/^[a-z0-9._+-]+@estudy\.test$/i.test(address)) {
-    errors.email = 'Nhập địa chỉ email hợp lệ kết thúc bằng @estudy.test.';
+  const emailFormat = /^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+  if (address.length > 254 || !emailFormat.test(address)) {
+    errors.email = 'Nhập địa chỉ email hợp lệ.';
   }
   const invalidPassword = passwordError(password);
   if (invalidPassword) errors.password = invalidPassword;

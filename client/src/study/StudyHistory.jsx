@@ -40,7 +40,7 @@ function ScopedHistory({ accountId, module, scope, activity, mode, hideWhenEmpty
     {rows?.length === 0 && <p className="muted">Chưa có phiên hoàn thành.</p>}
     {rows?.length > 0 && <div className="study-history">{rows.map(row =>
       <details key={row.id}>
-        <summary><b>{row.title}</b><span>{row.isRetry ? 'Ôn câu sai' : intentLabels[row.intent] || 'Luyện tập'} · {modeLabels[row.mode] || 'Tự học'} ·{' '}
+        <summary><b>{row.title}</b><span>{row.isRetry ? 'Ôn lại' : intentLabels[row.intent] || 'Luyện tập'} · {modeLabels[row.mode] || 'Tự học'} ·{' '}
           {row.result.percent === null ? 'Tự xác nhận' : `${row.result.percent}%`} · {new Date(row.completedAt).toLocaleDateString('vi-VN')}</span></summary>
         <small>{row.result.answered} mục{Number.isFinite(row.durationSeconds) && ` · ${Math.floor(row.durationSeconds / 60)} phút ${row.durationSeconds % 60} giây`}</small>
         <StudyAnswers row={row}/>
@@ -54,7 +54,7 @@ export function StudyXp({ awards, reason }) {
     +{delta} XP · {['SelfStudyReview', 'DueReview'].includes(kind) ? 'Ôn từ đến hạn đủ điều kiện' : 'Lần đầu hoàn thành hoạt động'}
   </li>)}</ul>;
   return <p>0 XP · {{
-    Retry: 'Phiên ôn câu sai.',
+    Retry: 'Lượt ôn các câu chưa đạt điểm.',
     Srs: 'Phiên này chưa có lượt ôn từ đến hạn đủ điều kiện thưởng.',
     PersonalSet: 'Luyện bộ từ cá nhân.',
     Completion: 'Hoạt động đã nhận thưởng hoàn thành ở lần học trước.',

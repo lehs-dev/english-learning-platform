@@ -150,13 +150,13 @@ Reset xóa các tài khoản vừa đăng ký và kết quả trình diễn. N�
 
 ## Tài khoản giả
 
-Email mặc định lấy từ `.env.example`, mật khẩu lấy theo vai trò từ `.env`. Nút **Trải nghiệm** trên landing mở riêng tài khoản Learner mẫu qua API.
+Email mặc định lấy từ `.env.example`, mật khẩu lấy theo vai trò từ `.env`. Bài học thử mở trực tiếp trên landing.
 
 | Email mặc định | Biến mật khẩu | Luồng |
 |---|---|---|
 | `student@estudy.test` | `AcademicDemo__LearnerPassword` | Minh Anh, có lịch sử, lượt ghi danh, bài được giao và từ đến hạn |
 | `ha@estudy.test` | `AcademicDemo__LearnerPassword` | Ngọc Hà, có kết quả tự học và hồ sơ ứng tuyển |
-| `demo@estudy.test` | `AcademicDemo__LearnerPassword` | Tài khoản trải nghiệm từ landing |
+| `demo@estudy.test` | `AcademicDemo__LearnerPassword` | Tài khoản Learner mẫu có thể đăng nhập bằng email |
 | `teacher@estudy.test` | `AcademicDemo__TeacherPassword` | Ms. Linh, có khóa đã công bố, khóa chờ duyệt và học viên |
 | `admin@estudy.test` | `AcademicDemo__AdminPassword` | Quản trị tại `/admin` |
 
@@ -164,8 +164,8 @@ Email mặc định lấy từ `.env.example`, mật khẩu lấy theo vai trò 
 
 Các bước dưới đây mô tả hành vi cần xác minh trước buổi chấm. [Yêu cầu nghiệp vụ hiện hành](../PRODUCT.md)
 
-1. Guest mở Landing và học thử trong trình duyệt. Xác minh quyền xem danh mục và chi tiết khóa Teacher yêu cầu đăng nhập Learner. Đăng ký bằng email giả như `hocvien@estudy.test` rồi đăng nhập và đi qua onboarding.
-2. Learner mở **Gõ câu → Lộ trình A1 → Bài 1 → Gõ lại**, làm ba câu và xem kết quả. Dùng gợi ý ở một câu rồi ôn lại từ màn hình kết quả. Tải lại để xem phiên và lịch sử. Lần hoàn thành đầu nhận XP, lần ôn câu sai giữ nguyên XP.
+1. Guest mở Landing và học thử trong trình duyệt. Mở **Xem danh mục**, xem giáo trình một khóa Teacher đã công bố, rồi dùng **Đăng nhập để ghi danh**. Đăng ký bằng email giả đúng định dạng và đăng nhập. Dùng địa chỉ `@estudy.test` nếu cần trình diễn khôi phục qua Mailpit.
+2. Learner mở **Gõ câu → Lộ trình A2 → Bài 1 → Dịch sang Anh**. Thử nộp một câu khớp đáp án khi bỏ dấu chấm cuối. Với câu khác, dùng bóng đèn để mở rồi đóng đáp án và nộp câu đúng. Giao diện báo đúng và ghi 0 điểm cho câu đã xem đáp án. Tải lại để xem lịch sử. Lần hoàn thành đầu nhận XP, lượt ôn lại giữ nguyên XP.
 3. Mở **Ngữ pháp → Động từ to be** và làm một lượt trắc nghiệm hoặc điền từ. Tra `hello` qua Cú EStudy, lưu từ, mở **Từ vựng của tôi → Ôn từ đến hạn**. Chọn **Quên** để kiểm thời hạn mới sau 10 phút.
 4. Chọn giáo trình **Tiếng Anh hằng ngày** ở **Lộ trình**, mở một bài thuộc khóa đã ghi danh. Chọn **Tiếng Anh trong lớp học**, mở nhóm **Trong lớp học**, học hết hai thẻ rồi quay lại xem trạng thái **Đã học**. Kiểm tra **Phát âm → /iː/**, một bài **Đọc & Dịch** và **Video → English greetings**, bật phụ đề và phát một đoạn.
 5. Teacher tạo khóa và thêm bài học. Gắn video hoặc audio có sẵn và thêm một bộ trắc nghiệm từ ngân hàng cá nhân. Mỗi câu có bốn lựa chọn và một đáp án đúng. Gửi khóa đi duyệt.
@@ -179,8 +179,8 @@ Seed cập nhật năm khóa Teacher mẫu còn dùng bài dịch chấm điểm
 ## Phạm vi demo
 
 - V3 tiếp tục xử lý Identity, cookie/CSRF, ghi danh, phiên thuộc khóa, tiến độ và kiểm duyệt phiên bản. Phiên tự học có snapshot riêng trong SQL và ghi vào cùng ledger XP với V3. Kho từ V6.2 và V3 dùng chung ID SQL của từng mục từ và cùng lịch SRS P-05/v1. Học liệu cố định và đáp án tham chiếu build từ catalog V6.2.
-- Xác nhận email của đăng ký `@estudy.test` được mô phỏng. Admin demo dùng tài khoản seed và quyền server trong cấu hình Development đã xác minh. Learner có hồ sơ ứng tuyển được duyệt có thể đặt mật khẩu Teacher từ hồ sơ Learner rồi đăng nhập bằng tên riêng tại cổng Teacher. Các endpoint governance/MFA gốc vẫn phục vụ thiết lập V3 riêng. Bài được giao có thể là hoạt động tự học, bài trong khóa hoặc Quiz. Thảo luận và báo cáo gắn với bài học. Gửi email thật và live classes chưa triển khai. [Yêu cầu nghiệp vụ hiện hành](../PRODUCT.md)
-- IPA và shadowing dùng ghi âm tại trình duyệt để học viên tự nghe lại. Các mục tự xác nhận và đánh giá nhớ từ có điểm rỗng. Giọng TTS và quyền micro do thiết bị quyết định. Ba MP4 và sáu phụ đề VTT dùng clip tổng hợp do nhóm EStudy tạo. [Nguồn học liệu](../estudy-demo-v6.2/docs/AGENT-INTEGRATION-V6.2.md)
+- Xác nhận email đăng ký được mô phỏng. Mailpit phục vụ luồng khôi phục cho tài khoản giả `@estudy.test`. Admin demo dùng tài khoản seed và quyền server trong cấu hình Development đã xác minh. Learner có hồ sơ ứng tuyển được duyệt có thể đặt mật khẩu Teacher từ hồ sơ Learner rồi đăng nhập bằng tên riêng tại cổng Teacher. Các endpoint governance/MFA gốc vẫn phục vụ thiết lập V3 riêng. Bài được giao có thể là hoạt động tự học, bài trong khóa hoặc Quiz. Thảo luận và báo cáo gắn với bài học. Gửi email thật và live classes chưa triển khai. [Yêu cầu nghiệp vụ hiện hành](../PRODUCT.md)
+- IPA và shadowing dùng ghi âm tại trình duyệt để học viên tự nghe lại. Các mục tự xác nhận và đánh giá nhớ từ có điểm rỗng. Khi thiếu giọng tiếng Anh trên thiết bị, app dùng tệp mẫu hoặc giọng tổng hợp Anh–Anh và Anh–Mỹ từ API cục bộ. Docker đã cài `espeak-ng`. Khi chạy API trên host, cài `espeak-ng` và đặt lệnh trong PATH. Ba MP4 và sáu phụ đề VTT dùng clip tổng hợp do nhóm EStudy tạo. [eSpeak NG](https://manpages.debian.org/trixie/espeak-ng/espeak-ng.1.en.html) [Nguồn học liệu](../estudy-demo-v6.2/docs/AGENT-INTEGRATION-V6.2.md)
 - Theme, hướng dẫn, nháp onboarding và nháp câu chưa gửi là trạng thái giao diện. Danh sách URL video cá nhân được đánh dấu cục bộ. Core data lưu qua API, và lỗi API được hiển thị trên màn hình.
 - Kết quả chạy và phạm vi đã kiểm chứng được ghi trong checkpoint. [Tiến độ tích hợp](IMPLEMENTATION-STATUS.md)
 

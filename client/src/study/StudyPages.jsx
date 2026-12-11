@@ -23,7 +23,7 @@ function Stats({ ctx, kind }) {
     <dl className="study-stats">
       <div><dt>Phiên hoàn thành</dt><dd>{values?.completed ?? 0}</dd></div>
       <div><dt>Phiên đang học</dt><dd>{values?.inProgress ?? 0}</dd></div>
-      <div><dt>Đúng không hỗ trợ</dt><dd>{accuracy}</dd></div>
+      <div><dt>Điểm luyện tập</dt><dd>{accuracy}</dd></div>
     </dl>
     {continued.length > 0 && <section className="study-card">
       <h2>Tiếp tục phiên đang học</h2>
@@ -44,7 +44,8 @@ function Filter({ query, Q, level, L, levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C
     {L && <select aria-label="Trình độ" value={level} onChange={event => L(event.target.value)}>
       <option value="">Mọi trình độ</option>{levels.map(item => <option key={item}>{item}</option>)}
     </select>}
-    {(query || level) && <Button onClick={() => { Q(''); L?.(''); }}>Xóa lọc</Button>}
+    {(query || level) && <Button className="btn study-button study-clear-filter" title="Xóa bộ lọc"
+      aria-label="Xóa bộ lọc" onClick={() => { Q(''); L?.(''); }}><span aria-hidden="true">×</span></Button>}
     <small aria-live="polite">{count} kết quả</small>
   </div>;
 }

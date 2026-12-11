@@ -143,11 +143,17 @@ async function audioAndMicrophone(page) {
     Object.defineProperty(window, 'speechSynthesis', {value: synthesis, configurable: true});
     Object.defineProperty(window, 'SpeechSynthesisUtterance', {value: class {}, configurable: true});
   });
-  await page.getByRole('button', {name: '🔊 Nghe', exact: true}).first().click();
-  await page.getByRole('alert').getByText(/audio-hardware/).waitFor();
+  const freshExample = page.getByRole('button', {name: '🔊 Nghe', exact: true}).first();
+  const synthesized = page.waitForResponse(response => response.url().endsWith('/demo/speech'));
+  await freshExample.click();
+  const audio = await synthesized;
+  assert.ok(audio.ok());
+  assert.equal((await audio.body()).subarray(0, 4).toString(), 'RIFF');
   await page.evaluate(() => { window.speechSynthesis.getVoices = () => []; });
-  await page.getByRole('button', {name: /Thử phát lại/}).first().click();
-  await page.getByRole('alert').getByText(/chưa có giọng tiếng Anh phù hợp/).waitFor();
+  await page.route('**/api/v1/demo/speech', route => route.fulfill({status: 503}));
+  await freshExample.click();
+  await page.getByText('Chưa phát được mẫu âm thanh. Hãy thử lại.', {exact:true}).first().waitFor();
+  await page.unroute('**/api/v1/demo/speech');
 
   await page.getByRole('button', {name: 'Nghe & nhại', exact: true}).click();
   await page.getByRole('button', {name: /Bắt đầu luyện|Tiếp tục phiên đang học/ }).click();
@@ -251,7 +257,7 @@ async function grammarRetry(page) {
     await runner.getByRole('button', {name:'Tiếp tục →', exact:true}).click();
   }
   await page.getByRole('heading', {name:'Lịch sử luyện tập'}).waitFor();
-  await page.getByRole('button', {name:/Ôn 3 câu sai/}).click();
+  await page.getByRole('button', {name:'Ôn 3 câu chưa đạt điểm', exact:true}).click();
   await runner.getByLabel('Đáp án của bạn').fill('draft retry');
   await runner.getByRole('button', {name:'← Tạm dừng', exact:true}).click();
   await page.getByRole('button', {name:'Trắc nghiệm', exact:true}).click();
@@ -355,10 +361,13 @@ async function videoAndProfile(page) {
   await page.getByRole('button', {name:'🔊 Phát đoạn video', exact:true}).click();
   await page.getByRole('button', {name:/Bắt đầu luyện/}).click();
   await page.getByRole('button', {name:'Hiện đáp án hỗ trợ'}).click();
-  await page.getByText(/Câu dùng hỗ trợ không tính điểm đúng/).waitFor();
-  await page.getByLabel('Đáp án của bạn').fill('Can I see the menu?');
+  const hint = page.getByText('Câu này sẽ không được cộng điểm.', {exact:true});
+  await hint.waitFor();
+  await page.getByRole('button', {name:'Ẩn đáp án hỗ trợ'}).click();
+  await hint.waitFor({state:'hidden'});
+  await page.getByLabel('Đáp án của bạn').fill('Can I see the menu');
   await page.getByRole('button', {name:'Kiểm tra', exact:true}).click();
-  await page.getByText('Đã dùng hỗ trợ · không tính điểm', {exact:true}).waitFor();
+  await page.getByText('Chính xác! · Có hỗ trợ', {exact:true}).waitFor();
 
   await page.goto(address('/#/luyen-dich-thuat/bai-doc/repair-cafe-pilot'));
   await page.locator('.study-paragraph').getByRole('button', {name:'café', exact:true}).first().click();
