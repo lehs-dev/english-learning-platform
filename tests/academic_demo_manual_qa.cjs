@@ -99,27 +99,27 @@ async function audioAndMicrophone(page) {
     synthesis.speak = utterance => {
       window.mockTts.calls.push(utterance.voice.lang);
       if (window.mockTts.fail) utterance.onerror({error: 'audio-hardware'});
-      else { utterance.onstart(); utterance.onend(); }
+      else utterance.onend();
     };
     Object.defineProperty(window, 'speechSynthesis', {value: synthesis, configurable: true});
     Object.defineProperty(window, 'SpeechSynthesisUtterance', {value: class {}, configurable: true});
   });
   await example.click();
-  await page.getByText('Đang đợi giọng tiếng Anh…').waitFor();
+  assert.equal(await page.evaluate(() => window.mockTts.calls.length), 0);
   await page.evaluate(() => {
     window.mockTts.voices = [{lang: 'en-US', name: 'Test US'}, {lang: 'en-GB', name: 'Test UK'}];
     window.mockTts.synthesis.dispatchEvent(new Event('voiceschanged'));
   });
-  await page.getByText(/Đã phát giọng hệ thống Test UK/).waitFor();
+  await page.waitForFunction(() => window.mockTts.calls.length === 1);
   await page.evaluate(() => { window.mockTts.voices = [{lang: 'en-US', name: 'Test US'}]; });
   await example.click();
-  await page.getByText(/Đã phát giọng hệ thống Test US/).waitFor();
+  await page.waitForFunction(() => window.mockTts.calls.length === 2);
   assert.deepEqual(await page.evaluate(() => window.mockTts.calls), ['en-GB', 'en-US']);
   await page.evaluate(() => { window.mockTts.voices = []; });
   const clip = page.waitForResponse(response => response.url().endsWith('/media/speech/18.wav'));
   await example.click();
   assert.ok((await clip).ok());
-  await page.getByText('Đã phát mẫu tổng hợp Anh-Anh có sẵn.').waitFor();
+  assert.equal(await page.getByText(/Đã phát|Đang phát|Đang đợi giọng/).count(), 0);
 
   await page.getByRole('button', {name: 'Phân biệt từ', exact: true}).click();
   const start = page.getByRole('button', {name: /Bắt đầu luyện/});

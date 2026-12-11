@@ -2,8 +2,8 @@ import clips from './speech-clips.json';
 
 let current;
 
-export function speak(text, accent, rate = 1, onError = () => {}, onStatus = () => {}, onEnd = () => {}) {
-  current?.(true);
+export function speak(text, accent, rate = 1, onError = () => {}, onEnd = () => {}) {
+  current?.();
   const source = window.speechSynthesis;
   const language = accent === 'Anh-Anh' ? 'en-GB' : 'en-US';
   const phrase = text?.trim();
@@ -11,12 +11,11 @@ export function speak(text, accent, rate = 1, onError = () => {}, onStatus = () 
   let cleanup = () => {};
   let done = false;
 
-  function stop(interrupted = false) {
+  function stop() {
     if (done) return;
     done = true;
     cleanup();
     if (current === stop) current = undefined;
-    if (interrupted) onStatus('Đã dừng phát.');
   }
   function finish() {
     stop();
@@ -40,10 +39,9 @@ export function speak(text, accent, rate = 1, onError = () => {}, onStatus = () 
     }
     cleanup = () => {
       window.clearTimeout(timer);
-      audio.onended = audio.onerror = audio.onplaying = null;
+      audio.onended = audio.onerror = null;
       audio.pause();
     };
-    audio.onplaying = () => onStatus('Đang phát mẫu tổng hợp Anh-Anh có sẵn.');
     audio.onended = finish;
     audio.onerror = failed;
     audio.play().catch(failed);
@@ -59,10 +57,9 @@ export function speak(text, accent, rate = 1, onError = () => {}, onStatus = () 
       Math.max(7000, 3000 + text.length * 170 / rate));
     cleanup = () => {
       window.clearTimeout(timer);
-      utterance.onstart = utterance.onend = utterance.onerror = null;
+      utterance.onend = utterance.onerror = null;
       source.cancel();
     };
-    utterance.onstart = () => onStatus('Đang phát giọng hệ thống ' + (voice.name || voice.lang) + ' (' + voice.lang + ').');
     utterance.onerror = event => fallback('Giọng hệ thống gặp lỗi (' + (event.error || 'unknown') + ').');
     utterance.onend = finish;
     try { source.speak(utterance); }
@@ -88,7 +85,6 @@ export function speak(text, accent, rate = 1, onError = () => {}, onStatus = () 
   if (preferred) {
     play(preferred);
   } else {
-    onStatus('Đang đợi giọng tiếng Anh…');
     function chooseFallback() {
       const voice = findVoice(true);
       if (voice) play(voice);

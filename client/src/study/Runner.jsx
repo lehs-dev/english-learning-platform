@@ -10,30 +10,22 @@ export const Button=({primary=false,children,...p})=><button type="button" class
 export const Link=({to,children,...p})=><a className="btn study-button" href={'#'+to} {...p}>{children}</a>;
 export {speak} from './speech.js';
 
-export function AudioButton({text,data,notify,children='🔊 Nghe mẫu',rate=1,onEnd,...buttonProps}) {
+export function AudioButton({text,data,notify,children='🔊 Nghe mẫu',rate=1,onEnd,iconOnly=false,...buttonProps}) {
   const stop = useRef(null);
-  const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   useEffect(() => {
-    setStatus('');
     setError('');
     return () => stop.current?.();
   }, [text, data.accent, rate]);
   return <>
-    <Button {...buttonProps} onClick={() => {
+    <Button {...buttonProps} aria-label={error && iconOnly ? 'Thử phát lại' : buttonProps['aria-label']} onClick={() => {
       setError('');
-      setStatus('');
       stop.current = speak(text, data.accent, rate, message => {
-        setStatus('');
         setError(message);
         notify?.(message);
-      }, setStatus, () => {
-        setStatus(previous => previous.replace('Đang phát', 'Đã phát'));
-        onEnd?.();
-      });
-    }}>{error ? '🔊 Thử phát lại' : children}</Button>
-    {status && <small role="status">{status}</small>}
-    {error && <small role="alert">{error}</small>}
+      }, onEnd);
+    }}>{error && !iconOnly ? '🔊 Thử phát lại' : children}</Button>
+    {error && <small className={iconOnly ? 'study-sr-only' : undefined} role="alert">{error}</small>}
   </>;
 }
 
@@ -223,7 +215,13 @@ export function Runner({activity,ctx,back,onPlay,onComplete,onTestState,flashCar
    </section>;
    return <FlashCardRound title={activity.title} label={flashCards.label} session={s} item={item}
      word={flashCards.words.find(word => word.id === item.id)} graded={graded} busy={busy}
-     audio={item.audio && <AudioButton key={item.id} text={item.audio} data={data}>🔊 Nghe phát âm</AudioButton>}
+     audio={item.audio && <AudioButton key={item.id} text={item.audio} data={data} notify={notify} iconOnly
+       className="btn vocab-card-audio" aria-label="Nghe phát âm">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+         <path d="M11 5 6 9H3v6h3l5 4V5Zm4 4a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12"/>
+       </svg>
+     </AudioButton>}
      saved={data.saved.includes(item.word)} onSave={saveWord} onMark={markFlash} onContinue={next} onDefer={() => advance(s)}
      onPause={async () => { if (await pause() && back) location.hash = back; }} error={errorView}/>;
  }

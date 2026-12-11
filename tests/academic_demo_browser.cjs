@@ -162,8 +162,10 @@ async function checkSelfStudy(page, context) {
   });
   await page.waitForFunction(() => window.demoVoice.spoken.some(call => call.word === 'sheep' && call.selected === 'en-AU'));
   await page.evaluate(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }));
+  const clip = page.waitForResponse(response => response.url().endsWith('/media/speech/18.wav'));
   await example.click();
-  await page.getByText('Đã phát mẫu tổng hợp Anh-Anh có sẵn.', { exact: true }).waitFor();
+  assert.ok((await clip).ok());
+  assert.equal(await page.getByText(/Đã phát|Đang phát|Đang đợi giọng/).count(), 0);
 
   await page.getByRole('button', { name: 'Nghe & nhại', exact: true }).click();
   await page.getByRole('button', { name: /Bắt đầu luyện|Tiếp tục phiên đang học/ }).click();
@@ -389,7 +391,26 @@ async function main() {
       await page.getByRole('link', { name: /Từ vựng mở rộng/ }).click();
       await page.getByRole('link', { name: /^Lượt 1\b/ }).click();
       const flash = page.getByRole('region', { name: 'Phiên flashcard', exact: true });
+      await page.evaluate(() => {
+        const synthesis = new EventTarget();
+        window.flashSpeech = [];
+        synthesis.getVoices = () => [{ lang: 'en-GB' }, { lang: 'en-US' }];
+        synthesis.cancel = () => {};
+        synthesis.speak = utterance => {
+          window.flashSpeech.push(utterance.text);
+          utterance.onend();
+        };
+        Object.defineProperty(window, 'speechSynthesis', { value: synthesis, configurable: true });
+        Object.defineProperty(window, 'SpeechSynthesisUtterance', { configurable: true, value: class { constructor(text) { this.text = text; } } });
+      });
+      const speaker = flash.locator('.vocab-card-word').getByRole('button', { name: 'Nghe phát âm', exact: true });
+      const word = await flash.locator('.vocab-flip-front strong').innerText();
+      await speaker.click();
+      assert.deepEqual(await page.evaluate(() => window.flashSpeech), [word]);
+      assert.equal(await flash.getByText(/Đã phát|Đang phát/).count(), 0);
       await flash.getByRole('button', { name: 'Hiện đáp án', exact: true }).press('Space');
+      await speaker.click();
+      assert.deepEqual(await page.evaluate(() => window.flashSpeech), [word, word]);
       await flash.getByRole('button', { name: 'Lật lại thẻ', exact: true }).waitFor();
       await flash.getByRole('button', { name: '✓ Đã học từ này', exact: true }).click();
       await flash.getByText('1/20', { exact: true }).waitFor();
