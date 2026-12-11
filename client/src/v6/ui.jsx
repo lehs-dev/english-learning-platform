@@ -51,4 +51,20 @@ export function Modal({ title, close, children }) {
     </section>
   </div>;
 }
+
+export function ConfirmAction({ title, message, confirmLabel = 'Xác nhận', danger = false,
+  onConfirm, close, busy = false, error = '' }) {
+  const cancel = () => { if (!busy) close(); };
+  return <Modal title={title} close={cancel}>
+    <p>{message}</p>
+    {error && <p role="alert" className="v6-error">{error}</p>}
+    <div className="v6-actions">
+      <Button autoFocus disabled={busy} onClick={cancel}>Hủy</Button>
+      <Button primary={!danger} danger={danger} disabled={busy} onClick={onConfirm}>
+        {busy ? 'Đang xử lý…' : confirmLabel}
+      </Button>
+    </div>
+  </Modal>;
+}
+
 export function Metrics({items}){return <div className="ws-metrics v6-metrics">{items.map(([title,value,click])=><button className="ws-metric" key={title} type="button" disabled={!click} onClick={click}><small>{title}</small><strong>{value}</strong>{click&&<span>Xem chi tiết →</span>}</button>)}</div>}

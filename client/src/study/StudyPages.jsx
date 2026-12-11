@@ -9,6 +9,7 @@ import {rankWords,searchKey,vnDay} from './model.js';
 import {Runner,Button,Link,AudioButton} from './Runner.jsx';
 import {StudyHistory} from './StudyHistory.jsx';
 import { LessonPath, StudyGlyph, StudyHero } from './StudyUI.jsx';
+import { ConfirmAction, Modal } from '../v6/ui';
 const descriptions={Typing:'Học theo chủ đề, nghe chép hoặc dịch. Mỗi bài có ngân hàng câu riêng.',Vocabulary:'Khám phá từ mới, học thẻ, kiểm tra chính tả và ôn theo lịch SRS.',Grammar:'Nắm quy tắc, xem ví dụ và làm bài đúng chủ điểm.',Pronunciation:'Nghe mẫu, phân biệt âm và thu âm tự đối chiếu.',Reading:'Đọc hiểu, tra từ trong ngữ cảnh và dịch từng câu.',Video:'Xem, nghe, luyện chép chính tả và nhại theo từng đoạn.'};
 function Head({title, kind, sub, ...props}) {
   return <StudyHero {...props} title={title} kind={kind} sub={sub || descriptions[kind]}/>;
@@ -139,11 +140,15 @@ export function TypingPage(ctx) {
     </>;
   }
 
-  const filtered = catalog.map(pack => ({ ...pack, lessons: visible(pack.lessons) }))
-    .filter(pack => pack.lessons.length && includes(pack.title, query) && (!level || pack.level === level));
-  const routes = filtered.filter(pack => pack.id.startsWith('lo-trinh-'));
-  const topics = filtered.filter(pack => !pack.id.startsWith('lo-trinh-'));
-  const recommended = filtered.find(pack => pack.id === 'lo-trinh-' + data.level.toLowerCase());
+  const published = catalog.map(pack => ({ ...pack, lessons: visible(pack.lessons) })).filter(pack => pack.lessons.length);
+  const filtering = Boolean(query.trim() || level);
+  const matches = filtering ? published.flatMap(pack => pack.lessons
+    .filter(item => (!level || item.level === level) && includes(`${pack.title} ${item.title}`, query))
+    .map(item => ({ item, topic: pack.title }))) : [];
+  const routes = published.filter(pack => pack.id.startsWith('lo-trinh-'));
+  const topics = published.filter(pack => !pack.id.startsWith('lo-trinh-'));
+  const recommended = !filtering && routes.find(pack => pack.id === 'lo-trinh-' + data.level.toLowerCase());
+  const count = filtering ? matches.length : published.length;
   return <>
     <Head title="Học qua gõ câu" kind="Typing" action={recommended && {
       to: '/go-cau/' + recommended.id, label: 'Mở lộ trình ' + recommended.level,
@@ -151,35 +156,100 @@ export function TypingPage(ctx) {
     <Stats ctx={ctx} kind="Typing"/>
     <section className="study-card">
       <h2>Chọn bài luyện</h2>
-      <Filter {...{ query, Q, level, L }} count={filtered.length}/>
-      {routes.length > 0 && <section className="study-catalog-section">
+      <Filter {...{ query, Q, level, L, count }}/>
+      {filtering && matches.length > 0 && <div className="study-grid">{matches.map(({ item, topic }) =>
+        <CardLink key={item.id} title={item.title} sub={topic + ' · ' + item.itemCount + ' câu'}
+          tag={item.level === '—' ? undefined : item.level} to={'/' + item.id} kind="Typing"/>)}</div>}
+      {!filtering && routes.length > 0 && <section className="study-catalog-section">
         <h3>Lộ trình theo trình độ</h3>
         <div className="study-feature-grid">{routes.map(pack =>
           <CardLink key={pack.id} title={pack.title} sub={pack.lessons.length + ' bài'} icon={pack.level}
             to={'/go-cau/' + pack.id} tag={pack === recommended ? 'Cấp của bạn' : undefined}
             feature showArrow={pack.level !== 'C2'}/>)}</div>
       </section>}
-      {topics.length > 0 && <section className="study-catalog-section">
+      {!filtering && topics.length > 0 && <section className="study-catalog-section">
         <h3>Luyện theo tình huống</h3>
         <div className="study-grid">{topics.map(pack =>
           <CardLink key={pack.id} title={pack.title} sub={pack.lessons.length + ' bài'}
-            tag={pack.level === '—' ? undefined : pack.level} to={'/go-cau/' + pack.id} kind="Typing" showArrow={false}/>)}</div>
+            tag={pack.level !== '—' && pack.lessons.every(item => item.level === pack.level) ? pack.level : undefined}
+            to={'/go-cau/' + pack.id} kind="Typing" showArrow={false}/>)}</div>
       </section>}
-      {!filtered.length && <p className="study-empty">Không có bài phù hợp.</p>}
+      {!count && <p className="study-empty">Không có bài phù hợp.</p>}
     </section>
     <History ctx={ctx} kind="Typing"/>
   </>;
 }
 const vocabularyLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const viTopics=['Du lịch','Đời sống','Ẩm thực','Con người','Giáo dục','Công việc','Sức khỏe','Thiên nhiên'];
-export function VocabularyPage(ctx){const {data,parts,params,patch,notify,openDictionary}=ctx;const words=data.words;const [query,Q]=useState(''),[level,L]=useState(''),[mode,M]=useStudyMode(ctx,'flash'),[setName,N]=useState(''),[selected,S]=useState(''),[tab,T]=useState(params.get('tab')==='cua-toi'?'mine':'explore');const saved=words.filter(w=>data.saved.includes(w.en)),due=words.filter(w=>data.saved.includes(w.en)&&Date.parse(data.srs?.[w.en]?.dueAt)<=Date.parse(data.calculatedAt)),sets=data.customSets||[];useEffect(()=>T(params.get('tab')==='cua-toi'?'mine':'explore'),[params.get('tab')]);const bank=parts[1];let rows=[],title='';if(bank){if(bank==='review'){rows=due;title='Ôn từ đến hạn'}else if(bank==='saved'){rows=saved;title='Từ đã lưu'}else if(bank.startsWith('set-')){const set=sets.find(s=>s.id===bank.slice(4));rows=words.filter(w=>set?.words.includes(w.en));title=set?.name||'Bộ từ không tồn tại'}else if(bank.startsWith('ca-nhan-')){title=data.sets?.[Number(bank.slice(8))]||'Bộ từ cũ';rows=[]}else if(bank.startsWith('chu-de-')){const t=vocabTopics.find(t=>slug(t)===bank.slice(7));rows=words.filter(w=>w.topic===t);title=viTopics[vocabTopics.indexOf(t)]||'Chủ đề'}else if(bank==='oxford-3000'||bank==='oxford-5000'){rows=words.filter(w=>(bank==='oxford-3000'?['A1','A2','B1']:['B2','C1','C2']).includes(w.level));title=bank==='oxford-3000'?'Từ căn bản · kho EStudy':'Từ mở rộng · kho EStudy'}else if(/^(ielts|toeic|mo-rong)-/.test(bank)){const l=bank.split('-').at(-1).toUpperCase();rows=words.filter(w=>w.level===l);title=bank.startsWith('mo-rong-')?'Từ vựng '+l:'Từ theo trình độ '+l}else return <Empty back="/tu-vung"/>;
+export function VocabularyPage(ctx) {
+ const {data,parts,params,patch,notify,openDictionary}=ctx;
+ const words=data.words;
+ const [query,Q]=useState(''),[level,L]=useState(''),[mode,M]=useStudyMode(ctx,'flash'),[setName,N]=useState(''),[selected,S]=useState(''),[tab,T]=useState(params.get('tab')==='cua-toi'?'mine':'explore');
+ const [setEdit, setSetEdit] = useState(null);
+ const [nameDraft, setNameDraft] = useState('');
+ const [setBusy, setSetBusy] = useState(false);
+ const [setError, setSetError] = useState('');
+ const saved=words.filter(w=>data.saved.includes(w.en)),due=words.filter(w=>data.saved.includes(w.en)&&Date.parse(data.srs?.[w.en]?.dueAt)<=Date.parse(data.calculatedAt)),sets=data.customSets||[];
+ useEffect(()=>T(params.get('tab')==='cua-toi'?'mine':'explore'),[params.get('tab')]);
+
+ function openSetEdit(set, action) {
+   setSetEdit({ set, action });
+   setNameDraft(set.name);
+   setSetError('');
+ }
+
+ async function saveSetEdit() {
+   if (!setEdit || setBusy) return;
+   const { set, action } = setEdit;
+   const removing = action === 'remove';
+   const name = nameDraft.trim();
+   setSetBusy(true);
+   setSetError('');
+   try {
+     await patch(current => {
+       const currentSets = current.customSets ?? [];
+       if (removing) return { customSets: currentSets.filter(item => item.id !== set.id) };
+       if (!name || name.length > 50 || currentSets.some(item => item.id !== set.id && searchKey(item.name) === searchKey(name))) {
+         throw new Error('Tên bộ từ phải riêng và dài từ 1 đến 50 ký tự.');
+       }
+       return { customSets: currentSets.map(item => item.id === set.id ? { ...item, name } : item) };
+     });
+     if (removing && selected === set.id) S('');
+     setSetEdit(null);
+   } catch (error) {
+     setSetError(error.message);
+   } finally {
+     setSetBusy(false);
+   }
+ }
+
+ const closeSetEdit = () => { if (!setBusy) setSetEdit(null); };
+ const bank=parts[1];let rows=[],title='';if(bank){if(bank==='review'){rows=due;title='Ôn từ đến hạn'}else if(bank==='saved'){rows=saved;title='Từ đã lưu'}else if(bank.startsWith('set-')){const set=sets.find(s=>s.id===bank.slice(4));rows=words.filter(w=>set?.words.includes(w.en));title=set?.name||'Bộ từ không tồn tại'}else if(bank.startsWith('ca-nhan-')){title=data.sets?.[Number(bank.slice(8))]||'Bộ từ cũ';rows=[]}else if(bank.startsWith('chu-de-')){const t=vocabTopics.find(t=>slug(t)===bank.slice(7));rows=words.filter(w=>w.topic===t);title=viTopics[vocabTopics.indexOf(t)]||'Chủ đề'}else if(bank==='oxford-3000'||bank==='oxford-5000'){rows=words.filter(w=>(bank==='oxford-3000'?['A1','A2','B1']:['B2','C1','C2']).includes(w.level));title=bank==='oxford-3000'?'Từ căn bản · kho EStudy':'Từ mở rộng · kho EStudy'}else if(/^(ielts|toeic|mo-rong)-/.test(bank)){const l=bank.split('-').at(-1).toUpperCase();rows=words.filter(w=>w.level===l);title=bank.startsWith('mo-rong-')?'Từ vựng '+l:'Từ theo trình độ '+l}else return <Empty back="/tu-vung"/>;
  // Preserve the old links without inventing word sets. vset-N selects an actual topic subset.
  if(parts[2]?.startsWith('vset-')&&parts[2]!=='vset-demo'&&!bank.startsWith('ca-nhan-')&&!bank.startsWith('set-')){const idx=Number(parts[2].slice(5));if(Number.isInteger(idx)&&vocabTopics[idx]){rows=rows.filter(w=>w.topic===vocabTopics[idx]);title+=' · '+viTopics[idx]}}
  const filtered=rows.filter(w=>!level||w.level===level).filter(w=>!query||rankWords([w],query).length);const reviewMode=bank==='review'?'review':mode;const lessonId='tu-vung/'+bank+(parts[2]&&parts[2]!=='hoc'?'/'+parts[2]:'');const completed=(data.sessions||[]).find(x=>x.activityId===lessonId&&x.mode===reviewMode&&x.status==='InProgress');const activeItems=completed?.items||[];const available=reviewMode==='review'&&completed?words.filter(w=>activeItems.some(i=>i.id===w.id)):filtered;
  return <><Head title={title} kind="Vocabulary" sub={`${rows.length} từ trong bộ`} back="/tu-vung"/>{bank!=='review'&&<Modes modes={[["flash","Thẻ ghi nhớ"],["meaning","Chọn nghĩa"],["spell","Gõ từ"]]} mode={mode} M={M}/>}<Filter {...{query,Q,level,L}} count={filtered.length}/>
  <Runner key={lessonId+reviewMode} activity={vocabActivity(available,words,lessonId,title,reviewMode)} ctx={ctx} back="/tu-vung?tab=cua-toi"/>
  <section className="study-card"><h2>Từ trong bộ</h2><div className="study-wordlist">{filtered.map(w=><div key={w.id}><button className="study-word" onClick={()=>openDictionary(w.en)}><b>{w.en}</b><small>{w.ipa} · {w.vi}</small></button><span className="study-tag">{w.level||'—'}</span><AudioButton text={w.en} {...{data,notify}}>🔊</AudioButton><Button disabled={data.saved.includes(w.en)} onClick={()=>patch(d=>({saved:[...new Set([...d.saved,w.en])]}))}>{data.saved.includes(w.en)?'✓':'☆ Lưu'}</Button></div>)}</div>{!filtered.length&&<p className="muted">{bank==='review'?'Không có từ đến hạn trong bộ lọc.':'Bộ này chưa có từ phù hợp.'}</p>}</section></>}
- const filtered=words.filter(w=>(!level||w.level===level)&&(!query||rankWords([w],query).length));return <><Head title="Từ vựng" kind="Vocabulary"/><Stats ctx={ctx} kind="Vocabulary"/><Modes modes={[["explore","Khám phá"],["mine","Từ vựng của tôi"]]} mode={tab} M={T}/>{tab==='mine'?<><div className="study-grid"><CardLink title="Ôn từ đến hạn" sub={`${due.length} từ cần ôn · ${vnDay()}`} to="/tu-vung/review" kind="Vocabulary"/><CardLink title="Tất cả từ đã lưu" sub={`${saved.length} từ`} to="/tu-vung/saved" kind="Vocabulary"/></div><section className="study-card"><h2>Bộ từ cá nhân</h2><form className="study-actions" onSubmit={e=>{e.preventDefault();const n=setName.trim();if(!n||sets.some(s=>searchKey(s.name)===searchKey(n))){notify('Tên bộ từ trống hoặc đã tồn tại');return}patch(d=>({customSets:[...(d.customSets||[]),{id:uid(),name:n,words:[]}]})).then(()=>{N('');notify('Đã tạo bộ từ.')}).catch(()=>{})}}><input value={setName} maxLength={50} aria-label="Tên bộ từ mới" required onChange={e=>N(e.target.value)} placeholder="Tên bộ từ mới"/><button className="btn study-primary" type="submit">+ Tạo bộ</button></form>{sets.map(s=><div key={s.id} className="study-set"><div className="study-between"><b>{s.name} · {s.words.length} từ</b><div className="study-actions"><Link to={'/tu-vung/set-'+s.id}>Học bộ</Link><Button onClick={()=>{const n=prompt('Tên mới',s.name)?.trim();if(n===undefined)return;if(!n||n.length>50||sets.some(x=>x.id!==s.id&&searchKey(x.name)===searchKey(n))){notify('Tên bộ từ phải riêng và dài từ 1 đến 50 ký tự.');return}patch(d=>({customSets:d.customSets.map(x=>x.id===s.id?{...x,name:n}:x)}))}}>Đổi tên</Button><Button onClick={()=>{if(confirm('Xóa bộ từ? Từ đã lưu và lịch ôn không bị xóa.'))patch(d=>({customSets:d.customSets.filter(x=>x.id!==s.id)}))}}>Xóa bộ</Button></div></div><div className="study-actions">{s.words.map(w=><Button key={w} onClick={()=>patch(d=>({customSets:d.customSets.map(x=>x.id===s.id?{...x,words:x.words.filter(a=>a!==w)}:x)}))}>{w} ×</Button>)}</div></div>)}{data.sets?.length>0&&<p className="muted">Tên bộ cũ V4: {data.sets.join(', ')}. Tạo bộ mới và thêm từ để học theo nội dung thật.</p>}</section><section className="study-card"><h2>Từ đã lưu</h2><select aria-label="Chọn bộ từ" value={selected} onChange={e=>S(e.target.value)}><option value="">Chọn bộ để thêm từ</option>{sets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><div className="study-wordlist">{saved.map(w=><div key={w.id}><button className="study-word" onClick={()=>openDictionary(w.en)}><b>{w.en}</b><small>{w.vi} · Ôn: {data.srs?.[w.en]?.due||'Chưa ôn'}</small></button>{selected&&sets.some(s=>s.id===selected)&&<Button onClick={()=>patch(d=>({customSets:d.customSets.map(s=>s.id===selected?{...s,words:[...new Set([...s.words,w.en])]}:s)}))}>+ Thêm vào bộ</Button>}<Button onClick={()=>patch(d=>({saved:d.saved.filter(x=>x!==w.en)}))}>Bỏ lưu</Button></div>)}</div>{!saved.length&&<p>Chưa có từ. <Button onClick={()=>openDictionary('')}>Tra từ ngay</Button></p>}</section></>:<><div className="study-grid study-quick-links">
+ const filtered=words.filter(w=>(!level||w.level===level)&&(!query||rankWords([w],query).length));return <><Head title="Từ vựng" kind="Vocabulary"/><Stats ctx={ctx} kind="Vocabulary"/><Modes modes={[["explore","Khám phá"],["mine","Từ vựng của tôi"]]} mode={tab} M={T}/>{tab==='mine'?<><div className="study-grid"><CardLink title="Ôn từ đến hạn" sub={`${due.length} từ cần ôn · ${vnDay()}`} to="/tu-vung/review" kind="Vocabulary"/><CardLink title="Tất cả từ đã lưu" sub={`${saved.length} từ`} to="/tu-vung/saved" kind="Vocabulary"/></div><section className="study-card"><h2>Bộ từ cá nhân</h2><form className="study-actions" onSubmit={e=>{e.preventDefault();const n=setName.trim();if(!n||sets.some(s=>searchKey(s.name)===searchKey(n))){notify('Tên bộ từ trống hoặc đã tồn tại');return}patch(d=>({customSets:[...(d.customSets||[]),{id:uid(),name:n,words:[]}]})).then(()=>{N('');notify('Đã tạo bộ từ.')}).catch(()=>{})}}><input value={setName} maxLength={50} aria-label="Tên bộ từ mới" required onChange={e=>N(e.target.value)} placeholder="Tên bộ từ mới"/><button className="btn study-primary" type="submit">+ Tạo bộ</button></form>{sets.map(s=><div key={s.id} className="study-set"><div className="study-between"><b>{s.name} · {s.words.length} từ</b><div className="study-actions"><Link to={'/tu-vung/set-'+s.id}>Học bộ</Link><Button onClick={() => openSetEdit(s, 'rename')}>Đổi tên</Button>
+      <Button onClick={() => openSetEdit(s, 'remove')}>Xóa bộ</Button></div></div><div className="study-actions">{s.words.map(w=><Button key={w} onClick={()=>patch(d=>({customSets:d.customSets.map(x=>x.id===s.id?{...x,words:x.words.filter(a=>a!==w)}:x)}))}>{w} ×</Button>)}</div></div>)}{data.sets?.length>0&&<p className="muted">Tên bộ cũ V4: {data.sets.join(', ')}. Tạo bộ mới và thêm từ để học theo nội dung thật.</p>}</section>
+   {setEdit?.action === 'rename' && <Modal title="Đổi tên bộ từ" close={closeSetEdit}>
+     <form className="academic-form" onSubmit={event => { event.preventDefault(); saveSetEdit(); }}>
+       <label>Tên bộ từ<input value={nameDraft} onChange={event => setNameDraft(event.target.value)}
+         required maxLength={50} disabled={setBusy}/></label>
+       {setError && <p className="v6-error" role="alert">{setError}</p>}
+       <div className="v6-actions">
+         <Button onClick={closeSetEdit} disabled={setBusy}>Hủy</Button>
+         <button className="btn study-primary" type="submit" disabled={setBusy || !nameDraft.trim()}>
+           {setBusy ? 'Đang lưu…' : 'Lưu tên'}
+         </button>
+       </div>
+     </form>
+   </Modal>}
+   {setEdit?.action === 'remove' && <ConfirmAction title="Xóa bộ từ" danger confirmLabel="Xóa bộ"
+     message={`Xóa bộ “${setEdit.set.name}”? Từ đã lưu và lịch ôn vẫn được giữ.`}
+     close={closeSetEdit} onConfirm={saveSetEdit} busy={setBusy} error={setError}/>}
+   <section className="study-card"><h2>Từ đã lưu</h2><select aria-label="Chọn bộ từ" value={selected} onChange={e=>S(e.target.value)}><option value="">Chọn bộ để thêm từ</option>{sets.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select><div className="study-wordlist">{saved.map(w=><div key={w.id}><button className="study-word" onClick={()=>openDictionary(w.en)}><b>{w.en}</b><small>{w.vi} · Ôn: {data.srs?.[w.en]?.due||'Chưa ôn'}</small></button>{selected&&sets.some(s=>s.id===selected)&&<Button onClick={()=>patch(d=>({customSets:d.customSets.map(s=>s.id===selected?{...s,words:[...new Set([...s.words,w.en])]}:s)}))}>+ Thêm vào bộ</Button>}<Button onClick={()=>patch(d=>({saved:d.saved.filter(x=>x!==w.en)}))}>Bỏ lưu</Button></div>)}</div>{!saved.length&&<p>Chưa có từ. <Button onClick={()=>openDictionary('')}>Tra từ ngay</Button></p>}</section></>:<><div className="study-grid study-quick-links">
      <CardLink title="Ôn từ đến hạn" sub={due.length + ' từ cần ôn'} to="/tu-vung/review" kind="Vocabulary"/>
      <CardLink title="Từ đã lưu" sub={saved.length + ' từ'} to="/tu-vung/saved" kind="Vocabulary"/>
    </div><section className="study-card"><h2>Bộ từ theo trình độ</h2><div className="study-feature-grid">

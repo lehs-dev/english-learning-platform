@@ -12,7 +12,7 @@ import { StudioMediaForm } from './app/StudioMediaForm';
 import { TeacherProfileEditor, TeacherProfileReview } from './app/TeacherProfilesPage';
 import { assignmentStatus, CountBars, dateTime, moduleName } from './academic-activity';
 import { LoadState } from './academic-courses';
-import { AccountFooter, Button, Card, FilterSelect, Form, Metrics, Modal, NavIcon, Table, f } from './v6/ui';
+import { AccountFooter, Button, Card, ConfirmAction, FilterSelect, Form, Metrics, Modal, NavIcon, Table, f } from './v6/ui';
 
 const teacherNav = [
   ['overview', 'Tổng quan'], ['courses', 'Khóa học'], ['bank', 'Ngân hàng câu hỏi'], ['students', 'Học viên'],
@@ -118,7 +118,7 @@ export function StaffPortal({ account, parts, logout, onRename }) {
     panel = data && <Users accountId={account.id} canManage={data.canManageAccounts} canManageAdminStatus={data.canManageDemoAdminStatus} rows={data.accounts}
       roles={tab === 'roles'} reload={dashboard.reload} run={run} busy={busy}/>;
   } else if (admin && tab === 'accounts') {
-    panel = data && <><Applications rows={data.applications} reload={dashboard.reload} run={run} busy={busy}/>
+    panel = data && <><Applications rows={data.applications} reload={dashboard.reload} run={run} busy={busy} error={error}/>
       <TeacherProfileReview accountId={account.id} academic/></>;
   } else if (admin && tab === 'review') {
     panel = <ReviewCourses account={account} reloadDashboard={dashboard.reload}/>;
@@ -235,6 +235,7 @@ function StaffActivity({ data, admin }) {
 
 function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDashboard }) {
   const [form, setForm] = useState(null);
+  const [confirmation, setConfirmation] = useState(null);
   const course = remote.value?.find(row => row.id === courseId);
   const editable = course && ['Draft', 'ChangesRequested'].includes(course.status);
   const root = '/studio/courses';
@@ -244,6 +245,10 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
   const edit = (action, values, after = finish) => run('/teacher/demo/courses/' + courseId,
     { action, revision: course.revision, ...values }, after);
   const select = id => { location.hash = '/teacher/courses/' + id; };
+  const closeConfirmation = () => setConfirmation(null);
+  const afterConfirmation = async () => { closeConfirmation(); await finish(); };
+  const confirmRemoval = (title, message, action, values, after = afterConfirmation) =>
+    setConfirmation({ title, message, confirmLabel: title, danger: true, onConfirm: () => edit(action, values, after) });
   const courseFields = [f('Tên khóa học', 'title', 'text', null, true), f('Tóm tắt', 'summary', 'textarea'),
     f('Mục tiêu', 'objective', 'textarea'), f('Trình độ', 'level', 'select', courseLevels, true),
     f('Kỹ năng và chủ đề (tối đa 3)', 'topics', 'multi', [
@@ -278,15 +283,16 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
           <Button onClick={() => setForm({ type: 'lesson-new' })}>+ Thêm bài học</Button>
           <Button onClick={() => setForm({ type: 'section-new' })}>+ Thêm chương</Button>
           <Button primary disabled={busy || !course.lessons.length} onClick={() => run(path + '/submit', { revision: course.revision }, review, 'Đã gửi kiểm duyệt.')}>Gửi duyệt</Button>
-          {course.status === 'Draft' && <Button danger disabled={busy} onClick={() => {
-            if (confirm('Xóa bản nháp này và nội dung của nó?')) edit('delete-course', {}, async () => { await finish(); location.hash = '/teacher/courses'; });
-          }}>Xóa bản nháp</Button>}</>}
+          {course.status === 'Draft' && <Button danger disabled={busy} onClick={() =>
+            confirmRemoval('Xóa bản nháp', 'Xóa bản nháp này và toàn bộ nội dung bên trong?', 'delete-course', {},
+              async () => { await afterConfirmation(); location.hash = '/teacher/courses'; })}>Xóa bản nháp</Button>}</>}
         {['Published', 'Archived'].includes(course.status) && <Button disabled={busy} onClick={() => run(path + '/clone', { revision: course.revision },
           async value => { await finish(); select(value.id); }, 'Đã tạo bản sửa từ khóa công bố.')}>Tạo bản sửa</Button>}
-        {course.canArchive && <Button disabled={busy} onClick={() => {
-          if (confirm('Lưu trữ khóa và ngừng nhận ghi danh mới? Học viên đã ghi danh vẫn có thể học tiếp.'))
-            run(path + '/archive', { revision: course.revision }, review, 'Đã lưu trữ khóa học.');
-        }}>Lưu trữ khóa</Button>}
+        {course.canArchive && <Button disabled={busy} onClick={() => setConfirmation({
+          title: 'Lưu trữ khóa', message: 'Học viên đã ghi danh có thể tiếp tục học. Khóa sẽ ngừng nhận ghi danh mới.',
+          confirmLabel: 'Lưu trữ', onConfirm: () => run(path + '/archive', { revision: course.revision },
+            afterConfirmation, 'Đã lưu trữ khóa học.'),
+        })}>Lưu trữ khóa</Button>}
       </div></Card>
       <Card title="Giáo trình">
         {!course.lessons.length && <p>Thêm ít nhất một bài học trước khi gửi duyệt.</p>}
@@ -298,9 +304,8 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
               <Button disabled={busy || index === 0} onClick={() => reorder(`${path}/sections/reorder`, course.sections, section.id, -1)}>↑ Chuyển chương lên</Button>
               <Button disabled={busy || index === course.sections.length - 1}
                 onClick={() => reorder(`${path}/sections/reorder`, course.sections, section.id, 1)}>↓ Chuyển chương xuống</Button>
-              <Button danger disabled={busy || section.lessons.length > 0} onClick={() => {
-                if (confirm('Xóa chương trống này khỏi bản nháp?')) edit('delete-section', { sectionId: section.id });
-              }}>Xóa chương</Button>
+              <Button danger disabled={busy || section.lessons.length > 0} onClick={() => confirmRemoval(
+                'Xóa chương', 'Xóa chương trống này khỏi bản nháp?', 'delete-section', { sectionId: section.id })}>Xóa chương</Button>
             </div>}
           </article>)}</div>}
         <div className="academic-list">{course.lessons.map((lesson, index) => <details key={lesson.id}><summary>Bài {index + 1} · {lesson.title}</summary>
@@ -314,9 +319,8 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
               <Button disabled={busy} onClick={() => setForm({ type: 'quiz-new', lesson })}>+ Trắc nghiệm</Button>}
             <Button disabled={busy || course.lessons[index - 1]?.sectionId !== lesson.sectionId} onClick={() => moveLesson(lesson, -1)}>↑ Chuyển lên</Button>
             <Button disabled={busy || course.lessons[index + 1]?.sectionId !== lesson.sectionId} onClick={() => moveLesson(lesson, 1)}>↓ Chuyển xuống</Button>
-            <Button danger disabled={busy} onClick={() => {
-              if (confirm('Xóa bài học và các bài tập bên trong?')) edit('delete-lesson', { lessonId: lesson.id });
-            }}>Xóa bài học</Button>
+            <Button danger disabled={busy} onClick={() => confirmRemoval(
+              'Xóa bài học', 'Xóa bài học này và các bài tập bên trong?', 'delete-lesson', { lessonId: lesson.id })}>Xóa bài học</Button>
           </div>}
           {lesson.blocks.map((block, blockIndex) => <div key={block.id} className="line">
             <div><b>{block.payload.text ?? block.payload.prompt}</b><small>
@@ -340,10 +344,10 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
               {block.schemaVersion.startsWith('typing/') && <Button onClick={() => setForm({ type: 'exercise-edit', lesson, block })}>Sửa bài gõ câu cũ</Button>}
               {block.schemaVersion === 'quiz/1' && <Button disabled={busy}
                 onClick={() => setForm({ type: 'quiz-edit', lesson, block, revision: course.revision })}>Sửa trắc nghiệm</Button>}
-              <Button danger disabled={busy} onClick={() => {
-                if (confirm('Xóa nội dung này khỏi bản nháp?'))
-                  edit(block.type === 'Instruction' ? 'delete-instruction' : 'delete-exercise', { lessonId: lesson.id, blockId: block.id });
-              }}>Xóa nội dung</Button></div>}
+              <Button danger disabled={busy} onClick={() => confirmRemoval(
+                'Xóa nội dung', 'Xóa nội dung này khỏi bản nháp?',
+                block.type === 'Instruction' ? 'delete-instruction' : 'delete-exercise',
+                { lessonId: lesson.id, blockId: block.id })}>Xóa nội dung</Button></div>}
           </div>)}
         </details>)}</div>
       </Card></>}
@@ -399,6 +403,7 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
             fields={[f('Đề bài', 'prompt', 'textarea', null, true), f('Câu tiếng Anh tham chiếu', 'answer', 'textarea', null, true)]}
             onSave={values => edit('edit-exercise', { ...values, lessonId: form.lesson.id, blockId: form.block.id })}/>}
     </Modal>}
+    {confirmation && <ConfirmAction {...confirmation} close={closeConfirmation} {...{ busy, error }}/>}
   </>;
 }
 
@@ -540,14 +545,14 @@ function Assignments({ data, reload, run, busy, error }) {
       ['Thao tác', row => <div className="v6-actions">
         {!row.revokedAt && <><Button disabled={busy || !data.canCreateCourses || ['OnTime', 'Late'].includes(row.status)}
           onClick={() => setEdit({ action: 'edit', row })}>Sửa</Button>
-          <Button disabled={busy || !data.canCreateCourses} danger onClick={() => {
-            if (window.confirm('Thu hồi nhiệm vụ này? Kết quả đã lưu vẫn được ghi nhận.'))
-              run(`${root}/${row.id}`, { revision: row.revision, action: 'revoke' }, finish);
-          }}>Thu hồi</Button></>}
+          <Button disabled={busy || !data.canCreateCourses} danger onClick={() => setEdit({ action: 'revoke', row })}>Thu hồi</Button></>}
         <Button disabled={busy || !data.canCreateCourses} onClick={() => setEdit({ action: 'feedback', row })}>Nhận xét</Button>
       </div>],
     ]}/>
-    {edit && <Modal title={edit.action === 'create' ? 'Giao nhiệm vụ' : edit.action === 'edit' ? 'Sửa nhiệm vụ' : 'Nhận xét nhiệm vụ'}
+    {edit?.action === 'revoke' ? <ConfirmAction title="Thu hồi nhiệm vụ" message="Nhiệm vụ sẽ ngừng có hiệu lực. Học viên vẫn xem được kết quả đã lưu."
+      danger confirmLabel="Thu hồi" close={() => setEdit(null)} {...{ busy, error }}
+      onConfirm={() => run(`${root}/${assignment.id}`, { revision: assignment.revision, action: 'revoke' }, finish)}/>
+      : edit && <Modal title={edit.action === 'create' ? 'Giao nhiệm vụ' : edit.action === 'edit' ? 'Sửa nhiệm vụ' : 'Nhận xét nhiệm vụ'}
       close={() => { if (!busy) setEdit(null); }}>
       {error && <p role="alert" className="v6-error">{error}</p>}
       {edit.action === 'create' ? <Form busy={busy} initial={{ courseVersionId: courses[0]?.versionId }} fields={values => {
@@ -644,7 +649,9 @@ function Users({ accountId, canManage, canManageAdminStatus, rows, reload, run, 
   </Card>;
 }
 
-function Applications({ rows, reload, run, busy }) {
+function Applications({ rows, reload, run, busy, error }) {
+  const [rejecting, setRejecting] = useState(null);
+  const [reason, setReason] = useState('');
   return <Card title="Hồ sơ ứng tuyển giảng viên">
     <div className="academic-list">{rows.map(row => <details key={row.id}><summary>{row.name} · {status(row.status)}</summary>
       <p>{row.bio}</p><p>{row.teachingExperience}</p><p>{row.motivation}</p><p>{row.qualificationSummary}</p>
@@ -653,12 +660,27 @@ function Applications({ rows, reload, run, busy }) {
       {(row.status === 'Pending' || row.needsProvisioning) && <div className="v6-actions">
         <Button primary disabled={busy} onClick={() => run('/admin/demo/applications/' + row.id,
           { revision: row.revision, approve: true }, reload, 'Đã cấp tài khoản giảng viên. Ứng viên có thể kích hoạt trong hồ sơ học viên.')}>{row.needsProvisioning ? 'Cấp tài khoản' : 'Duyệt hồ sơ'}</Button>
-        {row.status === 'Pending' && <Button danger disabled={busy} onClick={() => {
-          const reason = prompt('Lý do từ chối');
-          if (reason?.trim()) run('/admin/demo/applications/' + row.id, { revision: row.revision, approve: false, reason }, reload);
-        }}>Từ chối</Button>}
+        {row.status === 'Pending' && <Button danger disabled={busy} onClick={() => { setRejecting(row); setReason(''); }}>Từ chối</Button>}
       </div>}
     </details>)}</div>{!rows.length && <p>Chưa có hồ sơ.</p>}
+    {rejecting && <Modal title="Từ chối hồ sơ ứng tuyển" close={() => { if (!busy) setRejecting(null); }}>
+      <p>Ứng viên <strong>{rejecting.name}</strong></p>
+      <form className="academic-form" onSubmit={event => {
+        event.preventDefault();
+        if (!reason.trim() || busy) return;
+        run('/admin/demo/applications/' + rejecting.id,
+          { revision: rejecting.revision, approve: false, reason: reason.trim() },
+          async () => { setRejecting(null); await reload(); }, 'Đã lưu lý do từ chối hồ sơ.');
+      }}>
+        <label>Lý do từ chối<textarea autoFocus required rows={4} maxLength={1000}
+          value={reason} disabled={busy} onChange={event => setReason(event.target.value)}/></label>
+        {error && <p role="alert" className="v6-error">{error}</p>}
+        <div className="v6-actions">
+          <Button type="submit" danger disabled={busy || !reason.trim()}>Xác nhận từ chối</Button>
+          <Button disabled={busy} onClick={() => setRejecting(null)}>Hủy</Button>
+        </div>
+      </form>
+    </Modal>}
   </Card>;
 }
 

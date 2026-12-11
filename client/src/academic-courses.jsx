@@ -147,6 +147,8 @@ function CourseAssignments({ remote }) {
       </span></div>
       {row.dueAt && <p className="course-hub__due">Hạn nộp <time dateTime={row.dueAt}>{dateTime.format(new Date(row.dueAt))}</time></p>}
       {row.instructions && <p>{row.instructions}</p>}
+      {row.launchPath?.startsWith('khoa-hoc/') && ['Pending', 'InProgress', 'Overdue'].includes(row.status) &&
+        <p className="course-hub__due">Lượt học bắt đầu sau lúc giao bài mới được tính. Nếu đã có lượt cũ, hoàn thành lượt đó rồi chọn <strong>Học lại bài</strong>.</p>}
       {row.feedback && <p className="course-hub__assignment-feedback"><strong>Nhận xét</strong> · {row.feedback}</p>}
     </article>)}</div>
   </section>;

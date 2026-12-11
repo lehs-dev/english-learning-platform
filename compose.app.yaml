@@ -75,5 +75,10 @@ services:
       timeout: 3s
       start_period: 30s
       retries: 24
+  mailpit:
+    # Keep plaintext SMTP on loopback when the Docker demo uses the mail profile.
+    network_mode: service:sqlserver
+    ports: !reset []
+    command: ["--listen", "127.0.0.1:8025", "--smtp", "127.0.0.1:1025", "--smtp-allowed-recipients", "(?i)@estudy\\.test$"]
 volumes:
   estudy-api-data:

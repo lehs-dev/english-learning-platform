@@ -1,0 +1,39 @@
+# Diễn tập EStudy trên trình duyệt ngày 12/12/2026
+
+Diễn tập trên bản Docker local dùng SQL Server `EStudyM0DemoV62`. Thao tác từ giao diện Guest, Learner, Teacher và Admin bằng nút, liên kết, trường nhập, phím và tải lại trang. Các thay đổi kiểm thử dùng tài khoản và nội dung giả. `EStudy_UseCase_NghiepVu.html` dùng để đối chiếu các nhóm nghiệp vụ. [Phạm vi sản phẩm hiện hành](../PRODUCT.md)
+
+## Kết quả trên giao diện
+
+| Nhóm | Thao tác và kết quả quan sát được |
+| --- | --- |
+| UC01 · Guest | Gõ sai, xin gợi ý, gõ đúng, bỏ qua, kết thúc và chơi lại. Đăng ký email giả, đăng nhập, vào tài khoản dùng thử và đăng xuất. Chi tiết khóa hiện nút yêu cầu đăng nhập để ghi danh. Mailpit nhận thư và liên kết mở đúng form đặt lại. |
+| UC02 · Hồ sơ học viên | Hoàn thành 6 bước thiết lập, mở và bỏ qua tour, đổi thời lượng ngày, bật và tắt giao diện tối. |
+| UC03 · Tự học theo kỹ năng | Làm bài gõ câu mới, Test ngữ pháp, đọc hiểu, nghe mẫu IPA và tự xác nhận, phát video, chọn phụ đề, mở lời thoại và làm bài chọn nghĩa. Nút thu âm hiển thị phản hồi rõ khi trình duyệt từ chối mic. |
+| UC04 · Lượt học và đánh giá | Tạm dừng, F5 và tiếp tục đúng bản nháp. Hủy bắt đầu lại giữ bản nháp. Xác nhận bắt đầu lại mở lượt trống. Nộp Test hiện 100% và lưu vào lịch sử. |
+| UC05 · Từ điển và vốn từ | Tra `hello`, lưu từ, lật thẻ SRS, chọn **Nhớ**, nhận +2 XP và thấy hạn ôn mới. Tạo bộ riêng, thêm từ, đổi tên, F5 và hủy xác nhận xóa. |
+| UC06 · Học cùng Teacher | Tìm khóa đã xuất bản, ghi danh, mở bài, phát MP4 và MP3, nộp Quiz sai rồi làm lại đúng, xem lời giải, hoàn thành và mở kết quả sau F5. Bản v1 lưu trữ vẫn có trong **Khóa của tôi**. |
+| UC07 · Lộ trình và duy trì học | Điểm danh từ Trang chủ. Chọn **Tiếng Anh trong lớp học**, hoàn thành hai thẻ, thấy chương chuyển **Đã học**. Mở tiến độ, lịch sử và bảng xếp hạng. |
+| UC08 · Bài giao và ứng tuyển | Theo liên kết bài giao, mở lượt mới, nộp 100% đúng hạn và đọc nhận xét. Nộp hồ sơ, xem lý do từ chối, gửi lại. Duyệt ứng viên độc lập rồi mở màn kích hoạt có hạn và các trường mật khẩu. |
+| UC09 · Soạn khóa | Tạo khóa A1, thêm chương, bài giảng, văn bản, MP4 và MP3. Phát cả hai media trong preview. Mở và hủy các xác nhận xóa bản nháp, chương, bài và nội dung. |
+| UC10 · Ngân hàng và trắc nghiệm | Tạo câu có bốn phương án, một đáp án đúng và lời giải. Chọn câu vào Quiz và nộp thử trong preview. Sửa lời giải trong ngân hàng, lưu trữ câu và tìm lại bằng bộ lọc. |
+| UC11 · Phiên bản và hồ sơ công khai | Gửi duyệt, đọc góp ý, bổ sung ví dụ rồi gửi lại. Tạo bản sửa v2, lưu trữ bản v1. Lưu và gửi hồ sơ nghề nghiệp, Admin duyệt, danh bạ hiện chuyên môn và bằng cấp mẫu. |
+| UC12 · Theo dõi học viên | Roster nhận lượt ghi danh. Giao một Quiz, sửa hướng dẫn, xem đúng hạn 100%, gửi nhận xét và thu hồi. Sau thu hồi, thẻ vẫn hiện điểm và nhận xét. Lọc báo cáo theo phiên bản và trả lời thảo luận. |
+| UC13 · Tài khoản và quyền | Tạo Learner và Teacher liên kết. Thu rồi cấp lại quyền soạn, kiểm phiên Teacher cũ bị yêu cầu đăng nhập. Vô hiệu hóa và kích hoạt lại Teacher, đăng nhập và mở ngân hàng bằng phiên mới. |
+| UC14 · Kiểm duyệt | Phân công người duyệt, mở nội dung và đáp án trong hồ sơ, gửi yêu cầu sửa rồi đọc góp ý ở Teacher. Duyệt khóa, hồ sơ ứng tuyển, hồ sơ công khai và lưu lý do từ chối. |
+| UC15 · Công bố và báo cáo | Xuất bản, ẩn và khôi phục khóa giả. Learner báo cáo một bình luận thử. Admin phân công, ghi nhận điều tra, ẩn bình luận và lọc lại ở **Đã xử lý**. |
+| UC16 · Điều hành | Lọc ghi danh theo khóa. Đối chiếu điểm của chính Learner diễn tập. Chọn thống kê 30 ngày và xem sự kiện thật trong nhật ký. Mục **Nội dung website** đã ẩn theo yêu cầu, đường dẫn cũ về **Tổng quan**. |
+| Admin · Học liệu tự học | Lưu nháp, công bố bài gõ câu và F5. Learner tìm đúng tên, lọc A1, mở và đạt 100%. Admin lưu trữ, khôi phục rồi lưu trữ lại. Bài ẩn khỏi danh mục Learner và kết quả 100% vẫn có trong lịch sử. |
+
+## Lỗi đã tái hiện và sửa
+
+- **Màn trắng sau khi duyệt ứng viên.** Hạn kích hoạt gọi sai bộ định dạng ngày giờ. Cùng hồ sơ mở lại sau F5 và hiện hạn, các trường mật khẩu và nút kích hoạt. Console sạch trong lượt kiểm lại.
+- **Bài gõ câu đã công bố tìm theo tên ra 0 kết quả.** Bộ lọc cũ chỉ xét tên nhóm. Danh mục giờ trả từng bài theo tên, nhóm và trình độ. Đã thử đúng bài trên A1, A2 và sau khi lưu trữ.
+- **Hộp thoại phụ thuộc trình duyệt.** **Từ chối** hồ sơ và **Đổi tên** bộ từ chuyển sang form trong trang. **Bắt đầu lại**, **Thu hồi**, **Lưu trữ khóa**, các nút xóa của Teacher và bộ từ dùng xác nhận trong trang. Đã kiểm hủy và thực thi các thao tác có thể làm trên dữ liệu thử. Nút **Xem đáp án** của hoạt động Teacher cũ cũng dùng hộp xác nhận trong trang.
+- **Bài giao và lượt học cũ.** Nộp Quiz trong lượt bắt đầu trước lúc giao vẫn giữ điểm khóa, còn bài giao hiện **Chưa làm**. Lượt mới chuyển sang **Hoàn thành đúng hạn · 100%**. Thẻ nhiệm vụ chưa hoàn thành có hướng dẫn ngay trên giao diện.
+- **Mailpit của bản Docker.** Guest gửi yêu cầu và nhận được thư tại hộp thư demo. Liên kết mở đúng form đổi mật khẩu. SMTP đi qua loopback và chỉ nhận địa chỉ giả `@estudy.test`. [Cách chạy Mailpit cho bản Docker](../integration/ACADEMIC-DEMO-RUNBOOK.md#chạy-ba-container)
+
+## Bằng chứng bổ sung và giới hạn
+
+- Đối chiếu SQL cùng DB đang trình diễn. 17 khóa Teacher mẫu gồm 53 bài và 810 câu Quiz tại thời điểm kiểm tra. Mỗi bài có nội dung giảng và một Quiz. Mỗi câu có bốn lựa chọn và một đáp án hợp lệ. Giao diện build thành công. Frontend, API, SQL và Mailpit báo healthy. SQL Server giữ cùng phiên chạy giữa các lần cập nhật giao diện.
+- Quy trình trên bao phủ các nhóm nghiệp vụ chính và các ca tái hiện được. Chưa chốt mọi biến thể của 84 mục trong tài liệu. Còn ca xác nhận xóa vĩnh viễn, bước gửi mật khẩu mới ở form khôi phục và kích hoạt Teacher, quyền mic và âm thanh vật lý trên máy trình chiếu.
+- Guest hiện mở được danh mục và chi tiết khóa, sau đó phải đăng nhập để ghi danh. `PRODUCT.md` quy định danh mục và chi tiết dành cho Learner. Giữ hành vi đang chạy trong đợt diễn tập này. [Quy định Guest](../PRODUCT.md#guest)

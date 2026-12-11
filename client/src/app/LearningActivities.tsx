@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { AnswerResult, Session, SessionActivity } from '../shared/api';
 import { ActivityRenderer, QuizAttemptHistory } from '../shared/ActivityRenderer';
 import { SessionVideo } from './SessionVideo';
 import type { ActivityAnswer, ActivityView } from '../shared/ActivityRenderer';
+import { ConfirmAction } from '../v6/ui';
 
 function viewOf(activity: SessionActivity): ActivityView {
   const type = activity.type === 'Instruction' ? 'instruction' : activity.schemaVersion.split('/')[0];
@@ -17,6 +19,7 @@ export function LearningActivities({ session, busy, onSubmit, onAcknowledge, onA
   onAcknowledge: (blockId: string) => void;
   onAssistance: (action: 'hint' | 'reveal', exerciseId: string) => void;
 }) {
+  const [revealExerciseId, setRevealExerciseId] = useState<string | null>(null);
   const activities = session.activities ?? (session.currentActivity ? [session.currentActivity] : []);
   return <div className="learning-activities">{activities.map(activity => {
     const attempt = session.latestAttempts?.find(item => item.exerciseId === activity.exerciseId);
@@ -43,10 +46,8 @@ export function LearningActivities({ session, busy, onSubmit, onAcknowledge, onA
       {exerciseId && (activity.canRequestHint || activity.canReveal) && <div className="actions">
         {activity.canRequestHint && <button type="button" className="secondary" disabled={busy}
           onClick={() => onAssistance('hint', exerciseId)}>Gợi ý</button>}
-        {activity.canReveal && <button type="button" className="secondary" disabled={busy} onClick={() => {
-          if (window.confirm('Xem đáp án sẽ tính 0 điểm cho hoạt động này. Bạn có muốn tiếp tục?'))
-            onAssistance('reveal', exerciseId);
-        }}>Xem đáp án</button>}
+        {activity.canReveal && <button type="button" className="secondary" disabled={busy}
+          onClick={() => setRevealExerciseId(exerciseId)}>Xem đáp án</button>}
       </div>}
       {activity.hint && <p className="breakable" role="status"><strong>Gợi ý:</strong> {activity.hint.join(' ')}</p>}
       {revealed && <div role="status">
@@ -55,5 +56,9 @@ export function LearningActivities({ session, busy, onSubmit, onAcknowledge, onA
         <p>Hoạt động này được tính 0 điểm.</p>
       </div>}
     </section>;
-  })}</div>;
+  })}{revealExerciseId && <ConfirmAction title="Xem đáp án" message="Hoạt động này sẽ được tính 0 điểm sau khi xem đáp án."
+    confirmLabel="Hiện đáp án" busy={busy} close={() => setRevealExerciseId(null)} onConfirm={() => {
+      onAssistance('reveal', revealExerciseId);
+      setRevealExerciseId(null);
+    }}/>}</div>;
 }

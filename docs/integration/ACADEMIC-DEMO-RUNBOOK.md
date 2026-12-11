@@ -25,6 +25,12 @@ Lệnh này build API và Nginx tuần tự. SQL Server chạy với giới hạ
 
 Mở các địa chỉ theo đúng hostname để giữ cookie và trạng thái giao diện riêng cho từng tab. Cả bốn địa chỉ dùng chung dữ liệu SQL. Sau khi chỉnh cổng hoặc thông tin tài khoản trong `.env`, chạy lại `bash scripts/academic-demo.sh up`. Seed cập nhật thông tin đăng nhập của tài khoản fixture theo ID ổn định. Khóa Data Protection và khóa bí danh bảng xếp hạng do API sinh và giữ trong volume riêng `estudy-api-data`. Dừng stack bằng `bash scripts/academic-demo.sh down` để giữ cả hai volume.
 
+Để trình diễn **Quên mật khẩu?** trên Docker, chạy Mailpit với cùng project rồi mở [hộp thư demo](http://mailpit.localhost:5173/). Nếu đã đổi `GUEST_PORT`, dùng cổng mới trong địa chỉ này. SMTP dùng loopback chung với API và chỉ nhận email giả `@estudy.test`.
+
+```bash
+docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml --profile mail up -d --no-deps mailpit
+```
+
 Kiểm tra hoặc seed lại bằng Compose từ repo. Dùng reset khi chủ động muốn xóa dữ liệu của đúng DB demo `EStudyM0DemoV62`.
 
 ```bash

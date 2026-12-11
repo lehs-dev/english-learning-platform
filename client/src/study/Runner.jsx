@@ -5,6 +5,7 @@ import {speak} from './speech.js';
 import {Recorder} from './Recorder.jsx';
 import {StudyHistory, StudyXp} from './StudyHistory.jsx';
 import {useRemote} from '../academic';
+import {ConfirmAction} from '../v6/ui';
 export const Button=({primary=false,children,...p})=><button type="button" className={'btn study-button'+(primary?' study-primary':'')} {...p}>{children}</button>;
 export const Link=({to,children,...p})=><a className="btn study-button" href={'#'+to} {...p}>{children}</a>;
 export {speak} from './speech.js';
@@ -45,6 +46,7 @@ export function Runner({activity,ctx,back,onPlay,onComplete,onTestState}){
    entry.mode===activity.mode&&entry.status==='InProgress');
  const [s,S]=useState(null),[error,E]=useState(''),[flip,F]=useState(false),[rate,Rate]=useState(1);
  const [answer,A]=useState(''),[busy,B]=useState(false);
+ const [restart, setRestart]=useState(null);
  const [selectedIntent,I]=useState(()=>history.find(entry=>sameActivity(entry)&&entry.status==='InProgress')?.intent??'Study');
  const activeVideoTest = videoTest && history.some(entry=>sameActivity(entry)&&entry.status==='InProgress'&&entry.intent==='Test');
  const intent = activeVideoTest ? 'Test' : selectedIntent;
@@ -123,6 +125,18 @@ export function Runner({activity,ctx,back,onPlay,onComplete,onTestState}){
      await refresh();
    });
  }
+ function restartSession(){
+   if (!restart) return;
+   return request(async()=>{
+     await write(restart, 'abandon');
+     setRestart(null);
+     try {
+       show(await start(data.id, activity, restart.intent, false));
+     } finally {
+       await refresh().catch(() => {});
+     }
+   });
+ }
  function command(action,p={}){
    return request(async()=>{
      const out=await write(sessionRef.current,action,p);
@@ -188,7 +202,9 @@ export function Runner({activity,ctx,back,onPlay,onComplete,onTestState}){
    <small>Đã trả lời {Object.keys(activeRetry.answers).length}/{activeRetry.items.length}</small></div>}
    {!active&&history.some(entry=>entry.activityId===activity.id&&entry.status==='InProgress')&&
    <p>Có phiên đang học ở hình thức hoặc chế độ khác. Đổi lại lựa chọn để tiếp tục.</p>}
-   {active&&<p>Đã trả lời {Object.keys(active.answers).length}/{active.items.length}. {!activity.resumeOnly&&<Button disabled={busy||audioBlocked} onClick={()=>{if(confirm('Dừng phiên cũ và bắt đầu lại?'))request(async()=>{await write(active,'abandon');show(await start(data.id,activity,intent,false));await refresh()})}}>Bắt đầu lại</Button>}{videoTest&&active.intent==='Test'&&<Button disabled={busy} onClick={()=>cancelTest(active)}>Hủy bài kiểm tra</Button>}</p>}{activity.mode==='translate'&&<p>Điểm dựa trên các bản dịch tham chiếu. Các cách diễn đạt ngoài danh sách có thể chưa được chấp nhận.</p>}{errorView}</section><StudyHistory accountId={data.id} activity={activity.id} mode={activity.mode} hideWhenEmpty/></>;
+   {active&&<p>Đã trả lời {Object.keys(active.answers).length}/{active.items.length}. {!activity.resumeOnly&&<Button disabled={busy||audioBlocked} onClick={()=>{E('');setRestart(active)}}>Bắt đầu lại</Button>}{videoTest&&active.intent==='Test'&&<Button disabled={busy} onClick={()=>cancelTest(active)}>Hủy bài kiểm tra</Button>}</p>}{activity.mode==='translate'&&<p>Điểm dựa trên các bản dịch tham chiếu. Các cách diễn đạt ngoài danh sách có thể chưa được chấp nhận.</p>}{!restart&&errorView}</section><StudyHistory accountId={data.id} activity={activity.id} mode={activity.mode} hideWhenEmpty/>
+   {restart&&<ConfirmAction title="Bắt đầu lại bài luyện" message="Lượt đang làm sẽ dừng và bạn sẽ bắt đầu một lượt mới."
+     confirmLabel="Bắt đầu lượt mới" {...{busy,error}} close={()=>setRestart(null)} onConfirm={restartSession}/>}</>;
  if(s.status==='Abandoned')return <section className="study-card"><p>Phiên đã dừng.</p><Button onClick={()=>S(null)}>Về thiết lập</Button></section>;
  if(s.status==='Completed')return <section className="study-card study-result"><span className="study-kicker">ĐÃ LƯU KẾT QUẢ</span><h2>{s.result.percent===null?'Bạn đã hoàn thành!':s.result.percent+'% chính xác'}</h2><p>{s.result.percent===null?`${s.result.answered} mục tự xác nhận/ôn nhớ, không tính điểm tự động.`:`${s.result.earned}/${s.result.total} câu đúng không dùng đáp án hỗ trợ · ${s.result.assisted} câu có hỗ trợ`}</p><div className="study-actions"><Button primary onClick={()=>{S(null)}}>Luyện lại</Button>{s.result.missedIds.length>0&&!s.isRetry&&<Button disabled={busy} onClick={()=>begin(false,s.id)}>Ôn {s.result.missedIds.length} câu sai/hỗ trợ</Button>}{back&&<Link to={back}>Về danh sách</Link>}</div>{errorView}{completedDetail.value&&<StudyXp awards={completedDetail.value.xpAwards} reason={completedDetail.value.xpReason}/>}
    {completedDetail.error&&<p role="alert">{completedDetail.error} <Button onClick={()=>completedDetail.reload().catch(()=>{})}>Tải lại XP</Button></p>}

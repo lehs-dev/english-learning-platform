@@ -855,7 +855,8 @@ function TeacherActivation({ partnership, accountId }) {
   if (!grant) return <p>Yêu cầu kích hoạt đã hết hạn hoặc tạm dừng. Liên hệ quản trị viên.</p>;
   return <form className="academic-form" onSubmit={activate}>
     {partnership.value.notices?.[0]?.kind === 'Reissued' && <p role="status">Quản trị viên đã cấp lại yêu cầu kích hoạt.</p>}
-    <p>Tên đăng nhập giảng viên <strong>{teacher.username}</strong> · Hạn kích hoạt {dateTime(grant.expiresAt)}</p>
+    <p>Tên đăng nhập giảng viên <strong>{teacher.username}</strong> · Hạn kích hoạt{' '}
+      <time dateTime={grant.expiresAt}>{dateTime.format(new Date(grant.expiresAt))}</time></p>
     <label>Mật khẩu học viên hiện tại<input name="learnerPassword" type="password" autoComplete="current-password" minLength={8} maxLength={128} required/></label>
     <label>Mật khẩu mới cho giảng viên<input name="newPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/></label>
     <label>Xác nhận mật khẩu mới<input name="confirmPassword" type="password" autoComplete="new-password" minLength={8} maxLength={128} required/></label>
