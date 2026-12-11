@@ -163,6 +163,44 @@
 .teacher-course-state[data-state=ChangesRequested],
 .teacher-course-state[data-state=Draft] { background: #f4e9cf; color: #6b4a15; }
 
+.teacher-lesson-list { display: grid; gap: 12px; }
+.teacher-lesson-card, .teacher-course-chapters {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #d4e2da;
+  border-radius: 12px;
+  background: #fafcf9;
+}
+.teacher-course-chapters { margin-bottom: 14px; }
+.teacher-lesson-card h3 { margin: 0; overflow-wrap: anywhere; }
+.teacher-lesson-card header small { display: block; margin-top: 4px; color: #53675f; }
+.teacher-lesson-actions { margin: 12px 0; }
+.teacher-lesson-card summary, .teacher-course-chapters summary { cursor: pointer; font-weight: 650; color: #325a4c; }
+.teacher-lesson-card details { margin-top: 10px; }
+.teacher-lesson-card details[open] > summary { margin-bottom: 10px; }
+.teacher-lesson-card details .line { flex-wrap: wrap; gap: 8px; }
+.teacher-lesson-card details .line b { white-space: pre-wrap; overflow-wrap: anywhere; }
+.teacher-media-form {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  width: min(100%, 38rem);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #d4e2da;
+  border-radius: 12px;
+}
+.teacher-media-form label { display: grid; gap: 4px; min-width: 0; max-width: 100%; }
+.teacher-media-form input { max-width: 100%; min-width: 0; }
+.teacher-media-form label:has(input[type=checkbox]) { display: flex; align-items: start; }
+.teacher-media-form :is(p, legend) { margin: 0; }
+.teacher-quiz-auto { width: 100%; min-width: 0; padding: 12px; border: 1px solid #d4e2da; border-radius: 10px; }
+.teacher-quiz-auto-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr)); gap: 10px; }
+.teacher-quiz-auto-fields label { min-width: 0; }
+.teacher-quiz-auto small { display: block; margin-top: 6px; }
+.teacher-quiz-auto .btn { margin-top: 10px; }
+.teacher-quiz-level { margin-left: 6px; color: #325a4c; font-weight: 650; }
+
 .v6-modal:has(.teacher-course-form) {
   width: min(100%, 660px);
   padding: clamp(17px, 3vw, 28px);
@@ -231,7 +269,6 @@
 
 @media (min-width: 1150px) {
   .teacher-overview .academic-staff-charts { align-items: start; }
-  .teacher-overview .academic-staff-charts > :last-child { grid-column: 2; grid-row: 1 / span 2; }
 }
 @media (max-width: 1100px) {
   .teacher-overview-actions { grid-template-columns: 1fr; }

@@ -189,6 +189,14 @@ html[data-dark=yes] .teacher-course-view {
 }
 
 .teacher-lesson-outline-heading span { color: var(--lesson-muted); font-size: .88rem; }
+.teacher-course-totals, .teacher-lesson-counts {
+  color: var(--lesson-muted);
+  font-size: .88rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.teacher-course-totals { margin: 0; }
+.teacher-lesson-selected-counts { margin-top: .65rem; }
 .teacher-lesson-outline { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
 .teacher-lesson-outline li > :is(a, div) {
@@ -226,7 +234,8 @@ html[data-dark=yes] .teacher-course-view {
   font-weight: 750;
 }
 
-.teacher-lesson-outline strong { grid-area: title; }
+.teacher-lesson-outline-title, .teacher-lesson-outline li > div > strong { grid-area: title; }
+.teacher-lesson-outline-title { display: grid; gap: .16rem; min-width: 0; }
 .teacher-lesson-arrow { grid-area: arrow; color: var(--lesson-accent); }
 .teacher-lesson-done { grid-area: done; color: var(--lesson-accent); font-size: .82rem; font-weight: 700; }
 

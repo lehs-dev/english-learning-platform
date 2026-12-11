@@ -9,7 +9,9 @@ export type CourseSection = { id: string; title: string; objective: string | nul
 export type Course = { id: string; courseId: string; title: string; level: string; status: string; revision: string; reviewNote: string | null; summary: string | null; objective: string | null; topics: CourseTopic[]; lessons: CourseLesson[]; sections: CourseSection[]; versionNumber?: number; basedOnVersionId?: string | null; passThresholdOverride?: number | null };
 export type CatalogItem = { id: string; title: string; level: string; publishedAt: string | null };
 export type CatalogPage = { items: CatalogItem[]; total: number; page: number; pageSize: number; totalPages: number };
-export type CoursePreview = { id: string; courseId: string; title: string; level: string; publishedAt: string | null; lessons: { id: string; title: string; position: number }[] };
+type LessonContentCounts = { quizCount: number; videoCount: number; audioCount: number };
+export type CoursePreview = LessonContentCounts & { id: string; courseId: string; title: string; level: string;
+  publishedAt: string | null; lessonCount: number; lessons: ({ id: string; title: string; position: number } & LessonContentCounts)[] };
 export type Enrollment = { id: string; courseVersionId: string; courseId: string; title: string; level: string; status: string; enrolledAt: string };
 export type SessionMode = 'Study' | 'Practice' | 'Test';
 export type SessionActivity = { blockId: string | null; exerciseId: string | null; position: number; type: 'Instruction' | 'Exercise'; schemaVersion: string; evaluatorVersion: string | null; payload: { hasVideo?: boolean; text?: string; prompt?: string; options?: { id: string; text: string }[]; questions?: QuizQuestion[] }; required: boolean; maxPoints: number; acknowledgedAt?: string | null;

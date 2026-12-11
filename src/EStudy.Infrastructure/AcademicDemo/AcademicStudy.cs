@@ -19,7 +19,7 @@ using static EStudy.Infrastructure.AcademicDemo.AcademicCatalog;
 namespace EStudy.Infrastructure.AcademicDemo;
 
 public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog catalog, ICurriculumQueries curricula,
-    AcademicStaff assignments, AcademicVocabulary vocabulary, ReviewUseCases reviews,
+    AcademicVocabulary vocabulary, ReviewUseCases reviews,
     IStudyPreferenceCommit studyPreferences, AcademicMaterials materials, TimeProvider clock)
 {
     private static readonly TimeSpan DemoOffset = TimeSpan.FromHours(7);
@@ -117,7 +117,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 StringComparer.Ordinal);
         var lastCourseCompletions = courseTimes.GroupBy(session => (session.EnrollmentId, session.LessonId))
             .ToDictionary(group => group.Key, group => group.Max(session => session.CompletedAt));
-        var guidedTasks = await GuidedPlanAsync(learner, today, lastCourseCompletions, todayDone, active, ct);
+        var courseTasks = await CoursePlanAsync(learner, today, lastCourseCompletions, todayDone, active, ct);
         var time = completed.Select(s => (s.CompletedAt, Seconds: DurationSeconds(s.StartedAt, s.CompletedAt, s.PausedMilliseconds)))
             .Concat(courseTimes.Select(s => (s.CompletedAt, Seconds: DurationSeconds(s.StartedAt, s.CompletedAt))))
             .ToLookup(s => Day(s.CompletedAt), s => s.Seconds);
@@ -138,7 +138,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 pair => new { pair.Card.Stage, pair.Card.DueAt, due = pair.Card.DueAt.ToOffset(DemoOffset).ToString("dd/MM HH:mm") }),
             customSets = profile.Sets,
             profile.DictionaryHistory,
-            dailyPlan = DailyPlan(available, words, preferences.Level, preferences.Minutes, done, todayDone, active, guidedTasks),
+            dailyPlan = DailyPlan(available, words, preferences.Level, preferences.Minutes, done, todayDone, active, courseTasks),
             todayDone, history, moduleStatistics, calculatedAt = now,
             durationSeconds = time.SelectMany(day => day).Sum(),
             weeklyActivity = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).Select(date => new
@@ -154,7 +154,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         };
     }
 
-    private async Task<IReadOnlyList<PlanItem>> GuidedPlanAsync(Guid learner, DateOnly today,
+    private async Task<IReadOnlyList<PlanItem>> CoursePlanAsync(Guid learner, DateOnly today,
         IReadOnlyDictionary<(Guid EnrollmentId, Guid LessonId), DateTimeOffset> lastCompletions,
         HashSet<string> todayDone, Dictionary<string, decimal> active, CancellationToken ct)
     {
@@ -187,20 +187,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                                           !session.AnswerSubmissions.Any(answer => answer.ExerciseId == item.ExerciseId))
                                   }).ToDictionaryAsync(row => (row.EnrollmentId, row.LessonId), ct);
 
-        var eligibleVersions = lessons.Select(lesson => lesson.CourseVersionId).ToHashSet();
-        var assignmentRows = (await assignments.AssignmentsAsync(learner, ct)).Where(row => row.RevokedAt is null &&
-            (row.SubmittedAt is null || Day(row.SubmittedAt.Value) == today) &&
-            (!row.LaunchPath.StartsWith("khoa-hoc/", StringComparison.Ordinal) || eligibleVersions.Contains(row.CourseVersionId)))
-            .ToArray();
         var tasks = new List<PlanItem>();
-        foreach (var row in assignmentRows)
-        {
-            var key = $"assignment:{row.Id:D}";
-            if (row.SubmittedAt.HasValue) todayDone.Add(key);
-            if (row.Status == "InProgress") active[key] = 1m;
-            tasks.Add(new PlanItem("Giảng viên giao", row.Title, row.LaunchPath, defaultMinutes, key));
-        }
-        var assignedPaths = assignmentRows.Select(row => row.LaunchPath).ToHashSet(StringComparer.Ordinal);
         var suggested = new HashSet<Guid>();
         foreach (var lesson in lessons)
         {
@@ -209,7 +196,6 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             var taskKey = $"course-lesson:{lesson.EnrollmentId:D}:{lesson.LessonId:D}";
             var hasCompletion = lastCompletions.TryGetValue(lessonKey, out var completedAt);
             if (hasCompletion && Day(completedAt) == today) todayDone.Add(taskKey);
-            else if (assignedPaths.Contains(path)) continue;
             else if (openSessions.TryGetValue(lessonKey, out var open))
             {
                 path += $"/{open.Id:D}";

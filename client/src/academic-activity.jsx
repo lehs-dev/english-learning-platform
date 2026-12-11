@@ -5,11 +5,6 @@ export const moduleName = name => ({
   Reading: 'Đọc & dịch', Video: 'Video', Course: 'Khóa học', Quiz: 'Quiz',
 })[name] || name;
 
-export const assignmentStatus = status => ({
-  OnTime: 'Hoàn thành đúng hạn', Late: 'Hoàn thành muộn', Overdue: 'Quá hạn',
-  InProgress: 'Đang làm', Pending: 'Chưa làm', Revoked: 'Đã thu hồi',
-})[status] || status;
-
 export const dateTime = new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
 });

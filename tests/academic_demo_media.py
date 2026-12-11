@@ -161,11 +161,13 @@ def verify_text_question(base):
     teacher = Client(base)
     teacher.login(demo_setting("TeacherEmail"), role="Teacher")
     bank = "/teacher/demo/questions"
-    source = {"prompt": "Ôn câu chào " + uuid4().hex[:8], "options": ["Hello", "Goodbye", "Yes", "No"], "correctIndex": 0}
+    source = {"prompt": "Ôn câu chào " + uuid4().hex[:8], "options": ["Hello", "Goodbye", "Yes", "No"],
+              "correctIndex": 0, "level": "A1"}
     teacher.request(bank, source | {"audioAssetId": str(uuid4())}, expected=400)
     teacher.request(bank, source | {"passage": "A separate passage."}, expected=400)
     question = teacher.request(bank, source)
-    assert question["canUseInQuiz"] and question["audioAssetId"] is None and question["passage"] is None
+    assert question["canUseInQuiz"] and question["level"] == "A1"
+    assert question["audioAssetId"] is None and question["passage"] is None
     print("PASS new bank questions use text and four choices. Lesson media is verified separately.")
 
 

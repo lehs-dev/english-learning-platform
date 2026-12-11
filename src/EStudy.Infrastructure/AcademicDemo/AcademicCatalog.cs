@@ -34,29 +34,13 @@ public sealed class AcademicCatalog
     public IReadOnlyList<PlanItem> Plan => fixture.Plan.Select(row => new PlanItem(row[0].GetString()!,
         row[1].GetString()!, row[2].GetString()!, row[3].GetInt32())).ToArray();
 
-    internal IReadOnlyList<PlanItem> AssignmentOptions(IReadOnlyList<Activity> available)
-    {
-        var assignable = available.Where(a => (a.Module, a.Mode) is ("Typing", "translate") or ("Grammar", "choice") or
-            ("Reading", "comprehension") or ("Video", "dictation")).ToDictionary(a => a.Id, StringComparer.Ordinal);
-        var suggestions = new List<PlanItem>();
-        foreach (var item in Plan)
-        {
-            if (item.Id.StartsWith("tu-vung/", StringComparison.Ordinal))
-                suggestions.Add(item);
-            else if (assignable.Remove(item.Id, out var lesson))
-                suggestions.Add(lesson.Version == 1 ? item : item with { Title = lesson.Title });
-        }
-        suggestions.AddRange(assignable.Values.Select(a => new PlanItem(a.Module, $"{a.Level} · {a.Title}", a.Id, 0, a.CompletionKey)));
-        return suggestions;
-    }
-
     internal static IReadOnlyList<PlanItem> DailyPlan(IReadOnlyList<Activity> available, IReadOnlyList<Word> words,
         string level, int minutes, IReadOnlySet<string> done,
-        IReadOnlySet<string> todayDone, IReadOnlyDictionary<string, decimal> active, IReadOnlyList<PlanItem> guidedTasks)
+        IReadOnlySet<string> todayDone, IReadOnlyDictionary<string, decimal> active, IReadOnlyList<PlanItem> courseTasks)
     {
         var levels = new[] { "A1", "A2", "B1", "B2", "C1", "C2" };
         var levelIndex = Array.IndexOf(levels, level);
-        var preferred = guidedTasks.Concat(Candidates(level)).ToArray();
+        var preferred = courseTasks.Concat(Candidates(level)).ToArray();
         var other = levels.Where(candidate => candidate != level).SelectMany(Candidates).ToArray();
         var plan = preferred.Concat(other).DistinctBy(item => item.CompletionKey)
             .Where(item => todayDone.Contains(item.CompletionKey) || active.ContainsKey(item.CompletionKey))

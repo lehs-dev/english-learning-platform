@@ -22,6 +22,7 @@ public interface IEnrollmentQueries
     Task<IReadOnlyList<EnrollmentDto>> ListAsync(Guid userId, CancellationToken ct);
     Task<EnrollmentDto?> GetForVersionAsync(Guid userId, Guid courseVersionId, CancellationToken ct);
     Task<EnrollmentDto?> GetForCourseAsync(Guid userId, Guid courseId, CancellationToken ct);
+    Task<CoursePreview?> GetOutlineAsync(Guid courseVersionId, CancellationToken ct);
 }
 
 public sealed class EnrollmentUseCases(
@@ -112,16 +113,8 @@ public sealed class EnrollmentUseCases(
         if (enrollment is null || enrollment.Status == EnrollmentStatus.Withdrawn)
             throw CourseVersionAccess.Denied();
         await access.RequireAsync(courseVersionId, ct);
-        var version = await courses.FindAsync(courseVersionId, ct);
-        if (version is null || version.Status != PublicationStatus.Published)
-            throw CourseVersionAccess.Denied();
-
-        var lessons = version.Sections.OrderBy(section => section.Position)
-            .SelectMany(section => section.Lessons.OrderBy(lesson => lesson.Position))
-            .Select(lesson => new PreviewLessonDto(lesson.Id, lesson.Title, lesson.Position)).ToArray();
-        return new CoursePreview(version.Id, version.CourseId, version.Title, version.Level.ToString(), version.PublishedAt,
-            lessons, TuitionEnabled ? version.PriceVnd : 0, version.Summary, version.Objective, version.AuthorId,
-            Topics: version.Topics.Select(topic => new TopicDto(topic.Slug, topic.Name)).ToArray());
+        var outline = await queries.GetOutlineAsync(courseVersionId, ct) ?? throw CourseVersionAccess.Denied();
+        return TuitionEnabled ? outline : outline with { PriceVnd = 0 };
     }
 
     private static EnrollmentDto ToDto(Enrollment enrollment, CourseVersion version) => new(

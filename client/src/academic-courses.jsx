@@ -2,7 +2,7 @@ import React, { useId, useRef, useState } from 'react';
 import { academic, useRemote } from './academic';
 import { courseLevels, courseSkills, courseTopics } from './course-metadata';
 import { CourseDiscussion } from './CourseDiscussion';
-import { assignmentStatus, dateTime } from './academic-activity';
+import { dateTime } from './academic-activity';
 import { LearningActivities } from './app/LearningActivities';
 import { CompletionResult } from './app/CompletionResult';
 import { searchKey } from './preferences';
@@ -32,8 +32,7 @@ export function CourseHub({ parts, params, catalog, account, onLogin, refresh })
   const tab = params.get('tab');
   const teacherId = params.get('teacher');
   const directoryRoute = parts[0] === 'giao-vien' && (tab === 'teachers' || (tab === 'courses' && teacherId));
-  const assignmentsRoute = parts[0] === 'bai-duoc-giao' || (account && tab === 'tasks');
-  const ownedRoute = Boolean(account && !directoryRoute && !assignmentsRoute && tab === 'cua-toi');
+  const ownedRoute = Boolean(account && !directoryRoute && tab === 'cua-toi');
   const selected = catalogRoute && guid(parts[1]) ? parts[1] : null;
   const filters = new URLSearchParams({ page: String(page) });
   if (query.trim()) filters.set('q', query.trim());
@@ -47,12 +46,11 @@ export function CourseHub({ parts, params, catalog, account, onLogin, refresh })
   function clearFilters() {
     setQuery(''); setLevel(''); setSkill(''); setTopic(''); setTeacher(''); setPage(1);
   }
-  const explore = !selected && !assignmentsRoute && !directoryRoute && !ownedRoute;
+  const explore = !selected && !directoryRoute && !ownedRoute;
   const search = useRemote(filtered && explore ? '/catalog?' + filters : null, account?.id);
   const source = filtered ? search : catalog;
   const teachers = useRemote(explore ? '/catalog/demo-teachers' : null);
   const enrollments = useRemote(!selected && ownedRoute ? '/enrollments' : null, account?.id);
-  const assignments = useRemote(account && assignmentsRoute ? '/demo/assignments' : null, account?.id);
   const learner = Boolean(account);
   const filterFields = [
     { title: 'Trình độ', value: level, update: setLevel, items: courseLevels },
@@ -77,11 +75,8 @@ export function CourseHub({ parts, params, catalog, account, onLogin, refresh })
         aria-current={explore ? 'page' : undefined} href="#/khoa-hoc">Khám phá khóa học</a>
       {account && <a className="btn" aria-current={ownedRoute ? 'page' : undefined} href="#/khoa-hoc?tab=cua-toi">Khóa của tôi</a>}
       <a className="btn" aria-current={directoryRoute ? 'page' : undefined} href="#/giao-vien?tab=teachers">Giảng viên</a>
-      {account && <a className="btn"
-        aria-current={assignmentsRoute ? 'page' : undefined} href="#/bai-duoc-giao">Bài được giao</a>}
     </nav>
-    {directoryRoute ? <TeacherDirectory teacherId={teacherId}/> : assignmentsRoute && learner ?
-      <CourseAssignments remote={assignments}/> : ownedRoute ?
+    {directoryRoute ? <TeacherDirectory teacherId={teacherId}/> : ownedRoute ?
       <section className="course-hub__section">
         <h2>Khóa của tôi</h2><LoadState remote={enrollments} loading="Đang tải khóa đã ghi danh…"/>
         {enrollments.value?.length === 0 && <div className="course-hub__empty">
@@ -130,26 +125,6 @@ function CatalogFilters({ query, fields, search, resetPage }) {
     </div>
     <div className="course-hub__filter-fields" id={filtersId} data-expanded={expanded}>{selects}</div>
   </div>;
-}
-
-function CourseAssignments({ remote }) {
-  return <section className="course-hub__section">
-    <h2>Bài được giao</h2><LoadState remote={remote} loading="Đang tải bài được giao…"/>
-    {remote.value?.length === 0 && <p className="course-hub__empty">Chưa có bài được giao.</p>}
-    <div className="course-hub__assignment-list">{remote.value?.map(row => <article className="course-hub__assignment" key={row.id}>
-      <div className="course-hub__assignment-header"><div>
-        {row.course && <p>{row.course}</p>}
-        <h3>{row.revokedAt ? row.title : <a href={href('/' + (row.launchPath || row.activityId))}>{row.title} <span aria-hidden="true">↗</span></a>}</h3>
-      </div><span className="course-hub__chip" data-status={row.status}>{assignmentStatus(row.status)}
-        {row.percent != null && ` · ${row.percent}%`}{row.passed != null && (row.passed ? ' · Đạt' : ' · Chưa đạt')}
-      </span></div>
-      {row.dueAt && <p className="course-hub__due">Hạn nộp <time dateTime={row.dueAt}>{dateTime.format(new Date(row.dueAt))}</time></p>}
-      {row.instructions && <p>{row.instructions}</p>}
-      {row.launchPath?.startsWith('khoa-hoc/') && ['Pending', 'InProgress', 'Overdue'].includes(row.status) &&
-        <p className="course-hub__due">Lượt học bắt đầu sau lúc giao bài mới được tính. Nếu đã có lượt cũ, hoàn thành lượt đó rồi chọn <strong>Học lại bài</strong>.</p>}
-      {row.feedback && <p className="course-hub__assignment-feedback"><strong>Nhận xét</strong> · {row.feedback}</p>}
-    </article>)}</div>
-  </section>;
 }
 
 function TeacherDirectory({ teacherId }) {
@@ -207,6 +182,12 @@ function CourseTile({ course, enrolled }) {
       <span className="course-hub__course-link" aria-hidden="true">{enrolled ? 'Mở khóa học' : 'Xem khóa học'} <span>→</span></span>
     </div>
   </a>;
+}
+
+function LessonContentCounts({ item, id }) {
+  return <span className="teacher-lesson-counts" id={id}>
+    {item.quizCount} bài test · {item.videoCount} video · {item.audioCount} audio
+  </span>;
 }
 
 function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
@@ -276,6 +257,7 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
         {details.estimatedMinutes > 0 && <li>Thời lượng dự kiến · {details.estimatedMinutes} phút</li>}
       </ul>}
       <h1>{selected?.title || details?.title || 'Khóa học'}</h1>
+      {selected && <div className="teacher-lesson-selected-counts"><LessonContentCounts item={selected}/></div>}
       {details?.summary && !selected && <p>{details.summary}</p>}
       {details?.teacherId && <div className="teacher-lesson-byline">
         <span>Giảng viên</span>
@@ -292,21 +274,26 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
         </section>}
         <section className="teacher-lesson-surface">
           <div className="teacher-lesson-outline-heading">
-            <h2>Giáo trình khóa học</h2><span>{details.lessons.length} bài học</span>
+            <h2>Giáo trình khóa học</h2>
+            <p className="teacher-course-totals">{details.lessonCount} bài học · <LessonContentCounts item={details}/></p>
           </div>
           <ol className="teacher-lesson-outline" role="list">
             {details.lessons.map((lesson, index) => {
               const completed = progress.value?.items?.some(item => item.lessonId === lesson.id && item.isCompleted);
               const title = `Bài ${index + 1} · ${lesson.title}`;
               const statusId = completed ? `teacher-lesson-status-${lesson.id}` : undefined;
+              const countsId = `teacher-lesson-counts-${lesson.id}`;
               const content = <>
                 <span className="teacher-lesson-index" aria-hidden="true">{index + 1}</span>
-                <strong>{lesson.title}</strong>
+                <span className="teacher-lesson-outline-title">
+                  <strong>{lesson.title}</strong><LessonContentCounts item={lesson} id={countsId}/>
+                </span>
                 {completed && <span className="teacher-lesson-done" id={statusId}>Đã hoàn thành</span>}
               </>;
               return <li key={lesson.id}>
                 {enrollmentId ? <a href={href(`/khoa-hoc/${id}/${lesson.id}`)} aria-label={title}
-                  aria-describedby={statusId} aria-current={lesson.id === lessonId ? 'page' : undefined}>
+                  aria-describedby={statusId ? `${countsId} ${statusId}` : countsId}
+                  aria-current={lesson.id === lessonId ? 'page' : undefined}>
                   {content}<span className="teacher-lesson-arrow" aria-hidden="true">↗</span>
                 </a> : <div>{content}</div>}
               </li>;
@@ -396,6 +383,7 @@ function CourseSession({ id, account, courseId, courseTitle, lessons, refresh, r
   const remote = useRemote('/sessions/' + id, account.id);
   const [session, setSession] = useState(null);
   const current = session || remote.value;
+  const lesson = lessons?.find(item => item.id === current?.lessonId);
   const result = useRemote(current?.status === 'Completed' ? '/sessions/' + id + '/result' : null, account.id);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -430,6 +418,8 @@ function CourseSession({ id, account, courseId, courseTitle, lessons, refresh, r
     <header className="teacher-lesson-hero">
       {courseTitle && <p className="teacher-session-course-name">{courseTitle}</p>}
       <h1>{current?.lessonTitle || 'Bài học'}</h1>
+      {lesson && current?.courseVersionId === courseId &&
+        <div className="teacher-lesson-selected-counts"><LessonContentCounts item={lesson}/></div>}
     </header>
     <LoadState remote={remote}/>{(error || startError) && <p className="study-error" role="alert">{error || startError}</p>}
     {current && <section className="teacher-session-content">

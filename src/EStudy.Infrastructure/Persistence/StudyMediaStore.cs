@@ -116,19 +116,43 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
     }
 
     public Task<CourseDto> AttachAsync(Actor actor, Guid versionId, Guid blockId, VideoAttachInput input, CancellationToken ct) =>
+        AttachAsync(actor, versionId, null, blockId, input, ct);
+
+    public Task<CourseDto> AddLessonMediaAsync(Actor actor, Guid versionId, Guid lessonId, Guid blockId,
+        VideoAttachInput input, CancellationToken ct) => AttachAsync(actor, versionId, lessonId, blockId, input, ct);
+
+    private Task<CourseDto> AttachAsync(Actor actor, Guid versionId, Guid? lessonId, Guid blockId,
+        VideoAttachInput input, CancellationToken ct) =>
         security.ExecuteAsync(actor, Permissions.Create, async current =>
         {
             policy.RequireEnabled();
             RequireTeacher(current, input.ExpectedAccountId);
+            var courseId = await publications.FindCourseIdAsync(versionId, ct) ?? throw Missing();
+            await publications.AcquireAsync(courseId, PublicationLock.Exclusive, ct);
             var course = await courses.FindAsync(versionId, ct);
             if (course is null || !await courses.CanAuthorAsync(course, current, ct)) throw Missing();
-            await publications.AcquireAsync(course.CourseId, PublicationLock.Exclusive, ct);
-            if (course.Revision != input.Revision) throw Stale();
             var kind = input.Kind switch
             {
                 null or "video" => "video", "audio" => "audio",
                 _ => throw new UseCaseException(400, "media.invalid_type", "Chọn video hoặc âm thanh.")
             };
+            var title = input.Title?.Trim();
+            if (lessonId is Guid target)
+            {
+                if (input.Replace || blockId == Guid.Empty || title is not { Length: >= 1 and <= 160 })
+                    throw new UseCaseException(400, "media.invalid_attachment", "Nhập tên học liệu tối đa 160 ký tự.");
+                var lesson = course.Lessons.SingleOrDefault(row => row.Id == target) ?? throw Missing();
+                if (lesson.Blocks.SingleOrDefault(block => block.Id == blockId) is { } prior)
+                {
+                    if (prior.Video is { } media && media.VideoAssetId == input.VideoAssetId &&
+                        media.CaptionsAssetId == input.CaptionsAssetId && media.TranscriptAssetId == input.TranscriptAssetId &&
+                        prior.IsAudio == (kind == "audio"))
+                        return CourseUseCases.ToDto(course);
+                    throw Stale();
+                }
+                if (await db.ContentBlocks.AsNoTracking().AnyAsync(block => block.Id == blockId, ct)) throw Stale();
+            }
+            if (course.Revision != input.Revision) throw Stale();
             foreach (var (id, mime) in new[] { ((Guid?)input.VideoAssetId, kind), (input.CaptionsAssetId, "text/vtt"), (input.TranscriptAssetId, "text/plain") })
             {
                 if (id is not Guid assetId) continue;
@@ -139,13 +163,15 @@ internal sealed class StudyMediaStore(StudyDbContext db, DemoMediaPolicy policy,
             }
             try
             {
+                if (lessonId is Guid newBlockLesson)
+                    course.AddInstructionBlock(newBlockLesson, title!, Guid.NewGuid(), blockId);
                 course.AttachVideo(blockId, input.VideoAssetId, input.CaptionsAssetId, input.TranscriptAssetId,
                     Guid.NewGuid(), kind == "audio", input.Replace);
                 course.RecordContribution(current.Id);
             }
             catch (DomainException ex) { throw new UseCaseException(ex.Code == "content.not_found" ? 404 : 409, ex.Code, ex.Message); }
             Audit(current.Id, input.Replace ? "media.replace" : "media.attach", versionId, course.Revision,
-                new { blockId, kind, input.VideoAssetId, input.CaptionsAssetId, input.TranscriptAssetId });
+                new { blockId, lessonId, kind, input.VideoAssetId, input.CaptionsAssetId, input.TranscriptAssetId });
             await db.SaveChangesAsync(ct);
             return CourseUseCases.ToDto(course);
         }, ct);

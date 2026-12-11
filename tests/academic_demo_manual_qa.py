@@ -71,13 +71,25 @@ def finish(client, session, revision):
 def check_teacher_bank(base, teacher, learner):
     bank = "/teacher/demo/questions"
     marker = uuid4().hex[:8]
-    draft = {"prompt": "Chọn lời chào " + marker, "options": ["Hi", "Bye", "Yes", "No"], "correctIndex": 0}
+    draft = {"prompt": "Chọn lời chào " + marker, "options": ["Hi", "Bye", "Yes", "No"], "correctIndex": 0, "level": "A1"}
     teacher.request(bank, draft | {"options": draft["options"][:2]}, expected=400)
     teacher.request(bank, draft | {"correctIndex": None}, expected=400)
     teacher.request(bank, draft | {"audioAssetId": str(uuid4())}, expected=400)
+    teacher.request(bank, draft | {"level": None}, expected=400)
+    teacher.request(bank, draft | {"level": "C2"}, expected=400)
     learner.request(bank, expected=403)
     first = teacher.request(bank, draft)
-    second = teacher.request(bank, draft | {"prompt": "Chọn lời tạm biệt " + marker, "correctIndex": 1})
+    second = teacher.request(bank, draft | {"prompt": "Chọn lời tạm biệt " + marker, "correctIndex": 1, "level": "A2"})
+    assert first["level"] == "A1" and second["level"] == "A2"
+    levels = teacher.request(bank + "?" + urlencode({"q": marker, "level": "A2"}))["items"]
+    assert [row["id"] for row in levels] == [second["id"]]
+    selection = {"count": 2, "minLevel": "A1", "maxLevel": "A2", "excludeIds": []}
+    items = teacher.request(bank + "/select", selection)["items"]
+    assert [row["level"] for row in items] == ["A1", "A2"]
+    assert all(row["canUseInQuiz"] and len(row["options"]) == 4 for row in items)
+    replaced = teacher.request(bank + "/select", selection | {"excludeIds": [row["id"] for row in items]})["items"]
+    assert not set(row["id"] for row in items) & set(row["id"] for row in replaced)
+    learner.request(bank + "/select", selection, expected=403)
     foreign = Client(base)
     foreign.login("teacher2@estudy.test", role="Teacher")
     assert not foreign.request(bank + "?" + urlencode({"q": marker}))["items"]

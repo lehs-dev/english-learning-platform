@@ -10,14 +10,14 @@ import { AcademicAnalytics, AcademicAudit } from './AcademicAdminReportsPanel';
 import { AcademicStudyMaterials } from './AcademicStudyMaterials';
 import { StudioMediaForm } from './app/StudioMediaForm';
 import { TeacherProfileEditor, TeacherProfileReview } from './app/TeacherProfilesPage';
-import { assignmentStatus, CountBars, dateTime, moduleName } from './academic-activity';
+import { CountBars, dateTime, moduleName } from './academic-activity';
 import { LoadState } from './academic-courses';
 import { AccountFooter, Button, Card, ConfirmAction, FilterSelect, Form, Metrics, Modal, NavIcon, Table, f } from './v6/ui';
 import './teacher-workspace.css';
 
 const teacherNav = [
   ['overview', 'Tổng quan'], ['courses', 'Khóa học'], ['bank', 'Ngân hàng câu hỏi'], ['students', 'Học viên'],
-  ['assignments', 'Giao bài'], ['discussion', 'Thảo luận'], ['reports', 'Báo cáo'], ['profile', 'Hồ sơ'],
+  ['discussion', 'Thảo luận'], ['reports', 'Báo cáo'], ['profile', 'Hồ sơ'],
 ];
 const adminNav = [
   ['overview', 'Tổng quan'], ['users', 'Người dùng'], ['roles', 'Vai trò & quyền'],
@@ -39,7 +39,8 @@ export function StaffPortal({ account, parts, logout, onRename }) {
   const nav = admin ? adminNav : teacherNav;
   const requestedTab = admin ? parts[0] : parts[1];
   const legacyCms = admin && requestedTab === 'cms';
-  const tab = legacyCms ? 'overview' : requestedTab || 'overview';
+  const legacyAssignments = !admin && requestedTab === 'assignments';
+  const tab = legacyCms || legacyAssignments ? 'overview' : requestedTab || 'overview';
   const teacherOverview = !admin && tab === 'overview';
   const link = key => '#/' + (admin ? '' : 'teacher/') + key;
   const dashboard = useRemote(admin ? '/admin/demo' : '/teacher/demo', account.id);
@@ -52,7 +53,8 @@ export function StaffPortal({ account, parts, logout, onRename }) {
 
   useEffect(() => {
     if (legacyCms) location.replace('#/overview');
-  }, [legacyCms]);
+    if (legacyAssignments) location.replace('#/teacher/overview');
+  }, [legacyCms, legacyAssignments]);
 
   useEffect(() => {
     setNotice('');
@@ -104,8 +106,6 @@ export function StaffPortal({ account, parts, logout, onRename }) {
         <a className="btn" href={link('students')}>Xem học viên →</a></Card>);
   } else if (!admin && tab === 'students') {
     panel = data && <Roster rows={data.roster}/>;
-  } else if (!admin && tab === 'assignments') {
-    panel = data && <Assignments data={data} reload={dashboard.reload} run={run} busy={busy} error={error}/>;
   } else if (!admin && tab === 'discussion') {
     panel = <TeacherDiscussionInbox accountId={account.id} versionId={parts[2]} lessonId={parts[3]}/>;
   } else if (admin && tab === 'discussion-reports') {
@@ -156,15 +156,14 @@ export function StaffPortal({ account, parts, logout, onRename }) {
 }
 
 function TeacherOverview({ data, link }) {
-  const completion = data.assignments.length ? Math.round(100 * data.assignmentCompleted / data.assignments.length) + '%' : '—';
   const average = data.averageScore != null ? Number(data.averageScore.toFixed(1)) + '%' : '—';
   const metrics = [
     { title: 'Khóa đang công bố', value: data.publishedCourseCount, detail: `${data.courseCount} phiên bản khóa`,
       path: data.canCreateCourses ? link('courses') : undefined },
     { title: 'Học viên ghi danh', value: data.learnerCount, detail: `${data.enrollmentCount} lượt ghi danh · ${data.completedCourseEnrollments} lượt hoàn thành`,
       path: link('students') },
-    { title: 'Bài đã giao', value: data.assignments.length, detail: `${data.assignmentCompleted} bài đã hoàn thành`, path: link('assignments') },
-    { title: 'Tỷ lệ hoàn thành bài giao', value: completion, detail: `Điểm trung bình 30 ngày · ${average}`, path: link('reports') },
+    { title: 'Lượt hoàn thành khóa', value: data.completedCourseEnrollments, detail: 'Học viên đã hoàn thành tất cả bài', path: link('reports') },
+    { title: 'Điểm trung bình', value: average, detail: `${data.scoredSessions} lượt học có điểm trong 30 ngày`, path: link('reports') },
   ];
   return <>
     <div className="teacher-overview-actions">
@@ -173,7 +172,7 @@ function TeacherOverview({ data, link }) {
         {data.canCreateCourses ? <>
           <ol>
             <li><strong>Tạo bản nháp</strong><span>Đặt tên và chọn trình độ.</span></li>
-            <li><strong>Thêm bài học</strong><span>Soạn bài giảng và trắc nghiệm.</span></li>
+            <li><strong>Thêm bài học</strong><span>Tải video, audio và tạo bài tập.</span></li>
             <li><strong>Gửi duyệt</strong><span>Admin duyệt và xuất bản.</span></li>
           </ol>
           <a href={link('courses')} className="btn dark">Mở trình soạn khóa <span aria-hidden="true">→</span></a>
@@ -182,8 +181,8 @@ function TeacherOverview({ data, link }) {
       <nav className="teacher-overview-shortcuts" aria-label="Công việc giảng viên">
         <a href={link('bank')}><NavIcon id="bank"/><div><strong>Ngân hàng câu hỏi</strong>
           <span>Soạn câu hỏi dùng lại trong trắc nghiệm.</span></div><span aria-hidden="true">→</span></a>
-        <a href={link('assignments')}><NavIcon id="assignments"/><div><strong>Giao bài cho học viên</strong>
-          <span>Chọn học viên, đặt hạn và theo dõi kết quả.</span></div><span aria-hidden="true">→</span></a>
+        <a href={link('students')}><NavIcon id="students"/><div><strong>Theo dõi học viên</strong>
+          <span>Xem tiến độ và điểm trắc nghiệm theo khóa.</span></div><span aria-hidden="true">→</span></a>
       </nav>
     </div>
     <section className="teacher-overview-summary">
@@ -274,7 +273,6 @@ function StaffActivity({ data, admin }) {
     </> : <>
       <Card title="Tình trạng ghi danh"><CountBars items={data.enrollmentStatuses.map(row => [status(row.status), row.count])}/></Card>
       <Card title="Trình độ học viên"><CountBars items={data.levels.map(row => [row.level, row.count])}/></Card>
-      <Card title="Kết quả bài giao"><CountBars items={data.assignmentStatuses.map(row => [assignmentStatus(row.status), row.count])}/></Card>
     </>}
   </div><Card title="Hoạt động gần đây" extra={admin ? null : <small>{data.scoredSessions} phiên có điểm trong 30 ngày</small>}>
     {data.recentActivity.length === 0 && <p className="muted">Chưa có hoạt động trong 30 ngày qua.</p>}
@@ -290,7 +288,7 @@ const studioState = version => version.publicationState || version.status;
 const studioStateLabel = state => state === 'Published' ? 'Đang công bố' : status(state);
 const studioCourseRoute = id => '#/teacher/courses/' + id;
 const studioHelp = {
-  Draft: 'Thêm bài giảng và trắc nghiệm vào giáo trình rồi gửi Admin duyệt.',
+  Draft: 'Thêm bài học, tải video hoặc audio và chọn bài tập từ ngân hàng trước khi gửi duyệt.',
   ChangesRequested: 'Chỉnh nội dung theo góp ý rồi gửi lại cho Admin.',
   InReview: 'Admin đang kiểm tra bài giảng, media và trắc nghiệm. Góp ý sẽ xuất hiện ở đây.',
   Approved: 'Admin đã duyệt nội dung. Khóa sẽ nhận ghi danh sau khi Admin xuất bản.',
@@ -307,6 +305,9 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
   const course = remote.value?.find(row => row.id === courseId);
   const state = course && studioState(course);
   const editable = course && ['Draft', 'ChangesRequested'].includes(course.status);
+  const hasChapters = course?.sections.some(section => !section.isDefault);
+  const hasLegacyExercises = course?.lessons.some(lesson => lesson.blocks.some(block =>
+    block.exercise && block.schemaVersion !== 'quiz/1'));
   const currentRows = remote.value?.filter(row => studioStates.includes(studioState(row))).sort((left, right) =>
     studioStates.indexOf(studioState(left)) - studioStates.indexOf(studioState(right)) ||
     left.title.localeCompare(right.title, 'vi') || right.versionNumber - left.versionNumber) ?? [];
@@ -370,11 +371,12 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
       </div>
       {course.summary && <p>{course.summary}</p>}{course.objective && <p>{course.objective}</p>}
       {course.reviewNote && <p className="v6-error academic-comment-text"><strong>Góp ý duyệt</strong>{'\n' + course.reviewNote}</p>}
+      {editable && hasLegacyExercises &&
+        <p className="v6-notice">Hãy thay bài tập cũ bằng trắc nghiệm từ ngân hàng câu hỏi trước khi gửi duyệt.</p>}
       <div className="v6-actions">
         {editable && <><Button onClick={() => setForm({ type: 'course-edit' })}>Sửa khóa học</Button>
-          <Button onClick={() => setForm({ type: 'lesson-new' })}>+ Thêm bài học</Button>
-          <Button onClick={() => setForm({ type: 'section-new' })}>+ Thêm chương</Button>
-          <Button primary disabled={busy || !course.lessons.length} onClick={() => run(path + '/submit', { revision: course.revision }, review, 'Đã gửi kiểm duyệt.')}>Gửi duyệt</Button>
+          <Button primary disabled={busy || !course.lessons.length || hasLegacyExercises}
+            onClick={() => run(path + '/submit', { revision: course.revision }, review, 'Đã gửi kiểm duyệt.')}>Gửi duyệt</Button>
           {course.status === 'Draft' && <Button danger disabled={busy} onClick={() =>
             confirmRemoval('Xóa bản nháp', 'Xóa bản nháp này và toàn bộ nội dung bên trong?', 'delete-course', {},
               async () => { await afterConfirmation(); location.hash = '/teacher/courses'; })}>Xóa bản nháp</Button>}</>}
@@ -386,82 +388,109 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
             afterConfirmation, 'Đã lưu trữ khóa học.'),
         })}>Lưu trữ khóa</Button>}
       </div></Card>
-      <Card title="Giáo trình">
+      <Card title="Giáo trình" extra={editable && <Button primary disabled={busy} onClick={() => setForm({ type: 'lesson-new' })}>+ Thêm bài học</Button>}>
         {!course.lessons.length && <p>Thêm ít nhất một bài học trước khi gửi duyệt.</p>}
-        {course.sections.some(section => !section.isDefault) && <div className="academic-list">{course.sections.map((section, index) =>
-          <article className="academic-comment" key={section.id}>
-            <b>{section.title}</b>{section.objective && <p>{section.objective}</p>}
-            {editable && <div className="v6-actions">
-              <Button disabled={busy} onClick={() => setForm({ type: 'section-edit', section })}>Sửa chương</Button>
-              <Button disabled={busy || index === 0} onClick={() => reorder(`${path}/sections/reorder`, course.sections, section.id, -1)}>↑ Chuyển chương lên</Button>
-              <Button disabled={busy || index === course.sections.length - 1}
-                onClick={() => reorder(`${path}/sections/reorder`, course.sections, section.id, 1)}>↓ Chuyển chương xuống</Button>
-              <Button danger disabled={busy || section.lessons.length > 0} onClick={() => confirmRemoval(
-                'Xóa chương', 'Xóa chương trống này khỏi bản nháp?', 'delete-section', { sectionId: section.id })}>Xóa chương</Button>
+        {(hasChapters || editable) && <details className="teacher-course-chapters">
+          <summary>Quản lý chương (tùy chọn)</summary>
+          <p className="muted">Chương dùng để nhóm các bài học theo chủ đề. Bạn có thể thêm bài học trực tiếp vào khóa.</p>
+          {editable && <Button disabled={busy} onClick={() => setForm({ type: 'section-new' })}>+ Thêm chương</Button>}
+          {hasChapters && <div className="academic-list">{course.sections.map((section, index) =>
+            <article className="academic-comment" key={section.id}>
+              <b>{section.title}</b>{section.objective && <p>{section.objective}</p>}
+              {editable && <div className="v6-actions">
+                <Button disabled={busy} onClick={() => setForm({ type: 'section-edit', section })}>Sửa chương</Button>
+                <Button disabled={busy || index === 0}
+                  onClick={() => reorder(`${path}/sections/reorder`, course.sections, section.id, -1)}>↑ Chuyển chương lên</Button>
+                <Button disabled={busy || index === course.sections.length - 1}
+                  onClick={() => reorder(`${path}/sections/reorder`, course.sections, section.id, 1)}>↓ Chuyển chương xuống</Button>
+                <Button danger disabled={busy || section.lessons.length > 0} onClick={() => confirmRemoval(
+                  'Xóa chương', 'Xóa chương trống này khỏi bản nháp?', 'delete-section', { sectionId: section.id })}>Xóa chương</Button>
+              </div>}
+            </article>)}</div>}
+        </details>}
+        <div className="teacher-lesson-list">{course.lessons.map((lesson, index) => {
+          const quiz = lesson.blocks.find(block => block.schemaVersion === 'quiz/1');
+          return <article key={lesson.id} className="teacher-lesson-card">
+            <header>
+              <h3>Bài {index + 1} · {lesson.title}</h3>
+              {hasChapters && <small>{course.sections.find(section => section.id === lesson.sectionId)?.title}</small>}
+            </header>
+            {editable && <div className="v6-actions teacher-lesson-actions">
+              <Button disabled={busy} onClick={() => setForm({ type: 'text-new', lesson })}>Thêm bài giảng</Button>
+              <Button disabled={busy} onClick={() => setForm({ type: 'media', kind: 'video', lesson })}>Tải video lên</Button>
+              <Button disabled={busy} onClick={() => setForm({ type: 'media', kind: 'audio', lesson })}>Tải audio lên</Button>
+              <Button primary disabled={busy} onClick={() => setForm(quiz
+                ? { type: 'quiz-edit', lesson, block: quiz, revision: course.revision }
+                : { type: 'quiz-new', lesson })}>{quiz ? 'Sửa bài tập' : 'Tạo bài tập'}</Button>
+              <Button disabled={busy} onClick={() => setForm({ type: 'preview', lesson })}>Xem trước</Button>
             </div>}
-          </article>)}</div>}
-        <div className="academic-list">{course.lessons.map((lesson, index) => <details key={lesson.id}><summary>Bài {index + 1} · {lesson.title}</summary>
-          {course.sections.length > 1 && <p>{course.sections.find(section => section.id === lesson.sectionId)?.title}</p>}
-          {editable && <div className="v6-actions">
-            <Button onClick={() => setForm({ type: 'lesson-edit', lesson })}>Sửa bài học</Button>
-            {course.sections.length > 1 && <Button onClick={() => setForm({ type: 'lesson-move', lesson })}>Chuyển sang chương khác</Button>}
-            <Button onClick={() => setForm({ type: 'preview', lesson })}>Xem trước</Button>
-            <Button onClick={() => setForm({ type: 'text-new', lesson })}>+ Văn bản</Button>
-            {!lesson.blocks.some(block => block.schemaVersion === 'quiz/1') &&
-              <Button disabled={busy} onClick={() => setForm({ type: 'quiz-new', lesson })}>+ Trắc nghiệm</Button>}
-            <Button disabled={busy || course.lessons[index - 1]?.sectionId !== lesson.sectionId} onClick={() => moveLesson(lesson, -1)}>↑ Chuyển lên</Button>
-            <Button disabled={busy || course.lessons[index + 1]?.sectionId !== lesson.sectionId} onClick={() => moveLesson(lesson, 1)}>↓ Chuyển xuống</Button>
-            <Button danger disabled={busy} onClick={() => confirmRemoval(
-              'Xóa bài học', 'Xóa bài học này và các bài tập bên trong?', 'delete-lesson', { lessonId: lesson.id })}>Xóa bài học</Button>
-          </div>}
-          {lesson.blocks.map((block, blockIndex) => <div key={block.id} className="line">
-            <div><b>{block.payload.text ?? block.payload.prompt}</b><small>
-              {block.payload.hasVideo ? (block.payload.mediaKind === 'audio' ? 'Âm thanh' : 'Video') : block.payload.questions ? `${block.payload.questions.length} câu trắc nghiệm` :
-                block.exercise?.answer.expected || block.exercise?.evaluatorVersion || 'Văn bản'}
-            </small></div>
-            {editable && <div className="v6-actions">
-              <Button disabled={busy || blockIndex === 0}
-                onClick={() => reorder(`${path}/lessons/${lesson.id}/blocks/reorder`, lesson.blocks, block.id, -1)}>↑ Lên</Button>
-              <Button disabled={busy || blockIndex === lesson.blocks.length - 1}
-                onClick={() => reorder(`${path}/lessons/${lesson.id}/blocks/reorder`, lesson.blocks, block.id, 1)}>↓ Xuống</Button>
-              {block.type === 'Instruction' && <>
-                <Button disabled={busy} onClick={() => setForm({ type: 'text-edit', lesson, block })}>Sửa văn bản</Button>
-                <Button disabled={busy} onClick={() => setForm({ type: 'media', kind: 'video', lesson, block })}>
-                  {block.payload.hasVideo ? 'Thay bằng video' : 'Gắn video'}</Button>
-                <Button disabled={busy} onClick={() => setForm({ type: 'media', kind: 'audio', lesson, block })}>
-                  {block.payload.hasVideo ? 'Thay bằng âm thanh' : 'Gắn âm thanh'}</Button>
-                {block.payload.hasVideo && <Button disabled={busy} onClick={() => run(`${path}/video/${block.id}/detach`,
-                  { expectedAccountId: accountId, revision: course.revision }, finish)}>Gỡ tệp media</Button>}
-              </>}
-              {block.schemaVersion.startsWith('typing/') && <Button onClick={() => setForm({ type: 'exercise-edit', lesson, block })}>Sửa bài gõ câu cũ</Button>}
-              {block.schemaVersion === 'quiz/1' && <Button disabled={busy}
-                onClick={() => setForm({ type: 'quiz-edit', lesson, block, revision: course.revision })}>Sửa trắc nghiệm</Button>}
-              <Button danger disabled={busy} onClick={() => confirmRemoval(
-                'Xóa nội dung', 'Xóa nội dung này khỏi bản nháp?',
-                block.type === 'Instruction' ? 'delete-instruction' : 'delete-exercise',
-                { lessonId: lesson.id, blockId: block.id })}>Xóa nội dung</Button></div>}
-          </div>)}
-        </details>)}</div>
+            <details>
+              <summary>Nội dung bài học</summary>
+              {editable && <div className="v6-actions">
+                <Button disabled={busy} onClick={() => setForm({ type: 'lesson-edit', lesson })}>Sửa bài học</Button>
+                {course.sections.length > 1 && <Button disabled={busy}
+                  onClick={() => setForm({ type: 'lesson-move', lesson })}>Chuyển sang chương khác</Button>}
+                <Button disabled={busy || course.lessons[index - 1]?.sectionId !== lesson.sectionId}
+                  onClick={() => moveLesson(lesson, -1)}>↑ Chuyển lên</Button>
+                <Button disabled={busy || course.lessons[index + 1]?.sectionId !== lesson.sectionId}
+                  onClick={() => moveLesson(lesson, 1)}>↓ Chuyển xuống</Button>
+                <Button danger disabled={busy} onClick={() => confirmRemoval(
+                  'Xóa bài học', 'Xóa bài học này và các bài tập bên trong?', 'delete-lesson', { lessonId: lesson.id })}>Xóa bài học</Button>
+              </div>}
+              {lesson.blocks.map((block, blockIndex) => <div key={block.id} className="line">
+                <div><b>{block.payload.text ?? block.payload.prompt}</b><small>
+                  {block.payload.hasVideo ? (block.payload.mediaKind === 'audio' ? 'Âm thanh' : 'Video') :
+                    block.payload.questions ? `${block.payload.questions.length} câu trắc nghiệm` :
+                    block.exercise ? 'Bài tập cũ' : 'Bài giảng'}
+                </small></div>
+                {editable && <div className="v6-actions">
+                  <Button disabled={busy || blockIndex === 0}
+                    onClick={() => reorder(`${path}/lessons/${lesson.id}/blocks/reorder`, lesson.blocks, block.id, -1)}>↑ Lên</Button>
+                  <Button disabled={busy || blockIndex === lesson.blocks.length - 1}
+                    onClick={() => reorder(`${path}/lessons/${lesson.id}/blocks/reorder`, lesson.blocks, block.id, 1)}>↓ Xuống</Button>
+                  {block.type === 'Instruction' && <>
+                    <Button disabled={busy} onClick={() => setForm({ type: 'text-edit', lesson, block })}>
+                      {block.payload.hasVideo ? 'Đổi tên học liệu' : 'Sửa bài giảng'}</Button>
+                    {block.payload.hasVideo && <>
+                      <Button disabled={busy} onClick={() => setForm({ type: 'media', kind: 'video', lesson, block })}>Thay bằng video</Button>
+                      <Button disabled={busy} onClick={() => setForm({ type: 'media', kind: 'audio', lesson, block })}>Thay bằng audio</Button>
+                      <Button disabled={busy} onClick={() => run(`${path}/video/${block.id}/detach`,
+                        { expectedAccountId: accountId, revision: course.revision }, finish)}>Gỡ tệp media</Button>
+                    </>}
+                  </>}
+                  <Button danger disabled={busy} onClick={() => confirmRemoval(
+                    'Xóa nội dung', 'Xóa nội dung này khỏi bản nháp?',
+                    block.type === 'Instruction' ? 'delete-instruction' : 'delete-exercise',
+                    { lessonId: lesson.id, blockId: block.id })}>Xóa nội dung</Button>
+                </div>}
+              </div>)}
+            </details>
+          </article>;
+        })}</div>
       </Card></>}
     {form && <Modal title={{
       'course-new': 'Tạo khóa học', 'course-edit': 'Sửa khóa học', 'lesson-new': 'Thêm bài học',
-      'lesson-edit': 'Sửa bài học', 'exercise-edit': 'Sửa bài gõ câu cũ',
-      'quiz-new': 'Tạo trắc nghiệm', 'quiz-edit': 'Sửa trắc nghiệm', 'text-new': 'Thêm văn bản', 'text-edit': 'Sửa văn bản', preview: 'Xem trước bài học',
-      media: form.kind === 'audio' ? 'Gắn âm thanh' : 'Gắn video',
+      'lesson-edit': 'Sửa bài học',
+      'quiz-new': 'Tạo bài tập', 'quiz-edit': 'Sửa bài tập', 'text-new': 'Thêm bài giảng',
+      'text-edit': form.block?.payload.hasVideo ? 'Đổi tên học liệu' : 'Sửa bài giảng', preview: 'Xem trước bài học',
+      media: form.kind === 'audio' ? 'Tải audio lên' : 'Tải video lên',
       'section-new': 'Thêm chương', 'section-edit': 'Sửa chương', 'lesson-move': 'Chuyển bài giữa các chương',
     }[form.type]} close={() => { if (!busy) setForm(null); }}>
       {error && <p role="alert" className="v6-error">{error}</p>}
       {form.type === 'media' ? <StudioMediaForm accountId={accountId} versionId={course.id} revision={course.revision}
-        blockId={form.block.id} kind={form.kind} replace={Boolean(form.block.payload.hasVideo)}
-        busy={busy} onAttach={(url, values) => run(url, values, finish)} showAvailability/>
+        blockId={form.block?.id} lessonId={form.block ? undefined : form.lesson.id}
+        kind={form.kind} replace={Boolean(form.block?.payload.hasVideo)}
+        busy={busy} onAttach={(url, values) => run(url, values, finish, 'Đã gắn học liệu vào bài học.')} showAvailability/>
         : form.type === 'preview' ? <DraftPreview target={{ courseId, lessonId: form.lesson.id, revision: course.revision }}
         onClose={() => setForm(null)} onUnauthorized={() => setForm(null)}/>
         : form.type.startsWith('quiz-') ? <QuizComposer accountId={accountId} busy={busy} currentQuiz={form.block?.payload}
+          defaultTitle={form.lesson.title}
           onSave={values => run(`/teacher/demo/courses/${courseId}/lessons/${form.lesson.id}/quiz${form.block ? '/' + form.block.id : ''}`,
             { ...values, revision: form.revision ?? course.revision }, finish)}/>
         : form.type.startsWith('text-') ? <Form busy={busy} initial={form.block && {
           text: form.block.payload.text,
-        }} fields={[{ ...f('Văn bản', 'text', 'textarea', null, true), maxLength: 4000 }]}
+        }} fields={form.block?.payload.hasVideo ? [{ ...f('Tên học liệu', 'text', 'text', null, true), maxLength: 160 }] :
+          [{ ...f('Nội dung bài giảng', 'text', 'textarea', null, true), maxLength: 4000 }]}
           onSave={values => form.block ? edit('edit-instruction', { prompt: values.text, requiresAcknowledgment: form.block.requiresAcknowledgment,
             lessonId: form.lesson.id, blockId: form.block.id }) :
             run(`${path}/lessons/${form.lesson.id}/instruction-blocks`, { ...values, revision: course.revision }, finish)}/>
@@ -479,16 +508,14 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
           onSave={values => form.type === 'course-new'
             ? run(root, values, async value => { await finish(); select(value.id); }, 'Đã tạo bản nháp. Bạn có thể thêm bài học ngay.')
             : edit('edit-course', values)}/>
-        : form.type.startsWith('lesson') ? <Form busy={busy} key={form.type} initial={form.lesson && {
+        : <Form busy={busy} key={form.type} initial={form.lesson && {
           title: form.lesson.title, instruction: form.lesson.blocks.find(block => block.type === 'Instruction')?.payload.text,
-        }} fields={[f('Tên bài học', 'title', 'text', null, true), f('Hướng dẫn', 'instruction', 'textarea', null, true),
-          ...(!form.lesson && course.sections.length ? [f('Chương', 'sectionId', 'select',
+        }} fields={[{ ...f('Tên bài học', 'title', 'text', null, true), maxLength: 160 },
+          { ...f('Hướng dẫn', 'instruction', 'textarea', null, true), maxLength: 4000 },
+          ...(!form.lesson && hasChapters ? [f('Chương (tùy chọn)', 'sectionId', 'select',
             course.sections.map(section => ({ value: section.id, title: section.title })))] : [])]}
           onSave={values => run(path + '/lessons' + (form.lesson ? '/' + form.lesson.id + '/edit' : ''),
-            { ...values, sectionId: values.sectionId || null, revision: course.revision }, finish)}/>
-          : <Form busy={busy} key={form.type} initial={{ prompt: form.block.payload.prompt, answer: form.block.exercise.answer.expected }}
-            fields={[f('Đề bài', 'prompt', 'textarea', null, true), f('Câu tiếng Anh tham chiếu', 'answer', 'textarea', null, true)]}
-            onSave={values => edit('edit-exercise', { ...values, lessonId: form.lesson.id, blockId: form.block.id })}/>}
+            { ...values, sectionId: values.sectionId || null, revision: course.revision }, finish)}/>}
     </Modal>}
     {confirmation && <ConfirmAction {...confirmation} close={closeConfirmation} {...{ busy, error }}/>}
   </>;
@@ -617,23 +644,6 @@ function TeacherReports({ accountId }) {
         ['Câu hỏi chưa phản hồi', report.value.rows.reduce((total, row) => total + row.unanswered, 0)],
       ]}/>}
     </Card>
-    {report.value && <Card title="Nhiệm vụ giao trong kỳ">
-      {report.value.assignments === 0 ? <p>Không có nhiệm vụ cho bộ lọc đã chọn.</p> : <>
-        <p>Trạng thái hiện tại của {report.value.assignments} nhiệm vụ.</p>
-        <Metrics items={report.value.assignmentStatuses.map(row => [assignmentStatus(row.status), row.count])}/>
-        <p>Trong các nhiệm vụ đã nộp · {report.value.assignedPassed} đạt · {report.value.assignedFailed} chưa đạt</p>
-      </>}
-    </Card>}
-    {report.value && <Card title="Kết quả theo nội dung được giao">
-      <Table rows={report.value.assignmentActivities} search={row => row.title + ' ' + (courses.get(row.courseVersionId)?.title || '')}
-        columns={[
-          ['Nội dung', row => <><b>{row.title}</b><small>{courses.get(row.courseVersionId)?.title}</small></>],
-          ['Đã giao', row => row.assigned], ['Còn hiệu lực', row => row.eligible], ['Thu hồi', row => row.revoked],
-          ['Đúng hạn', row => row.onTime], ['Muộn', row => row.late],
-          ['Tỷ lệ nộp', row => percent(row.onTime + row.late, row.eligible)],
-          ['Đạt', row => row.passed], ['Chưa đạt', row => row.failed],
-        ]}/>
-    </Card>}
     {report.value && <Card title="Hoàn thành theo khóa"><Table rows={report.value.courseRows} search={row => row.title}
       columns={[
         ['Phiên bản khóa', row => <a href={`#/teacher/courses/${row.id}`}>{row.title} · v{row.number}</a>],
@@ -651,72 +661,6 @@ function TeacherReports({ accountId }) {
         ['Bình luận chờ phản hồi', row => row.unanswered ? <a href={`#/teacher/discussion/${row.versionId}/${row.id}`}>{row.unanswered}</a> : 0],
       ]}/></Card>}
   </>;
-}
-
-function Assignments({ data, reload, run, busy, error }) {
-  const [edit, setEdit] = useState(null);
-  const recipients = data.roster.filter(row => row.status === 'Active');
-  const courses = data.guidedAssignmentOptions.filter(course => recipients.some(row => row.versionId === course.versionId));
-  const finish = async () => { await reload(); setEdit(null); };
-  const root = '/teacher/demo/assignments';
-  const assignment = edit?.row;
-  const localDue = value => value ? new Date(Date.parse(value) + 7 * 3600000).toISOString().slice(0, 16) : '';
-  const dueField = (values, set) => <label>Hạn nộp (UTC+7)
-    <input type="datetime-local" required value={localDue(values.dueAt)} onChange={event => {
-      set('dueAt', event.target.value ? new Date(event.target.value + ':00+07:00').toISOString() : null);
-    }}/></label>;
-  const instructions = { ...f('Hướng dẫn', 'instructions', 'textarea', null, true), maxLength: 1200 };
-  function options(versionId) {
-    const course = courses.find(row => row.versionId === versionId);
-    return {
-      learners: recipients.filter(row => row.versionId === versionId).map(row => ({ value: row.learnerId, title: row.name || 'Học viên' })),
-      activities: [...(course?.targets ?? []), ...data.assignmentOptions.map(row => ({ ...row, title: 'Tự học · ' + row.title }))]
-        .map(row => ({ value: row.id, title: row.title })),
-    };
-  }
-  return <Card title="Bài tập đã giao" extra={<Button primary onClick={() => setEdit({ action: 'create', requestId: crypto.randomUUID() })}
-    disabled={busy || !data.canCreateCourses || !courses.length}>+ Giao nhiệm vụ</Button>}>
-    <Table rows={data.assignments} filterKey={row => row.status}
-      filterOptions={['OnTime', 'Late', 'InProgress', 'Pending', 'Overdue', 'Revoked'].map(value => ({ value, title: assignmentStatus(value) }))}
-      search={row => `${row.title} ${data.roster.find(r => r.learnerId === row.learnerId)?.name || ''}`} columns={[
-      ['Bài tập', row => row.title], ['Học viên', row => data.roster.find(r => r.learnerId === row.learnerId)?.name || 'Học viên'],
-      ['Hạn', row => dateTime.format(new Date(row.dueAt))],
-      ['Nộp bài', row => assignmentStatus(row.status)],
-      ['Kết quả', row => row.percent == null ? '—' : `${row.percent}%${row.passed == null ? '' : row.passed ? ' · Đạt' : ' · Chưa đạt'}`],
-      ['Nhận xét', row => row.feedback || '—'],
-      ['Thao tác', row => <div className="v6-actions">
-        {!row.revokedAt && <><Button disabled={busy || !data.canCreateCourses || ['OnTime', 'Late'].includes(row.status)}
-          onClick={() => setEdit({ action: 'edit', row })}>Sửa</Button>
-          <Button disabled={busy || !data.canCreateCourses} danger onClick={() => setEdit({ action: 'revoke', row })}>Thu hồi</Button></>}
-        <Button disabled={busy || !data.canCreateCourses} onClick={() => setEdit({ action: 'feedback', row })}>Nhận xét</Button>
-      </div>],
-    ]}/>
-    {edit?.action === 'revoke' ? <ConfirmAction title="Thu hồi nhiệm vụ" message="Nhiệm vụ sẽ ngừng có hiệu lực. Học viên vẫn xem được kết quả đã lưu."
-      danger confirmLabel="Thu hồi" close={() => setEdit(null)} {...{ busy, error }}
-      onConfirm={() => run(`${root}/${assignment.id}`, { revision: assignment.revision, action: 'revoke' }, finish)}/>
-      : edit && <Modal title={edit.action === 'create' ? 'Giao nhiệm vụ' : edit.action === 'edit' ? 'Sửa nhiệm vụ' : 'Nhận xét nhiệm vụ'}
-      close={() => { if (!busy) setEdit(null); }}>
-      {error && <p role="alert" className="v6-error">{error}</p>}
-      {edit.action === 'create' ? <Form busy={busy} initial={{ courseVersionId: courses[0]?.versionId }} fields={values => {
-        const available = options(values.courseVersionId);
-        return [f('Khóa', 'courseVersionId', 'select', courses.map(course => ({ value: course.versionId, title: course.title })), true),
-          f('Học viên', 'learnerIds', 'multi', available.learners), f('Nội dung', 'activityIds', 'multi', available.activities),
-          { ...f('Tiêu đề', 'title', 'text', null, true), maxLength: 120 }, instructions];
-      }} onSave={values => {
-        const available = options(values.courseVersionId);
-        const learnerIds = (values.learnerIds ?? []).filter(id => available.learners.some(row => row.value === id));
-        const activityIds = (values.activityIds ?? []).filter(id => available.activities.some(row => row.value === id));
-        run(`${root}/batch`, { ...values, learnerIds, activityIds, passPercent: values.passPercent ?? null, requestId: edit.requestId }, finish);
-      }} submit="Giao nhiệm vụ">{(values, set) => <>{dueField(values, set)}
-        <label>Ngưỡng đạt (%)<input type="number" min="0.01" max="100" step="0.01" value={values.passPercent ?? ''}
-          onChange={event => set('passPercent', event.target.value ? Number(event.target.value) : null)}/></label></>}</Form>
-        : <Form busy={busy} initial={assignment} fields={edit.action === 'edit' ? [instructions] : [
-          { ...f('Nhận xét', 'feedback', 'textarea', null, true), maxLength: 1200 },
-        ]} onSave={values => run(`${root}/${assignment.id}`, { revision: assignment.revision, action: edit.action,
-          dueAt: values.dueAt, instructions: values.instructions, feedback: values.feedback }, finish)}>
-          {edit.action === 'edit' ? dueField : undefined}</Form>}
-    </Modal>}
-  </Card>;
 }
 
 function Users({ accountId, canManage, canManageAdminStatus, rows, reload, run, roles, busy }) {

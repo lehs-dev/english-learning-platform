@@ -27,17 +27,16 @@ export const learnerSteps=[
   step('[data-tour="learner-modules"] .feature:first-child','Chọn kỹ năng bạn muốn học','Các thẻ màu là lối tắt vào từng kỹ năng. Hãy thử Học qua gõ câu để luyện phản xạ tiếng Anh.','⌨️'),
   step('[data-tour="learner-plan"] .section-head','Kế hoạch hôm nay','Chọn bài học trong danh sách và theo dõi tiến độ theo mục tiêu số phút mỗi ngày.','📋'),
   step('[data-tour="learner-road"] .section-head','Lộ trình theo trình độ','Xem giáo trình, các chương học và tiến độ của bạn.','🗺️'),
-  step('[data-tour="learner-assignment"]','Bài tập từ giáo viên','Khi giáo viên giao bài cho bạn hoặc cả lớp, mở Học cùng giáo viên → Bài được giao.','📘','[data-tour="learner-mobile"]'),
+  step('[data-tour="learner-teacher-courses"]','Học cùng giáo viên','Xem giáo trình trước khi ghi danh, sau đó mở từng bài để xem bài giảng và làm trắc nghiệm.','📘','[data-tour="learner-mobile"]'),
   step('[data-tour="learner-help"]','Trợ lý và hướng dẫn','Bấm biểu tượng cú để tra từ nhanh, mở nhiệm vụ ngày hoặc xem lại hướng dẫn. Bạn đã sẵn sàng!','🦉'),
 ];
 export const teacherSteps=[
   step(null,'Chào mừng đến Teacher Studio!','Đây là không gian giảng dạy riêng của bạn. Hãy cùng xem cách quản lý học viên và chuẩn bị khóa học.','👋'),
-  step('.teacher-hero .ws-primary','Soạn bài nhanh','Tạo khóa học và viết từng cặp câu Anh–Việt, sau đó gửi admin duyệt.','📝'),
-  step('[data-tour="teacher-students"]','Quản lý học viên','Xem học viên trong lớp demo và số lượt hoàn thành bài được giao.','👥'),
-  step('[data-tour="teacher-assignments"]','Theo dõi bài đã giao','Tạo bài luyện tập mới hoặc thu hồi bài đã giao. Học viên sẽ thấy bài của mình trong mục Bài được giao.','📚'),
-  step('[data-tour="teacher-results"]','Kết quả & nhận xét','Xem kết quả thực tế từ bài đã giao và gửi nhận xét cho học viên.','📊'),
+  step('.teacher-hero .ws-primary','Soạn bài học','Tạo bản nháp, thêm bài học, tải video hoặc audio rồi chọn câu hỏi từ ngân hàng để tạo trắc nghiệm.','📝'),
+  step('[data-tour="teacher-students"]','Quản lý học viên','Xem học viên đã ghi danh, số bài đã hoàn thành và điểm Quiz cao nhất.','👥'),
+  step('[data-tour="teacher-results"]','Kết quả học tập','Theo dõi số lượt nộp và điểm trắc nghiệm theo khóa hoặc bài học.','📊'),
   step('[data-tour="teacher-schedule"]','Lịch dạy','Tạo và cập nhật lịch học chung của các khóa học do bạn phụ trách.','📅'),
-  step('[data-tour="teacher-studio"]','Studio khóa học','Tạo khóa học mẫu rồi gửi quản trị viên duyệt. Tất cả thao tác được mô phỏng trên trình duyệt.','🎨'),
+  step('[data-tour="teacher-studio"]','Studio khóa học','Gửi bản nháp cho quản trị viên duyệt và mở lại khóa để đọc góp ý.','🎨'),
   step('[data-tour="teacher-help"]','Bạn đã sẵn sàng giảng dạy','Bạn luôn có thể mở lại tour từ mục Hướng dẫn giao diện trong workspace.','✨'),
 ];
 export const adminSteps=[

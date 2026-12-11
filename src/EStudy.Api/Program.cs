@@ -584,7 +584,7 @@ studio.MapPost("/{id:guid}/lessons/{lessonId:guid}/preview/exercises/{exerciseId
     return Results.Ok(await useCases.SubmitAsync(await GetActor(user, identity, ct), id, lessonId, input.Revision, exerciseId, input.Answer, ct));
 });
 studio.MapPost("/{id:guid}/submit", async (Guid id, RevisionInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
-    await useCases.SubmitAsync(await GetActor(user, identity, ct), id, input.Revision, ct));
+    await useCases.SubmitAsync(await GetActor(user, identity, ct), id, input.Revision, ct, requireBankExercises: academicDemo));
 api.MapGet("/admin/roles", async (int? page, HttpContext context, ClaimsPrincipal principal, IIdentityAccess identity, RoleInventoryUseCases useCases, IGovernedAdminRead read, CancellationToken ct) =>
 {
     context.Response.Headers.CacheControl = "no-store";
@@ -592,7 +592,7 @@ api.MapGet("/admin/roles", async (int? page, HttpContext context, ClaimsPrincipa
 }).RequireAuthorization();
 GovernanceEndpoints.Map(api);
 TeacherProfileEndpoints.Map(api);
-TeacherGuidanceEndpoints.Map(api);
+TeacherGuidanceEndpoints.Map(api, includeAssignments: !academicDemo);
 CourseFeedbackEndpoints.Map(api);
 TeacherCourseScopeEndpoints.Map(api);
 TeacherAnalyticsEndpoints.Map(api);

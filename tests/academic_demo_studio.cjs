@@ -79,6 +79,7 @@ async function main() {
     for (const [index, prompt] of prompts.entries()) {
       await button(page, 'Thêm câu hỏi').click();
       const form = dialog('Thêm câu hỏi');
+      await form.getByLabel('Trình độ', { exact: true }).selectOption(['A1', 'A2', 'B1'][index]);
       await form.getByLabel('Câu hỏi', { exact: true }).fill(prompt);
       for (const [index, option] of ['Good morning', 'Good night', 'Goodbye', 'See you soon'].entries()) {
         await form.getByLabel('Lựa chọn ' + 'ABCD'[index], { exact: true }).fill(option);
@@ -87,6 +88,7 @@ async function main() {
       const explanation = [initialExplanation, '', clearedExplanation][index];
       await explanationField(form).fill(explanation);
       const question = await submit(form, 'Lưu câu hỏi', '/teacher/demo/questions');
+      assert.equal(question.level, ['A1', 'A2', 'B1'][index]);
       assert.equal(question.explanation ?? null, explanation || null);
       questions.push(question);
       await form.waitFor({ state: 'hidden' });
@@ -94,6 +96,7 @@ async function main() {
     await bankSearch.fill('không có câu hỏi ' + mark);
     await page.getByText('Chưa tìm thấy câu hỏi.', { exact: true }).waitFor();
     const editQuestion = await editBankQuestion(prompts[0]);
+    assert.equal(await editQuestion.getByLabel('Trình độ', { exact: true }).inputValue(), 'A1');
     assert.equal(await explanationField(editQuestion).inputValue(), initialExplanation);
     await editQuestion.getByLabel('Lựa chọn D', { exact: true }).fill('See you next time');
     await explanationField(editQuestion).fill(pinnedExplanation);
@@ -130,13 +133,26 @@ async function main() {
     const editedCourse = await submit(newLesson, 'Lưu', `/studio/courses/${course.id}/lessons`);
     const lesson = editedCourse.lessons[0];
     await newLesson.waitFor({ state: 'hidden' });
-    await page.getByText('Bài 1 · Bài kiểm tra thao tác Quiz', { exact: true }).click();
-    await button(page, '+ Trắc nghiệm').click();
-    const createQuiz = dialog('Tạo trắc nghiệm');
+    const lessonCard = page.locator('.teacher-lesson-card').filter({ has: page.getByRole('heading', {
+      name: 'Bài 1 · Bài kiểm tra thao tác Quiz', exact: true,
+    }) });
+    await button(lessonCard, 'Tải video lên').waitFor();
+    await button(lessonCard, 'Tải audio lên').waitFor();
+    await button(lessonCard, 'Tạo bài tập').click();
+    const createQuiz = dialog('Tạo bài tập');
     await createQuiz.getByLabel('Tên bộ trắc nghiệm', { exact: true }).fill('Quiz ban đầu');
+    await createQuiz.getByLabel('Số câu chọn tự động', { exact: true }).fill('2');
+    await createQuiz.getByLabel('Từ trình độ', { exact: true }).selectOption('A1');
+    await createQuiz.getByLabel('Đến trình độ', { exact: true }).selectOption('B1');
+    const auto = await submit(createQuiz, 'Thêm tự động', '/teacher/demo/questions/select');
+    assert.equal(auto.items.length, 2);
+    assert.ok(auto.items.every(item => ['A1', 'A2', 'B1'].includes(item.level)));
+    for (const row of auto.items)
+      await button(createQuiz.locator('ol > li').filter({ hasText: row.prompt }), 'Bỏ câu hỏi').click();
     await button(createQuiz, 'Tạo nhanh').click();
     const quickPrompt = `Câu tạo nhanh ${mark}`;
     await createQuiz.getByLabel('Câu hỏi', { exact: true }).fill(quickPrompt);
+    await createQuiz.getByLabel('Trình độ', { exact: true }).selectOption('A1');
     for (const [index, option] of ['Yes', 'No', 'Maybe', 'Never'].entries()) {
       await createQuiz.getByLabel('Lựa chọn ' + 'ABCD'[index], { exact: true }).fill(option);
     }
@@ -151,7 +167,7 @@ async function main() {
     const pinnedId = questions[0].id.replaceAll('-', '');
     assert.equal(quizBlock.exercise.answer.answers.find(key => key.questionId === pinnedId).explanation, pinnedExplanation);
     await createQuiz.waitFor({ state: 'hidden' });
-    assert.equal(await button(page, '+ Trắc nghiệm').count(), 0);
+    assert.equal(await button(lessonCard, 'Tạo bài tập').count(), 0);
 
     await page.goto(new URL('/#/teacher/bank', base).href);
     const updateBank = await editBankQuestion(prompts[0]);
@@ -161,9 +177,8 @@ async function main() {
     assert.equal(updated.explanation, updatedExplanation);
     await updateBank.waitFor({ state: 'hidden' });
     await page.goto(new URL(`/#/teacher/courses/${course.id}`, base).href);
-    await page.getByText('Bài 1 · Bài kiểm tra thao tác Quiz', { exact: true }).click();
-    await button(page, 'Sửa trắc nghiệm').click();
-    const editQuiz = dialog('Sửa trắc nghiệm');
+    await button(lessonCard, 'Sửa bài tập').click();
+    const editQuiz = dialog('Sửa bài tập');
     assert.equal(await editQuiz.getByLabel('Tên bộ trắc nghiệm', { exact: true }).inputValue(), 'Quiz ban đầu');
     await editQuiz.getByLabel('Tên bộ trắc nghiệm', { exact: true }).fill('Quiz chỉnh sửa');
     const selected = editQuiz.locator('ol > li');
@@ -178,36 +193,41 @@ async function main() {
     assert.equal(block.exercise.answer.answers.find(key => key.questionId === pinnedId).explanation, pinnedExplanation);
     await editQuiz.waitFor({ state: 'hidden' });
     await page.reload();
-    await page.getByText('Bài 1 · Bài kiểm tra thao tác Quiz', { exact: true }).click();
-    await button(page, 'Sửa trắc nghiệm').click();
-    const reloadedQuestions = dialog('Sửa trắc nghiệm').locator('ol > li');
+    await button(lessonCard, 'Sửa bài tập').click();
+    const reloadedQuestions = dialog('Sửa bài tập').locator('ol > li');
     await reloadedQuestions.nth(1).waitFor();
     assert.deepEqual(await reloadedQuestions.evaluateAll(items => items.map(item => item.firstChild.textContent)), [prompts[2], prompts[0]]);
     assert.deepEqual(errors, []);
     console.log('PASS Studio creates and edits a Quiz in Chromium, retains its identity and reloads question order');
 
     if (directory) {
-      await button(dialog('Sửa trắc nghiệm'), 'Đóng ×').click();
-      async function attach(text, action, file) {
-        const block = page.locator('.line').filter({ hasText: text });
-        await button(block, action).click();
+      await button(dialog('Sửa bài tập'), 'Đóng ×').click();
+      async function attach(action, file, kind) {
+        await button(lessonCard, action).click();
         const media = dialog(action);
         await media.locator('input[type=file]').first().setInputFiles(join(directory, file));
         await media.getByLabel('Nguồn học liệu', { exact: true }).fill('EStudy Browser synthetic fixture');
         await media.getByRole('checkbox', { name: /Tôi có quyền/ }).check();
         const response = page.waitForResponse(response => response.request().method() === 'POST' &&
-          new URL(response.url()).pathname.startsWith(`/api/v1/studio/courses/${course.id}/video/`));
+          new URL(response.url()).pathname.startsWith(`/api/v1/studio/courses/${course.id}/lessons/${lesson.id}/media/`));
         await button(media, 'Tải lên và gắn').click();
-        assert.equal((await response).status(), 200);
+        const attached = await response;
+        assert.equal(attached.status(), 200);
+        const updated = (await attached.json()).lessons.find(row => row.id === lesson.id);
+        assert.equal(updated.blocks.filter(block => block.payload.mediaKind === kind).length, 1);
+        assert.ok(updated.blocks.some(block => block.payload.text === 'Đọc và chọn đáp án.' && !block.payload.hasVideo));
         await media.waitFor({ state: 'hidden' });
+        const request = attached.request();
+        const replay = await page.request.post(attached.url(), {
+          data: request.postDataJSON(),
+          headers: { 'X-CSRF-TOKEN': (await request.allHeaders())['x-csrf-token'] },
+        });
+        assert.equal(replay.status(), 200);
+        assert.deepEqual((await replay.json()).lessons.find(row => row.id === lesson.id).blocks.map(block => block.id),
+          updated.blocks.map(block => block.id));
       }
-      await attach('Đọc và chọn đáp án.', 'Gắn video', 'owned-upload.mp4');
-      await button(page, '+ Văn bản').click();
-      const text = dialog('Thêm văn bản');
-      await text.getByLabel(/Văn bản/).fill('Nghe audio tổng hợp.');
-      await submit(text, 'Lưu', `/studio/courses/${course.id}/lessons/${lesson.id}/instruction-blocks`);
-      await text.waitFor({ state: 'hidden' });
-      await attach('Nghe audio tổng hợp.', 'Gắn âm thanh', 'owned-upload.mp3');
+      await attach('Tải video lên', 'owned-upload.mp4', 'video');
+      await attach('Tải audio lên', 'owned-upload.mp3', 'audio');
       await button(page, 'Xem trước').click();
       const preview = page.getByRole('region', { name: 'Preview bản nháp' });
       for (const player of [preview.locator('video'), preview.getByLabel('Âm thanh bản nháp')]) {
@@ -225,6 +245,22 @@ async function main() {
         const adminAccount = await (await page.request.get(new URL('/api/v1/auth/demo-account', base).href)).json();
         await page.getByLabel('Tìm khóa hoặc giảng viên').fill(courseTitle);
         await page.getByLabel('Trạng thái hàng chờ').selectOption('InReview');
+        await button(pending, 'Xem hồ sơ').click();
+        const review = dialog(courseTitle);
+        await review.locator('summary').filter({ hasText: 'Bài kiểm tra thao tác Quiz' }).click();
+        await play(review.locator('video'));
+        await play(review.getByLabel('Âm thanh chờ duyệt'));
+        const reviewNote = `Góp ý kiểm thử ${mark}`;
+        await button(review, 'Yêu cầu sửa').click();
+        await review.getByLabel('Góp ý gửi giảng viên').fill(reviewNote);
+        await submit(review, 'Gửi yêu cầu sửa', `/admin/courses/${course.id}/return`);
+        await page.getByText('Đã gửi yêu cầu sửa cho giảng viên.', { exact: true }).waitFor();
+        await signIn('Teacher', `/teacher/courses/${course.id}`);
+        await page.getByText(reviewNote).waitFor();
+        await submit(page, 'Gửi duyệt', `/studio/courses/${course.id}/submit`);
+        await signIn('Admin', '/review');
+        await page.getByLabel('Tìm khóa hoặc giảng viên').fill(courseTitle);
+        await page.getByLabel('Trạng thái hàng chờ').selectOption('InReview');
         await button(pending, 'Phân công người duyệt').click();
         const assign = dialog('Phân công người duyệt');
         await assign.getByLabel('Người duyệt').selectOption(adminAccount.id);
@@ -233,10 +269,6 @@ async function main() {
         await assign.waitFor({ state: 'hidden' });
         await pending.getByText(adminAccount.name, { exact: true }).waitFor();
         await button(pending, 'Xem hồ sơ').click();
-        const review = dialog(courseTitle);
-        await review.getByText('Bài kiểm tra thao tác Quiz', { exact: true }).click();
-        await play(review.locator('video'));
-        await play(review.getByLabel('Âm thanh chờ duyệt'));
         await submit(review, 'Duyệt khóa học', `/admin/courses/${course.id}/approve`);
         await review.waitFor({ state: 'hidden' });
         await page.getByText('Đã duyệt khóa học.', { exact: true }).waitFor();
@@ -244,6 +276,7 @@ async function main() {
         await button(pending, 'Xem hồ sơ').click();
         await submit(review, 'Xuất bản khóa học', `/admin/courses/${course.id}/publish`);
         await page.getByText('Đã xuất bản khóa học.', { exact: true }).waitFor();
+        console.log('PASS Admin plays both media files, requests changes, and publishes after Teacher reads feedback and resubmits');
 
         await page.context().clearCookies();
         await page.goto(new URL(`/#/khoa-hoc/${course.id}`, base).href);
@@ -251,8 +284,15 @@ async function main() {
         assert.equal(await page.getByRole('button', { name: 'Mở bài học →' }).count(), 0);
         await signIn('Learner', `/khoa-hoc/${course.id}`);
         const firstLearner = await (await page.request.get(new URL('/api/v1/auth/demo-account', base).href)).json();
+        const totalCounts = page.locator('.teacher-course-totals').getByText('1 bài test · 1 video · 1 audio', { exact: true });
+        const lessonCounts = page.locator('.teacher-lesson-outline').getByText('1 bài test · 1 video · 1 audio', { exact: true });
+        await totalCounts.waitFor();
+        await lessonCounts.waitFor();
+        assert.match(await page.locator('.teacher-course-totals').innerText(), /1 bài học/);
         await submit(page, 'Ghi danh →', '/enrollments');
         await page.getByRole('link', { name: 'Bài 1 · Bài kiểm tra thao tác Quiz' }).click();
+        await page.locator('.teacher-lesson-selected-counts').getByText('1 bài test · 1 video · 1 audio', { exact: true }).waitFor();
+        console.log('PASS Learner sees course and lesson totals for Quiz, MP4 and MP3');
         const session = await submit(page, 'Mở bài học →', '/sessions');
         assert.ok(!JSON.stringify(session).includes(pinnedExplanation));
         await play(page.locator('video'));
@@ -313,24 +353,8 @@ async function main() {
         await discussion.getByText(reply, { exact: true }).waitFor();
 
         await page.goto(new URL('/#/teacher/assignments', base).href);
-        await button(page, '+ Giao nhiệm vụ').click();
-        const batch = dialog('Giao nhiệm vụ');
-        await batch.getByLabel(/^Khóa/).selectOption(course.id);
-        const recipient = batch.locator('.v6-fields > label').filter({ hasText: 'Học viên' }).getByRole('checkbox');
-        assert.equal(await recipient.count(), 2);
-        for (const person of await recipient.all()) await person.check();
-        await batch.locator('.v6-checks > label').filter({ hasText: /^Bài học · Bài kiểm tra thao tác Quiz$/ }).getByRole('checkbox').check();
-        await batch.getByRole('checkbox', { name: 'Quiz · Quiz chỉnh sửa', exact: true }).check();
-        const batchTitle = `Bài tập browser ${mark}`;
-        await batch.getByLabel('Tiêu đề').fill(batchTitle);
-        await batch.getByRole('textbox', { name: 'Hướng dẫn *', exact: true }).fill('Nghe lại câu hỏi và xem lời giải.');
-        const due = new Date(Date.now() + (24 + 7) * 3600 * 1000).toISOString().slice(0, 16);
-        await batch.getByLabel('Hạn nộp (UTC+7)').fill(due);
-        await submit(batch, 'Giao nhiệm vụ', '/teacher/demo/assignments/batch', 204);
-        await batch.waitFor({ state: 'hidden' });
-        await page.getByPlaceholder('Tìm kiếm…').fill(batchTitle);
-        await page.getByRole('row').filter({ hasText: batchTitle }).nth(3).waitFor();
-        assert.equal(await page.getByRole('row').filter({ hasText: batchTitle }).count(), 4);
+        await page.waitForURL('**/#/teacher/overview');
+        assert.equal(await page.getByRole('link', { name: 'Giao bài', exact: true }).count(), 0);
         await page.goto(new URL('/#/teacher/students', base).href);
         await page.getByPlaceholder('Tìm kiếm…').fill(firstLearner.name);
         const grouped = page.getByRole('row').filter({ hasText: firstLearner.name });
@@ -353,16 +377,11 @@ async function main() {
           new URL(response.url()).searchParams.get('courseVersionId') === course.id);
         await button(page, 'Áp dụng').click();
         const teacherReport = await (await report).json();
-        assert.equal(teacherReport.assignments, 4);
+        assert.equal('assignments' in teacherReport, false);
         assert.ok(teacherReport.rows.some(row => row.completed === 1 && row.quizAttempts === 2 && row.averageQuiz === 75));
         assert.deepEqual(teacherReport.courseRows.map(row => [row.id, row.completed, row.enrollments]), [[course.id, 1, 2]]);
-        const byActivity = page.locator('.v6-card').filter({ has: page.getByRole('heading', { name: 'Kết quả theo nội dung được giao' }) });
-        const quizReport = byActivity.getByRole('row').filter({ hasText: 'Quiz · Quiz chỉnh sửa' });
-        await quizReport.waitFor();
-        assert.deepEqual((await quizReport.getByRole('cell').allInnerTexts()).slice(1), ['2', '2', '0', '0', '0', '0%', '0', '0']);
-        await byActivity.getByRole('searchbox', { name: 'Tìm kiếm' }).fill('Quiz · Quiz chỉnh sửa');
-        assert.equal(await byActivity.getByRole('row').count(), 2);
-        await page.getByText('Trạng thái hiện tại của 4 nhiệm vụ.', { exact: true }).waitFor();
+        await page.getByRole('heading', { name: 'Tiến độ theo bài học', exact: true }).waitFor();
+        assert.equal(await page.getByRole('heading', { name: 'Kết quả theo nội dung được giao', exact: true }).count(), 0);
 
         await signIn('Learner', `/khoa-hoc/${course.id}/${lesson.id}`);
         await page.getByText(/1\/1 bài hoàn thành.*Hoàn thành khóa ngày/).waitFor();
@@ -420,7 +439,7 @@ async function main() {
         await page.getByPlaceholder('Tìm kiếm…').fill(process.env.AcademicDemo__StudentEmail);
         await page.getByRole('row').filter({ hasText: process.env.AcademicDemo__StudentEmail }).getByText('Hoạt động', { exact: true }).waitFor();
         assert.deepEqual(errors, []);
-        console.log('PASS one browser course across four roles, assigned review, Quiz, Teacher batch/report and assigned moderation through investigation, resolution and audit');
+        console.log('PASS one browser course across four roles, assigned review, Quiz, Teacher roster and reports, and moderation through investigation, resolution and audit');
       }
     }
   } finally { await browser.close(); }

@@ -70,23 +70,29 @@ public static partial class AcademicBootstrap
 
         var sentenceV2 = samples[0] with { SourceId = QaV2(SentenceCourse) };
         var grammarV2 = samples[1] with { SourceId = QaV2(GrammarCourse) };
+        DemoQuizQuestion[] sentenceQuestions =
+        [
+            new("Minh gặp bạn mới. Câu nào có nghĩa “Xin chào, tôi là Minh”?",
+                ["Goodbye, Minh.", "Hello, I am Minh.", "How are you, Minh?", "Hello, you are Minh."], 1),
+            new("Chọn lời chào phù hợp khi gặp một người vào buổi sáng.",
+                ["Good night.", "See you later.", "Good morning.", "Goodbye."], 2),
+            new("Bạn vừa được giới thiệu với một người. Bạn có thể nói gì?",
+                ["Nice to meet you.", "I am at home.", "It is late.", "Where is the station?"], 0)
+        ];
+        DemoQuizQuestion[] grammarQuestions =
+        [
+            new("She ___ a student.", ["am", "are", "be", "is"], 3),
+            new("I ___ ready for class.", ["am", "is", "are", "be"], 0),
+            new("They ___ in the classroom.", ["is", "be", "are", "am"], 2)
+        ];
         await PublishFixtureAsync(sentenceV2, 3, QuizV3, draft => ReplaceWithQuiz(draft, "Làm quen và chào hỏi",
             "Trong mục Video luyện tập, mở bài English greetings · EStudy. Nghe mẫu, rồi chọn lời chào hoặc lời giới thiệu phù hợp.",
-            [
-                new("Minh gặp bạn mới. Câu nào có nghĩa “Xin chào, tôi là Minh”?",
-                    ["Goodbye, Minh.", "Hello, I am Minh.", "How are you, Minh?", "Hello, you are Minh."], 1),
-                new("Chọn lời chào phù hợp khi gặp một người vào buổi sáng.",
-                    ["Good night.", "See you later.", "Good morning.", "Goodbye."], 2),
-                new("Bạn vừa được giới thiệu với một người. Bạn có thể nói gì?",
-                    ["Nice to meet you.", "I am at home.", "It is late.", "Where is the station?"], 0)
-            ]));
+            sentenceQuestions));
         await PublishFixtureAsync(grammarV2, 3, QuizV3, draft => ReplaceWithQuiz(draft, "Động từ to be",
             "Dùng am với I, is với he, she, it và are với you, we, they. Chọn từ phù hợp để hoàn chỉnh từng câu.",
-            [
-                new("She ___ a student.", ["am", "are", "be", "is"], 3),
-                new("I ___ ready for class.", ["am", "is", "are", "be"], 0),
-                new("They ___ in the classroom.", ["is", "be", "are", "am"], 2)
-            ]));
+            grammarQuestions));
+        await SetOriginalQuestionLevelsAsync(sentenceV2, sentenceQuestions);
+        await SetOriginalQuestionLevelsAsync(grammarV2, grammarQuestions);
         await SeedCurriculumAsync(3, id => QuizV3(QaV2(id)));
 
         var teaching = ReadLessonSamples();
@@ -189,6 +195,20 @@ public static partial class AcademicBootstrap
             await LocalDemoCurriculum.SeedAcademicRevisionAsync(root, curriculum, number, ct);
         }
 
+        async Task SetOriginalQuestionLevelsAsync(QaCourse sample, DemoQuizQuestion[] items)
+        {
+            foreach (var (item, index) in items.Select((item, index) => (item, index)))
+            {
+                var id = Stable($"course-quiz-bank-{sample.CourseId}-{index}");
+                var options = JsonSerializer.Serialize(item.Options, AcademicCatalog.Json);
+                await db.Set<AcademicQuestion>().Where(row => row.Id == id && row.TeacherId == sample.AuthorId &&
+                    row.Level == "" && row.Prompt == item.Prompt && row.OptionsJson == options &&
+                    row.CorrectIndex == item.CorrectIndex)
+                    .ExecuteUpdateAsync(update => update.SetProperty(row => row.Level, "A1")
+                        .SetProperty(row => row.Revision, row => Guid.NewGuid()), ct);
+            }
+        }
+
         Task ReplaceWithQuiz(CourseVersion draft, string title, string instruction, DemoQuizQuestion[] items)
         {
             var lesson = draft.Lessons.Single();
@@ -204,7 +224,7 @@ public static partial class AcademicBootstrap
                 var id = Stable($"course-quiz-bank-{draft.CourseId}-{index}");
                 db.Add(new AcademicQuestion
                 {
-                    Id = id, TeacherId = draft.AuthorId, Prompt = item.Prompt,
+                    Id = id, TeacherId = draft.AuthorId, Level = draft.Level.ToString(), Prompt = item.Prompt,
                     OptionsJson = JsonSerializer.Serialize(item.Options, AcademicCatalog.Json),
                     CorrectIndex = item.CorrectIndex, UpdatedAt = now, Revision = Guid.NewGuid()
                 });

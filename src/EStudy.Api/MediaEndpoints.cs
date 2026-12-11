@@ -28,6 +28,11 @@ internal static class MediaEndpoints
         attachment.MapPost("/{blockId:guid}/detach", async (Guid versionId, Guid blockId, MediaRevisionInput input, ClaimsPrincipal principal,
             IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
             await service.DetachAsync(await ActorAsync(principal, identity, ct), versionId, blockId, input, ct));
+        api.MapPost("/studio/courses/{versionId:guid}/lessons/{lessonId:guid}/media/{blockId:guid}",
+            async (Guid versionId, Guid lessonId, Guid blockId, VideoAttachInput input, ClaimsPrincipal principal,
+                IIdentityAccess identity, IStudyMedia service, CancellationToken ct) =>
+                await service.AddLessonMediaAsync(await ActorAsync(principal, identity, ct), versionId, lessonId, blockId, input, ct))
+            .RequireAuthorization().AddEndpointFilter(NoStore);
         var admin = api.MapGroup("/admin/media").RequireAuthorization();
         admin.AddEndpointFilter(NoStore);
         admin.MapPost("/{id:guid}/quarantine", (Guid id, MediaQuarantineInput input, IStudyMedia service, CancellationToken ct) => service.QuarantineAsync(id, input, ct));

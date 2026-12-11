@@ -21,13 +21,18 @@ public sealed record CatalogItem(Guid Id, string Title, string Level, DateTimeOf
 public sealed record CatalogFilter(ProficiencyLevel? Level, string? Search, int Page, string? TopicSlug = null,
     Guid? TeacherId = null, bool? Paid = null, string? SkillSlug = null, Guid? ExcludeEnrolledBy = null);
 public sealed record CatalogPage(IReadOnlyList<CatalogItem> Items, int Total, int Page, int PageSize, int TotalPages);
-public sealed record PreviewLessonDto(Guid Id, string Title, int Position);
+public sealed record PreviewLessonDto(Guid Id, string Title, int Position,
+    int QuizCount = 0, int VideoCount = 0, int AudioCount = 0);
 public sealed record CoursePreview(Guid Id, Guid CourseId, string Title, string Level, DateTimeOffset? PublishedAt,
     IReadOnlyList<PreviewLessonDto> Lessons, int PriceVnd = 0, string? Summary = null, string? Objective = null,
     Guid? TeacherId = null, string? TeacherName = null, IReadOnlyList<TopicDto>? Topics = null)
 {
     public const int DefaultLessonMinutes = 5;
-    public int EstimatedMinutes => Lessons.Count * DefaultLessonMinutes;
+    public int LessonCount => Lessons.Count;
+    public int QuizCount => Lessons.Sum(lesson => lesson.QuizCount);
+    public int VideoCount => Lessons.Sum(lesson => lesson.VideoCount);
+    public int AudioCount => Lessons.Sum(lesson => lesson.AudioCount);
+    public int EstimatedMinutes => LessonCount * DefaultLessonMinutes;
 }
 public interface ICourseRepository
 {
@@ -83,8 +88,8 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
         if (!Enum.GetNames<ProficiencyLevel>().Contains(trimmed, StringComparer.OrdinalIgnoreCase)) return false;
         return Enum.TryParse(trimmed, true, out parsed);
     }
-    // UC-04 preview: Published only. Lesson titles only — no instruction,
-    // exercise content or answers. Unpublished/missing ids return 404 so
+    // UC-04 preview returns titles and counts for published content.
+    // Unpublished/missing ids return 404 so
     // the existence of unpublished content is not leaked.
     public async Task<CoursePreview> PreviewAsync(Guid id, CancellationToken ct, string? topic = null)
     {
@@ -253,9 +258,17 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
         if (ids is null || ids.Count != existing.Length || ids.Distinct().Count() != ids.Count || ids.Except(existing).Any())
             throw new UseCaseException(400, "content.invalid_order", "The ordered list must contain each item exactly once.");
     }
-    public Task<CourseDto> SubmitAsync(Actor actor, Guid id, Guid revision, CancellationToken ct) =>
+    public Task<CourseDto> SubmitAsync(Actor actor, Guid id, Guid revision, CancellationToken ct, bool requireBankExercises = false) =>
         security.ExecuteAsync(actor, Permissions.Create, current => MutateCoreAsync(current, id, revision, Permissions.Create, true,
-            c => c.SubmitForReview(Guid.NewGuid(), Guid.NewGuid(), clock.GetUtcNow(), current.Id), ct, validateMedia: true), ct);
+            course =>
+            {
+                if (requireBankExercises && current.AccountKind == "Teacher" &&
+                    course.Lessons.SelectMany(lesson => lesson.Blocks)
+                        .Any(block => block.Exercise is not null && block.SchemaVersion != QuizExercise.Version))
+                    throw new UseCaseException(400, "content.use_question_bank",
+                        "Hãy thay bài tập cũ bằng trắc nghiệm từ ngân hàng câu hỏi trước khi gửi duyệt.");
+                course.SubmitForReview(Guid.NewGuid(), Guid.NewGuid(), clock.GetUtcNow(), current.Id);
+            }, ct, validateMedia: true), ct);
     public Task<CourseDto> ApproveAsync(Actor actor, Guid id, Guid revision, CancellationToken ct, Guid? requestId = null) =>
         security.ExecuteAsync(actor, Permissions.Approve, current =>
             RecordReviewAsync(current, id, revision, Permissions.Approve, CourseReviewAction.Approve,

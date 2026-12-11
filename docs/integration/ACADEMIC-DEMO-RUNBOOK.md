@@ -106,7 +106,7 @@ docker compose -f compose.yaml --profile mail stop mailpit
 
 ### Video và audio riêng trong khóa học
 
-Trong bản nháp, Teacher chọn tệp, xác nhận quyền sử dụng và ghi nguồn. API tự tính SHA, giữ tệp ở `PendingScan` và dùng FFmpeg để kiểm tra giải mã. Chỉ tệp `Ready` được gắn vào bài, phát trong preview và gửi duyệt. Compose cài sẵn FFmpeg. Khi chạy API trên host, cài FFmpeg trong `PATH`. Lệnh demo mặc định bật `DevelopmentMedia__Enabled` và `DevelopmentMedia__AllowTeacherUploads`. Có thể đặt biến thứ hai thành `false` để chỉ cho phép fixture đã khai báo.
+Trong bản nháp, chọn **Tải video lên** hoặc **Tải audio lên** ngay tại bài học. Teacher chọn tệp, xác nhận quyền sử dụng và ghi nguồn. API tự tính SHA, giữ tệp ở `PendingScan` và dùng FFmpeg để kiểm tra giải mã. Chỉ tệp `Ready` được gắn vào bài, phát trong preview và gửi duyệt. Compose cài sẵn FFmpeg. Khi chạy API trên host, cài FFmpeg trong `PATH`. Lệnh demo mặc định bật `DevelopmentMedia__Enabled` và `DevelopmentMedia__AllowTeacherUploads`. Có thể đặt biến thứ hai thành `false` để chỉ cho phép fixture đã khai báo.
 
 Video nhận MP4 (H.264) và WebM. Audio nhận MP3, WAV và WebM. Mỗi tệp video/audio tối đa 16 MiB. Phụ đề VTT và bản chép lời TXT là tùy chọn, mỗi tệp tối đa 64 KiB. Media đã có phụ đề hoặc bản chép lời vẫn phát cùng phần nội dung đính kèm. Tệp lỗi giải mã chuyển sang `Quarantined`.
 
@@ -154,7 +154,7 @@ Email mặc định lấy từ `.env.example`, mật khẩu lấy theo vai trò 
 
 | Email mặc định | Biến mật khẩu | Luồng |
 |---|---|---|
-| `student@estudy.test` | `AcademicDemo__LearnerPassword` | Minh Anh, có lịch sử, lượt ghi danh, bài được giao và từ đến hạn |
+| `student@estudy.test` | `AcademicDemo__LearnerPassword` | Minh Anh, có lịch sử, lượt ghi danh và từ đến hạn |
 | `ha@estudy.test` | `AcademicDemo__LearnerPassword` | Ngọc Hà, có kết quả tự học và hồ sơ ứng tuyển |
 | `demo@estudy.test` | `AcademicDemo__LearnerPassword` | Tài khoản Learner mẫu có thể đăng nhập bằng email |
 | `teacher@estudy.test` | `AcademicDemo__TeacherPassword` | Ms. Linh, có khóa đã công bố, khóa chờ duyệt và học viên |
@@ -168,9 +168,9 @@ Các bước dưới đây mô tả hành vi cần xác minh trước buổi ch�
 2. Learner mở **Gõ câu → Lộ trình A2 → Bài 1 → Dịch sang Anh**. Thử nộp một câu khớp đáp án khi bỏ dấu chấm cuối. Với câu khác, dùng bóng đèn để mở rồi đóng đáp án và nộp câu đúng. Giao diện báo đúng và ghi 0 điểm cho câu đã xem đáp án. Tải lại để xem lịch sử. Lần hoàn thành đầu nhận XP, lượt ôn lại giữ nguyên XP.
 3. Mở **Ngữ pháp → Động từ to be** và làm một lượt trắc nghiệm hoặc điền từ. Tra `hello` qua Cú EStudy, lưu từ, mở **Từ vựng của tôi → Ôn từ đến hạn**. Chọn **Quên** để kiểm thời hạn mới sau 10 phút.
 4. Chọn giáo trình **Tiếng Anh hằng ngày** ở **Lộ trình**, mở một bài thuộc khóa đã ghi danh. Chọn **Tiếng Anh trong lớp học**, mở nhóm **Trong lớp học**, học hết hai thẻ rồi quay lại xem trạng thái **Đã học**. Kiểm tra **Phát âm → /iː/**, một bài **Đọc & Dịch** và **Video → English greetings**, bật phụ đề và phát một đoạn.
-5. Teacher tạo khóa và thêm bài học. Gắn video hoặc audio có sẵn và thêm một bộ trắc nghiệm từ ngân hàng cá nhân. Mỗi câu có bốn lựa chọn và một đáp án đúng. Gửi khóa đi duyệt.
+5. Teacher tạo bản nháp rồi thêm bài học. Mở bài để tải video hoặc audio và chọn **Tạo bài tập**. Chọn từng câu từ ngân hàng hoặc chọn tự động theo số lượng và dải trình độ A1–C1. Mỗi câu có bốn lựa chọn và một đáp án đúng. Gửi khóa đi duyệt.
 6. Admin mở **Kiểm duyệt khóa** và xem bài giảng, media, câu hỏi và đáp án trong hồ sơ. Với khóa QA, bấm **Yêu cầu sửa**, nhập góp ý và chọn **Gửi yêu cầu sửa**. Teacher mở lại khóa để đọc góp ý rồi chỉnh sửa và gửi duyệt lại. Sau khi Admin duyệt và xuất bản, Learner tìm khóa trong **Học cùng giáo viên**, ghi danh và vào bài học.
-7. Learner nộp trắc nghiệm, xem điểm và đáp án, rồi làm lại. Kiểm tra có thể hoàn thành bài ngay cả khi được 0 điểm. Tải lại trang và đối chiếu kết quả đã lưu trong SQL.
+7. Learner xem tổng bài học, trắc nghiệm, video và audio của khóa và số lượng nội dung của từng bài. Sau khi ghi danh, nộp trắc nghiệm trong bài, xem điểm và đáp án, rồi làm lại. Có thể hoàn thành bài ngay cả khi được 0 điểm. Tải lại trang và đối chiếu kết quả đã lưu trong SQL.
 
 Để trình diễn lời giải, vào **Học cùng giáo viên**, tìm khóa **Ôn động từ to be** của Ms. Linh và mở bài **Dùng am, is, are**. Chọn sai một câu trong bộ năm câu, nộp và xem **Giải thích đáp án** ở kết quả. Tải lại để đọc lời giải của lượt đã lưu. Trong ngân hàng Teacher, trường **Giải thích đáp án (tùy chọn)** lưu vào câu hỏi. Nếu câu hỏi đã có trong một bộ Quiz nháp, dùng **Cập nhật từ ngân hàng** để lấy nội dung sửa mới vào bản nháp.
 
@@ -179,14 +179,14 @@ Seed cập nhật năm khóa Teacher mẫu còn dùng bài dịch chấm điểm
 ### Trình diễn vai trò Teacher và Admin
 
 - **Teacher soạn khóa.** Đăng nhập Ms. Linh và mở **Khóa học → Bước đầu giao tiếp tiếng Anh**. Bản v3 đang công bố có bốn bài, mỗi bài có trắc nghiệm. Bản v1 và v2 xuất hiện trong lịch sử phiên bản để tra cứu các lượt học cũ. Mở **Nói chuyện hằng ngày** để thử soạn và xem trước từ bản nháp.
-- **Teacher giao Quiz.** Mở **Giao bài** và tìm **Quiz mở đầu · Bước đầu giao tiếp tiếng Anh**. Seed tạo bài giao trên bản v3 đang công bố cho Minh Anh nếu tài khoản đủ quyền và chưa ghi danh ở phiên bản khác. Từ cổng Learner, Minh Anh mở **Bài được giao**, học và nộp Quiz. Teacher quay lại **Giao bài** để xem điểm và gửi nhận xét. Seed lặp lại giữ kết quả, hạn và trạng thái hiện tại của bài giao.
+- **Learner làm bài tập trong khóa.** Mở khóa đã công bố qua **Học cùng giáo viên**, xem số bài học, video, audio và trắc nghiệm, sau đó ghi danh và mở bài để làm Quiz. Teacher xem lượt nộp và điểm trong **Báo cáo**. Cơ sở dữ liệu giữ các bản ghi giao bài cũ để bảo toàn lịch sử.
 - **Admin duyệt khóa của Teacher.** Mở **Kiểm duyệt khóa** và tìm hồ sơ **Tiếng Anh tại quán cà phê** của Ms. Linh nếu hồ sơ còn trong hàng chờ. Xem bài giảng, media và đáp án. Nếu yêu cầu sửa, Teacher nhận góp ý và gửi lại. Sau khi duyệt, Admin thực hiện bước **Xuất bản** riêng.
 - **Admin quản lý học liệu tự học.** Từ **Học liệu tự học**, Admin soạn và công bố nội dung vào các mục Gõ câu, Ngữ pháp, Phát âm và các phân hệ tự học khác. Learner mở bài đã công bố từ mục tương ứng trên sidebar.
 
 ## Phạm vi demo
 
 - V3 tiếp tục xử lý Identity, cookie/CSRF, ghi danh, phiên thuộc khóa, tiến độ và kiểm duyệt phiên bản. Phiên tự học có snapshot riêng trong SQL và ghi vào cùng ledger XP với V3. Kho từ V6.2 và V3 dùng chung ID SQL của từng mục từ và cùng lịch SRS P-05/v1. Học liệu cố định và đáp án tham chiếu build từ catalog V6.2.
-- Xác nhận email đăng ký được mô phỏng. Mailpit phục vụ luồng khôi phục cho tài khoản giả `@estudy.test`. Admin demo dùng tài khoản seed và quyền server trong cấu hình Development đã xác minh. Learner có hồ sơ ứng tuyển được duyệt có thể đặt mật khẩu Teacher từ hồ sơ Learner rồi đăng nhập bằng tên riêng tại cổng Teacher. Các endpoint governance/MFA gốc vẫn phục vụ thiết lập V3 riêng. Bài được giao có thể là hoạt động tự học, bài trong khóa hoặc Quiz. Thảo luận và báo cáo gắn với bài học. Gửi email thật và live classes chưa triển khai. [Yêu cầu nghiệp vụ hiện hành](../PRODUCT.md)
+- Xác nhận email đăng ký được mô phỏng. Mailpit phục vụ luồng khôi phục cho tài khoản giả `@estudy.test`. Admin demo dùng tài khoản seed và quyền server trong cấu hình Development đã xác minh. Learner có hồ sơ ứng tuyển được duyệt có thể đặt mật khẩu Teacher từ hồ sơ Learner rồi đăng nhập bằng tên riêng tại cổng Teacher. Các endpoint governance/MFA gốc vẫn phục vụ thiết lập V3 riêng. Trắc nghiệm, thảo luận và báo cáo gắn với bài học. Gửi email thật và live classes chưa triển khai. [Yêu cầu nghiệp vụ hiện hành](../PRODUCT.md)
 - IPA và shadowing dùng ghi âm tại trình duyệt để học viên tự nghe lại. Các mục tự xác nhận và đánh giá nhớ từ có điểm rỗng. Khi thiếu giọng tiếng Anh trên thiết bị, app dùng tệp mẫu hoặc giọng tổng hợp Anh–Anh và Anh–Mỹ từ API cục bộ. Docker đã cài `espeak-ng`. Khi chạy API trên host, cài `espeak-ng` và đặt lệnh trong PATH. Ba MP4 và sáu phụ đề VTT dùng clip tổng hợp do nhóm EStudy tạo. [eSpeak NG](https://manpages.debian.org/trixie/espeak-ng/espeak-ng.1.en.html) [Nguồn học liệu](../estudy-demo-v6.2/docs/AGENT-INTEGRATION-V6.2.md)
 - Theme, hướng dẫn, nháp onboarding và nháp câu chưa gửi là trạng thái giao diện. Danh sách URL video cá nhân được đánh dấu cục bộ. Core data lưu qua API, và lỗi API được hiển thị trên màn hình.
 - Kết quả chạy và phạm vi đã kiểm chứng được ghi trong checkpoint. [Tiến độ tích hợp](IMPLEMENTATION-STATUS.md)

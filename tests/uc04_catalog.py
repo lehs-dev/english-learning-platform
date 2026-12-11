@@ -1,6 +1,7 @@
 """UC-04 HTTP/SQL Server acceptance. Fresh isolated migrated EStudyM0 DB only."""
 import argparse
 from http import HTTPStatus
+import json
 import os
 from pathlib import Path
 import re
@@ -72,7 +73,12 @@ def fixture(container, database, author):
                 """)
         sql(container, database, "\n".join(statements))
 
-    section, lesson, instruction, block, exercise = map(str, (uuid4() for _ in range(5)))
+    section, lesson, instruction, block, exercise, quiz_block, quiz = map(str, (uuid4() for _ in range(7)))
+    quiz_prompt = json.dumps({"prompt": "PRIVATE_QUIZ", "questions": [{
+        "id": "q1", "prompt": "PRIVATE_QUESTION",
+        "options": [{"id": letter, "text": letter} for letter in "abcd"],
+    }]})
+    quiz_answer = json.dumps({"answers": [{"questionId": "q1", "optionId": "a", "explanation": "PRIVATE_QUIZ_ANSWER"}]})
     sql(container, database, f"""
         INSERT content.Sections (Id,Title,Position,IsDefault,CourseVersionId)
         VALUES ('{section}','Fixture section',1,1,'{rows[0]['id']}');
@@ -80,9 +86,11 @@ def fixture(container, database, author):
         VALUES ('{lesson}','Preview lesson',1,'{rows[0]['id']}','{section}');
         INSERT content.ContentBlocks (Id,LessonId,Type,Position,Payload,SchemaVersion)
         VALUES ('{instruction}','{lesson}','Instruction',1,N'{{"text":"PRIVATE_INSTRUCTION"}}','instruction/1'),
-               ('{block}','{lesson}','Exercise',2,N'{{"prompt":"PRIVATE_PROMPT"}}','typing/1');
+               ('{block}','{lesson}','Exercise',2,N'{{"prompt":"PRIVATE_PROMPT"}}','typing/1'),
+               ('{quiz_block}','{lesson}','Exercise',3,N'{quiz_prompt}','quiz/1');
         INSERT content.Exercises (Id,BlockId,EvaluatorVersion,AnswerJson,Feedback,Required,MaxPoints)
-        VALUES ('{exercise}','{block}','typing/1',N'{{"expected":"PRIVATE_ANSWER"}}','PRIVATE_FEEDBACK',1,1);
+        VALUES ('{exercise}','{block}','typing/1',N'{{"expected":"PRIVATE_ANSWER"}}','PRIVATE_FEEDBACK',1,1),
+               ('{quiz}','{quiz_block}','quiz/1',N'{quiz_answer}',NULL,0,1);
     """)
     return rows, lesson
 
@@ -94,6 +102,11 @@ def expected(rows, level=None, q=None, topic=None):
                and (not topic or not topic.strip() or topic.strip().lower() in r["topics"])]
     # Stable sort: date DESC, ID ASC.
     return sorted(sorted(matches, key=lambda r: r["id"]), key=lambda r: r["date"], reverse=True)
+
+
+PREVIEW_FIELDS = {"id", "courseId", "title", "level", "publishedAt", "lessons",
+                  "priceVnd", "summary", "objective", "teacherId", "teacherName", "topics",
+                  "lessonCount", "quizCount", "videoCount", "audioCount", "estimatedMinutes"}
 
 
 def check_page(session, rows, page=1, **filters):
@@ -190,8 +203,7 @@ def verify_browser(base_url, screenshot_dir):
                 page.get_by_role("button", name="Xem trước").first.click()
             preview = response.value
             assert preview.ok
-            assert set(preview.json()) == {"id", "courseId", "title", "level", "publishedAt", "lessons",
-                                           "priceVnd", "summary", "objective", "teacherId", "teacherName", "topics"}
+            assert set(preview.json()) == PREVIEW_FIELDS
             expect(page.get_by_text("Preview lesson", exact=True)).to_be_visible()
             expect(page.locator("main").get_by_text("PRIVATE_", exact=False)).to_have_count(0)
             page.get_by_role("button", name="← Quay lại catalog").click()
@@ -234,10 +246,12 @@ def verify(url, container, database, browser_base=None, screenshot_dir=None):
             session.request("/catalog?" + urlencode({"topic": slug}), HTTPStatus.BAD_REQUEST,
                             code="content.invalid_topic")
         preview = session.request("/catalog/" + rows[0]["id"])
-        assert set(preview) == {"id", "courseId", "title", "level", "publishedAt", "lessons",
-                                "priceVnd", "summary", "objective", "teacherId", "teacherName", "topics"}
+        assert set(preview) == PREVIEW_FIELDS
         assert preview["priceVnd"] == 0
-        assert preview["lessons"] == [{"id": lesson, "title": "Preview lesson", "position": 1}]
+        assert [preview[key] for key in ("lessonCount", "quizCount", "videoCount", "audioCount")] == [1, 1, 0, 0]
+        assert preview["lessons"] == [{"id": lesson, "title": "Preview lesson", "position": 1,
+                                       "quizCount": 1, "videoCount": 0, "audioCount": 0}]
+        assert "PRIVATE_" not in json.dumps(preview)
         for row in rows:
             if row["status"] != "Published":
                 session.request("/catalog/" + row["id"], HTTPStatus.NOT_FOUND, code="content.not_found")

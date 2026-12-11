@@ -133,7 +133,7 @@ public static partial class AcademicBootstrap
         }
         await db.SaveChangesAsync(ct);
 
-        var assignedActivities = catalog.Activities.Where(a => a.Module == "Typing" && a.Mode == "translate" && a.Level != "—").ToArray();
+        var practiceOptions = catalog.Activities.Where(a => a.Module == "Typing" && a.Mode == "translate" && a.Level != "—").ToArray();
         for (var i = 0; i < learners.Length; i++)
         {
             var learner = learners[i];
@@ -149,15 +149,8 @@ public static partial class AcademicBootstrap
                 db.Enrollments.Add(enrollment);
                 if (i < 25 && (i != 24 || j == 0))
                 {
-                    var choices = assignedActivities.Where(a => a.Level == course.Level.ToString()).ToArray();
+                    var choices = practiceOptions.Where(a => a.Level == course.Level.ToString()).ToArray();
                     var activity = choices[(i + j) % choices.Length];
-                    var due = assignedAt.AddDays((i + j) % 5 < 3 ? 6 : 34);
-                    db.Set<AcademicAssignment>().Add(new()
-                    {
-                        Id = Stable(key + "-assignment"), CourseVersionId = course.Id, AuthorId = course.AuthorId, LearnerId = learner.Id,
-                        Title = $"Luyện câu · {activity.Title}", Instructions = "Hoàn thành bài rồi xem lại những câu cần ôn.",
-                        ActivityId = activity.Id, AssignedAt = assignedAt, DueAt = due
-                    });
                     if ((i + j) % 5 != 2 && ((i + j) % 5 != 4 || i % 2 != 0))
                         await study.SeedPracticeAsync(learner.Id, Stable(key + "-practice"), activity, assignedAt.AddDays((i + j) % 5 == 1 ? 8 : 3),
                             4 + i % 6, i % 4, (i + j) % 5 != 4, ct);

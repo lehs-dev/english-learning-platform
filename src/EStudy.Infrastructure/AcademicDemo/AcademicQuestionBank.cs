@@ -33,9 +33,10 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private const int PageSize = 15;
+    private static readonly string[] Levels = ["A1", "A2", "B1", "B2", "C1"];
 
     public sealed record QuestionInput(string? Prompt, string[]? Options, int? CorrectIndex, Guid? Revision,
-        string? Passage = null, Guid? AudioAssetId = null)
+        string? Passage = null, Guid? AudioAssetId = null, string? Level = null)
     {
         public string? Explanation
         {
@@ -51,6 +52,7 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
     }
 
     public sealed record QuestionCommand(Guid Revision);
+    public sealed record QuestionSelection(int Count, string? MinLevel, string? MaxLevel, Guid[]? ExcludeIds = null);
     public sealed record QuizInput(Guid Revision, string? Title, Guid[]? QuestionIds, Guid[]? RefreshQuestionIds = null);
 
     public async Task<object> ListAsync(Actor actor, string? q, string? level, string? skill, string? topic, bool archived, int page, CancellationToken ct)
@@ -59,7 +61,11 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         page = Math.Clamp(page, 1, 1000);
         var query = db.Set<AcademicQuestion>().AsNoTracking().Where(row => row.TeacherId == actor.Id && (row.ArchivedAt != null) == archived);
         if (!string.IsNullOrWhiteSpace(q)) query = query.Where(row => row.Prompt.Contains(q.Trim()));
-        if (!string.IsNullOrWhiteSpace(level)) query = query.Where(row => row.Level == level);
+        if (!string.IsNullOrWhiteSpace(level))
+        {
+            var proficiency = RequiredLevel(level);
+            query = query.Where(row => row.Level == proficiency);
+        }
         if (!string.IsNullOrWhiteSpace(skill)) query = query.Where(row => row.Skill == skill);
         if (!string.IsNullOrWhiteSpace(topic)) query = query.Where(row => row.Topic.Contains(topic.Trim()));
         var rows = await query.OrderByDescending(row => row.UpdatedAt).ThenBy(row => row.Id)
@@ -79,6 +85,49 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
             Project(row, usage.GetValueOrDefault(row.Id.ToString("N")))) };
     }
 
+    public async Task<object> SelectAsync(Actor actor, QuestionSelection input, CancellationToken ct)
+    {
+        RequireAuthor(actor);
+        var min = Array.IndexOf(Levels, RequiredLevel(input.MinLevel));
+        var max = Array.IndexOf(Levels, RequiredLevel(input.MaxLevel));
+        var excluded = input.ExcludeIds ?? [];
+        if (min > max || input.Count is < 1 or > QuizExercise.MaxQuestions || excluded.Length > QuizExercise.MaxQuestions ||
+            excluded.Contains(Guid.Empty) || excluded.Distinct().Count() != excluded.Length)
+            throw AcademicStudy.Invalid($"Chọn từ 1 đến {QuizExercise.MaxQuestions} câu và khoảng trình độ hợp lệ.");
+
+        var range = Levels[min..(max + 1)];
+        var byLevel = range.ToDictionary(level => level, _ => new Queue<AcademicQuestion>(), StringComparer.Ordinal);
+        var candidates = db.Set<AcademicQuestion>().AsNoTracking().Where(row =>
+                row.TeacherId == actor.Id && row.ArchivedAt == null && row.Passage == null && row.AudioAssetId == null &&
+                range.Contains(row.Level) && !excluded.Contains(row.Id))
+            .OrderByDescending(row => row.UpdatedAt).ThenBy(row => row.Id);
+        await foreach (var row in candidates.AsAsyncEnumerable().WithCancellation(ct))
+        {
+            if (byLevel.TryGetValue(row.Level, out var bucket) && bucket.Count < input.Count && CanUseInQuiz(row, Options(row)))
+                bucket.Enqueue(row);
+            if (byLevel.Values.All(queue => queue.Count == input.Count)) break;
+        }
+
+        var available = byLevel.Values.Sum(queue => queue.Count);
+        if (available < input.Count)
+            throw AcademicStudy.Invalid($"Kho câu hỏi có {available} câu phù hợp. Giảm số câu hoặc mở rộng khoảng trình độ.");
+
+        var items = new List<object>(input.Count);
+        // Draw one question per level each round, spreading a partial round across the available range.
+        while (items.Count < input.Count)
+        {
+            var levelsWithQuestions = range.Where(level => byLevel[level].Count > 0).ToArray();
+            var lastLevel = levelsWithQuestions.Length - 1;
+            var take = Math.Min(input.Count - items.Count, levelsWithQuestions.Length);
+            for (var offset = 0; offset < take; offset++)
+            {
+                var index = take == 1 ? lastLevel / 2 : offset * lastLevel / (take - 1);
+                items.Add(Project(byLevel[levelsWithQuestions[index]].Dequeue()));
+            }
+        }
+        return new { items };
+    }
+
     public Task<object> SaveAsync(Actor actor, Guid? id, QuestionInput input, CancellationToken ct) =>
         security.ExecuteAsync(actor, Permissions.Create, current => SaveCoreAsync(current, id, input, ct), ct);
 
@@ -90,16 +139,16 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         if (!string.IsNullOrWhiteSpace(input.Passage) || input.AudioAssetId.HasValue)
             throw AcademicStudy.Invalid("Đưa ngữ cảnh vào nội dung câu hỏi. Hãy gắn âm thanh vào bài học.");
         var options = input.Options?.Select(option => option?.Trim()).ToArray();
-        if (options is not { Length: 4 } || options.Any(option => option is not { Length: >= 1 and <= 600 }) ||
-            options.Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Length ||
-            input.CorrectIndex is not (>= 0 and <= 3))
+        if (!HasFourOptions(options) || input.CorrectIndex is not (>= 0 and <= 3))
             throw AcademicStudy.Invalid("Nhập đúng bốn lựa chọn khác nhau và chọn một đáp án đúng.");
+        var level = RequiredLevel(input.Level ?? row?.Level);
         var explanation = input.Explanation?.Trim();
         if (explanation is { Length: > 2000 })
             throw AcademicStudy.Invalid("Giải thích đáp án được nhập tối đa 2000 ký tự.");
         var fresh = row is null;
         row ??= new() { Id = Guid.NewGuid(), TeacherId = actor.Id };
         row.Prompt = Required(input.Prompt, 2000);
+        row.Level = level;
         row.OptionsJson = JsonSerializer.Serialize(options, Json);
         row.CorrectIndex = input.CorrectIndex.Value;
         if (input.ExplanationSpecified) row.Explanation = string.IsNullOrEmpty(explanation) ? null : explanation;
@@ -115,7 +164,8 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         {
             var row = await FindOwnedAsync(current, id, ct);
             if (row.Revision != command.Revision) throw Conflict();
-            var input = new QuestionInput(row.Prompt, Options(row), row.CorrectIndex, null) { Explanation = row.Explanation };
+            var input = new QuestionInput(row.Prompt, Options(row), row.CorrectIndex, null, Level: row.Level)
+                { Explanation = row.Explanation };
             return await SaveCoreAsync(current, null, input, ct);
         }, ct);
 
@@ -161,7 +211,7 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
             }
             var texts = Options(row);
             if (!CanUseInQuiz(row, texts))
-                throw AcademicStudy.Invalid("Hãy dùng câu hỏi văn bản có bốn lựa chọn khi thêm vào trắc nghiệm.");
+                throw AcademicStudy.Invalid("Chọn câu hỏi văn bản có trình độ A1–C1 và bốn lựa chọn khi thêm vào trắc nghiệm.");
             var options = texts.Select((text, index) => new QuizOption($"{questionId}-{index}", text)).ToArray();
             questions.Add(new(questionId, row.Prompt, options));
             keys.Add(new(questionId, options[row.CorrectIndex].Id, row.Explanation));
@@ -212,7 +262,16 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
 
     private static string[] Options(AcademicQuestion row) => JsonSerializer.Deserialize<string[]>(row.OptionsJson, Json)!;
     private static bool CanUseInQuiz(AcademicQuestion row, string[] options) =>
-        options.Length == 4 && row.CorrectIndex is >= 0 and <= 3 && row.Passage is null && row.AudioAssetId is null;
+        Levels.Contains(row.Level, StringComparer.Ordinal) && HasFourOptions(options.Select(option => option?.Trim()).ToArray()) &&
+        row.CorrectIndex is >= 0 and <= 3 && row.Passage is null && row.AudioAssetId is null;
+
+    private static bool HasFourOptions(string?[]? options) => options is { Length: 4 }
+        && options.All(option => option is { Length: >= 1 and <= 600 })
+        && options.Distinct(StringComparer.OrdinalIgnoreCase).Count() == 4;
+
+    private static string RequiredLevel(string? value) => value?.Trim().ToUpperInvariant() is { } level &&
+        Levels.Contains(level, StringComparer.Ordinal)
+        ? level : throw AcademicStudy.Invalid("Chọn trình độ từ A1 đến C1.");
 
     private static string Required(string? value, int max)
     {

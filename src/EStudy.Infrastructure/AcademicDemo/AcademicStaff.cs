@@ -19,12 +19,10 @@ public interface IAcademicTeacherDecisions
     Task ReissueAcademicAsync(Guid teacherId, TeacherReissueInput input, CancellationToken ct);
 }
 
-public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
+public sealed partial class AcademicStaff(StudyDbContext db,
     UserManager<IdentityUser<Guid>> users, ICourseRepository courses, TimeProvider clock,
-    IAcademicTeacherDecisions teacherDecisions, IIdentityAccess identity, AcademicMaterials materials)
+    IAcademicTeacherDecisions teacherDecisions, IIdentityAccess identity)
 {
-    public sealed record AssignmentInput(Guid CourseVersionId, Guid LearnerId, string Title,
-        string Instructions, string ActivityId, DateTimeOffset DueAt, Guid RequestId);
     public sealed record SuspensionInput(Guid Revision, bool Suspend, string Reason);
     public sealed record RoleInput(Guid Revision, bool? CanCreateCourses);
     public sealed record DecisionInput(Guid Revision, bool Approve, string? Reason, Guid? RequestId);
@@ -118,94 +116,27 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                 bestQuizPercent = quizScores.TryGetValue(row.Id, out var score) ? score : (decimal?)null
             };
         }).ToArray();
-        var assignmentRows = await db.Set<AcademicAssignment>().AsNoTracking().Where(x => x.AuthorId == teacher)
-            .OrderByDescending(x => x.DueAt).ToListAsync(ct);
-        var now = clock.GetUtcNow();
-        var since = now.AddDays(-30);
-        var sessions = await AssignmentActivityAsync(assignmentRows, ct);
-        var assignments = assignmentRows.Select(row => ProjectAssignment(row, sessions, now)).ToArray();
+        var since = clock.GetUtcNow().AddDays(-30);
         var learners = roster.DistinctBy(row => row.learnerId).ToDictionary(row => row.learnerId, row => row.name);
         var learnerIds = learners.Keys.ToArray();
         var levels = await db.LearningProfiles.AsNoTracking().Where(row => learnerIds.Contains(row.UserId))
             .GroupBy(row => row.Level).Select(group => new { level = group.Key, count = group.Count() }).ToListAsync(ct);
-        var courseActivity = await AcademicStudy.CourseActivityAsync(db, since, teacher, ct);
-        var recent = courseActivity.Concat(sessions.Where(s => s.CourseVersionId is null && s.UpdatedAt >= since && learners.ContainsKey(s.LearnerId) &&
-            assignmentRows.Any(row => MatchesAssignment(s, row)))).ToArray();
+        var recent = await AcademicStudy.CourseActivityAsync(db, since, teacher, ct);
         var graded = recent.Where(row => row.Percent.HasValue).ToArray();
         return new
         {
-            roster, assignments, assignmentOptions = (await AssignmentOptionsAsync(ct)).Select(item => new { item.Id, item.Title }),
-            guidedAssignmentOptions = await GuidedAssignmentOptionsAsync(teacher, ct),
-            completedAssignments = assignments.Where(row => row.CompletedOnTime).Select(row => row.Id),
+            roster,
             learnerCount = learners.Count,
             enrollmentCount = roster.Length,
             completedCourseEnrollments = roster.Count(row => row.completedAt.HasValue),
             enrollmentStatuses = roster.GroupBy(row => row.status).Select(group => new { status = group.Key, count = group.Count() }),
             levels = levels.Select(level => new { level = level.level.ToString(), level.count }),
-            assignmentStatuses = assignments.GroupBy(row => row.Status).Select(group => new { status = group.Key, count = group.Count() }),
-            assignmentCompleted = assignments.Count(row => row.Status is "OnTime" or "Late"),
             scoredSessions = graded.Length, averageScore = graded.Length == 0 ? (decimal?)null : graded.Average(row => row.Percent),
             recentActivity = Recent(recent, learners),
             canCreateCourses = actor.Has(Permissions.Create),
             courseCount = await versions.CountAsync(ct),
             publishedCourseCount = await PublishedCourses.CountAsync(v => v.AuthorId == teacher, ct)
         };
-    }
-
-    public async Task CreateAssignmentAsync(Guid teacher, AssignmentInput input, CancellationToken ct)
-    {
-        var title = input.Title?.Trim();
-        var instructions = input.Instructions?.Trim();
-        if (title?.Length is not (>= 1 and <= 120) || instructions?.Length is not (>= 1 and <= 1200) ||
-            !(await AssignmentOptionsAsync(ct)).Any(p => p.Id == input.ActivityId) || input.RequestId == Guid.Empty ||
-            input.DueAt <= clock.GetUtcNow() || input.DueAt > clock.GetUtcNow().AddYears(1))
-            throw AcademicStudy.Invalid("Điền tên, hướng dẫn, bài học và hạn giao hợp lệ.");
-        if (!await (from version in PublishedCourses
-                    join enrollment in db.Enrollments on version.Id equals enrollment.CourseVersionId
-                    where version.AuthorId == teacher && version.Id == input.CourseVersionId &&
-                        enrollment.UserId == input.LearnerId && enrollment.Status == EnrollmentStatus.Active
-                    select enrollment.Id).AnyAsync(ct))
-            throw AcademicStudy.Missing();
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var key = "EStudy:AcademicAssignment:" + input.RequestId.ToString("D");
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            DECLARE @result int;
-            EXEC @result = sys.sp_getapplock @Resource = {key}, @LockMode = N'Exclusive',
-                @LockOwner = N'Transaction', @LockTimeout = 8000;
-            IF @result < 0 THROW 51070, 'Academic assignment lock unavailable.', 1;
-            """, ct);
-        var existing = await db.Set<AcademicAssignment>().FindAsync([input.RequestId], ct);
-        if (existing is not null)
-        {
-            if (existing.AuthorId == teacher && existing.LearnerId == input.LearnerId &&
-                existing.CourseVersionId == input.CourseVersionId && existing.Title == title &&
-                existing.Instructions == instructions && existing.ActivityId == input.ActivityId && existing.DueAt == input.DueAt)
-                return;
-            throw new UseCaseException(409, "academic.assignment_request_conflict", "Yêu cầu giao bài đã được sử dụng.");
-        }
-        db.Set<AcademicAssignment>().Add(new()
-        {
-            Id = input.RequestId, AuthorId = teacher, LearnerId = input.LearnerId, CourseVersionId = input.CourseVersionId,
-            ActivityId = input.ActivityId, Title = title, Instructions = instructions,
-            AssignedAt = clock.GetUtcNow(), DueAt = input.DueAt.ToUniversalTime()
-        });
-        await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
-    }
-
-    public async Task<IReadOnlyList<AssignmentView>> AssignmentsAsync(Guid learner, CancellationToken ct)
-    {
-        var rows = await (from row in db.Set<AcademicAssignment>().AsNoTracking()
-                      join version in db.CourseVersions.AsNoTracking() on row.CourseVersionId equals version.Id
-                      where row.LearnerId == learner && db.Enrollments.Any(e => e.UserId == learner &&
-                          e.CourseVersionId == version.Id && e.Status != EnrollmentStatus.Withdrawn)
-                      orderby row.DueAt
-                      select new { Assignment = row, Course = version.Title })
-            .ToListAsync(ct);
-        if (rows.Count == 0) return [];
-        var now = clock.GetUtcNow();
-        var sessions = await AssignmentActivityAsync(rows.Select(row => row.Assignment).ToArray(), ct);
-        return rows.Select(item => ProjectAssignment(item.Assignment, sessions, now, item.Course)).ToArray();
     }
 
     public async Task<object> AdminDashboardAsync(Actor actor, CancellationToken ct)
@@ -347,9 +278,6 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         await db.Set<AcademicSite>().AsNoTracking().Where(row => row.Id == 1)
             .Select(row => row.Announcement).SingleOrDefaultAsync(ct) ?? "";
 
-    private async Task<IReadOnlyList<AcademicCatalog.PlanItem>> AssignmentOptionsAsync(CancellationToken ct) =>
-        catalog.AssignmentOptions(await materials.ActivitiesAsync(ct));
-
     public async Task PublishAnnouncementAsync(Guid admin, AnnouncementInput input, CancellationToken ct)
     {
         var announcement = input.Announcement?.Trim();
@@ -443,12 +371,6 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         }
     }
 
-    private static bool MatchesAssignment(AcademicStudy.StudyActivity session, AcademicAssignment assignment) =>
-        !session.IsRetry && session.LearnerId == assignment.LearnerId &&
-        session.ActivityId is { } id && AcademicCatalog.StudyKey(id) == AcademicCatalog.StudyKey(assignment.ActivityId) &&
-        session.StartedAt >= assignment.AssignedAt &&
-        (session.CourseVersionId is null || session.CourseVersionId == assignment.CourseVersionId);
-
     private static object[] Recent(IEnumerable<AcademicStudy.StudyActivity> activity, IReadOnlyDictionary<Guid, string> names) =>
         ProjectActivity(activity, names, 8);
 
@@ -459,27 +381,6 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
             row.Id, name = names.GetValueOrDefault(row.LearnerId), row.Title, row.Module, row.Status,
             row.UpdatedAt, row.CompletedAt, row.Percent
         }).ToArray();
-
-    private static AssignmentView ProjectAssignment(AcademicAssignment row, AcademicStudy.StudyActivity[] activity,
-        DateTimeOffset now, string? course = null)
-    {
-        var matches = activity.Where(session => MatchesAssignment(session, row) &&
-            (!row.RevokedAt.HasValue || (session.CompletedAt ?? session.UpdatedAt) < row.RevokedAt)).ToArray();
-        var first = matches.Where(session => session.CompletedAt.HasValue).MinBy(session => session.CompletedAt);
-        var best = matches.Where(session => session.CompletedAt.HasValue).Select(session => session.Percent).DefaultIfEmpty().Max();
-        var status = row.RevokedAt.HasValue ? "Revoked" : first is not null ? (first.CompletedAt <= row.DueAt ? "OnTime" : "Late") :
-            row.DueAt < now ? "Overdue" : matches.Any(session => session.Status == "InProgress") ? "InProgress" : "Pending";
-        return new(row.Id, row.CourseVersionId, row.AuthorId, row.LearnerId, row.Title, row.Instructions,
-            row.ActivityId, row.AssignedAt, row.DueAt, course, status, best, first is not null && first.CompletedAt <= row.DueAt,
-            best is { } percent && row.PassPercent.HasValue ? percent >= row.PassPercent.Value : best == 0 ? false : null,
-            row.LessonId is Guid lessonId ? $"khoa-hoc/{row.CourseVersionId:D}/{lessonId:D}" : row.ActivityId,
-            row.PassPercent, row.Revision, row.RevokedAt, row.Feedback, first?.CompletedAt);
-    }
-
-    public sealed record AssignmentView(Guid Id, Guid CourseVersionId, Guid AuthorId, Guid LearnerId, string Title,
-        string Instructions, string ActivityId, DateTimeOffset AssignedAt, DateTimeOffset DueAt, string? Course, string Status,
-        decimal? Percent, bool CompletedOnTime, bool? Passed, string LaunchPath, decimal? PassPercent, Guid? Revision,
-        DateTimeOffset? RevokedAt, string? Feedback, DateTimeOffset? SubmittedAt);
 
     private static UseCaseException AccountChanged() =>
         new(409, "academic.account_changed", "Tài khoản đã thay đổi. Hãy tải lại và thử lại.");

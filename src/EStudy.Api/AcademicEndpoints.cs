@@ -52,8 +52,6 @@ internal static class AcademicEndpoints
             study.VocabularyOverviewAsync(AccountId(http), ct));
         learner.MapGet("/curriculum-vocabulary/{groupId:guid}", (Guid groupId, HttpContext http,
             AcademicStudy study, CancellationToken ct) => study.CurriculumVocabularyAsync(AccountId(http), groupId, ct));
-        learner.MapGet("/assignments", (HttpContext http, AcademicStaff staff, CancellationToken ct) =>
-            staff.AssignmentsAsync(AccountId(http), ct));
         learner.MapPost("/profile", async (HttpContext http, AcademicStudy.Preferences input, AcademicStudy study, CancellationToken ct) =>
         {
             await study.SavePreferencesAsync(AccountId(http), input, ct);
@@ -118,6 +116,8 @@ internal static class AcademicEndpoints
             (Actor)http.Items[typeof(Actor)]!, q, level, skill, topic, archived ?? false, page ?? 1, ct));
         teacher.MapPost("/questions", (HttpContext http, AcademicQuestionBank.QuestionInput input, AcademicQuestionBank bank, CancellationToken ct) =>
             bank.SaveAsync((Actor)http.Items[typeof(Actor)]!, null, input, ct));
+        teacher.MapPost("/questions/select", (HttpContext http, AcademicQuestionBank.QuestionSelection input,
+            AcademicQuestionBank bank, CancellationToken ct) => bank.SelectAsync((Actor)http.Items[typeof(Actor)]!, input, ct));
         teacher.MapPost("/questions/{id:guid}", (Guid id, HttpContext http, AcademicQuestionBank.QuestionInput input,
             AcademicQuestionBank bank, CancellationToken ct) => bank.SaveAsync((Actor)http.Items[typeof(Actor)]!, id, input, ct));
         teacher.MapPost("/questions/{id:guid}/clone", (Guid id, HttpContext http, AcademicQuestionBank.QuestionCommand input,
@@ -134,25 +134,6 @@ internal static class AcademicEndpoints
         teacher.MapPost("/courses/{versionId:guid}/lessons/{lessonId:guid}/quiz/{blockId:guid}", (Guid versionId, Guid lessonId,
             Guid blockId, HttpContext http, AcademicQuestionBank.QuizInput input, AcademicQuestionBank bank, CancellationToken ct) =>
             bank.SaveQuizAsync((Actor)http.Items[typeof(Actor)]!, versionId, lessonId, blockId, input, ct));
-        teacher.MapPost("/assignments", async (HttpContext http, AcademicStaff.AssignmentInput input,
-            AcademicStaff staff, CancellationToken ct) =>
-        {
-            if (!((Actor)http.Items[typeof(Actor)]!).Has(Permissions.Create)) return Results.Forbid();
-            await staff.CreateAssignmentAsync(AccountId(http), input, ct);
-            return Results.NoContent();
-        });
-        teacher.MapPost("/assignments/batch", async (HttpContext http, AcademicStaff.BatchAssignmentInput input,
-            AcademicStaff staff, CancellationToken ct) =>
-        {
-            await staff.CreateAssignmentsAsync((Actor)http.Items[typeof(Actor)]!, input, ct);
-            return Results.NoContent();
-        });
-        teacher.MapPost("/assignments/{id:guid}", async (Guid id, HttpContext http, AcademicStaff.ChangeAssignmentInput input,
-            AcademicStaff staff, CancellationToken ct) =>
-        {
-            await staff.ChangeAssignmentAsync((Actor)http.Items[typeof(Actor)]!, id, input, ct);
-            return Results.NoContent();
-        });
 
         teacher.MapPost("/profile", async (HttpContext http, AcademicAccounts.DisplayNameInput input,
             AcademicAccounts accounts, CancellationToken ct) =>

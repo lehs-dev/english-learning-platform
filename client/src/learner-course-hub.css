@@ -329,7 +329,7 @@
   padding: 13px 15px;
 }
 
-.course-hub__course h3, .course-hub__assignment h3 {
+.course-hub__course h3 {
   margin: 0;
   color: var(--hub-ink);
   font-size: 1.15rem;
@@ -398,7 +398,7 @@
 .course-hub__directory-header a { color: var(--hub-accent); }
 .course-hub__directory-header .v61-search { flex: 0 1 320px; }
 
-.course-hub__teacher, .course-hub__teacher-bio, .course-hub__assignment {
+.course-hub__teacher, .course-hub__teacher-bio {
   min-width: 0;
   padding: 15px;
   border: 1px solid var(--hub-line);
@@ -440,15 +440,6 @@
 .course-hub__teacher-heading { display: flex; align-items: center; gap: 10px; }
 .course-hub__teacher-heading h3 { margin: 0; font-size: 1.35rem; }
 .course-hub__teacher-bio p { margin: 8px 0 0; line-height: 1.55; }
-.course-hub__assignment-list { display: grid; gap: 10px; }
-.course-hub__assignment-header { display: flex; justify-content: space-between; align-items: start; gap: 8px 14px; flex-wrap: wrap; }
-.course-hub__assignment-header > div { min-width: 0; }
-.course-hub__assignment-header p, .course-hub__due { color: var(--hub-muted); font-size: .89rem; }
-.course-hub__assignment-header p { margin: 0 0 4px; }
-.course-hub__assignment h3 a { color: inherit; }
-.course-hub__assignment h3 a:hover { color: var(--hub-accent); text-decoration: underline; }
-.course-hub__assignment > p { margin: 8px 0 0; line-height: 1.55; }
-.course-hub__assignment-feedback { padding: 8px 10px; border-radius: 8px; background: var(--hub-soft); }
 
 .course-hub :is(a, button, input, select):focus-visible {
   outline: 2px solid var(--hub-accent);

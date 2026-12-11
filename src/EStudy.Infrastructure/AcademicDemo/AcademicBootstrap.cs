@@ -123,13 +123,6 @@ public static partial class AcademicBootstrap
                 if (!await db.Enrollments.AnyAsync(row => row.UserId == learner && row.CourseVersionId == SentenceCourse, ct))
                     db.Enrollments.Add(Enrollment.Create(Stable("enroll-" + learner), learner, SentenceCourse, Guid.NewGuid(), now,
                         EnrollmentSource.DemoSeed));
-            if (!await db.Set<AcademicAssignment>().AnyAsync(row => row.Id == Stable("assignment-1"), ct))
-                db.Set<AcademicAssignment>().Add(new()
-                {
-                    Id = Stable("assignment-1"), CourseVersionId = SentenceCourse, AuthorId = Teacher, LearnerId = Student,
-                    Title = "Ôn câu giới thiệu bản thân", Instructions = "Hoàn thành bài Gõ câu rồi đối chiếu các câu sai.",
-                    ActivityId = "go-cau/lo-trinh-a1/bai-1", AssignedAt = now, DueAt = now.AddDays(5)
-                });
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
@@ -163,7 +156,6 @@ public static partial class AcademicBootstrap
         }
         await SeedPolishAsync(db, catalog, study, EnsureAccount, now, ct);
         await SeedManualQaCoursesAsync(services, scope.ServiceProvider, now, ct);
-        await SeedGuidedQuizAssignmentAsync(scope.ServiceProvider, db, now, ct);
         await study.MigrateStudyBanksAsync(ct);
         Console.WriteLine($"Academic demo seeded in {DatabaseName}.");
 

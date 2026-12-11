@@ -325,6 +325,10 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   }, []);
   useEffect(() => {
     if (home.value && !data.onboarded && base !== 'chao-mung') go('/chao-mung');
+    if (home.value && data.onboarded && (base === 'bai-duoc-giao' ||
+        ['khoa-hoc', 'giao-vien'].includes(base) && params.get('tab') === 'tasks')) {
+      location.replace('#/khoa-hoc');
+    }
     if (home.value && data.onboarded && base === 'tu-dien') {
       setLookup({ query: params.get('q') || '', key: Date.now() });
       go('/');
@@ -431,7 +435,7 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     {menu && <button type="button" className="academic-menu-shade" aria-label="Đóng điều hướng" onClick={() => setMenu(false)}/>}
     <aside className={menu ? 'sidebar open' : 'sidebar'}>
     <a href="#/" className="brand"><Brand/></a>
-    <nav data-tour="learner-nav">{nav.map(item => <a data-tour={item.id === 'giao-vien' ? 'learner-assignment' : undefined}
+    <nav data-tour="learner-nav">{nav.map(item => <a data-tour={item.id === 'giao-vien' ? 'learner-teacher-courses' : undefined}
       key={item.id} href={'#/' + item.id} aria-current={item.id === base || (item.id === 'giao-vien' && teacherArea) ? 'page' : undefined}
       className={'nav ' + (item.id === base || (item.id === 'giao-vien' && teacherArea) ? 'active' : '')}>
       <span className={'nav-icon ' + item.color} aria-hidden="true">

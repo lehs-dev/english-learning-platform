@@ -17,13 +17,15 @@ EStudy là nền tảng học tiếng Anh phục vụ đồ án sinh viên. Ưu 
 - Theo dõi lộ trình, tiến độ, XP, streak và lịch sử học.
 - Chọn **Học cùng giáo viên** trên sidebar để xem danh sách khóa đã công bố. Mỗi khóa hiển thị kèm thông tin Teacher phụ trách.
 - Chọn một khóa để xem chi tiết trước khi ghi danh. Ghi danh thành công mở quyền học các bài trong khóa đó.
+- Chi tiết khóa hiển thị tổng số bài học, bài trắc nghiệm, video và audio. Giáo trình hiển thị số bài trắc nghiệm, video và audio của từng bài trong đúng phiên bản đang xem.
 
 ## Teacher
 
-- Tạo và quản lý khóa học, gồm các bài học trong từng khóa. Trong trình soạn bài, Teacher có thể thêm văn bản, video, audio và tối đa một bộ trắc nghiệm.
+- Tạo khóa dưới dạng bản nháp rồi thêm bài học. Chương dùng để gom bài học khi cần. Mỗi bài đang soạn có nút tải video, tải audio và tạo bài tập, cùng các thao tác biên soạn văn bản.
 - Phần bài tập có điểm trong bài Teacher dùng trắc nghiệm. Áp dụng quy tắc này cho phiên bản đang công bố của toàn bộ khóa mẫu. Bảo toàn lịch sử và kết quả học đã lưu theo phiên bản ghi danh.
-- Mỗi Teacher có ngân hàng câu hỏi cá nhân. Mỗi câu hỏi có nội dung văn bản, đúng bốn lựa chọn, một đáp án đúng và phần giải thích tùy chọn.
-- Một bộ trắc nghiệm thường có khoảng 20 câu. Số lượng câu hỏi linh hoạt.
+- Mỗi Teacher có ngân hàng câu hỏi cá nhân. Mỗi câu là trắc nghiệm có đúng bốn lựa chọn, một đáp án đúng, trình độ A1, A2, B1, B2 hoặc C1 và lời giải tùy chọn.
+- Mỗi bài học có tối đa một bộ trắc nghiệm lấy từ ngân hàng của Teacher. Teacher có thể chọn từng câu hoặc đặt số lượng và dải trình độ để hệ thống chọn tự động.
+- Teacher gửi bản đã soạn cho Admin duyệt và xử lý góp ý trong trình soạn khóa. Học viên làm bài tập ngay trong khóa đã ghi danh.
 - Học viên nộp bài, xem điểm, đáp án và phần giải thích đã biên soạn ngay, và có thể làm lại. Kết quả cũ giữ lời giải của lượt đã nộp. Không yêu cầu điểm tối thiểu để tiếp tục học hoặc hoàn thành bài học.
 - Học viên và Teacher có thể thảo luận theo bài học.
 

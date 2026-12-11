@@ -283,6 +283,13 @@ public sealed class EnrollmentUseCaseTests
             return match is null || (CommitFailure?.Code == "learning.enrollment_exists" && Commits == 0)
                 ? Task.FromResult<EnrollmentDto?>(null) : GetForVersionAsync(userId, match.CourseVersionId, ct);
         }
+        public Task<CoursePreview?> GetOutlineAsync(Guid courseVersionId, CancellationToken ct)
+        {
+            var version = Version(courseVersionId);
+            return Task.FromResult(version is not { Status: PublicationStatus.Published } ? null :
+                new CoursePreview(version.Id, version.CourseId, version.Title, version.Level.ToString(),
+                    version.PublishedAt, [], version.PriceVnd));
+        }
         public Task<Guid?> FindCourseIdAsync(Guid versionId, CancellationToken ct) => Task.FromResult(Version(versionId)?.CourseId);
         private CourseVersion? Version(Guid id) => Course?.Id == id ? Course : PreviousCourse?.Id == id ? PreviousCourse : null;
         public Task<ActivePublication?> FindActiveAsync(Guid courseId, CancellationToken ct) =>
