@@ -15,6 +15,7 @@ import { GrammarPage, PronunciationPage, ReadingPage, RoadmapStudy, TypingPage, 
 import { HistoryPager, StudyHistoryDetail } from './study/StudyHistory';
 import { CompletionResult } from './app/CompletionResult';
 import { ACCENTS, GOALS, LEVELS, MINUTES } from './preferences';
+import { skillByRoute, StudyGlyph, StudyHero } from './study/StudyUI';
 import './style.css';
 import './upgrade.css';
 import './workspace-v4.css';
@@ -22,6 +23,8 @@ import './v6/v6.css';
 import './v61.css';
 import './study/study.css';
 import './academic.css';
+import './study/study-workspace.css';
+import './learner-settings.css';
 
 const pages = {
   'go-cau': TypingPage, 'tu-vung': VocabularyPage, 'ngu-phap': GrammarPage,
@@ -224,7 +227,7 @@ function Auth({ mode, setMode, close, submit, resetLink, onPasswordReset, admin 
     const inputId = `${title}-${key}`;
     return <div className="academic-auth-field">
       <label htmlFor={inputId}>{label}</label>
-      <div className="academic-auth-input">
+      <div className={'academic-auth-input' + (secret ? ' academic-password-input' : '')}>
         <input {...attrs} id={inputId} name={key} value={values[key]} required disabled={busy}
           type={secret ? (visible[key] ? 'text' : 'password') : attrs.type}
           aria-invalid={message ? true : undefined} aria-describedby={message ? errorId : undefined}
@@ -234,10 +237,18 @@ function Auth({ mode, setMode, close, submit, resetLink, onPasswordReset, admin 
             setServerFields({});
             setError('');
           }}/>
-        {secret && <button type="button" className="text-link" aria-controls={inputId}
+        {secret && <button type="button" className="academic-password-toggle" aria-controls={inputId}
           aria-label={`${visible[key] ? 'Ẩn' : 'Hiện'} ${label.toLowerCase()}`} disabled={busy}
           onClick={() => setVisible(previous => ({ ...previous, [key]: !previous[key] }))}>
-          {visible[key] ? 'Ẩn' : 'Hiện'}
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            {visible[key] ? <>
+              <path d="m3 3 18 18M10.7 10.7a1.8 1.8 0 0 0 2.6 2.6M9.2 5.4a10 10 0 0 1 2.8-.4c5.1 0 8.3 5 9 7a13 13 0 0 1-2 3.3M6.2 6.8A15 15 0 0 0 3 12c.7 2 3.9 7 9 7a9 9 0 0 0 4.1-1"/>
+            </> : <>
+              <path d="M3 12s3.2-7 9-7 9 7 9 7-3.2 7-9 7-9-7-9-7Z"/>
+              <circle cx="12" cy="12" r="2.5"/>
+            </>}
+          </svg>
         </button>}
       </div>
       {message && <small className="academic-error" id={errorId} role="alert">{message}</small>}
@@ -391,15 +402,23 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     { id: 'giao-vien', name: 'Học cùng giáo viên', icon: '👩🏻‍🏫', color: 'pink' }];
   let page;
   const vocabularyGroup = parts[1]?.match(/^giao-trinh-([0-9a-f-]{36})$/i)?.[1];
+  const skill = vocabularyGroup ? undefined : skillByRoute[base];
   if (!base || base === 'landing' || base === 'tu-dien') page = <Home {...{ data, catalog, site, check, busy, openDictionary }}/>;
   else if (base === 'tu-vung' && vocabularyGroup) page = <CurriculumVocabularyPage key={vocabularyGroup} groupId={vocabularyGroup} context={context}/>;
   else if (base === 'tu-vung' && !dictionary.value) page = <Panel title="Từ vựng">{dictionary.error ? <p role="alert">{dictionary.error} <button className="btn" onClick={() => dictionary.reload().catch(() => {})}>Thử lại</button></p> : <p role="status">Đang tải kho từ…</p>}</Panel>;
   else if (Study) page = <Study key={parts.join('/')} {...context}/>;
   else if (teacherArea) page = <CourseHub {...{ parts, params, catalog, account }} refresh={home.reload}/>;
-  else if (base === 'lo-trinh') page = <><CurriculumPanel account={account} parts={parts} notify={notify} refresh={home.reload}/><RoadmapStudy {...context}/></>;
+  else if (base === 'lo-trinh') page = <>
+    {!parts[1] && <RoadmapStudy {...context}/>}
+    <CurriculumPanel account={account} parts={parts} notify={notify} refresh={home.reload}/>
+    {parts[1] && <RoadmapStudy {...context}/>}
+  </>;
   else if (base === 'ban-be' || base === 'hoat-dong') page = <>
-    <header className="study-head study-typing"><div><h1>🏆 Tiến độ học tập</h1><p>Theo dõi hoạt động, kết quả và XP của bạn.</p></div></header>
-    <LearningActivity data={data}/><div className="split"><History data={data}/><Ranking account={account}/></div>
+    <StudyHero title="Tiến độ & xếp hạng" kind="Progress"
+      sub="Xem nhịp học 7 ngày, kết quả các buổi luyện và thứ hạng XP."
+      action={{ to: '/lo-trinh', label: 'Mở lộ trình' }}/>
+    <LearningActivity data={data}/>
+    <div className="study-progress-layout"><Ranking account={account}/><History data={data}/></div>
   </>;
   else if (base === 'cai-dat' && params.get('tab') === 'activity') page = <History data={data}/>;
   else if (base === 'cai-dat') page = <Profile data={data} refresh={home.reload} notify={notify} setDark={setDark}/>;
@@ -413,7 +432,9 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     <nav data-tour="learner-nav">{nav.map(item => <a data-tour={item.id === 'giao-vien' ? 'learner-assignment' : undefined}
       key={item.id} href={'#/' + item.id} aria-current={item.id === base || (item.id === 'giao-vien' && teacherArea) ? 'page' : undefined}
       className={'nav ' + (item.id === base || (item.id === 'giao-vien' && teacherArea) ? 'active' : '')}>
-      <span className={'nav-icon ' + item.color}>{item.icon}</span>{item.name}</a>)}</nav>
+      <span className={'nav-icon ' + item.color} aria-hidden="true">
+        {skillByRoute[item.id] ? <StudyGlyph kind={skillByRoute[item.id]}/> : item.icon}
+      </span>{item.name}</a>)}</nav>
     <div className="profile"><div className="profile-top"><span className="avatar">{data.avatarRevision ?
       <img className="academic-avatar" src={'/api/v1/demo/profile/avatar?v=' + data.avatarRevision} alt=""/> : '🌱'}</span>
       <div><b>{data.name}</b><small>Trình độ {data.level} · Học viên</small></div>
@@ -427,7 +448,8 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     </div>
   </aside><main><div className="mobile-head"><button data-tour="learner-mobile" aria-label="Mở điều hướng" aria-expanded={menu}
     onClick={() => setMenu(!menu)}>☰</button><Brand/></div>
-    {home.error && <p role="alert" className="academic-error">{home.error}</p>}{page}
+    {home.error && <p role="alert" className="academic-error">{home.error}</p>}
+    {skill ? <div key={base} className="study-workspace" data-skill={skill}>{page}</div> : page}
     <footer>{contentDefault.site.footer} · <a href="#/phap-ly">Thông tin bản demo</a></footer>
   </main>{lookup && !dictionary.value && <div className="academic-lookup-status">
     <LoadState remote={dictionary} loading="Đang tải kho từ…"/>
@@ -517,8 +539,11 @@ function Ranking({ account }) {
   const ranking = useRemote('/leaderboard?period=all-time', account.id);
   return <Panel title="🏆 Bảng xếp hạng XP" color="peach">
     <LoadState remote={ranking} loading="Đang tải bảng xếp hạng…"/>
-    <div className="rows">{ranking.value?.items?.slice(0, 8).map((item, index) =>
-      <div className="line" key={index}><b>#{item.rank} {item.displayName}{item.isYou ? ' · Bạn' : ''}</b><span>{item.xp} XP</span></div>)}</div>
+    <ol className="rows study-ranking">{ranking.value?.items?.slice(0, 8).map((item, index) =>
+      <li className={'line study-rank-row' + (item.isYou ? ' is-you' : '')} key={index}>
+        <span className="study-rank-number" aria-label={'Hạng ' + item.rank}>{item.rank}</span>
+        <b>{item.displayName}{item.isYou ? ' · Bạn' : ''}</b><span>{item.xp} XP</span>
+      </li>)}</ol>
     {ranking.value?.items?.length === 0 && <p>Chưa có học viên đạt XP.</p>}
   </Panel>;
 }
@@ -555,6 +580,10 @@ function Profile({ data, refresh, notify, setDark }) {
   const [values, setValues] = useState(() => ({...data.preferences}));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const joined = data.joinedAt
+    ? new Date(data.joinedAt).toLocaleDateString('vi-VN', { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' })
+    : null;
+
   function change(key, value) {
     setValues(current => ({
       ...current, [key]: value,
@@ -574,55 +603,128 @@ function Profile({ data, refresh, notify, setDark }) {
     } catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
-  return <><header className="study-head study-grammar"><div><h1>⚙ Cài đặt</h1><p>Quản lý hồ sơ và tùy chọn học tập.</p></div></header>
-  <Panel title="Hồ sơ học viên"><LearnerAvatar data={data} refresh={refresh}/><form className="academic-form" onSubmit={save}>
-    <label>Tên hiển thị<input required minLength={2} maxLength={40} value={values.name} onChange={e => change('name', e.target.value)}/></label>
-    <label>Email<input value={data.email} readOnly/></label>
-    <dl className="academic-account-details"><dt>Trạng thái tài khoản</dt><dd>{data.accountStatus}</dd>
-      {data.joinedAt && <><dt>Ngày tham gia</dt><dd>{dateTime.format(new Date(data.joinedAt))}</dd></>}</dl>
-    <label>Trình độ hiện tại<select value={values.level} onChange={e => change('level', e.target.value)}>
-      {LEVELS.map(level => <option key={level}>{level}</option>)}</select></label>
-    <label>Trình độ mục tiêu<select value={values.targetLevel} onChange={e => change('targetLevel', e.target.value)}>
-      {LEVELS.slice(LEVELS.indexOf(values.level)).map(level => <option key={level}>{level}</option>)}</select></label>
-    <label>Mục đích học<select value={values.goal} onChange={e => change('goal', e.target.value)}>
-      {GOALS.map(goal => <option key={goal}>{goal}</option>)}</select></label>
-    <label>Giọng đọc mặc định<select value={values.accent} onChange={e => change('accent', e.target.value)}>
-      {ACCENTS.map(accent => <option key={accent}>{accent}</option>)}</select></label>
-    <label>Thời lượng mỗi ngày<select value={values.minutes} onChange={e => change('minutes', Number(e.target.value))}>
-      {MINUTES.map(minutes => <option key={minutes} value={minutes}>{minutes} phút</option>)}</select></label>
-    <label className="academic-checkbox"><input type="checkbox" checked={values.privacy}
-      onChange={e => change('privacy', e.target.checked)}/> Cho phép chia sẻ hoạt động</label>
-    {error && <p role="alert">{error} <button type="button" className="btn" onClick={async () => {
-      try { const current = await refresh(); setValues({...current.preferences}); setError(''); }
-      catch (failure) { setError(failure.message); }
-    }}>Tải hồ sơ mới nhất</button></p>}
-    <button className="btn dark" type="submit" disabled={busy}>Lưu hồ sơ</button>
-  </form></Panel>
-  <Panel title="Giao diện"><label className="academic-checkbox"><input type="checkbox" checked={data.dark} onChange={e => {
-      localStorage.setItem('estudy:dark', e.target.checked ? 'yes' : 'no'); setDark(e.target.checked);
-    }}/> Giao diện tối</label>
-  </Panel><TeacherApplication data={data}/></>;
+
+  function changeTheme(event) {
+    const checked = event.target.checked;
+    localStorage.setItem('estudy:dark', checked ? 'yes' : 'no');
+    setDark(checked);
+  }
+
+  return <div className="study-workspace learner-settings">
+    <StudyHero kind="Settings" title="Cài đặt & hồ sơ" sub="Quản lý thông tin cá nhân và tùy chọn học tập."/>
+    <div className="settings-layout">
+      <section className="study-card settings-card" aria-labelledby="settings-profile">
+        <h2 id="settings-profile">Hồ sơ học viên</h2>
+        <LearnerAvatar data={data} refresh={refresh}/>
+        <form id="learner-profile" className="settings-profile-form" onSubmit={save}>
+          <div className="settings-fields">
+            <label>Tên hiển thị
+              <input required minLength={2} maxLength={40} autoComplete="nickname" disabled={busy}
+                value={values.name} onChange={event => change('name', event.target.value)}/>
+            </label>
+            <label>Email<input type="email" value={data.email} readOnly/></label>
+          </div>
+          <dl className="settings-facts">
+            <div><dt>Trạng thái tài khoản</dt><dd><span className="settings-account-status">{data.accountStatus}</span></dd></div>
+            {joined && <div><dt>Ngày tham gia</dt><dd><time dateTime={data.joinedAt}>{joined}</time></dd></div>}
+          </dl>
+          {error && <p className="study-error" role="alert">{error} <button type="button" className="btn study-button" disabled={busy} onClick={async () => {
+            try { const current = await refresh(); setValues({...current.preferences}); setError(''); }
+            catch (failure) { setError(failure.message); }
+          }}>Tải hồ sơ mới nhất</button></p>}
+          <button className="btn study-button study-primary" type="submit" disabled={busy}>
+            {busy ? 'Đang lưu…' : 'Lưu hồ sơ'}
+          </button>
+        </form>
+      </section>
+      <div className="settings-side">
+        <section className="study-card settings-card" aria-labelledby="settings-learning">
+          <h2 id="settings-learning">Tùy chọn học tập</h2>
+          <div className="settings-fields settings-preferences">
+            <label>Trình độ hiện tại<select form="learner-profile" disabled={busy} value={values.level} onChange={e => change('level', e.target.value)}>
+              {LEVELS.map(level => <option key={level}>{level}</option>)}</select></label>
+            <label>Trình độ mục tiêu<select form="learner-profile" disabled={busy} value={values.targetLevel} onChange={e => change('targetLevel', e.target.value)}>
+              {LEVELS.slice(LEVELS.indexOf(values.level)).map(level => <option key={level}>{level}</option>)}</select></label>
+            <label>Mục đích học<select form="learner-profile" disabled={busy} value={values.goal} onChange={e => change('goal', e.target.value)}>
+              {GOALS.map(goal => <option key={goal}>{goal}</option>)}</select></label>
+            <label>Giọng đọc mặc định<select form="learner-profile" disabled={busy} value={values.accent} onChange={e => change('accent', e.target.value)}>
+              {ACCENTS.map(accent => <option key={accent}>{accent}</option>)}</select></label>
+            <label>Thời lượng mỗi ngày<select form="learner-profile" disabled={busy} value={values.minutes} onChange={e => change('minutes', Number(e.target.value))}>
+              {MINUTES.map(minutes => <option key={minutes} value={minutes}>{minutes} phút</option>)}</select></label>
+          </div>
+          <label className="settings-theme settings-privacy">
+            <span>Cho phép chia sẻ hoạt động</span>
+            <input form="learner-profile" type="checkbox" role="switch" disabled={busy} checked={values.privacy}
+              onChange={e => change('privacy', e.target.checked)}/>
+            <span className="settings-toggle" aria-hidden="true"/>
+          </label>
+          <a className="btn study-button settings-setup" href="#/chao-mung">Thiết lập lại hành trình học</a>
+        </section>
+        <section className="study-card settings-card" aria-labelledby="settings-appearance">
+          <h2 id="settings-appearance">Giao diện</h2>
+          <label className="settings-theme">
+            <span>Giao diện tối</span>
+            <input type="checkbox" role="switch" checked={data.dark} onChange={changeTheme}/>
+            <span className="settings-toggle" aria-hidden="true"/>
+          </label>
+        </section>
+      </div>
+    </div>
+    <div className="settings-teacher"><TeacherApplication data={data}/></div>
+  </div>;
 }
 
 function LearnerAvatar({ data, refresh }) {
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const input = useRef(null);
+  const hintId = useId();
   const path = '/demo/profile/avatar';
+  const initials = data.name.trim().split(/\s+/).slice(-2).map(part => part[0]).join('').toLocaleUpperCase('vi-VN');
+  const image = preview || (data.avatarRevision ? '/api/v1' + path + '?v=' + data.avatarRevision : '');
+
+  useEffect(() => {
+    if (!file) {
+      setPreview('');
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  function selectPhoto(event) {
+    const selected = event.target.files?.[0] || null;
+    setMessage('');
+    if (selected && selected.size > 2 * 1024 * 1024) {
+      event.target.value = '';
+      setFile(null);
+      setError('Ảnh đại diện phải từ 2 MB trở xuống.');
+      return;
+    }
+    setFile(selected);
+    setError('');
+  }
+
+  function clearPhoto() {
+    if (input.current) input.current.value = '';
+    setFile(null);
+  }
 
   async function change(event) {
     event.preventDefault();
     if (busy) return;
-    const file = event.nativeEvent.submitter?.value === 'remove' ? null : input.current.files?.[0];
-    if (file === undefined) { setError('Chọn tệp ảnh để tải lên.'); return; }
-    if (file && file.size > 2 * 1024 * 1024) { setError('Ảnh đại diện phải từ 2 MB trở xuống.'); return; }
+    const removing = event.nativeEvent.submitter?.value === 'remove';
+    if (!removing && !file) return;
     setBusy(true);
     setMessage('');
     setError('');
     const command = { expectedAccountId: data.id, expectedRevision: data.avatarRevision };
     try {
-      if (file) {
+      if (!removing) {
         const { token } = await academic('/auth/csrf');
         const query = new URLSearchParams({ expectedAccountId: data.id });
         if (data.avatarRevision) query.set('expectedRevision', data.avatarRevision);
@@ -633,21 +735,42 @@ function LearnerAvatar({ data, refresh }) {
           throw new Error(problem.title || 'Không lưu được ảnh đại diện.');
         }
       } else await academic(path + '/remove', command, data.id);
-      input.current.value = '';
+      clearPhoto();
       await refresh();
-      setMessage(file ? 'Đã lưu ảnh đại diện.' : 'Đã gỡ ảnh đại diện.');
+      setMessage(removing ? 'Đã gỡ ảnh đại diện.' : 'Đã lưu ảnh đại diện.');
     } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
   }
 
-  return <form className="academic-form" onSubmit={change}>
-    {data.avatarRevision && <img className="academic-avatar-preview" alt="Ảnh đại diện hiện tại"
-      src={'/api/v1' + path + '?v=' + data.avatarRevision}/>}
-    <label>Ảnh đại diện <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}/></label>
-    <small>JPG, PNG hoặc WebP tĩnh, tối đa 2 MB.</small>
-    <div className="study-actions"><button className="btn" type="submit" value="upload" disabled={busy}>Tải ảnh lên</button>
-      {data.avatarRevision && <button className="btn" type="submit" value="remove" disabled={busy}>Gỡ ảnh</button>}</div>
-    {message && <p role="status">{message}</p>}{error && <p className="study-error" role="alert">{error}</p>}
+  return <form className="settings-avatar-form" onSubmit={change} aria-label="Quản lý ảnh đại diện">
+    <div className="settings-avatar">
+      {image ? <img className="academic-avatar-preview" src={image}
+        alt={preview ? 'Ảnh đã chọn' : 'Ảnh đại diện hiện tại'}/> : <span aria-hidden="true">{initials}</span>}
+    </div>
+    <div className="settings-avatar-content">
+      <b>Ảnh đại diện</b>
+      <small id={hintId}>JPG, PNG hoặc WebP tĩnh, tối đa 2 MB.</small>
+      <div className="settings-avatar-actions">
+        <label className="btn study-button settings-file" aria-disabled={busy || undefined}>
+          Chọn ảnh
+          <input className="study-sr-only" ref={input} type="file" accept="image/jpeg,image/png,image/webp"
+            disabled={busy} aria-label="Ảnh đại diện" aria-describedby={hintId} onChange={selectPhoto}/>
+        </label>
+        {file && <button className="btn study-button study-primary" type="submit" value="upload" disabled={busy}>
+          {busy ? 'Đang tải ảnh…' : 'Tải ảnh lên'}
+        </button>}
+        {file && <button className="btn study-button" type="button" disabled={busy} onClick={() => {
+          clearPhoto();
+          setError('');
+        }}>Bỏ chọn</button>}
+        {data.avatarRevision && !file && <button className="btn study-button" type="submit" value="remove" disabled={busy}>
+          {busy ? 'Đang gỡ ảnh…' : 'Gỡ ảnh'}
+        </button>}
+      </div>
+      {file && <small role="status">{file.name}</small>}
+      {message && <p className="settings-avatar-message" role="status">{message}</p>}
+      {error && <p className="study-error" role="alert">{error}</p>}
+    </div>
   </form>;
 }
 

@@ -376,7 +376,7 @@ async function main() {
       console.log('PASS mobile Test advances in one action, pauses, reloads and resumes the draft');
 
       await page.goto(new URL('/#/tu-vung', base).href);
-      await page.getByRole('heading', { name: 'Ôn theo trình độ CEFR' }).waitFor();
+      await page.getByRole('heading', { name: 'Bộ từ theo trình độ', exact: true }).waitFor();
       await page.getByRole('link', { name: /Từ vựng C2/ }).click();
       await page.getByRole('heading', { name: 'Từ vựng C2', level: 1 }).waitFor();
       await page.getByRole('button', { name: /ubiquitous/ }).click();

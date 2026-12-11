@@ -381,7 +381,7 @@ async function videoAndProfile(page) {
   assert.ok(await dark.isChecked());
   const wraps = await dark.evaluate(input => {
     const text = document.createRange();
-    text.selectNode(input.nextSibling);
+    text.selectNodeContents(input.closest('label').querySelector('span:not(.settings-toggle)'));
     return text.getClientRects().length > 1;
   });
   assert.equal(wraps, false);
