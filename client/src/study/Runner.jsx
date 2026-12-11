@@ -57,8 +57,12 @@ export function Runner({activity,ctx,back,onPlay,onComplete,onTestState}){
  const pending=useRef(false);
  const sessionRef=useRef(null);
  const draftWrite=useRef(Promise.resolve());
+ const typingInput = useRef(null);
+ const typingSubmit = useRef(null);
+ const restoreTypingFocus = useRef(false);
  const active=history.find(x=>sameActivity(x)&&x.intent===intent&&x.status==='InProgress');
  const item=s?.items[s.index],graded=item&&s.answers[item.id],r=s?.result;
+ const typing = activity.module === 'Typing' && item?.type === 'text';
  const completedDetail=useRemote(s?.status==='Completed'?'/demo/history/'+s.id:null,data.id);
  const preview = active?.items[active.index] ?? activity.preview?.sample ?? activity.items[0];
  const itemCount = activity.preview?.count ?? activity.items.length;
@@ -74,6 +78,13 @@ export function Runner({activity,ctx,back,onPlay,onComplete,onTestState}){
    A(sessionStorage.getItem(draftKey)??s.drafts[item.id]??'');
    F(false);
  },[draftKey]);
+
+ useEffect(() => {
+   if (!restoreTypingFocus.current || busy) return;
+   restoreTypingFocus.current = false;
+   const control = graded ? typingSubmit.current : typingInput.current;
+   control?.focus({ preventScroll: true });
+ }, [busy, draftKey, graded]);
 
  async function request(act){
    if(pending.current)return null;
@@ -210,12 +221,84 @@ export function Runner({activity,ctx,back,onPlay,onComplete,onTestState}){
    {completedDetail.error&&<p role="alert">{completedDetail.error} <Button onClick={()=>completedDetail.reload().catch(()=>{})}>Tải lại XP</Button></p>}
    <StudyHistory accountId={data.id} activity={activity.id} mode={activity.mode} hideWhenEmpty/><h3>Chi tiết từng câu</h3>{s.items.map(i=><details key={i.id} className="study-review"><summary>{s.answers[i.id]?.earned===1?'✓':s.answers[i.id]?.earned===0?'○':'•'} {i.prompt}</summary><p>Bạn trả lời: {s.answers[i.id]?.value||'(Bỏ qua)'}</p>{i.reference&&<p>{i.reference}</p>}{i.correct&&<p>Đáp án: {i.correct}</p>}{i.accepted&&<p>Đáp án tham chiếu: {i.accepted.join(' / ')}</p>}{i.explanation&&<small>{i.explanation}</small>}</details>)}</section>;
  const hint=Boolean(s.hints[item.id]),showCard=(item.type==='confirm'||item.type==='rating')&&item.back;
- return <section className="study-card study-runner"><div className="study-between"><div><span className="study-kicker">{activity.title}</span><h2>Câu {s.index+1}/{s.items.length}</h2></div><span className="study-tag">{r.answered}/{r.totalItems} đã làm{r.percent!==null?' · '+r.earned+' đúng':''}</span></div><div className="study-progress" role="progressbar" aria-label="Câu đã làm" aria-valuenow={r.answered} aria-valuemax={r.totalItems}><i style={{width:r.answered/r.totalItems*100+'%'}}/></div><div className="study-index" role="group" aria-label="Chọn câu">{s.items.map((i,n)=><button key={i.id} aria-label={'Câu '+(n+1)} aria-current={n===s.index?'step':undefined} className={(n===s.index?'current ':'')+(s.answers[i.id]?'answered':'')} onClick={()=>command('move',{index:n})}>{n+1}</button>)}</div><div className="study-prompt" key={item.id}><h3>{item.prompt}</h3>{item.ipa&&<p>{item.ipa}</p>}{(item.audio||onPlay&&item.cue!=null)&&(activity.mode!=='translate'||(s.intent!=='Test'&&(hint||graded)))&&<div className="study-actions">{audioSample()}<label className="study-rate">Tốc độ <select value={rate} onChange={e=>Rate(Number(e.target.value))}><option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.25}>1.25×</option></select></label></div>}{showCard&&<button className="study-flash" onClick={()=>F(!flip)}>{flip?item.back:'Chạm để lật thẻ'}<small>{flip?item.translation:'Nhớ nghĩa trước khi lật'}</small></button>}{item.record&&<Recorder key={item.id} Button={Button}/>}</div>
- {audioBlocked&&!graded&&<div className="study-actions">
-   <p role="status">Hãy nghe mẫu trước khi trả lời.</p>
-   <Button disabled={busy} onClick={()=>submit('',true)}>Bỏ qua</Button>
- </div>}
- {(!audioBlocked||graded)&&item.type==='text'&&<form onSubmit={e=>{e.preventDefault();if(graded)next();else submit(answer)}}><label className="study-label">Đáp án của bạn<textarea rows={3} aria-label="Đáp án của bạn" value={graded?.value??answer} disabled={!!graded} placeholder="Nhập câu hoặc từ tiếng Anh…" maxLength={2000} onChange={e=>draft(e.target.value)} onBlur={saveDraft}/></label><div className="study-actions">{!graded&&<>{(!speechRequired||videoTest)&&s.intent!=='Test'&&<Button onClick={()=>command('hint',{itemId:item.id})} disabled={hint||busy}>Hiện đáp án hỗ trợ</Button>}<Button disabled={busy} onClick={()=>submit('',true)}>Bỏ qua</Button></>}<button type="submit" className="btn study-button study-primary" disabled={busy||(!graded&&!answer.trim())}>{submitLabel}</button></div>{hint&&!graded&&<p className="study-hint">{expected} · Câu dùng hỗ trợ không tính điểm đúng.</p>}</form>}
+ const canSubmitText = !busy && (Boolean(graded) || Boolean(answer.trim()));
+
+ function handleTypingEnter(event) {
+   if (event.key !== 'Enter' || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
+       event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+   event.preventDefault();
+   if (!canSubmitText || event.repeat) return;
+   restoreTypingFocus.current = true;
+   event.currentTarget.form.requestSubmit();
+ }
+
+ const questionAndAnswer = <>
+   <div className="study-prompt" key={item.id}>
+     <h3>{item.prompt}</h3>
+     {item.ipa && <p>{item.ipa}</p>}
+     {(item.audio || onPlay && item.cue != null) && (activity.mode !== 'translate' || s.intent !== 'Test' && (hint || graded)) &&
+       <div className="study-actions">{audioSample()}
+         <label className="study-rate">Tốc độ <select value={rate} onChange={event => Rate(Number(event.target.value))}>
+           <option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.25}>1.25×</option>
+         </select></label>
+       </div>}
+     {showCard && <button className="study-flash" onClick={() => F(!flip)}>{flip ? item.back : 'Chạm để lật thẻ'}
+       <small>{flip ? item.translation : 'Nhớ nghĩa trước khi lật'}</small></button>}
+     {item.record && <Recorder key={item.id} Button={Button}/>}
+   </div>
+   {audioBlocked && !graded && <div className="study-actions">
+     <p role="status">Hãy nghe mẫu trước khi trả lời.</p>
+     <Button disabled={busy} onClick={() => submit('', true)}>Bỏ qua</Button>
+   </div>}
+   {(!audioBlocked || graded) && item.type === 'text' && <form onSubmit={event => {
+     event.preventDefault();
+     if (!canSubmitText) return;
+     if (graded) next();
+     else submit(answer);
+   }}>
+     <label className="study-label">Đáp án của bạn
+       <textarea ref={typing ? typingInput : undefined} rows={typing ? 2 : 3} aria-label="Đáp án của bạn"
+         value={graded?.value ?? answer} disabled={Boolean(graded)} maxLength={2000}
+         placeholder={typing ? 'Gõ câu tiếng Anh…' : 'Nhập câu hoặc từ tiếng Anh…'}
+         autoCapitalize={typing ? 'none' : undefined} spellCheck={typing ? false : undefined}
+         enterKeyHint={typing ? 'go' : undefined} onKeyDown={typing ? handleTypingEnter : undefined}
+         onChange={event => draft(event.target.value)} onBlur={saveDraft}/>
+     </label>
+     <div className="study-actions">
+       {!graded && <>
+         {(!speechRequired || videoTest) && s.intent !== 'Test' &&
+           <Button onClick={() => command('hint', { itemId: item.id })} disabled={hint || busy}>Hiện đáp án hỗ trợ</Button>}
+         <Button disabled={busy} onClick={() => submit('', true)}>Bỏ qua</Button>
+       </>}
+       <button ref={typing ? typingSubmit : undefined} type="submit" className="btn study-button study-primary"
+         disabled={!canSubmitText} onClick={typing ? event => {
+           if (event.detail === 0) restoreTypingFocus.current = true;
+         } : undefined}>
+         {typing && <kbd aria-hidden="true">Enter</kbd>}{submitLabel}
+       </button>
+     </div>
+     {hint && !graded && <p className="study-hint">{expected} · Câu dùng hỗ trợ không tính điểm đúng.</p>}
+   </form>}
+ </>;
+
+ return <section className="study-card study-runner">
+   <div className="study-between">
+     <div>
+       {!typing && <span className="study-kicker">{activity.title}</span>}
+       <h2>Câu {s.index + 1}/{s.items.length}</h2>
+     </div>
+     <span className="study-tag">{r.answered}/{r.totalItems} đã làm{r.percent !== null ? ' · ' + r.earned + ' đúng' : ''}</span>
+   </div>
+   <div className="study-progress" role="progressbar" aria-label="Câu đã làm" aria-valuenow={r.answered} aria-valuemax={r.totalItems}>
+     <i style={{ width: r.answered / r.totalItems * 100 + '%' }}/>
+   </div>
+   <div className="study-index" role="group" aria-label="Chọn câu">
+     {s.items.map((question, index) => <button key={question.id} aria-label={'Câu ' + (index + 1)}
+       aria-current={index === s.index ? 'step' : undefined}
+       className={(index === s.index ? 'current ' : '') + (s.answers[question.id] ? 'answered' : '')}
+       onClick={() => command('move', { index })}>{index + 1}</button>)}
+   </div>
+   {typing ? <div className="study-typing-stage">{questionAndAnswer}</div> : questionAndAnswer}
  {(!audioBlocked||graded)&&item.type==='choice'&&<><div className="study-choices">{item.options.map(o=><button key={o} aria-pressed={(graded?.value ?? answer) === o} className={(graded&&s.intent!=='Test'&&o===item.correct?'good ':'')+(graded&&s.intent!=='Test'&&o===graded.value&&o!==item.correct?'bad ':'')+(!graded&&answer===o?'chosen':'')} disabled={!!graded} onClick={()=>draft(o)}>{o}</button>)}</div><div className="study-actions">{!graded&&<Button disabled={busy} onClick={()=>submit('',true)}>Bỏ qua</Button>}<Button primary disabled={busy||(!graded&&!answer)} onClick={()=>graded?next():submit(answer)}>{submitLabel}</Button></div></>}
  {item.type==='confirm'&&<Button primary disabled={busy||showCard&&!flip&&!graded} onClick={()=>graded?next():submit('confirmed')}>{graded?'Tiếp tục →':'Đã học / đã luyện'}</Button>}{item.type==='rating'&&<><p className="muted">Tự đánh giá mức độ nhớ; không phải điểm thi.</p><div className="study-actions">{graded?<Button primary disabled={busy} onClick={next}>Tiếp tục →</Button>:[['Again','Quên · 10 phút'],['Hard','Khó'],['Good','Nhớ'],['Easy','Dễ']].map(([v,l])=><Button key={v} disabled={busy||!flip} onClick={()=>submit(v)}>{l}</Button>)}</div></>}
  {item.word&&s.intent!=='Test'&&<div className="study-actions"><Button onClick={()=>openDictionary(item.word)}>Tra từ</Button><Button onClick={()=>{patch(d=>({saved:[...new Set([...d.saved,item.word])]})).then(()=>notify('Đã lưu từ')).catch(()=>{})}} disabled={data.saved.includes(item.word)}>{data.saved.includes(item.word)?'✓ Đã lưu':'☆ Lưu từ'}</Button></div>}
