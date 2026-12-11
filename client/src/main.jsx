@@ -6,7 +6,6 @@ import OwlAssistant from './OwlAssistant';
 import GuidedTour, { learnerSteps, useGuidedTour } from './GuidedTour';
 import { academic, useRemote } from './academic';
 import { passwordError, registrationErrors } from './academic-auth.mjs';
-import { coursePrice } from './course-metadata';
 import { dateTime, duration, moduleName, WeekActivity } from './academic-activity';
 import { CourseHub, CurriculumPanel, CurriculumVocabularyPage, LoadState } from './academic-courses';
 import { StaffPortal } from './academic-staff';
@@ -403,7 +402,6 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     <LearningActivity data={data}/><div className="split"><History data={data}/><Ranking account={account}/></div>
   </>;
   else if (base === 'cai-dat' && params.get('tab') === 'activity') page = <History data={data}/>;
-  else if (base === 'cai-dat' && params.get('tab') === 'payments') page = <Panel title="Lịch sử giao dịch"><p>Thanh toán chưa mở trong bản demo.</p></Panel>;
   else if (base === 'cai-dat') page = <Profile data={data} refresh={home.reload} notify={notify} setDark={setDark}/>;
   else if (base === 'phap-ly') page = <Panel title="Thông tin bản demo"><p>{contentDefault.site.legal}</p></Panel>;
   else page = <Panel title="Không tìm thấy trang"><a href="#/">Về trang chủ →</a></Panel>;
@@ -478,7 +476,7 @@ function Home({ data, catalog, site, check, busy, openDictionary }) {
       <LoadState remote={catalog} loading="Đang tải khóa học…"/>
       {catalog.value?.items.length === 0 && <p>Chưa có khóa học xuất bản.</p>}
       <div className="study-grid">{catalog.value?.items.slice(0, 3).map(course => <a key={course.id} className="study-tile" href={'#/khoa-hoc/' + course.id}>
-        <span className="study-tile-icon">📘</span><div><b>{course.title}</b><small>{course.level} · {coursePrice(course.priceVnd)}</small></div><span>›</span></a>)}</div>
+        <span className="study-tile-icon">📘</span><div><b>{course.title}</b><small>{course.level}{course.teacherName && ` · ${course.teacherName}`}</small></div><span>›</span></a>)}</div>
     </Panel><div className="split">
       <Panel title="🗒️ Kế hoạch hôm nay" tour="learner-plan" color="yellow" extra={data.dailyPlan.length > 0 && <span className="ring">{done.length}/{data.dailyPlan.length}<small>bài</small></span>}>
         <div className="rows">{data.dailyPlan.map(item => <a className={'line ' + (item.completionKey === next?.completionKey ? 'highlight' : '')} key={item.completionKey} href={'#/' + item.id}>

@@ -127,6 +127,12 @@ Chạy hồi quy HTTP bằng `python tests/academic_demo_manual_qa.py before <ev
 - Build Vite production qua Compose. Chromium 1280 px kiểm lọc học phí, tìm kiếm, xóa bộ lọc, danh sách khóa đã ghi danh, giảng viên, nhiệm vụ và trang chi tiết. Mở Quiz hai cột, nộp 4/5, hoàn thành rồi tải lại để đọc năm lời giải. SQL của lượt thử ghi `Completed`, 4/5 điểm và năm lời giải trong dữ liệu phiên.
 - Kiểm tra chế độ tối trên desktop, thao tác mở bộ lọc và đọc kết quả ở 390 px. Trang xem trước Guest vẫn mở được cùng nút đăng nhập. Lượt thử dùng API và SQL demo đang chạy.
 
+### Bỏ học phí khỏi bản Academic ngày 11/12/2026
+
+- Bỏ giá, bộ lọc học phí và trường cấu hình học phí khỏi giao diện. Learner dùng một nút **Ghi danh** cho các khóa đủ quyền. Bản Academic xử lý trường và tham số giá cũ như dữ liệu tương thích.
+- Build API và Vite qua Compose. `EnrollmentUseCaseTests` đạt 14/14. HTTP kiểm bộ lọc cũ theo giá cho cùng kết quả danh mục và tạo/sửa khóa vẫn lưu metadata khi client cũ gửi trường giá.
+- Chromium 1280 px ghi danh khóa **Tiếng Anh khi đi du lịch** A1, tải lại và mở bài **Hỏi đường**. SQL xác nhận một ghi danh `Active` và một phiên học trên cùng bản khóa từng lưu giá. Kiểm tra màn tạo/sửa khóa Teacher, trang xem trước Guest và bốn bộ lọc trên mobile 390 px.
+
 ## Checklist cho Muse
 
 1. Guest trả lời sai rồi mở Gợi ý. Hoàn tất 5 câu, sau đó chơi lại và bỏ qua câu cuối. Thử nút Đăng ký trong modal Login ở 390 px.

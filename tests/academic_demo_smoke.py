@@ -115,6 +115,7 @@ def learner_flow(base, suffix):
     directory = guest.request("/catalog/demo-teachers")
     assert len(directory) >= 5 and sum(len(row["courses"]) for row in directory) == catalog["total"]
     assert all(set(row) == {"id", "name", "courses", "introduction", "experience", "specialties", "qualifications", "levels", "avatarUrl"} for row in directory)
+    assert all("priceVnd" not in course for row in directory for course in row["courses"])
     assert any(row["introduction"] and row["experience"] and row["qualifications"] for row in directory)
     guest.request("/demo/home", expected=401)
     email = f"api-smoke-{suffix}@estudy.test"
@@ -156,20 +157,25 @@ def learner_flow(base, suffix):
     learner.request("/demo/profile", prefs | {"revision": changed["revision"]}, expected=204)
     committed = learner.request("/profile/me")["profile"]
     assert committed["dailyMinutes"] == 15 and committed["timeZoneId"] == "UTC" and committed["leaderboardDisplayMode"] == "Anonymous"
-    paid = guest.request("/catalog?paid=true&topic=travel")["items"]
-    paid_course = next(row for row in paid if row["title"] == "Tiếng Anh khi đi du lịch")
-    assert paid_course["priceVnd"] == 149000 and paid_course["teacherName"]
-    assert all(row["priceVnd"] == 0 for row in guest.request("/catalog?paid=false")["items"])
-    paid_id = paid_course["id"]
-    preview = guest.request("/catalog/" + paid_id)
-    assert preview["priceVnd"] == paid_course["priceVnd"] and preview["summary"] and preview["objective"]
+    travel_catalog = "/catalog?" + urlencode({"q": "Tiếng Anh khi đi du lịch", "topic": "travel", "level": "A1"})
+    travel = guest.request(travel_catalog)
+    assert guest.request(travel_catalog + "&paid=true") == travel
+    travel_course = next(row for row in travel["items"] if row["title"] == "Tiếng Anh khi đi du lịch")
+    assert travel_course["priceVnd"] == 0 and travel_course["teacherName"]
+    assert all(row["priceVnd"] == 0 for row in catalog["items"])
+    travel_id = travel_course["id"]
+    preview = guest.request("/catalog/" + travel_id)
+    assert preview["priceVnd"] == 0 and preview["summary"] and preview["objective"]
     assert preview["estimatedMinutes"] == 5 * len(preview["lessons"]) > 0
     assert any(topic["slug"] == "travel" for topic in preview["topics"])
-    assert guest.request("/catalog?paid=true&teacher=" + preview["teacherId"])["total"] >= 1
-    error = learner.request("/enrollments", {"courseVersionId": paid_id, "expectedAccountId": learner.account,
-                             "priceVnd": 0}, expected=409)
-    assert error["code"] == "learning.paid_enrollment_unavailable"
-    assert learner.request("/enrollments/" + paid_id)["enrollment"] is None
+    teacher_catalog = guest.request(travel_catalog + "&teacher=" + preview["teacherId"])
+    assert any(row["id"] == travel_id for row in teacher_catalog["items"])
+    enrollment_request = {"courseVersionId": travel_id, "expectedAccountId": learner.account}
+    enrolled = learner.request("/enrollments", enrollment_request)
+    assert enrolled["courseVersionId"] == travel_id
+    assert learner.request("/enrollments", enrollment_request)["id"] == enrolled["id"]
+    assert learner.request("/enrollments/" + travel_id)["enrollment"]["id"] == enrolled["id"]
+    assert learner.request(f"/enrollments/{travel_id}/outline")["priceVnd"] == 0
     result = study(learner, ACTIVITY, "copy")
     assert result["xpGranted"] == 20 and result["session"]["result"]["percent"] == 100
     assert isinstance(result["session"]["durationSeconds"], int) and result["session"]["durationSeconds"] >= 0
@@ -294,7 +300,7 @@ def learner_flow(base, suffix):
     print("PASS Guest, account/CSRF boundary, onboarding, two graded modes, SRS and no double XP")
     print("PASS LearningProfile synchronization, stale edit rejection and preserved timezone and privacy")
     print("PASS shared SQL dictionary, multiple senses, phrase practice, language filters and CEFR vocabulary scope")
-    print("PASS Paid catalog price, public metadata and server-denied free enrollment into a paid course")
+    print("PASS Academic catalog and enrollment without tuition, including the existing A1 travel fixture and replay")
     print("PASS curriculum select, V3 enrollment, server-graded course session and Teacher application")
     print("PASS exact curriculum vocabulary, path isolation, saved completion, XP deduplication and dashboard consistency")
     return learner, email, result["session"]["id"], application
@@ -318,7 +324,7 @@ def teacher_flow(base, suffix):
         row["learnerId"] == student.account and row["status"] == "Active" and row["versionId"] in assignable), None)
     if version_id is None:
         available = student.request("/catalog?" + urlencode({
-            "teacher": teacher.account, "paid": "false", "excludeEnrolled": "true",
+            "teacher": teacher.account, "excludeEnrolled": "true",
         }))["items"]
         version_id = next(row["id"] for row in available if row["id"] in assignable)
         enrollment = student.request("/enrollments", {"courseVersionId": version_id, "expectedAccountId": student.account})
@@ -343,7 +349,8 @@ def teacher_flow(base, suffix):
     assert assigned_result["completedOnTime"] and assigned_result["percent"] == 0 and assigned_result["passed"] is False
 
     studio = "/studio/courses"
-    course = teacher.request(studio, {"title": "Khóa API " + suffix, "level": "A1"})
+    course = teacher.request(studio, {"title": "Khóa API " + suffix, "level": "A1", "priceVnd": 180000})
+    assert course["priceVnd"] == 0
     route = studio + "/" + course["id"]
     edit_route = "/teacher/demo/courses/" + course["id"]
 
@@ -359,12 +366,11 @@ def teacher_flow(base, suffix):
 
     edit("edit-course", title="Khóa API đã sửa " + suffix, level="B2", priceVnd=180000, topics=["writing", "grammar"])
     edited = refresh()
-    assert edited["level"] == "B2" and edited["priceVnd"] == 180000
+    assert edited["level"] == "B2" and edited["priceVnd"] == 0
     assert {topic["slug"] for topic in edited["topics"]} == {"writing", "grammar"}
-    teacher.request(edit_route, {"revision": edited["revision"], "action": "edit-course", "title": edited["title"],
-                                "priceVnd": -1}, expected=400)
-    edit("edit-course", title=edited["title"], priceVnd=0, topics=["speaking"])
-    assert [topic["slug"] for topic in refresh()["topics"]] == ["speaking"]
+    edit("edit-course", title=edited["title"], priceVnd=-1, topics=["speaking"])
+    refreshed = refresh()
+    assert refreshed["priceVnd"] == 0 and [topic["slug"] for topic in refreshed["topics"]] == ["speaking"]
     add_lesson("Bài gõ thử bỏ")
     course = add_lesson("Bài gõ chính")
     first, second = course["lessons"]
@@ -630,7 +636,7 @@ def check_discussion(base, version_id, lesson_id, learner, teacher, foreign_teac
     Client(base).request(path, expected=401)
     foreign_teacher.request(path, expected=404)
     learner.request("/admin/demo/discussion-reports", expected=403)
-    other = learner.request("/catalog?paid=true")["items"][0]["id"]
+    other = learner.request("/catalog?excludeEnrolled=true")["items"][0]["id"]
     other_lesson = learner.request("/catalog/" + other)["lessons"][0]["id"]
     learner.request(f"/lesson-discussions/{other}/{other_lesson}", expected=404)
 

@@ -34,4 +34,6 @@ EStudy là nền tảng học tiếng Anh phục vụ đồ án sinh viên. Ưu 
 
 ## Phạm vi bản bảo vệ
 
+Học phí nằm ngoài phạm vi Academic. Mọi khóa đã công bố dùng cùng luồng ghi danh theo quyền truy cập và phiên bản khóa.
+
 Không triển khai thêm thanh toán, kỳ thi, Assessment độc lập, chứng chỉ hoặc nghiệp vụ phức tạp.

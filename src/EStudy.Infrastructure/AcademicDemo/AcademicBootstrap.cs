@@ -115,7 +115,7 @@ public static partial class AcademicBootstrap
             await EnsureCourse("review", Stable("version-review"), "Tiếng Anh tại quán cà phê", "Gọi đồ uống",
                 "Dịch: Tôi muốn một ly cà phê.", "I would like a cup of coffee.", false, null);
             await EnsureCourse("paid-travel", Stable("version-paid-travel"), "Tiếng Anh khi đi du lịch", "Hỏi đường",
-                "Dịch: Nhà ga ở đâu?", "Where is the station?", true, "travel", 149000);
+                "Dịch: Nhà ga ở đâu?", "Where is the station?", true, "travel");
             await EnsureQuizExplanationDemoAsync(db, now, ct);
             await db.SaveChangesAsync(ct);
 
@@ -223,12 +223,12 @@ public static partial class AcademicBootstrap
         }
 
         async Task EnsureCourse(string key, Guid versionId, string title, string lessonTitle, string prompt, string answer,
-            bool publish, string? topicSlug, int priceVnd = 0)
+            bool publish, string? topicSlug)
         {
             if (await db.CourseVersions.AnyAsync(row => row.Id == versionId, ct)) return;
             var topics = topicSlug is null ? [] : await db.Topics.Where(t => t.Slug == topicSlug).ToArrayAsync(ct);
             var version = CourseVersion.Create(Stable("course-" + key), versionId, Teacher, title, ProficiencyLevel.A1,
-                Guid.NewGuid(), "Bài học tiếng Anh do nhóm EStudy biên soạn.", "Luyện các mẫu câu quen thuộc.", topics, priceVnd, now);
+                Guid.NewGuid(), "Bài học tiếng Anh do nhóm EStudy biên soạn.", "Luyện các mẫu câu quen thuộc.", topics, createdAt: now);
             var lesson = Stable("lesson-" + key);
             version.AddLesson(lesson, lessonTitle, "Đọc hướng dẫn, sau đó nhập câu tiếng Anh.", Guid.NewGuid(),
                 null, Stable("section-" + key), Stable("instruction-" + key));

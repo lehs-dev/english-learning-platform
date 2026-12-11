@@ -118,6 +118,7 @@ async function main() {
     const draft = dialog('Tạo khóa học');
     const courseTitle = `Studio Browser ${mark}`;
     await draft.getByLabel(/Tên khóa học/).fill(courseTitle);
+    assert.equal(await draft.getByLabel(/Học phí|Giá khóa học/).count(), 0);
     const course = await submit(draft, 'Lưu', '/studio/courses');
     await draft.waitFor({ state: 'hidden' });
     await button(page, '+ Thêm bài học').click();
@@ -248,7 +249,7 @@ async function main() {
         assert.equal(await page.getByRole('button', { name: 'Mở bài học →' }).count(), 0);
         await signIn('Learner', `/khoa-hoc/${course.id}`);
         const firstLearner = await (await page.request.get(new URL('/api/v1/auth/demo-account', base).href)).json();
-        await submit(page, 'Ghi danh miễn phí →', '/enrollments');
+        await submit(page, 'Ghi danh →', '/enrollments');
         await page.getByRole('link', { name: 'Bài 1 · Bài kiểm tra thao tác Quiz' }).click();
         const session = await submit(page, 'Mở bài học →', '/sessions');
         assert.ok(!JSON.stringify(session).includes(pinnedExplanation));
@@ -293,7 +294,7 @@ async function main() {
         assert.equal(await discussion.locator('.academic-comment-text b').count(), 0);
 
         await signIn('Learner', `/khoa-hoc/${course.id}`, 'Ha');
-        await submit(page, 'Ghi danh miễn phí →', '/enrollments');
+        await submit(page, 'Ghi danh →', '/enrollments');
         await page.getByRole('link', { name: 'Bài 1 · Bài kiểm tra thao tác Quiz' }).click();
         const otherThread = discussion.locator('article.academic-comment').filter({ hasText: comment });
         await button(otherThread, 'Trả lời').click();

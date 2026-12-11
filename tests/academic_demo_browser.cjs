@@ -217,25 +217,32 @@ async function main() {
     });
     page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${new URL(response.url()).pathname}`); });
 
+    let travelCourseHref;
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(new URL('/#/giao-vien', base).href);
+      await openGuestSession(page, context, '/#/giao-vien');
       await page.getByRole('heading', { name: 'Khóa học đã xuất bản' }).waitFor();
-      await page.getByLabel('Học phí', { exact: true }).selectOption('true');
-      const course = page.getByRole('link', { name: /Tiếng Anh khi đi du lịch/ });
+      assert.equal(await page.getByLabel('Học phí', { exact: true }).count(), 0);
+      const filtered = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/v1/catalog' && url.searchParams.get('level') === 'A1';
+      });
+      await page.getByLabel('Trình độ', { exact: true }).selectOption('A1');
+      assert.equal((await filtered).status(), 200);
+      const course = page.getByRole('link', { name: /Tiếng Anh khi đi du lịch.*A1/ });
       await course.waitFor();
-      assert.match(await course.innerText(), /149[.\s]000/);
+      assert.doesNotMatch(await course.innerText(), /149[.\s]000|miễn phí|có phí/i);
+      travelCourseHref = await course.getAttribute('href');
       await course.click();
-      await page.getByText('Khóa học có phí đang chờ mở đăng ký.').waitFor();
       await page.getByText(/Thời lượng dự kiến.*\d+ phút/).waitFor();
-      assert.equal(await page.getByRole('button', { name: /ghi danh/ }).count(), 0);
-      console.log(`PASS catalog and paid course detail at ${width}px`);
+      await page.getByRole('button', { name: 'Đăng nhập để ghi danh →', exact: true }).waitFor();
+      assert.equal(await page.getByText(/149[.\s]000|Khóa học có phí/).count(), 0);
+      console.log(`PASS catalog and A1 travel course preview without tuition at ${width}px`);
     }
 
-    await page.goto(new URL('/#/khoa-hoc', base).href);
+    await openGuestSession(page, context, '/#/khoa-hoc');
     if (process.env.ESTUDY_SMOKE_CATALOG_PAGES === '1') {
       const catalog = page.locator('section.study-card').filter({ has: page.getByRole('heading', { name: 'Khóa học đã xuất bản' }) });
-      await catalog.getByLabel('Học phí', { exact: true }).selectOption('');
       const tiles = catalog.locator('a.study-tile');
       const links = () => tiles.evaluateAll(elements => elements.map(element => element.href));
       await catalog.getByText(/Trang 1\/\d+/).waitFor();
@@ -317,6 +324,11 @@ async function main() {
       await dialog.getByLabel('Mật khẩu', { exact: true }).fill(process.env.AcademicDemo__LearnerPassword);
       await dialog.getByRole('button', { name: 'Đăng nhập →', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });
+      await page.goto(new URL(travelCourseHref, base).href);
+      const travelEnroll = page.getByRole('button', { name: 'Ghi danh →', exact: true });
+      const travelLesson = page.getByRole('link', { name: /^Bài 1 · / });
+      await travelEnroll.or(travelLesson).first().waitFor();
+      assert.equal(await page.getByText(/149[.\s]000|Khóa học có phí/).count(), 0);
       if (process.env.ESTUDY_SMOKE_PINNED_SNAPSHOT) {
         const { title, previousId, currentId } = JSON.parse(readFileSync(process.env.ESTUDY_SMOKE_PINNED_SNAPSHOT, 'utf8'));
         await page.goto(new URL('/#/khoa-hoc', base).href);
@@ -379,7 +391,7 @@ async function main() {
       const courseId = process.env.ESTUDY_SMOKE_COURSE_ID;
       if (courseId) {
         await page.goto(new URL(`/#/khoa-hoc/${courseId}`, base).href);
-        const enroll = page.getByRole('button', { name: /Ghi danh miễn phí/ });
+        const enroll = page.getByRole('button', { name: 'Ghi danh →', exact: true });
         const firstLesson = page.getByRole('link', { name: /Bài 1/ });
         await enroll.or(firstLesson).first().waitFor();
         if (await enroll.isVisible()) await enroll.click();

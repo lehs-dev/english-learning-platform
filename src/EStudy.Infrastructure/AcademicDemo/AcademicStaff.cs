@@ -42,7 +42,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                           where account.AccountKind == "Teacher" && !account.IsSuspended
                           orderby account.DisplayName, course.Title
                           select new { TeacherId = account.UserId, Name = account.DisplayName, course.Id, course.Title,
-                              course.Level, course.PriceVnd }).ToListAsync(ct);
+                              course.Level }).ToListAsync(ct);
         var teacherIds = rows.Select(row => row.TeacherId).Distinct().ToArray();
         var applications = await (from link in db.Set<TeacherAccountLink>().AsNoTracking()
                                   join application in db.Set<TeacherApplication>().AsNoTracking() on link.LearnerId equals application.ApplicantLearnerId
@@ -71,7 +71,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                 specialties = profile?.Specialties, qualifications = profile?.Qualifications ?? application?.QualificationSummary,
                 avatarUrl = profile?.AvatarId is null ? null : $"/api/v1/catalog/teachers/{profile.ProfileId:D}/avatar",
                 levels = profile?.Levels.Split('|', StringSplitOptions.RemoveEmptyEntries) ?? [],
-                courses = group.Select(course => new { course.Id, course.Title, level = course.Level.ToString(), course.PriceVnd })
+                courses = group.Select(course => new { course.Id, course.Title, level = course.Level.ToString() })
             };
         });
     }
@@ -363,7 +363,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
 
     public sealed record CourseEdit(Guid Revision, string Action, string? Title, string? Summary,
         string? Objective, Guid? LessonId, Guid? BlockId, string? Prompt, string? Answer,
-        string? Level, int? PriceVnd, IReadOnlyList<string>? Topics, bool RequiresAcknowledgment = false, Guid? SectionId = null);
+        string? Level, IReadOnlyList<string>? Topics, bool RequiresAcknowledgment = false, Guid? SectionId = null);
 
     public async Task EditDraftAsync(Actor teacher, Guid id, CourseEdit input, CancellationToken ct)
     {
@@ -393,7 +393,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
                         topics = await db.Topics.Where(topic => ids.Contains(topic.Id)).ToArrayAsync(ct);
                         if (topics.Length != ids.Length) throw AcademicStudy.Invalid("Danh mục chủ đề chưa sẵn sàng.");
                     }
-                    course.EditDetails(input.Title ?? "", input.Summary, input.Objective, revision, level, input.PriceVnd, topics);
+                    course.EditDetails(input.Title ?? "", input.Summary, input.Objective, revision, level, topics: topics);
                     break;
                 }
                 case "delete-course" when course.Status == PublicationStatus.Draft && course.ReviewRequests.Count == 0:

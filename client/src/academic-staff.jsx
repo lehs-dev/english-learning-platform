@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Brand } from './Landing51';
 import { academic, useRemote } from './academic';
-import { courseLevels, coursePrice, courseSkills, courseTopics } from './course-metadata';
+import { courseLevels, courseSkills, courseTopics } from './course-metadata';
 import { DiscussionReportQueue, TeacherDiscussionInbox } from './CourseDiscussion';
 import { QuizComposer, TeacherQuestionBank } from './TeacherQuestions';
 import { DraftPreview } from './app/DraftPreview';
@@ -245,8 +245,7 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
     f('Kỹ năng và chủ đề (tối đa 3)', 'topics', 'multi', [
       ...courseSkills.map(tag => ({ ...tag, title: 'Kỹ năng · ' + tag.title })),
       ...courseTopics.map(tag => ({ ...tag, title: 'Chủ đề · ' + tag.title })),
-    ]),
-    f('Học phí', 'feeType', 'select', [{ value: 'free', title: 'Miễn phí' }, { value: 'paid', title: 'Có phí' }], true)];
+    ])];
 
   function reorder(url, items, itemId, offset) {
     const ids = items.map(item => item.id);
@@ -263,11 +262,11 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
     {remote.value && !course && <Card title="Khóa học của tôi" extra={<Button primary onClick={() => setForm({ type: 'course-new' })}>+ Tạo khóa học</Button>}>
       <Table rows={remote.value} columns={[
         ['Khóa học', row => row.title], ['Trình độ', row => row.level], ['Phiên bản', row => 'v' + row.versionNumber],
-        ['Học phí', row => coursePrice(row.priceVnd)], ['Trạng thái', row => status(row.status)],
+        ['Trạng thái', row => status(row.status)],
         ['Giáo trình', row => <Button onClick={() => select(row.id)}>Mở →</Button>],
       ]}/></Card>}
     {course && <><Card title={course.title} extra={<a href="#/teacher/courses" className="btn">← Danh sách khóa</a>}>
-      <p>{course.level} · {coursePrice(course.priceVnd)} · {status(course.status)} · v{course.versionNumber}</p>
+      <p>{course.level} · {status(course.status)} · v{course.versionNumber}</p>
       {course.summary && <p>{course.summary}</p>}{course.objective && <p>{course.objective}</p>}
       {course.reviewNote && <p className="v6-error">Góp ý duyệt: {course.reviewNote}</p>}
       <div className="v6-actions">
@@ -376,18 +375,15 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
             .map(section => ({ value: section.id, title: section.title })), true)]}
           onSave={values => run(`${path}/lessons/${form.lesson.id}/move`, { ...values, revision: course.revision }, finish)}/>
         : form.type.startsWith('course') ? <Form busy={busy} key={form.type}
-        initial={form.type === 'course-new' ? { level: 'A1', feeType: 'free' } : {
-          ...course, feeType: course.priceVnd > 0 ? 'paid' : 'free', topics: course.topics?.map(topic => topic.slug),
+        initial={form.type === 'course-new' ? { level: 'A1' } : {
+          ...course, topics: course.topics?.map(topic => topic.slug),
         }} fields={courseFields}
-        onSave={({ title, level, summary, objective, topics = [], feeType, priceVnd }) => {
-          const values = { title, level, summary, objective, topics, priceVnd: feeType === 'paid' ? Number(priceVnd) : 0 };
+        onSave={({ title, level, summary, objective, topics = [] }) => {
+          const values = { title, level, summary, objective, topics };
           return form.type === 'course-new'
             ? run(root, values, async value => { await finish(); select(value.id); })
             : edit('edit-course', values);
-        }}>{(values, set) => values.feeType === 'paid' && <label>Giá khóa học (VND)
-          <input required type="number" min={1} max={2147483647} step={1} value={values.priceVnd ?? ''}
-            onChange={event => set('priceVnd', event.target.value)}/>
-        </label>}</Form>
+        }}/>
         : form.type.startsWith('lesson') ? <Form busy={busy} key={form.type} initial={form.lesson && {
           title: form.lesson.title, instruction: form.lesson.blocks.find(block => block.type === 'Instruction')?.payload.text,
         }} fields={[f('Tên bài học', 'title', 'text', null, true), f('Hướng dẫn', 'instruction', 'textarea', null, true),

@@ -11,6 +11,3 @@ export const courseTopics = [
   { value: 'pronunciation', title: 'Phát âm' },
   { value: 'travel', title: 'Du lịch' },
 ];
-
-const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' });
-export const coursePrice = priceVnd => priceVnd > 0 ? money.format(priceVnd) : 'Miễn phí';

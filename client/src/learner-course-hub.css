@@ -156,7 +156,7 @@
 
 .course-hub__filter-fields {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 9px;
 }
 
@@ -494,7 +494,7 @@ html[data-dark=yes] .course-hub .course-hub__course {
 @media (max-width: 760px) {
   .course-hub { gap: 13px; }
   .course-hub__intro--banner { min-height: 158px; }
-  .course-hub__filter-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .course-hub__filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 540px) {
@@ -507,7 +507,6 @@ html[data-dark=yes] .course-hub .course-hub__course {
   .course-hub__tabs .btn { min-height: 42px; padding-inline: 7px; }
   .course-hub__filter-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .course-hub__filter-toggle.btn { display: block; padding-inline: 9px; }
-  .course-hub__filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .course-hub__filter-fields[data-expanded=false] { display: none; }
   .course-hub__directory-header .v61-search { flex-basis: 100%; }
 }

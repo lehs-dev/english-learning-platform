@@ -123,11 +123,11 @@ def before(base, evidence):
 
 
 def check_catalog(guest):
-    paid = catalog(guest, q="du lịch", topic="travel", level="A1", paid="true", skill="writing")
-    assert paid["total"] == 1 and paid["items"][0]["priceVnd"] == 149000
-    teacher = guest.request("/catalog/" + paid["items"][0]["id"])["teacherId"]
-    free = catalog(guest, q="du lịch", topic="travel", level="A2", teacher=teacher, paid="false", skill="writing")
-    assert free["total"] == 1 and free["items"][0]["level"] == "A2"
+    first = catalog(guest, q="du lịch", topic="travel", level="A1", skill="writing")
+    assert first["total"] == 1 and first["items"][0]["priceVnd"] == 0
+    teacher = guest.request("/catalog/" + first["items"][0]["id"])["teacherId"]
+    second = catalog(guest, q="du lịch", topic="travel", level="A2", teacher=teacher, skill="writing")
+    assert second["total"] == 1 and second["items"][0]["level"] == "A2"
     assert catalog(guest, topic="travel")["total"] == 2
     assert [row["title"] for row in catalog(guest, skill="listening")["items"]] == [SENTENCE]
     assert [row["title"] for row in catalog(guest, skill="speaking")["items"]] == [SENTENCE]
