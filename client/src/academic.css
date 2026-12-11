@@ -4,7 +4,10 @@
 .academic-error{margin:1rem 0;padding:1rem;border:1px solid #d28e81;border-radius:.75rem;background:#fff1ee;color:#851d1d}
 .academic-form{display:grid;align-items:start;justify-items:start;gap:.85rem;width:min(100%,38rem)}
 .academic-form label{display:grid;gap:.35rem;width:min(100%,34rem)}
-.academic-form label.academic-checkbox{display:flex;align-items:center;gap:.5rem}
+label.academic-checkbox{display:flex;align-items:center;gap:.5rem}
+.academic-checkbox input{flex:none}
+.academic-account-details{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.35rem .85rem;margin:0}
+.academic-account-details dd{margin:0;overflow-wrap:anywhere}
 .academic-form input:not([type=checkbox]),.academic-form select,.academic-form textarea{width:100%}
 .academic-section{margin-top:1rem}
 .academic-section .v6-card{margin-bottom:1rem}
@@ -17,6 +20,10 @@
 .learning-activities>section{border-bottom:1px solid var(--border,#dedbd0);padding-bottom:.8rem}
 .learning-activities textarea{width:100%;max-width:36rem;display:block;margin:.4rem 0}
 .learning-activities button,.learning-activities .actions button{padding:.5rem .8rem;border:1px solid #bbb4a5;border-radius:.5rem;background:#fff;cursor:pointer}
+.lesson-quiz-question{min-width:0;margin:0 0 .85rem;padding:.6rem .85rem;border:1px solid var(--border);border-radius:.65rem}
+.lesson-quiz-question legend,.lesson-quiz-question span{overflow-wrap:anywhere}
+.lesson-quiz-question label{display:flex;align-items:flex-start;gap:.55rem;padding:.25rem 0}
+.lesson-quiz-question input[type=radio]{flex:none;width:auto;margin:.25em 0 0;padding:0}
 .v6-guest .v6-page{max-width:1100px;margin:auto;padding:1rem}
 .hub-tabs a[aria-current=page]{background:#246f5f;color:#fff;border-color:#246f5f}
 .academic-lookup-status{position:fixed;right:1rem;bottom:5rem;z-index:10;max-width:min(24rem,calc(100% - 2rem));padding:.75rem;background:var(--card,#fffefb);border:1px solid #dedbd0;border-radius:.75rem}

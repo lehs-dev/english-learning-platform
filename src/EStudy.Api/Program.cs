@@ -37,7 +37,9 @@ if (builder.Configuration["AcademicDemo:SqlPassword"] is { Length: > 0 } sqlPass
     };
     builder.Configuration["ConnectionStrings:StudyDb"] = connection.ConnectionString;
 }
+var academicDemo = builder.Environment.IsDevelopment() && AcademicBootstrap.IsTarget(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddSingleton(new CourseTuitionPolicy(Enabled: !academicDemo));
 builder.Services.AddSingleton<AcademicCatalog>();
 builder.Services.AddScoped<AcademicVocabulary>();
 builder.Services.AddScoped<AcademicAccounts>();
@@ -144,7 +146,6 @@ if (seedLocalRoles)
 }
 // This starter is local-only until identity recovery, verification, audit and deployment controls ship.
 if (!app.Environment.IsDevelopment()) throw new InvalidOperationException("Production deployment is not enabled in this starter.");
-var academicDemo = AcademicBootstrap.IsTarget(builder.Configuration);
 if (academicDemo)
 {
     app.Use(async (context, next) =>
@@ -270,9 +271,14 @@ api.MapGet("/catalog", async (string? level, string? q, string? topic, int? page
             await GetActor(context.User, identity, ct) is { AccountKind: "Learner" } actor)
             learnerId = actor.Id;
     }
-    return await useCases.CatalogAsync(level, q, page ?? 1, ct, topic, teacher, paid, skill, learnerId);
+    var result = await useCases.CatalogAsync(level, q, page ?? 1, ct, topic, teacher, academicDemo ? null : paid, skill, learnerId);
+    return academicDemo ? result with { Items = result.Items.Select(course => course with { PriceVnd = 0 }).ToArray() } : result;
 });
-api.MapGet("/catalog/{id:guid}", (Guid id, string? topic, CourseUseCases useCases, CancellationToken ct) => useCases.PreviewAsync(id, ct, topic));
+api.MapGet("/catalog/{id:guid}", async (Guid id, string? topic, CourseUseCases useCases, CancellationToken ct) =>
+{
+    var preview = await useCases.PreviewAsync(id, ct, topic);
+    return academicDemo ? preview with { PriceVnd = 0 } : preview;
+});
 var profile = api.MapGroup("/profile").RequireAuthorization();
 profile.MapGet("/options", async (HttpContext context, ClaimsPrincipal principal, IIdentityAccess identity, LearningProfileUseCases useCases, CancellationToken ct) =>
 {
@@ -525,7 +531,8 @@ studio.AddEndpointFilter(async (context, next) =>
 });
 studio.MapGet("", async (ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) => await useCases.OwnAsync(await GetActor(user, identity, ct), ct));
 studio.MapPost("", async (CreateCourse input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
-    Results.Ok(await useCases.CreateAsync(await GetActor(user, identity, ct), input.Title, input.Level, ct, input.Summary, input.Objective, input.Topics, input.PriceVnd)));
+    Results.Ok(await useCases.CreateAsync(await GetActor(user, identity, ct), input.Title, input.Level, ct,
+        input.Summary, input.Objective, input.Topics, academicDemo ? 0 : input.PriceVnd)));
 studio.MapPost("/{id:guid}/scoring", async (Guid id, JsonElement input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
 {
     var command = ScoringPolicyInput.ParseOverride(input);

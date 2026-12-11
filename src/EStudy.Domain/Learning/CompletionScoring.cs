@@ -4,7 +4,7 @@ namespace EStudy.Domain.Learning;
 
 // Inputs are projections of one server-owned session snapshot and its submissions.
 // The session validates required instruction acknowledgments before scoring.
-public sealed record CompletionExercise(Guid ExerciseId, bool Required, decimal MaxPoints);
+public sealed record CompletionExercise(Guid ExerciseId, bool Required, decimal MaxPoints, bool IncludeWhenAttempted = false);
 public sealed record CompletionAttempt(Guid ExerciseId, int AttemptNumber, bool IsAcceptedFinal, decimal? EarnedPoints);
 
 public sealed class CompletionScore
@@ -30,7 +30,8 @@ public static class CompletionScoring
     public static CompletionScore Calculate(
         IEnumerable<CompletionExercise> exercises,
         IEnumerable<CompletionAttempt> attempts,
-        decimal effectivePassThreshold)
+        decimal effectivePassThreshold,
+        bool classifyPass = true)
     {
         if (effectivePassThreshold is < 0m or > 100m)
             throw new DomainException("learning.invalid_threshold", "Pass threshold must be 0-100.");
@@ -66,9 +67,13 @@ public static class CompletionScoring
         decimal totalMax = 0m;
         foreach (var exercise in snapshot.Values)
         {
-            if (!exercise.Required) continue;
+            if (!exercise.Required && !exercise.IncludeWhenAttempted) continue;
             if (!latest.TryGetValue(exercise.ExerciseId, out var attempt))
-                throw new DomainException("learning.required_activity_incomplete", "Required activity is incomplete.");
+            {
+                if (exercise.Required)
+                    throw new DomainException("learning.required_activity_incomplete", "Required activity is incomplete.");
+                continue;
+            }
 
             totalEarned += attempt.EarnedPoints!.Value;
             totalMax += exercise.MaxPoints;
@@ -78,7 +83,7 @@ public static class CompletionScoring
             return new CompletionScore(totalEarned, totalMax, null, null);
 
         // Compare exact products rather than the rounded display percentage.
-        var passed = totalEarned * 100m >= totalMax * effectivePassThreshold;
+        bool? passed = classifyPass ? totalEarned * 100m >= totalMax * effectivePassThreshold : null;
         var percent = decimal.Round(totalEarned / totalMax * 100m, 6, MidpointRounding.ToEven);
         return new CompletionScore(totalEarned, totalMax, percent, passed);
     }

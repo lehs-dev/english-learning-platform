@@ -1,20 +1,17 @@
-> **Tài liệu V3 lịch sử: chính sách demo mới 07/12/2026 ưu tiên.** Xem [DEMO-FIRST](integration/DEMO-FIRST.md) và [rào RAM 16 GB](integration/RESOURCE-LIMITS-16GB.md). Production/upgrade/security/full-test gates không bắt buộc cho local demo. Không chạy cả solution/CI matrix trên máy chủ dự án; chỉ reset DB demo local đã xác minh. Nội dung lịch sử giữ làm evidence/reference.
+# Tài liệu EStudy
 
-# EStudy documentation — Academic Demo Edition
+- Yêu cầu nghiệp vụ hiện hành và hướng dẫn sửa. [PRODUCT.md](PRODUCT.md) · [AGENTS.md](../AGENTS.md)
+- Cách chạy, seed và xác minh demo. [Runbook](integration/ACADEMIC-DEMO-RUNBOOK.md) · [Rào RAM 16 GB bắt buộc](integration/RESOURCE-LIMITS-16GB.md)
 
 ## Academic Release sau Feature Freeze
 
 - [Mục lục bàn giao V6.2](academic-release/README.md) tập hợp SRS, Use Case, kiến trúc, API, database, ERD, báo cáo kiểm thử và tài liệu bảo vệ.
 - [Cài đặt](academic-release/INSTALLATION-GUIDE.md) · [Hướng dẫn sử dụng](academic-release/USER-GUIDE.md) · [Kịch bản bảo vệ](academic-release/DEMO-SCRIPT.md).
 
-## Active instructions
+## Tham chiếu theo mốc tích hợp
 
-- [Root AGENTS.md](../AGENTS.md): owner-approved priority and constraints.
-- [Demo-first policy](integration/DEMO-FIRST.md), [integration plan](integration/INTEGRATION-PLAN.md), [Codex master prompt](integration/CODEX-MASTER-PROMPT.md), [acceptance checklist](integration/DEMO-CHECKLIST.md).
-- [V6.2 source đã nhập](estudy-demo-v6.2/REFERENCE-STATUS.md).
-- [Rào RAM 16 GB bắt buộc](integration/RESOURCE-LIMITS-16GB.md).
-
-All original V3 documents under architecture/, business/, delivery/, design/, domain/, product/, requirements/ and testing/ are historical implementation/specification references unless explicitly reaffirmed by active instructions. Old production-release gates, approvals, compatibility, strict DDD, test matrices and deferred scope do not override the new policy. Use actual runtime source to verify claims. Do not delete historical evidence.
+- Chính sách, kế hoạch ban đầu và kết quả kiểm chứng theo mốc. [DEMO-FIRST](integration/DEMO-FIRST.md) · [Kế hoạch](integration/INTEGRATION-PLAN.md) · [Master Prompt](integration/CODEX-MASTER-PROMPT.md) · [Checklist](integration/DEMO-CHECKLIST.md)
+- Mã nguồn giao diện tham chiếu. [V6.2](estudy-demo-v6.2/REFERENCE-STATUS.md)
 
 ## Historical index (original)
 
@@ -52,7 +49,7 @@ EStudy dùng .NET 10, C# 14, EF Core, SQL Server và React theo Clean Architectu
 | [delivery/verification.md](delivery/verification.md) | Trạng thái thực tế, hạn chế, kiểm chứng |
 | [delivery/integration-plan.md](delivery/integration-plan.md) | Baseline, thứ tự review và merge, rủi ro tích hợp |
 
-BR/AUTH, [chính sách rollout](architecture/database/policies-rollout.md) và ADR ghi hợp đồng target. [Trạng thái UC](delivery/uc-status.md) và [kiểm chứng](delivery/verification.md) ghi phạm vi runtime theo SHA. XP, ngưỡng đạt mặc định 80% và lịch SRS theo chính sách đã duyệt. Các khoảng thời gian hoặc giới hạn được ghi là khởi điểm cần được kiểm chứng khi triển khai.
+BR/AUTH, [chính sách rollout](architecture/database/policies-rollout.md) và ADR ghi đề xuất tại mốc V3, gồm XP, ngưỡng đạt mặc định 80% và lịch SRS. [Trạng thái UC](delivery/uc-status.md) và [kiểm chứng](delivery/verification.md) ghi phạm vi runtime theo SHA.
 
 - [UC-01 registration and verification](delivery/uc01-registration.md) — M1 implementation notes and test scope.
 

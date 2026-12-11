@@ -53,7 +53,8 @@
 
 .settings-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .settings-fields label { display: grid; gap: 6px; min-width: 0; font-weight: 650; }
-.settings-fields input {
+.settings-fields input,
+.settings-fields select {
   min-height: 44px;
   width: 100%;
   color: var(--skill-text);
@@ -95,6 +96,9 @@
 .settings-learning-facts dt { color: var(--skill-muted); }
 .settings-learning-facts dd { margin: 0; text-align: end; font-weight: 750; }
 .settings-setup { display: inline-flex; align-items: center; }
+.settings-preferences { margin: 8px 0 14px; }
+.settings-preferences select { min-width: 0; }
+.settings-privacy { margin-bottom: 12px; }
 
 .settings-theme {
   position: relative;

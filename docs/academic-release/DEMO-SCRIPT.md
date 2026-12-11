@@ -1,5 +1,7 @@
 # Kịch bản bảo vệ đồ án
 
+> Kịch bản dưới đây thuộc mốc bàn giao Academic Release. Với buổi bảo vệ, dùng các bước đối chiếu Guest, Learner và Teacher trong [runbook hiện hành](../integration/ACADEMIC-DEMO-RUNBOOK.md#kịch-bản-chấm) theo [PRODUCT.md](../PRODUCT.md).
+
 ## Chuẩn bị chung
 
 - Khởi động stack trước giờ chấm. Trong buổi diễn tập riêng, reset DB demo đã xác minh để các trạng thái seed sạch và từ đến hạn sẵn sàng. Trong buổi chấm, dùng cùng dữ liệu giữa các vai trò để giảng viên thấy khóa vừa tạo xuất hiện trong danh mục. [Chạy, seed và reset](../integration/ACADEMIC-DEMO-RUNBOOK.md)

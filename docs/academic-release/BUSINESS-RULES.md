@@ -1,6 +1,6 @@
 # Quy tắc nghiệp vụ hiện hành
 
-Các mã `BR` ở đây dùng trong bộ Academic Release. Mỗi quy tắc mô tả đường chạy của V6.2 tại baseline. [Yêu cầu](SRS.md) · [API](API-REFERENCE.md)
+Các mã `BR` dùng trong bộ Academic Release. Quyết định ngày 11/12/2026 xác lập hai hình thức học. Tự học dùng học liệu EStudy. Học cùng Teacher dùng bài giảng và tài liệu trong khóa của giảng viên. Tiến độ của hai hình thức được ghi riêng, XP dùng chung ledger. [Yêu cầu](SRS.md) · [API](API-REFERENCE.md)
 
 ## Tài khoản, phân quyền và truy cập
 
@@ -23,11 +23,13 @@ Nguồn. [Đăng nhập và đăng ký](../../src/EStudy.Infrastructure/Academic
 
 Nguồn. [AcademicStudy](../../src/EStudy.Infrastructure/AcademicDemo/AcademicStudy.cs) · [Catalog](../../src/EStudy.Infrastructure/AcademicDemo/AcademicCatalog.cs)
 
-## Phiên khóa học V3 và ghi danh
+## Khóa học Teacher và ghi danh
 
 - **BR-10 · Ghim phiên bản.** Ghi danh mới cần phiên bản công bố đang hoạt động và không bị chặn. Unique `(UserId, CourseVersionId)` chặn ghi danh trùng. Ghi danh hiện có giữ phiên bản khi công bố phiên bản mới theo supersession thông thường. Chặn khẩn cấp là một cơ chế riêng.
-- **BR-11 · Hoàn thành và đạt.** V3 ghim hoạt động, evaluator và ngưỡng khi mở phiên. Với phiên có điểm, lấy điểm hiệu lực từ lượt hợp lệ theo quy tắc phiên và so ngưỡng đang ghim. Mặc định là 80%, có slot override bài/khóa và chính sách V3. Phiên chỉ hoàn thành khi đã xử lý các phần bắt buộc, gồm xác nhận hướng dẫn khi được yêu cầu. Hoàn thành là trạng thái, `passed` là kết quả theo ngưỡng. Mục không chấm cho kết quả không có phần trăm khi tổng điểm bằng 0.
-- **BR-12 · Concurrency V3.** Lệnh phiên dùng `Revision` và request key theo nghiệp vụ. Phiên `Test` chặn lần nộp thứ hai cho bài tập đã trả lời và ẩn phản hồi khi đang làm. `Study`/`Practice` có thể nộp lại theo quy tắc V3. Pause/resume đổi trạng thái. `SessionIdleGuard` kiểm phiên hoạt động và có thể chuyển sang tạm dừng khi quá giới hạn nhàn rỗi.
+- **BR-11 · Học và hoàn thành.** Phiên mới trong khóa Teacher mở ở chế độ Học, có snapshot và có thể tạm dừng thủ công. Learner có thể học bài kế tiếp hoặc hoàn thành bài với mọi mức điểm, kể cả chưa nộp trắc nghiệm. Khi đã nộp, kết quả hoàn thành lấy lượt hợp lệ mới nhất và để trống `passed`. Phiên V3 đã tồn tại tiếp tục dùng snapshot, quy tắc làm bài và kết quả đã lưu của phiên đó.
+- **BR-12 · Nộp và làm lại.** Chọn đúng một phương án trên mỗi câu rồi nộp cả bộ. Server đối chiếu đáp án trong snapshot, mỗi câu đúng một điểm. Sau khi nộp, Learner thấy số câu đúng, điểm và đáp án. Có thể làm lại không giới hạn và đọc lại các lượt sau khi hoàn thành bài. Revision và request key giữ một kết quả khi gửi lại cùng lệnh.
+- **BR-25 · Tài nguyên trong bài.** Teacher sắp thứ tự bài học trong khóa và các khối trong bài. Video, audio và một bộ trắc nghiệm là các tài nguyên tùy chọn. Thảo luận gắn với bài học.
+- **BR-26 · Ngân hàng và tái sử dụng.** Mỗi Teacher soạn, sửa, tìm và lưu trữ câu hỏi của mình. Câu hỏi mới gồm văn bản, đúng bốn lựa chọn khác nhau A–D và duy nhất một đáp án đúng. Studio chọn, bỏ và sắp thứ tự câu hỏi của bộ trắc nghiệm. Mốc khoảng 20 câu là gợi ý biên soạn. Giới hạn kỹ thuật hiện hành là 100 câu, tương ứng sức chứa điểm của một khối. Sửa/lưu trữ câu hỏi gốc giữ bản sao đã ghim. Teacher có thể chủ động cập nhật câu hỏi trong bản nháp.
 
 Nguồn. [Ghi danh](../../src/EStudy.Application/Learning/EnrollmentUseCases.cs) · [Phiên khóa](../../src/EStudy.Application/Learning/SessionUseCases.cs) · [Chốt phiên](../../src/EStudy.Application/Learning/SessionUseCases.Completion.cs) · [Domain Session](../../src/EStudy.Domain/Learning/Session.cs)
 
@@ -62,9 +64,13 @@ Nguồn. [ReviewSchedule](../../src/EStudy.Domain/Retention/ReviewSchedule.cs) �
 
 ## Giao bài và vòng đời khóa
 
-- **BR-21 · Giao bài.** Teacher chọn Learner ghi danh `Active` theo đúng phiên bản sở hữu, bài từ danh sách catalog, tiêu đề 1–120 và hướng dẫn 1–1.200 ký tự. Hạn phải sau giờ server và trong vòng một năm. UI dùng giờ Việt Nam, lưu hạn UTC. GUID `requestId` là ID hàng giao. Retry cùng ID và nội dung giống nhau giữ một hàng. Dùng lại ID với dữ liệu khác trả `409`.
+- **BR-21 · Giao bài.** Teacher chọn Learner ghi danh `Active` theo đúng phiên bản sở hữu, nội dung từ khóa hoặc danh sách tự học, tiêu đề 1–120 và hướng dẫn 1–1.200 ký tự. Hạn và ngưỡng tùy chọn dùng cho báo cáo nhiệm vụ. Quyền học và tiến độ khóa độc lập với kết quả nhiệm vụ. UI dùng giờ Việt Nam, lưu hạn UTC. Retry cùng ID và nội dung giống nhau giữ nguyên nhiệm vụ. Dùng lại ID với dữ liệu khác trả `409`.
 - **BR-22 · Kết quả bài giao.** Đối chiếu theo Learner và khóa hoạt động tự học, chỉ lấy phiên gốc. So `CompletedAt` hoặc `UpdatedAt` của phiên với `AssignedAt` của bài giao. Lấy lần hoàn thành sớm nhất khớp yêu cầu. Hoàn thành trước hoặc bằng hạn là `OnTime`, sau hạn là `Late`. Nếu chưa có hoàn thành, quá hạn là `Overdue`, còn hạn và có phiên đang làm là `InProgress`, còn lại là `Pending`. Mở một bài giao dẫn đến bài tự học và kết quả được suy ra khi đọc.
 - **BR-23 · Trạng thái duyệt.** `Draft` hoặc `ChangesRequested` sửa được. **Gửi duyệt** kiểm nội dung từng bài và tạo `ReviewRequest` mới, chuyển `InReview`. Admin duyệt sang `Approved` hoặc trả `ChangesRequested` có ghi chú. Quyền, revision, round hiện hành và tính độc lập của người quyết định được kiểm phía server.
 - **BR-24 · Xuất bản và ẩn.** Xuất bản yêu cầu `Approved`, đúng review request và đúng kỳ vọng về phiên bản đang công bố. Ghi `PublicationWindow` mở, đóng cửa sổ cũ nếu thay thế, cùng transaction. Takedown ghi access block và audit. Catalog loại phiên bản có block khỏi kết quả. Bảng Admin có thể hiển thị `Unlisted` cho phiên bản `Published` không còn công khai. Chủ sở hữu có thể đọc kết quả hoàn thành ở khóa bị chặn, với feedback học liệu bị lược đi.
 
 Nguồn. [Giao bài và trạng thái](../../src/EStudy.Infrastructure/AcademicDemo/AcademicStaff.cs) · [Quy trình khóa](../../src/EStudy.Domain/Content/CourseVersion.cs) · [Xuất bản](../../src/EStudy.Application/Content/CourseUseCases.cs) · [Gỡ công bố](../../src/EStudy.Application/Content/CourseVersionAccess.cs)
+
+## Học liệu tự học từ cổng Admin
+
+**BR-27 · Trách nhiệm Admin.** Phạm vi sản phẩm gồm tạo và quản lý trực tiếp học liệu do EStudy cung cấp. Cổng hiện có duyệt khóa Teacher, quản trị tài khoản và quyền, thống kê, báo cáo và nhật ký. Tab Nội dung website chỉ sửa thông báo. Cổng còn thiếu danh sách biên soạn, thao tác tạo/sửa/lưu trữ và quy trình công bố cho bài tự học, kho từ, tài nguyên và giáo trình. Các module hiện lấy học liệu từ catalog EStudy, fixture SQL và nội dung đi kèm frontend. [Cổng Admin](../../client/src/academic-staff.jsx) · [API Academic](../../src/EStudy.Api/AcademicEndpoints.cs) · [Catalog tự học](../../src/EStudy.Infrastructure/AcademicDemo/AcademicCatalog.cs)

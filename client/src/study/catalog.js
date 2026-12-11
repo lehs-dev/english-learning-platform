@@ -182,6 +182,9 @@ readingLessons.push(
       ['To circumscribe the claim, the revised report separated participants who attended regularly from those who left early. The resulting comparison was less convenient to quote, but it made the uncertainty visible and allowed the panel to endorse a narrower conclusion.',
         'Để giới hạn phạm vi khẳng định, bản báo cáo sửa đổi tách người tham dự thường xuyên khỏi người rời chương trình sớm. So sánh mới khó trích dẫn ngắn gọn hơn, nhưng thể hiện sự bất định và cho phép hội đồng chấp nhận một kết luận hẹp hơn.'],
     ],
+    alternates: [[
+      'The panel did not completely reject the conclusions of the pilot. It took issue with the summary because it made a modest improvement look as though it applied equally to everyone who took part. An average may be accurate while still hiding whose circumstances changed.'
+    ]],
     words: ['repudiate', 'obfuscate', 'circumscribe'],
     questions: [
       ['What distinction is central to the panel’s criticism?', ['A correct average can hide unequal outcomes', 'An early departure always invalidates the result', 'A shorter report necessarily uses poorer evidence'],

@@ -8,6 +8,7 @@ namespace EStudy.Application.Learning;
 
 public sealed record EnrollmentDto(Guid Id, Guid CourseVersionId, Guid CourseId, string Title, string Level, string Status, DateTimeOffset EnrolledAt);
 public sealed record EnrollmentView(Guid AccountId, EnrollmentDto? Enrollment, EnrollmentDto? PinnedEnrollment = null);
+public sealed record CourseTuitionPolicy(bool Enabled);
 
 public interface IEnrollmentRepository
 {
@@ -31,8 +32,11 @@ public sealed class EnrollmentUseCases(
     TimeProvider clock,
     LearnerOnboarding onboarding,
     ICoursePublications publications,
-    CourseVersionAccess access)
+    CourseVersionAccess access,
+    CourseTuitionPolicy? tuition = null)
 {
+    private bool TuitionEnabled => tuition?.Enabled ?? true;
+
     // A new UC-05 enrollment pins the active publication. An existing
     // enrollment still replays after ordinary supersession.
     public async Task<EnrollmentDto> EnrollAsync(Actor actor, Guid courseVersionId, CancellationToken ct, Guid? expectedAccountId = null)
@@ -59,7 +63,7 @@ public sealed class EnrollmentUseCases(
                 if (pinned is not null) return pinned;
                 if (enrolled is not null)
                     throw new UseCaseException(409, "learning.enrollment_withdrawn", "Ghi danh này đã được hủy.");
-                if (version.PriceVnd > 0)
+                if (TuitionEnabled && version.PriceVnd > 0)
                     throw new UseCaseException(409, "learning.paid_enrollment_unavailable", "Khóa học có phí đang chờ mở đăng ký.");
 
                 var enrollment = Enrollment.Create(Guid.NewGuid(), actor.Id, courseVersionId, Guid.NewGuid(), clock.GetUtcNow(),
@@ -116,7 +120,7 @@ public sealed class EnrollmentUseCases(
             .SelectMany(section => section.Lessons.OrderBy(lesson => lesson.Position))
             .Select(lesson => new PreviewLessonDto(lesson.Id, lesson.Title, lesson.Position)).ToArray();
         return new CoursePreview(version.Id, version.CourseId, version.Title, version.Level.ToString(), version.PublishedAt,
-            lessons, version.PriceVnd, version.Summary, version.Objective, version.AuthorId,
+            lessons, TuitionEnabled ? version.PriceVnd : 0, version.Summary, version.Objective, version.AuthorId,
             Topics: version.Topics.Select(topic => new TopicDto(topic.Slug, topic.Name)).ToArray());
     }
 

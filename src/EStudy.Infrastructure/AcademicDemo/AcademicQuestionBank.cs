@@ -2,7 +2,6 @@ using System.Text.Json;
 using EStudy.Application.Common;
 using EStudy.Application.Content;
 using EStudy.Application.Identity;
-using EStudy.Application.Media;
 using EStudy.Domain.Content;
 using EStudy.Domain.Media;
 using EStudy.Infrastructure.Persistence;
@@ -30,14 +29,27 @@ internal sealed class AcademicQuestion
 }
 
 public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository courses, CourseUseCases studio,
-    IStudyMedia media, IPrivilegedContentTransaction security, TimeProvider clock)
+    IPrivilegedContentTransaction security, TimeProvider clock)
 {
-    private static readonly string[] Skills = ["listening", "speaking", "reading", "writing", "grammar", "vocabulary", "pronunciation"];
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private const int PageSize = 15;
 
-    public sealed record QuestionInput(string? Prompt, string? Level, string? Skill, string? Topic, string[]? Options,
-        int CorrectIndex, string? Explanation, string? Passage, Guid? Revision, Guid? AudioAssetId = null);
+    public sealed record QuestionInput(string? Prompt, string[]? Options, int? CorrectIndex, Guid? Revision,
+        string? Passage = null, Guid? AudioAssetId = null)
+    {
+        public string? Explanation
+        {
+            get;
+            init
+            {
+                field = value;
+                ExplanationSpecified = true;
+            }
+        }
+
+        internal bool ExplanationSpecified { get; private set; }
+    }
+
     public sealed record QuestionCommand(Guid Revision);
     public sealed record QuizInput(Guid Revision, string? Title, Guid[]? QuestionIds, Guid[]? RefreshQuestionIds = null);
 
@@ -70,30 +82,27 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
     public Task<object> SaveAsync(Actor actor, Guid? id, QuestionInput input, CancellationToken ct) =>
         security.ExecuteAsync(actor, Permissions.Create, current => SaveCoreAsync(current, id, input, ct), ct);
 
-    private async Task<object> SaveCoreAsync(Actor actor, Guid? id, QuestionInput input, CancellationToken ct,
-        bool allowMissingExplanation = false)
+    private async Task<object> SaveCoreAsync(Actor actor, Guid? id, QuestionInput input, CancellationToken ct)
     {
         var row = id is Guid key ? await FindOwnedAsync(actor, key, ct) : null;
         RequireAuthor(actor);
         if (row is not null && (row.Revision != input.Revision || row.ArchivedAt.HasValue)) throw Conflict();
-        if (!CourseUseCases.TryParseLevel(input.Level, out var level) || input.Skill is not { } skill || !Skills.Contains(skill))
-            throw AcademicStudy.Invalid("Chọn trình độ và kỹ năng của câu hỏi.");
+        if (!string.IsNullOrWhiteSpace(input.Passage) || input.AudioAssetId.HasValue)
+            throw AcademicStudy.Invalid("Đưa ngữ cảnh vào nội dung câu hỏi. Hãy gắn âm thanh vào bài học.");
         var options = input.Options?.Select(option => option?.Trim()).ToArray();
-        if (options is not { Length: >= 2 and <= 8 } || options.Any(option => option is not { Length: >= 1 and <= 600 }) ||
-            options.Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Length || input.CorrectIndex < 0 || input.CorrectIndex >= options.Length)
-            throw AcademicStudy.Invalid("Nhập 2 đến 8 lựa chọn khác nhau và chọn đúng một đáp án.");
-        if (input.AudioAssetId is Guid audioId) await media.RequireOwnedAudioAsync(actor.Id, audioId, ct);
+        if (options is not { Length: 4 } || options.Any(option => option is not { Length: >= 1 and <= 600 }) ||
+            options.Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.Length ||
+            input.CorrectIndex is not (>= 0 and <= 3))
+            throw AcademicStudy.Invalid("Nhập đúng bốn lựa chọn khác nhau và chọn một đáp án đúng.");
+        var explanation = input.Explanation?.Trim();
+        if (explanation is { Length: > 2000 })
+            throw AcademicStudy.Invalid("Giải thích đáp án được nhập tối đa 2000 ký tự.");
         var fresh = row is null;
         row ??= new() { Id = Guid.NewGuid(), TeacherId = actor.Id };
         row.Prompt = Required(input.Prompt, 2000);
-        row.Level = level.ToString();
-        row.Skill = skill;
-        row.Topic = Required(input.Topic, 80);
         row.OptionsJson = JsonSerializer.Serialize(options, Json);
-        row.CorrectIndex = input.CorrectIndex;
-        row.Explanation = allowMissingExplanation ? Optional(input.Explanation, 2000) : Required(input.Explanation, 2000);
-        row.Passage = Optional(input.Passage, 4000);
-        row.AudioAssetId = input.AudioAssetId;
+        row.CorrectIndex = input.CorrectIndex.Value;
+        if (input.ExplanationSpecified) row.Explanation = string.IsNullOrEmpty(explanation) ? null : explanation;
         row.Revision = Guid.NewGuid();
         row.UpdatedAt = clock.GetUtcNow();
         if (fresh) db.Add(row);
@@ -106,9 +115,8 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         {
             var row = await FindOwnedAsync(current, id, ct);
             if (row.Revision != command.Revision) throw Conflict();
-            return await SaveCoreAsync(current, null, new(row.Prompt, row.Level, row.Skill, row.Topic,
-                Options(row), row.CorrectIndex, row.Explanation, row.Passage, null, row.AudioAssetId), ct,
-                allowMissingExplanation: true);
+            var input = new QuestionInput(row.Prompt, Options(row), row.CorrectIndex, null) { Explanation = row.Explanation };
+            return await SaveCoreAsync(current, null, input, ct);
         }, ct);
 
     public Task ArchiveAsync(Actor actor, Guid id, QuestionCommand command, CancellationToken ct) =>
@@ -151,8 +159,11 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
                 keys.Add(saved!.AnswerFor(question));
                 continue;
             }
-            var options = Options(row).Select((text, index) => new QuizOption($"{questionId}-{index}", text)).ToArray();
-            questions.Add(new(questionId, row.Prompt, options, row.Passage, row.AudioAssetId));
+            var texts = Options(row);
+            if (!CanUseInQuiz(row, texts))
+                throw AcademicStudy.Invalid("Hãy dùng câu hỏi văn bản có bốn lựa chọn khi thêm vào trắc nghiệm.");
+            var options = texts.Select((text, index) => new QuizOption($"{questionId}-{index}", text)).ToArray();
+            questions.Add(new(questionId, row.Prompt, options));
             keys.Add(new(questionId, options[row.CorrectIndex].Id, row.Explanation));
         }
         var prompt = JsonSerializer.Serialize(new QuizPrompt(title, questions.ToArray()), Json);
@@ -188,19 +199,27 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
 
     private sealed record QuestionUsage(string QuestionId, int Uses);
 
-    private static object Project(AcademicQuestion row, int? uses = null) => new
+    private static object Project(AcademicQuestion row, int? uses = null)
     {
-        row.Id, row.Prompt, row.Revision, row.Level, row.Skill, row.Topic, options = Options(row),
-        row.CorrectIndex, row.Explanation, row.Passage, row.AudioAssetId, row.ArchivedAt, row.UpdatedAt, uses,
-    };
+        var options = Options(row);
+        return new
+        {
+            row.Id, row.Prompt, row.Revision, row.Level, row.Skill, row.Topic, options,
+            row.CorrectIndex, row.Explanation, row.Passage, row.AudioAssetId, row.ArchivedAt, row.UpdatedAt, uses,
+            canUseInQuiz = CanUseInQuiz(row, options),
+        };
+    }
 
     private static string[] Options(AcademicQuestion row) => JsonSerializer.Deserialize<string[]>(row.OptionsJson, Json)!;
-    private static string Required(string? value, int max) => Optional(value, max) ?? throw AcademicStudy.Invalid("Điền đầy đủ thông tin câu hỏi.");
-    private static string? Optional(string? value, int max)
+    private static bool CanUseInQuiz(AcademicQuestion row, string[] options) =>
+        options.Length == 4 && row.CorrectIndex is >= 0 and <= 3 && row.Passage is null && row.AudioAssetId is null;
+
+    private static string Required(string? value, int max)
     {
         var text = value?.Trim();
-        if (text?.Length > max) throw AcademicStudy.Invalid("Nội dung câu hỏi vượt độ dài cho phép.");
-        return string.IsNullOrEmpty(text) ? null : text;
+        if (string.IsNullOrEmpty(text)) throw AcademicStudy.Invalid("Điền đầy đủ thông tin câu hỏi.");
+        if (text.Length > max) throw AcademicStudy.Invalid("Nội dung câu hỏi vượt độ dài cho phép.");
+        return text;
     }
 
     private async Task CommitAsync(CancellationToken ct)

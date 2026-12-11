@@ -189,12 +189,15 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
     public Task<CourseDto> AddExerciseAsync(Actor actor, Guid id, Guid lessonId, Guid revision, string type,
         string promptJson, string answerJson, string? feedback, int? maxPoints, bool? required, CancellationToken ct, string? hint = null,
         bool normalizeTypingAnswer = false) =>
-        MutateAsync(actor, id, revision, Permissions.Create, true, c => c.AddExercise(lessonId, ParseExerciseType(type),
+        MutateAsync(actor, id, revision, Permissions.Create, true, c => c.AddExercise(lessonId,
+            actor.AccountKind == "Teacher"
+                ? throw new UseCaseException(400, "content.use_question_bank", "Hãy tạo trắc nghiệm từ ngân hàng câu hỏi.")
+                : ParseExerciseType(type),
             promptJson, answerJson, feedback, maxPoints ?? 1, required ?? true, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             hint, normalizeTypingAnswer), ct);
     public Task<CourseDto> AddQuizAsync(Actor actor, Guid id, Guid lessonId, Guid revision, string prompt, string rubric,
         int questionCount, CancellationToken ct) => MutateAsync(actor, id, revision, Permissions.Create, true, course =>
-            course.AddExercise(lessonId, ExerciseType.Quiz, prompt, rubric, null, questionCount, true,
+            course.AddExercise(lessonId, ExerciseType.Quiz, prompt, rubric, null, questionCount, false,
                 Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()), ct);
     public Task<CourseDto> EditQuizAsync(Actor actor, Guid id, Guid lessonId, Guid blockId, Guid revision,
         string prompt, string rubric, CancellationToken ct) => MutateAsync(actor, id, revision, Permissions.Create, true,

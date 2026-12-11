@@ -11,7 +11,11 @@ namespace EStudy.Application.Learning;
 public interface ILessonCompletionUnitOfWork
 {
     Task CommitAsync(Guid learnerId, Session completed, ObservedStudyInterval? interval, CancellationToken ct);
+    Task<IReadOnlyList<CompletionXpDto>> ReadXpAsync(Guid learnerId, Guid sessionId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<CompletionXpDto>>([]);
 }
+
+public sealed record CompletionXpDto(string Kind, int Delta);
 
 public sealed record CompletionExerciseResultDto(Guid ExerciseId, bool Correct, int EarnedPoints, int MaxPoints, string? Feedback,
     IReadOnlyList<string>? SubmittedAnswers = null, IReadOnlyList<string>? ReferenceAnswers = null,
@@ -21,7 +25,8 @@ public sealed record TypingComparisonDto(string Submitted, string Reference);
 public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid CourseVersionId, Guid LessonId,
     string LessonTitle, string Mode, string Status, DateTimeOffset CompletedAt, decimal EffectivePassThreshold,
     decimal EarnedPoints, decimal MaxPoints, decimal? ScorePercent, bool? Passed,
-    IReadOnlyList<CompletionExerciseResultDto> FinalAttempts, bool Perfect)
+    IReadOnlyList<CompletionExerciseResultDto> FinalAttempts, bool Perfect, IReadOnlyList<CompletionXpDto>? XpAwards = null,
+    bool IsCourseLesson = false, IReadOnlyList<AnswerResultDto>? QuizAttempts = null)
 {
     public static CompletionResultDto FromSession(Session session, bool includeFeedback = true)
     {
@@ -50,7 +55,8 @@ public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid
         return new(session.Id, session.EnrollmentId, session.CourseVersionId, session.LessonId,
             session.LessonTitle, session.Mode.ToString(), session.Status.ToString(), session.CompletedAt!.Value,
             session.EffectivePassThreshold, result.EarnedPoints, result.MaxPoints, result.ScorePercent, result.Passed, attempts,
-            session.IsPerfect);
+            session.IsPerfect, IsCourseLesson: session.IsCourseLesson,
+            QuizAttempts: session.IsCourseLesson && includeFeedback ? AnswerResultDto.QuizHistory(session) : null);
     }
 
     private static IReadOnlyList<string> ReadSubmission(AnswerSubmission attempt, SessionActivity activity)
@@ -107,14 +113,14 @@ public sealed partial class SessionUseCases
         var key = ValidateLearningCommand(revision, requestKey);
         try
         {
-            if (session.HasCompletionReplay(revision, key)) return CompletionResultDto.FromSession(session);
+            if (session.HasCompletionReplay(revision, key)) return await ReadCompletionAsync(actor.Id, session, true, ct);
             session.ValidateCompletion(revision);
             var now = clock.GetUtcNow();
             await SessionIdleGuard.RequireActiveAsync(session, now, unitOfWork, ct);
             var lastActivity = session.LastActivityAt;
             session.Complete(revision, key, Guid.NewGuid(), now);
             await completionUnitOfWork.CommitAsync(actor.Id, session, ObservedBetween(lastActivity, now), ct);
-            return CompletionResultDto.FromSession(session);
+            return await ReadCompletionAsync(actor.Id, session, true, ct);
         }
         catch (DomainException ex) { throw MapCompletionError(ex); }
         catch (UseCaseException ex) when (ex.Code == "learning.session_concurrent_update")
@@ -122,7 +128,7 @@ public sealed partial class SessionUseCases
             var committed = await GetOwnedAsync(actor, sessionId, ct);
             try
             {
-                if (committed.HasCompletionReplay(revision, key)) return CompletionResultDto.FromSession(committed);
+                if (committed.HasCompletionReplay(revision, key)) return await ReadCompletionAsync(actor.Id, committed, true, ct);
             }
             catch (DomainException conflict) { throw MapCompletionError(conflict); }
             throw;
@@ -132,8 +138,14 @@ public sealed partial class SessionUseCases
     public async Task<CompletionResultDto> GetResultAsync(Actor actor, Guid sessionId, CancellationToken ct)
     {
         var session = await GetOwnedAsync(actor, sessionId, ct, resultOnly: true);
-        return CompletionResultDto.FromSession(session, !await access.IsBlockedAsync(session.CourseVersionId, ct));
+        return await ReadCompletionAsync(actor.Id, session, !await access.IsBlockedAsync(session.CourseVersionId, ct), ct);
     }
+
+    private async Task<CompletionResultDto> ReadCompletionAsync(Guid learnerId, Session session, bool includeFeedback, CancellationToken ct) =>
+        CompletionResultDto.FromSession(session, includeFeedback) with
+        {
+            XpAwards = await completionUnitOfWork.ReadXpAsync(learnerId, session.Id, ct)
+        };
 
     private static string ValidateLearningCommand(Guid revision, string requestKey)
     {

@@ -420,7 +420,7 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
             b.ToTable("SessionCompletions", "learning", t => t.HasCheckConstraint("CK_SessionCompletions_Score",
                 "[EarnedPoints] BETWEEN 0 AND [MaxPoints] AND " +
                 "(([MaxPoints] = 0 AND [ScorePercent] IS NULL AND [Passed] IS NULL) OR " +
-                "([MaxPoints] > 0 AND [ScorePercent] IS NOT NULL AND [ScorePercent] BETWEEN 0 AND 100 AND [Passed] IS NOT NULL))"));
+                "([MaxPoints] > 0 AND [ScorePercent] IS NOT NULL AND [ScorePercent] BETWEEN 0 AND 100))"));
             b.HasKey(c => c.SessionId);
             b.Property(c => c.SessionId).ValueGeneratedNever();
             b.Property(c => c.RequestKey).HasMaxLength(64).IsRequired();

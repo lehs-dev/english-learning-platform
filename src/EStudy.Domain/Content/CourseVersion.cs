@@ -428,6 +428,8 @@ public sealed class CourseVersion
             throw new DomainException("content.invalid_exercise", "Max points must be between 1 and 100.");
         if (blockId == Guid.Empty || exerciseId == Guid.Empty || lesson.Blocks.Any(b => b.Id == blockId))
             throw new DomainException("content.invalid_block", "Block identifier is invalid or duplicated.");
+        if (type == ExerciseType.Quiz && lesson.Blocks.Any(b => b.SchemaVersion == QuizExercise.Version))
+            throw new DomainException("content.lesson_quiz_exists", "Mỗi bài học có tối đa một bộ trắc nghiệm.");
         ExerciseSchema.Validate(type, promptJson, answerJson);
         if (type == ExerciseType.Quiz && QuizExercise.Read(promptJson, answerJson).Prompt.Questions.Length != maxPoints)
             throw new DomainException("content.invalid_exercise", "Mỗi câu Quiz có đúng một điểm.");

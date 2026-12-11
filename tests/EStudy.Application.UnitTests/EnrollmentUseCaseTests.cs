@@ -70,6 +70,23 @@ public sealed class EnrollmentUseCaseTests
     }
 
     [Fact]
+    public async Task TuitionDisabledEnrollsPublishedVersionWithHistoricalPrice()
+    {
+        var store = new Store { Course = PublishedCourse(149_000) };
+        var service = Service(store, new CourseTuitionPolicy(Enabled: false));
+        var actor = Learner();
+
+        var enrolled = await service.EnrollAsync(actor, store.Course.Id, default);
+
+        Assert.Equal(store.Course.Id, enrolled.CourseVersionId);
+        Assert.Equal(enrolled, await service.EnrollAsync(actor, store.Course.Id, default));
+        Assert.Equal(0, (await service.OutlineAsync(actor, store.Course.Id, default)).PriceVnd);
+        Assert.Equal(149_000, store.Course.PriceVnd);
+        Assert.Single(store.Enrollments);
+        Assert.Equal(1, store.Commits);
+    }
+
+    [Fact]
     public async Task EnrollTwiceReturnsSameEnrollmentWithoutSecondCommit()
     {
         var store = new Store();
@@ -203,7 +220,8 @@ public sealed class EnrollmentUseCaseTests
         return course;
     }
 
-    private static EnrollmentUseCases Service(Store store) => new(store, store, store, store, TimeProvider.System, new LearnerOnboarding(store), store, new CourseVersionAccess(store));
+    private static EnrollmentUseCases Service(Store store, CourseTuitionPolicy? tuition = null) =>
+        new(store, store, store, store, TimeProvider.System, new LearnerOnboarding(store), store, new CourseVersionAccess(store), tuition);
 
     private sealed class Store : IEnrollmentRepository, IEnrollmentQueries, ICourseRepository, IUnitOfWork, ILearningProfileRepository, ICoursePublications, ICourseVersionAccess
     {

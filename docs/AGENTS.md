@@ -1,3 +1,5 @@
 # Quy tắc đọc tài liệu
 
-Root ../AGENTS.md và integration/DEMO-FIRST.md + RESOURCE-LIMITS-16GB.md là chỉ thị hiện hành. architecture, business, delivery, design, domain, product, requirements, testing là lịch sử V3, không gate bắt buộc khi xung đột. Chỉ đọc phần liên quan; giữ bằng chứng, không làm lại roadmap/traceability production. estudy-demo-v6.2/ có AGENTS riêng, giữ nguyên source: chuẩn UI, nghiệp vụ mock không phải DB truth. integration/ là hợp đồng demo hiện hành.
+- Dùng quyết định mới nhất của chủ dự án và [PRODUCT.md](PRODUCT.md) để xác định hành vi mong muốn. PRODUCT.md là nguồn yêu cầu nghiệp vụ hiện hành duy nhất trong repo. Dùng mã nguồn, SQL Server và giao diện đang chạy làm bằng chứng hiện trạng.
+- Chỉ tra cứu phần liên quan của các đặc tả cũ, tài liệu tích hợp, roadmap, Master Prompt, ADR, skill và source tham chiếu V6.2. Đặc tả cũ không được ghi đè quyết định mới. Giữ bằng chứng kiểm thử, lịch sử quản lý dự án và tài liệu được tiểu luận tham chiếu.
+- Tuân thủ quy tắc an toàn dữ liệu, bảo mật và kiểm chứng trong [AGENTS.md ở root](../AGENTS.md). Đọc [RESOURCE-LIMITS-16GB.md](integration/RESOURCE-LIMITS-16GB.md) trước mọi build, test hoặc runtime.

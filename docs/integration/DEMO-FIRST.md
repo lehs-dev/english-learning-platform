@@ -1,5 +1,7 @@
 # Chính sách demo-first đã duyệt
 
+> Chính sách tại mốc tích hợp 07/12/2026. Tra yêu cầu hiện hành và hướng dẫn thực thi tại [PRODUCT.md](../PRODUCT.md) và [AGENTS.md](../../AGENTS.md).
+
 Đồ án EStudy local/Development, dữ liệu tổng hợp, không khách hàng/SLA/vận hành sau chấm. Ưu tiên: UI V6.2 đẹp đúng > demo chạy thật > SQL thật > reset/seed/start dễ > kiến trúc. [Rào RAM 16 GB](RESOURCE-LIMITS-16GB.md) bắt buộc.
 
 | Giữ | Có thể đơn giản hóa/bỏ |

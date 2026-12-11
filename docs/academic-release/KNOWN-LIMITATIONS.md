@@ -12,12 +12,12 @@ Tài liệu áp dụng cho bản V6.2 Academic tại `67b730a4a1e1f6222ec1c32449
 | Giáo trình, CEFR và kho từ | CEFR tự khai trong onboarding. Kho 61 mục authored và hai giáo trình seed. Tra cứu, nghĩa và đáp án mẫu có giới hạn. Các nhóm gắn nhãn theo trình độ chỉ dùng dữ liệu EStudy. Hiện chưa có kiểm tra xếp lớp |
 | Thư mục giảng viên | Hiển thị tên và các khóa đang công bố. Hồ sơ public chi tiết, offering và quan hệ hướng dẫn thuộc API V3 riêng |
 | Hồ sơ ứng tuyển | Learner gửi và Admin lưu kết quả duyệt/từ chối. Việc tạo/kích hoạt Teacher mới qua grant của V3 nằm ngoài UI demo |
-| Quản trị | CMS cập nhật một thông báo. Có số liệu, lọc, đình chỉ và quyền soạn khóa demo. Màn tài khoản/Vai trò & quyền không trình bày toàn bộ governance, audit hoặc MFA của V3 |
+| Quản trị | Cổng Admin duyệt khóa Teacher, quản trị tài khoản/quyền, xem báo cáo, thống kê và audit. CMS cập nhật một thông báo. Phần tạo, sửa, lưu trữ và công bố học liệu tự học còn thiếu giao diện |
 | Quyền riêng tư | Onboarding lưu lựa chọn chia sẻ trong Academic profile. Xếp hạng tài khoản mới dùng display mode `Anonymous` của hồ sơ V3. Một hệ thống chia sẻ hoạt động công khai chưa nằm trong demo |
 
 ## Chưa triển khai trong V6.2 Academic
 
-Kho học liệu dùng chung và quy trình upload tác giả, ngân hàng câu hỏi hoặc đề thi độc lập, kiểm tra xếp lớp, chấm tay bài tự luận, hỏi đáp, inbox thông báo, khiếu nại và CMS đầy đủ chưa có màn hình/luồng demo hoàn chỉnh. Một số nhóm có API V3 hoặc bảng SQL phục vụ các hợp đồng trước đây. [API V3 còn map](API-REFERENCE.md) · [Schema](DATABASE-DESIGN.md)
+Ngân hàng câu hỏi riêng của Teacher và trắc nghiệm trong bài đã có trong Course Studio. Assessment độc lập, Final Assessment, đề thi, kiểm tra xếp lớp và chấm tay bài tự luận nằm ngoài phạm vi. [API](API-REFERENCE.md) · [Phạm vi nghiệp vụ](BUSINESS-RULES.md)
 
 Thanh toán/hoàn tiền, lịch dạy, lớp trực tuyến, cộng đồng, AI chấm giọng, email thật ở bản Academic và tích hợp thương mại nằm ngoài phạm vi đồ án. Ghi danh demo miễn phí. Các dữ liệu mẫu có thể xóa khi reset DB.
 

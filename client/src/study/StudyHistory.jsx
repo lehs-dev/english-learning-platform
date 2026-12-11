@@ -40,21 +40,44 @@ function ScopedHistory({ accountId, module, scope, activity, mode, hideWhenEmpty
     {rows?.length === 0 && <p className="muted">Chưa có phiên hoàn thành.</p>}
     {rows?.length > 0 && <div className="study-history">{rows.map(row =>
       <details key={row.id}>
-        <summary><b>{row.title}</b><span>{intentLabels[row.intent] || 'Luyện tập'} · {modeLabels[row.mode] || 'Tự học'} ·{' '}
+        <summary><b>{row.title}</b><span>{row.isRetry ? 'Ôn câu sai' : intentLabels[row.intent] || 'Luyện tập'} · {modeLabels[row.mode] || 'Tự học'} ·{' '}
           {row.result.percent === null ? 'Tự xác nhận' : `${row.result.percent}%`} · {new Date(row.completedAt).toLocaleDateString('vi-VN')}</span></summary>
         <small>{row.result.answered} mục{Number.isFinite(row.durationSeconds) && ` · ${Math.floor(row.durationSeconds / 60)} phút ${row.durationSeconds % 60} giây`}</small>
-        {row.items.map(item => {
-          const answer = row.answers[item.id];
-          const references = item.accepted?.length ? item.accepted : item.correct ? [item.correct] : [];
-          if (!references.length && answer?.earned == null) return null;
-          return <div className="study-review" key={item.id}>
-            <b>{item.prompt}</b>
-            <p>Bạn trả lời · {answer?.value || 'Bỏ qua'}</p>
-            {references.length > 0 && <p>Đáp án tham chiếu · {references.join(' / ')}</p>}
-            {answer?.earned != null && <small>{answer.earned} điểm{answer.assisted && ' · Đã dùng hỗ trợ'}</small>}
-          </div>;
-        })}
+        <StudyAnswers row={row}/>
       </details>)}</div>}
     {rows && <HistoryPager page={page} hasMore={history.value.hasMore} onChange={setPage}/>}
   </section>;
+}
+
+export function StudyXp({ awards, reason }) {
+  if (awards.length) return <ul>{awards.map(({kind, delta}) => <li key={kind}>
+    +{delta} XP · {['SelfStudyReview', 'DueReview'].includes(kind) ? 'Ôn từ đến hạn đủ điều kiện' : 'Lần đầu hoàn thành hoạt động'}
+  </li>)}</ul>;
+  return <p>0 XP · {{
+    Retry: 'Phiên ôn câu sai.',
+    Srs: 'Phiên này chưa có lượt ôn từ đến hạn đủ điều kiện thưởng.',
+    PersonalSet: 'Luyện bộ từ cá nhân.',
+    Completion: 'Hoạt động đã nhận thưởng hoàn thành ở lần học trước.',
+  }[reason]}</p>;
+}
+
+export function StudyHistoryDetail({ detail }) {
+  return <><StudyXp awards={detail.xpAwards} reason={detail.xpReason}/><StudyAnswers row={detail.session}/></>;
+}
+
+function StudyAnswers({row}) {
+  return row.items.map(item => {
+    const answer = row.answers[item.id];
+    const references = item.accepted?.length ? item.accepted : item.correct ? [item.correct] : [];
+    if (item.type === 'rating') return <div className="study-review" key={item.id}>
+      <b>{item.prompt}</b><p>Mức nhớ · {{Again:'Quên', Hard:'Khó', Good:'Nhớ', Easy:'Dễ'}[answer?.value] || 'Chưa ghi nhận'}</p>
+    </div>;
+    if (!references.length && answer?.earned == null) return null;
+    return <div className="study-review" key={item.id}>
+      <b>{item.prompt}</b>
+      <p>Bạn trả lời · {answer?.value || 'Bỏ qua'}</p>
+      {references.length > 0 && <p>Đáp án tham chiếu · {references.join(' / ')}</p>}
+      {answer?.earned != null && <small>{answer.earned} điểm{answer.assisted && ' · Đã dùng hỗ trợ'}</small>}
+    </div>;
+  });
 }

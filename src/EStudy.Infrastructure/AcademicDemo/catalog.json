@@ -6718,7 +6718,7 @@
           "id": "phat-am/i-long-say-2",
           "type": "confirm",
           "prompt": "Nghe và nhại lại: leave",
-          "audio": "leave",
+          "audio": "I leave.",
           "reference": "leave",
           "explanation": "Lưỡi cao và hướng về trước; môi hơi kéo ngang. Giữ âm dài.",
           "record": true
@@ -6791,7 +6791,7 @@
             "leave"
           ],
           "correct": "leave",
-          "audio": "leave",
+          "audio": "I leave.",
           "explanation": "Từ mẫu: leave"
         },
         {
@@ -6803,7 +6803,7 @@
             "live"
           ],
           "correct": "live",
-          "audio": "live",
+          "audio": "I live.",
           "explanation": "Từ đối chiếu: live"
         }
       ],
@@ -6839,7 +6839,7 @@
           "id": "phat-am/%C9%AA-say-2",
           "type": "confirm",
           "prompt": "Nghe và nhại lại: live",
-          "audio": "live",
+          "audio": "I live.",
           "reference": "live",
           "explanation": "Lưỡi hơi thấp hơn /iː/, âm ngắn và thư giãn.",
           "record": true
@@ -6912,7 +6912,7 @@
             "live"
           ],
           "correct": "live",
-          "audio": "live",
+          "audio": "I live.",
           "explanation": "Từ mẫu: live"
         },
         {
@@ -6924,7 +6924,7 @@
             "leave"
           ],
           "correct": "leave",
-          "audio": "leave",
+          "audio": "I leave.",
           "explanation": "Từ đối chiếu: leave"
         }
       ],
@@ -9425,7 +9425,8 @@
           "type": "text",
           "prompt": "Hội đồng không bác bỏ hoàn toàn kết luận của đợt thí điểm. Họ phản đối bản tóm tắt vì trình bày một mức cải thiện khiêm tốn như thể mọi người tham gia đều cải thiện như nhau. Số trung bình có thể chính xác nhưng vẫn che khuất việc tình hình của ai đã thay đổi.",
           "accepted": [
-            "The panel did not repudiate the pilot’s conclusions outright. It objected to the summary, which presented a modest improvement as if it were uniform across participants. An average can be accurate and yet obfuscate whose situation changed."
+            "The panel did not repudiate the pilot’s conclusions outright. It objected to the summary, which presented a modest improvement as if it were uniform across participants. An average can be accurate and yet obfuscate whose situation changed.",
+            "The panel did not completely reject the conclusions of the pilot. It took issue with the summary because it made a modest improvement look as though it applied equally to everyone who took part. An average may be accurate while still hiding whose circumstances changed."
           ],
           "audio": "The panel did not repudiate the pilot’s conclusions outright. It objected to the summary, which presented a modest improvement as if it were uniform across participants. An average can be accurate and yet obfuscate whose situation changed.",
           "reference": "The panel did not repudiate the pilot’s conclusions outright. It objected to the summary, which presented a modest improvement as if it were uniform across participants. An average can be accurate and yet obfuscate whose situation changed.",

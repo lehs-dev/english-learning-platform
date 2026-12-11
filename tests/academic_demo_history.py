@@ -13,7 +13,7 @@ from academic_demo_smoke import Client, demo_setting, study
 def verify(base, container):
     project = subprocess.check_output(["docker", "inspect", "--format",
                                        '{{index .Config.Labels "com.docker.compose.project"}}', container], text=True).strip()
-    assert project == "estudy-completion-fresh", "Use the dedicated SQL project reserved for the Academic Demo regression."
+    assert project in {"estudy-completion-fresh", "estudy-qa-round1"}, "Use the dedicated SQL project reserved for the Academic Demo regression."
     learner = Client(base)
     learner.request("/demo/history", expected=401)
     email = f"history-{uuid4().hex[:10]}@estudy.test"
@@ -75,9 +75,12 @@ def verify(base, container):
     details = learner.request("/demo/history?" + filters)
     assert len(details["items"]) == 4 and details["items"][-1]["id"] == old["id"]
     assert details["items"][-1]["result"]["percent"] == 0 and not details["hasMore"]
+    old_detail = learner.request("/demo/history/" + old["id"])
+    assert old_detail["session"]["id"] == old["id"] and old_detail["session"]["result"]["percent"] == 0
     other = Client(base)
     other.login(demo_setting("HaEmail"))
     assert not any(row["id"] == old["id"] for row in other.request("/demo/history?" + filters)["items"])
+    other.request("/demo/history/" + old["id"], expected=404)
     other.request("/demo/sessions", command | {"retrySessionId": old["id"]}, expected=404)
     retried = learner.request("/demo/sessions", command | {"retrySessionId": old["id"]})
     assert retried["isRetry"] and retried["intent"] == "Practice" and retried["activityId"].startswith(activity + ":retry:")

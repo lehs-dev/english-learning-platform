@@ -48,7 +48,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     private sealed record CompletionFact(string CompletionKey, string Module, DateTimeOffset StartedAt, DateTimeOffset CompletedAt,
         long PausedMilliseconds);
     private sealed record HistoryItem(Guid Id, string Title, string? CourseTitle, string Module, DateTimeOffset CompletedAt,
-        long DurationSeconds, decimal? Percent);
+        long DurationSeconds, decimal? Percent, string? Mode = null, bool IsRetry = false);
     private sealed record Answer(string Value, bool? Correct, int? Earned, bool Assisted, bool Skipped, DateTimeOffset AnsweredAt);
     private sealed record Result(int Answered, int TotalItems, int? Earned, int? Total, int? Percent, int Assisted, string[] MissedIds);
     private sealed record State(Guid Id, Activity Activity, string Intent, DateTimeOffset StartedAt)
@@ -552,11 +552,14 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             saved => saved.UserId == learner && saved.EntryId == entryId && !saved.IsSuspended, ct) : null;
         if (card is null) throw Invalid("Từ này đã được bỏ lưu.");
         if (card.DueAt > now) throw Invalid("Từ này đã được ôn. Hãy cập nhật danh sách đến hạn.");
-        var requestKey = AcademicBootstrap.Stable($"review:{sessionId:D}:{item.Id}").ToString("N");
+        var requestKey = ReviewRequestKey(sessionId, item.Id);
         var result = await reviews.ReviewAsync(new Actor(learner, new HashSet<string>()), card.Id,
             new(rating.ToString(), requestKey, card.Revision), ct);
         return XpGrant.Review(result.Id, result.PreviousDueAt, result.ReviewedAt, rating)?.Delta ?? 0;
     }
+
+    private static string ReviewRequestKey(Guid sessionId, string itemId) =>
+        AcademicBootstrap.Stable($"review:{sessionId:D}:{itemId}").ToString("N");
 
     private static Answer Evaluate(Item item, string value, bool skip, bool assisted, DateTimeOffset now)
     {
@@ -603,7 +606,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 var reveal = completed || (showFeedback && (s.Answers.ContainsKey(item.Id) || s.Hints.ContainsKey(item.Id))) ||
                     (item.Visible && s.Intent != "Test");
                 return reveal || item.Type is "confirm" or "rating" ? item :
-                    item with { Accepted = null, Correct = null, Reference = null, Explanation = null, Translation = null };
+                    item with { Accepted = null, Correct = null, Reference = null, Explanation = null, Translation = null,
+                        Audio = s.Activity.Module == "Video" || s.Activity.Mode == "translate" ? null : item.Audio };
             }),
         };
     }

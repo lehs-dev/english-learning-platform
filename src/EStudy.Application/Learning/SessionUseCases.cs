@@ -20,17 +20,14 @@ public sealed record SessionDto(
     int? SnapshotVersion = null, int ActivityCount = 0, SessionActivityDto? CurrentActivity = null,
     SessionModeSettingsDto? ModeSettings = null, DateTimeOffset? PausedAt = null, Guid Revision = default,
     IReadOnlyList<SessionActivityDto>? Activities = null, IReadOnlyList<AnswerResultDto>? LatestAttempts = null, Guid? ScorePolicyId = null,
-    IReadOnlyList<AnswerResultDto>? QuizAttempts = null)
+    IReadOnlyList<AnswerResultDto>? QuizAttempts = null, bool IsCourseLesson = false)
 {
     // Shared by start, replay, resume and the owner-scoped read.
     public static SessionDto FromSession(Session session)
     {
         var legacy = session.SnapshotVersion is null;
         var current = session.Activities.SingleOrDefault(a => a.Position == session.Cursor + 1);
-        var quizAttempts = session.Mode == SessionMode.Test ? null : session.AnswerSubmissions
-            .Where(attempt => attempt.EvaluatorVersion == QuizExercise.Version)
-            .OrderByDescending(attempt => attempt.OccurredAt).ThenByDescending(attempt => attempt.AttemptNumber)
-            .Take(30).Select(attempt => AnswerResultDto.FromSession(session, attempt)).ToArray();
+        var quizAttempts = session.Mode == SessionMode.Test ? null : AnswerResultDto.QuizHistory(session);
         return new SessionDto(
             session.Id, session.EnrollmentId, session.CourseVersionId, session.LessonId,
             session.LessonTitle, session.LessonInstruction, session.Mode.ToString(), session.Status.ToString(),
@@ -47,7 +44,8 @@ public sealed record SessionDto(
             {
                 var attempt = g.MaxBy(a => a.AttemptNumber)!;
                 return AnswerResultDto.FromSession(session, attempt, session.EffectiveEarnedPoints(attempt));
-            }).ToArray(), session.ScorePolicyId, quizAttempts is { Length: > 0 } ? quizAttempts : null);
+            }).ToArray(), session.ScorePolicyId, quizAttempts is { Length: > 0 } ? quizAttempts : null,
+            session.IsCourseLesson);
     }
 }
 
@@ -56,6 +54,7 @@ public sealed record ScoringPolicyPin(Guid Id, decimal PassThreshold);
 public interface ISessionRepository
 {
     Task<ScoringPolicyPin> ReadActiveScoringPolicyAsync(CancellationToken ct);
+    Task<bool> IsAcademicTeacherAsync(Guid authorId, CancellationToken ct);
     // Open lookup is tracked: starting over abandons the session it finds.
     Task<Session?> FindOpenAsync(Guid enrollmentId, Guid lessonId, CancellationToken ct);
     Task<Session?> FindByIdAsync(Guid sessionId, CancellationToken ct);
@@ -122,11 +121,12 @@ public sealed partial class SessionUseCases(
             var answered = await repository.FindByIdAsync(recorded.SessionId, ct);
             if (answered is not null) return await ObserveAsync(answered, ct);
         }
+        var courseLesson = await repository.IsAcademicTeacherAsync(version!.AuthorId, ct);
         var now = clock.GetUtcNow();
         var open = await repository.FindOpenAsync(enrollmentId, lessonId, ct);
         if (open is not null && !forceNew)
         {
-            if (open.Mode != sessionMode)
+            if (!courseLesson && open.Mode != sessionMode)
             {
                 // UC-06 race fix: spent key wins over mode conflict.
                 if (await repository.FindRequestAsync(enrollmentId, key, ct) is not null)
@@ -144,7 +144,7 @@ public sealed partial class SessionUseCases(
         var source = lesson.PassThresholdOverride.HasValue ? ThresholdSource.Lesson :
             version!.PassThresholdOverride.HasValue ? ThresholdSource.Course : ThresholdSource.Global;
         var session = Session.CreateFromLesson(Guid.NewGuid(), enrollmentId, version!, lesson, sessionMode,
-            key, payloadHash, threshold, source, Guid.NewGuid(), now, policy.Id);
+            key, payloadHash, threshold, source, Guid.NewGuid(), now, policy.Id, courseLesson);
         if (open is not null) open.Abandon(now, Guid.NewGuid());
         repository.Add(session);
         repository.AddRequest(SessionStartRequest.Create(Guid.NewGuid(), enrollmentId, key, session.Id, payloadHash, now));
@@ -165,7 +165,7 @@ public sealed partial class SessionUseCases(
             if (forceNew) throw;
             var winner = await repository.FindOpenAsync(enrollmentId, lessonId, ct);
             if (winner is null) throw;
-            if (winner.Mode != sessionMode)
+            if (!courseLesson && winner.Mode != sessionMode)
                 throw new UseCaseException(409, "learning.session_mode_conflict", "An open session for this lesson uses a different mode. Resume it or start over.",
                     new Dictionary<string, object?> { ["existingMode"] = winner.Mode.ToString() });
             winner.AutoPauseIfIdle(clock.GetUtcNow(), Guid.NewGuid());

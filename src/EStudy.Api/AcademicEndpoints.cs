@@ -83,6 +83,11 @@ internal static class AcademicEndpoints
             study.StartAsync(AccountId(http), input, ct));
         learner.MapPost("/sessions/{id:guid}", (Guid id, HttpContext http, AcademicStudy.SessionInput input,
             AcademicStudy study, CancellationToken ct) => study.UpdateAsync(AccountId(http), id, input, ct));
+        learner.MapGet("/history/{id:guid}", (Guid id, HttpContext http, AcademicStudy study, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "private, no-store";
+            return study.HistoryDetailAsync(AccountId(http), id, ct);
+        });
         learner.MapGet("/history", (HttpContext http, int? page, int? pageSize, bool? details, string? module,
             string? scope, string? activity, string? mode, AcademicStudy study, CancellationToken ct) =>
         {

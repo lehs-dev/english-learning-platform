@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { academic, useRemote } from './academic';
 import { dateTime } from './academic-activity';
+import { Modal } from './v6/ui';
 
 function PageButtons({ page, setPage, hasMore, busy }) {
   return <div className="study-actions">
@@ -23,7 +24,10 @@ export function CourseDiscussion({ versionId, lessonId, accountId }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [remove, setRemove] = useState(null);
+  const [removeError, setRemoveError] = useState('');
   const request = useRef(null);
+  const removing = useRef(false);
   const editor = useRef(null);
   const root = `/lesson-discussions/${versionId}/${lessonId}`;
   const remote = useRemote(`${root}?page=${page}`, accountId);
@@ -67,6 +71,31 @@ export function CourseDiscussion({ versionId, lessonId, accountId }) {
     }
   }
 
+  async function confirmRemove(event) {
+    event.preventDefault();
+    if (busy || removing.current) return;
+    removing.current = true;
+    setBusy(true);
+    setRemoveError('');
+    setNotice('');
+    try {
+      await academic(`${root}/${remove.id}/change`, { revision: remove.revision, remove: true }, accountId);
+      setRemove(null);
+      setForm(null);
+      setNotice('Đã gỡ bình luận.');
+      await remote.reload().catch(() => {});
+    } catch (failure) {
+      if (failure.status === 409) {
+        setRemove(null);
+        setError('Bình luận đã thay đổi. Hãy kiểm tra lại trước khi gỡ.');
+        await remote.reload().catch(() => {});
+      } else setRemoveError(failure.message);
+    } finally {
+      removing.current = false;
+      setBusy(false);
+    }
+  }
+
   function content(comment, canReply) {
     if (comment.removedAt) return <p className="muted">Bình luận đã được gỡ.</p>;
     return <>
@@ -80,8 +109,9 @@ export function CourseDiscussion({ versionId, lessonId, accountId }) {
         {comment.own ? <>
           <button type="button" className="btn" disabled={busy} onClick={() => open('edit', comment)}>Sửa</button>
           <button type="button" className="btn" disabled={busy} onClick={() => {
-            if (window.confirm('Gỡ bình luận này? Các phản hồi sẽ vẫn hiển thị.'))
-              run(`${root}/${comment.id}/change`, { revision: comment.revision, remove: true }, 'Đã gỡ bình luận.');
+            setError('');
+            setRemoveError('');
+            setRemove(comment);
           }}>Gỡ bình luận</button>
         </> : <>
           <button type="button" className="btn" disabled={busy} onClick={() => open('report', comment)}>Báo cáo</button>
@@ -98,6 +128,16 @@ export function CourseDiscussion({ versionId, lessonId, accountId }) {
     <RemoteState remote={remote}/>
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert" className="academic-error">{error}</p>}
+    {remove && <Modal title="Gỡ bình luận" close={() => { if (!busy) setRemove(null); }}>
+      <form className="academic-form" onSubmit={confirmRemove}>
+        <p>Bạn có muốn gỡ bình luận này? Các phản hồi sẽ vẫn hiển thị.</p>
+        {removeError && <p role="alert" className="academic-error">{removeError}</p>}
+        <div className="study-actions">
+          <button className="btn" type="button" disabled={busy} onClick={() => setRemove(null)}>Hủy</button>
+          <button className="btn dark" type="submit" disabled={busy}>{busy ? 'Đang gỡ…' : 'Gỡ bình luận'}</button>
+        </div>
+      </form>
+    </Modal>}
     {form && <form className="academic-form" onSubmit={submit}>
       <label>{{ report: 'Lý do báo cáo', reply: 'Nội dung trả lời', hide: 'Lý do ẩn bình luận' }[form.kind] || 'Nội dung bình luận'}
         <textarea ref={editor} value={form.text} rows={3} maxLength={['report', 'hide'].includes(form.kind) ? 500 : 2000} required disabled={busy}

@@ -163,7 +163,7 @@ async function checkSelfStudy(page, context) {
   await page.waitForFunction(() => window.demoVoice.spoken.some(call => call.word === 'sheep' && call.selected === 'en-AU'));
   await page.evaluate(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }));
   await example.click();
-  await page.getByText('Thiết bị chưa hỗ trợ giọng đọc.', { exact: true }).waitFor();
+  await page.getByText('Đã phát mẫu tổng hợp Anh-Anh có sẵn.', { exact: true }).waitFor();
 
   await page.getByRole('button', { name: 'Nghe & nhại', exact: true }).click();
   await page.getByRole('button', { name: /Bắt đầu luyện|Tiếp tục phiên đang học/ }).click();
@@ -190,7 +190,7 @@ async function checkSelfStudy(page, context) {
       }
     };
   });
-  await recorder.getByRole('button', { name: /Thu âm/ }).click();
+  await recorder.getByRole('button', { name: /Thử thu âm lại/ }).click();
   await recorder.getByText(/Đang ghi âm/).waitFor();
   await recorder.getByRole('button', { name: 'Dừng', exact: true }).click();
   await recorder.getByText(/Nghe lại để tự đối chiếu/).waitFor();
@@ -217,25 +217,32 @@ async function main() {
     });
     page.on('response', response => { if (response.status() >= 400) errors.push(`${response.status()} ${new URL(response.url()).pathname}`); });
 
+    let travelCourseHref;
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(new URL('/#/giao-vien', base).href);
+      await openGuestSession(page, context, '/#/giao-vien');
       await page.getByRole('heading', { name: 'Khóa học đã xuất bản' }).waitFor();
-      await page.getByLabel('Học phí', { exact: true }).selectOption('true');
-      const course = page.getByRole('link', { name: /Tiếng Anh khi đi du lịch/ });
+      assert.equal(await page.getByLabel('Học phí', { exact: true }).count(), 0);
+      const filtered = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/v1/catalog' && url.searchParams.get('level') === 'A1';
+      });
+      await page.getByLabel('Trình độ', { exact: true }).selectOption('A1');
+      assert.equal((await filtered).status(), 200);
+      const course = page.getByRole('link', { name: /Tiếng Anh khi đi du lịch.*A1/ });
       await course.waitFor();
-      assert.match(await course.innerText(), /149[.\s]000/);
+      assert.doesNotMatch(await course.innerText(), /149[.\s]000|miễn phí|có phí/i);
+      travelCourseHref = await course.getAttribute('href');
       await course.click();
-      await page.getByText('Khóa học có phí đang chờ mở đăng ký.').waitFor();
       await page.getByText(/Thời lượng dự kiến.*\d+ phút/).waitFor();
-      assert.equal(await page.getByRole('button', { name: /ghi danh/ }).count(), 0);
-      console.log(`PASS catalog and paid course detail at ${width}px`);
+      await page.getByRole('button', { name: 'Đăng nhập để ghi danh →', exact: true }).waitFor();
+      assert.equal(await page.getByText(/149[.\s]000|Khóa học có phí/).count(), 0);
+      console.log(`PASS catalog and A1 travel course preview without tuition at ${width}px`);
     }
 
-    await page.goto(new URL('/#/khoa-hoc', base).href);
+    await openGuestSession(page, context, '/#/khoa-hoc');
     if (process.env.ESTUDY_SMOKE_CATALOG_PAGES === '1') {
       const catalog = page.locator('section.study-card').filter({ has: page.getByRole('heading', { name: 'Khóa học đã xuất bản' }) });
-      await catalog.getByLabel('Học phí', { exact: true }).selectOption('');
       const tiles = catalog.locator('a.study-tile');
       const links = () => tiles.evaluateAll(elements => elements.map(element => element.href));
       await catalog.getByText(/Trang 1\/\d+/).waitFor();
@@ -268,7 +275,7 @@ async function main() {
     assert.equal(await passwordField.getAttribute('type'), 'password');
     await dialog.getByLabel('Xác nhận mật khẩu', { exact: true }).fill(password);
     await dialog.getByRole('button', { name: 'Đăng ký →', exact: true }).click();
-    await dialog.getByText(/Đã tiếp nhận đăng ký demo/).waitFor();
+    await dialog.getByText(/Yêu cầu đăng ký đã được tiếp nhận/).waitFor();
     await dialog.getByLabel('Mật khẩu', { exact: true }).fill(password);
     await dialog.getByLabel('Duy trì đăng nhập').check();
     const signIn = page.waitForResponse(response => response.url().endsWith('/auth/demo-login'));
@@ -317,6 +324,11 @@ async function main() {
       await dialog.getByLabel('Mật khẩu', { exact: true }).fill(process.env.AcademicDemo__LearnerPassword);
       await dialog.getByRole('button', { name: 'Đăng nhập →', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });
+      await page.goto(new URL(travelCourseHref, base).href);
+      const travelEnroll = page.getByRole('button', { name: 'Ghi danh →', exact: true });
+      const travelLesson = page.getByRole('link', { name: /^Bài 1 · / });
+      await travelEnroll.or(travelLesson).first().waitFor();
+      assert.equal(await page.getByText(/149[.\s]000|Khóa học có phí/).count(), 0);
       if (process.env.ESTUDY_SMOKE_PINNED_SNAPSHOT) {
         const { title, previousId, currentId } = JSON.parse(readFileSync(process.env.ESTUDY_SMOKE_PINNED_SNAPSHOT, 'utf8'));
         await page.goto(new URL('/#/khoa-hoc', base).href);
@@ -379,20 +391,20 @@ async function main() {
       const courseId = process.env.ESTUDY_SMOKE_COURSE_ID;
       if (courseId) {
         await page.goto(new URL(`/#/khoa-hoc/${courseId}`, base).href);
-        const enroll = page.getByRole('button', { name: /Ghi danh miễn phí/ });
+        const enroll = page.getByRole('button', { name: 'Ghi danh →', exact: true });
         const firstLesson = page.getByRole('link', { name: /Bài 1/ });
         await enroll.or(firstLesson).first().waitFor();
         if (await enroll.isVisible()) await enroll.click();
         await firstLesson.click();
-        await page.getByRole('button', { name: /Mở bài học/ }).click();
-        const quiz = page.getByRole('button', { name: 'Nộp Quiz', exact: true });
+        await page.getByRole('button', { name: /^(Mở bài học|Học lại bài) →$/ }).click();
+        const quiz = page.getByRole('button', { name: 'Nộp bài', exact: true });
         await quiz.waitFor();
-        assert.equal(await page.getByText('Morning là buổi sáng.', { exact: true }).count(), 0);
-        await page.getByRole('radio', { name: 'Good morning', exact: true }).check();
-        await page.getByRole('radio', { name: 'Goodbye', exact: true }).check();
+        assert.equal(await page.getByText('Đáp án · Good morning', { exact: true }).count(), 0);
+        await page.getByRole('radio', { name: 'A. Good morning', exact: true }).check();
+        await page.getByRole('radio', { name: 'B. Goodbye', exact: true }).check();
         await quiz.click();
-        await page.getByText('2/2 điểm · 100%', { exact: true }).waitFor();
-        await page.getByText('Morning là buổi sáng.', { exact: true }).waitFor();
+        await page.getByText('2/2 câu đúng · 2/2 điểm (100%)', { exact: true }).waitFor();
+        await page.getByRole('status').getByText('Đáp án · Good morning', { exact: true }).waitFor();
         const discussion = page.getByRole('region', { name: 'Thảo luận bài học' });
         await discussion.getByRole('button', { name: 'Viết bình luận' }).click();
         const comment = `<b>Bình luận Chromium ${randomUUID().slice(0, 8)}</b>`;
@@ -411,21 +423,19 @@ async function main() {
         await page.getByRole('heading', { name: 'Bài ôn tiếp theo', exact: true }).waitFor();
         await lessonNavigation.getByRole('link', { name: /Bài trước/ }).click();
         await page.getByRole('link', { name: /Tiếp tục bài học/ }).click();
-        await page.getByText('2/2 điểm · 100%', { exact: true }).waitFor();
-        const writing = page.getByLabel('Câu trả lời', { exact: true });
-        await writing.fill('  GOOD   night! ');
-        await page.getByRole('button', { name: 'Kiểm tra đáp án', exact: true }).click();
+        await page.getByText('2/2 câu đúng · 2/2 điểm (100%)', { exact: true }).waitFor();
+        await page.getByRole('button', { name: 'Làm lại trắc nghiệm', exact: true }).click();
+        await page.getByRole('radio', { name: 'B. Good night', exact: true }).check();
+        await page.getByRole('radio', { name: 'A. Hello', exact: true }).check();
+        await quiz.click();
+        await page.getByText('0/2 câu đúng · 0/2 điểm (0%)', { exact: true }).waitFor();
         await page.getByRole('button', { name: 'Hoàn thành bài học', exact: true }).click();
         const result = page.getByRole('region', { name: 'Kết quả hoàn thành' });
-        await result.getByText('Kết quả từng câu', { exact: true }).click();
-        await result.getByText('Bạn trả lời · GOOD night!', { exact: true }).waitFor();
-        await result.getByText('Đáp án tham chiếu · Good morning.', { exact: true }).waitFor();
-        const difference = result.getByLabel('Đối chiếu theo cách chấm');
-        assert.equal(await difference.locator('.extra').innerText(), 'night');
-        assert.equal(await difference.locator('.missing').innerText(), 'morning');
+        await result.getByText('Lịch sử làm trắc nghiệm (2 lượt)', { exact: true }).click();
+        await result.getByText(/Lượt 1 · 2\/2 câu đúng/).waitFor();
         await page.reload();
-        await result.getByText('Kết quả từng câu', { exact: true }).click();
-        assert.equal(await difference.locator('.extra').innerText(), 'night');
+        await result.getByText('Lịch sử làm trắc nghiệm (2 lượt)', { exact: true }).click();
+        await result.getByText(/Lượt 2 · 0\/2 câu đúng/).waitFor();
         console.log('PASS published Quiz, persistent discussion and previous/next navigation with session resume');
       }
 

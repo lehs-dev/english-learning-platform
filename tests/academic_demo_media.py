@@ -157,7 +157,20 @@ def verify_direct(base, directory, snapshot=None):
         snapshot.write_text(json.dumps({"title": course["title"], "previousId": version, "currentId": new_id}) + "\n")
 
 
+def verify_text_question(base):
+    teacher = Client(base)
+    teacher.login(demo_setting("TeacherEmail"), role="Teacher")
+    bank = "/teacher/demo/questions"
+    source = {"prompt": "Ôn câu chào " + uuid4().hex[:8], "options": ["Hello", "Goodbye", "Yes", "No"], "correctIndex": 0}
+    teacher.request(bank, source | {"audioAssetId": str(uuid4())}, expected=400)
+    teacher.request(bank, source | {"passage": "A separate passage."}, expected=400)
+    question = teacher.request(bank, source)
+    assert question["canUseInQuiz"] and question["audioAssetId"] is None and question["passage"] is None
+    print("PASS new bank questions use text and four choices. Lesson media is verified separately.")
+
+
 def verify_question_audio(base, directory, snapshot=None):
+    """Run this historical authoring regression against the pre-hotfix baseline."""
     teacher, learner, admin, guest = (Client(base) for _ in range(4))
     teacher.login(demo_setting("TeacherEmail"), role="Teacher")
     learner.login(demo_setting("StudentEmail"))
@@ -423,7 +436,8 @@ if __name__ == "__main__":
     parser.add_argument("--snapshot", type=Path)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--direct", action="store_true", help="Use teacher-declared rights and no SHA allowlist")
-    modes.add_argument("--questions", action="store_true", help="Verify question bank audio and Quiz snapshot playback")
+    modes.add_argument("--questions", action="store_true", help="Verify current text-only question bank")
+    modes.add_argument("--legacy-questions", action="store_true", help="Verify Quiz audio authoring on the pre-hotfix baseline")
     args = parser.parse_args()
     url = urlsplit(args.base)
     if url.scheme != "http" or url.hostname not in {"localhost", "127.0.0.1"}:
@@ -431,6 +445,8 @@ if __name__ == "__main__":
     if args.direct:
         verify_direct(args.base, args.fixture, args.snapshot)
     elif args.questions:
+        verify_text_question(args.base)
+    elif args.legacy_questions:
         verify_question_audio(args.base, args.fixture, args.snapshot)
     elif args.snapshot and not (args.fixture / "owned-audio.webm").is_file():
         parser.error("An audio fixture is required for the browser snapshot.")

@@ -14,7 +14,13 @@ public static class LocalDemoCurriculum
     private static readonly Guid PathId = Guid.Parse("7fc67592-bd60-4db0-b286-ae4bf7d43000");
     private static readonly Guid VersionId = Guid.Parse("5628e789-32c8-4878-b06f-c56fbae4cfee");
 
-    public static async Task SeedAsync(IServiceProvider services, IConfiguration configuration, CancellationToken ct = default)
+    public static Task SeedAsync(IServiceProvider services, IConfiguration configuration, CancellationToken ct = default) =>
+        SeedAsync(services, configuration, 1, ct);
+
+    internal static Task SeedAcademicRevisionAsync(IServiceProvider services, IConfiguration configuration, int number, CancellationToken ct) =>
+        SeedAsync(services, configuration, number, ct);
+
+    private static async Task SeedAsync(IServiceProvider services, IConfiguration configuration, int number, CancellationToken ct)
     {
         if (!services.GetRequiredService<IHostEnvironment>().IsDevelopment())
             throw new InvalidOperationException("Demo curriculum requires Development.");
@@ -36,12 +42,13 @@ public static class LocalDemoCurriculum
             """, ct);
 
         var versions = db.Set<CurriculumVersion>();
+        var versionId = number == 1 ? VersionId : AcademicDemo.AcademicBootstrap.Stable($"manual-qa-curriculum-v{number}");
         var prior = await versions.AsNoTracking().Include(version => version.Chapters).ThenInclude(chapter => chapter.Items)
-            .SingleOrDefaultAsync(version => version.PathId == PathId && version.Number == 1, ct);
+            .SingleOrDefaultAsync(version => version.PathId == PathId && version.Number == number, ct);
         if (prior is not null)
         {
             var resources = prior.Chapters.SelectMany(chapter => chapter.Items).Select(item => item.Resource).ToArray();
-            if (prior.Id != VersionId || prior.PublishedAt is null || !resources.Contains(sentence) || !resources.Contains(grammar))
+            if (prior.Id != versionId || prior.PublishedAt is null || !resources.Contains(sentence) || !resources.Contains(grammar))
                 throw new InvalidOperationException("The published demo path already pins different resources.");
             await transaction.CommitAsync(ct);
             return;
@@ -57,11 +64,11 @@ public static class LocalDemoCurriculum
                                 select new { CollectionId = collection.Id, GroupId = row.Id }).SingleOrDefaultAsync(ct)
             ?? throw new InvalidOperationException("Seed the authored demo vocabulary before seeding the demo path.");
 
-        var version = CurriculumVersion.CreateDraft(VersionId, PathId, 1, "Tiếng Anh hằng ngày", ProficiencyLevel.A1);
+        var version = CurriculumVersion.CreateDraft(versionId, PathId, number, "Tiếng Anh hằng ngày", ProficiencyLevel.A1);
         var lessonChapter = Guid.Parse("4f52ee1f-6235-49c6-8cbd-ba88a065e528");
         var vocabularyChapter = Guid.Parse("62f2937b-b24c-4fea-b998-7f09bead801e");
-        version.AddChapter(lessonChapter, lessonChapter, "Câu và ngữ pháp");
-        version.AddChapter(vocabularyChapter, vocabularyChapter, "Từ vựng đi lại");
+        version.AddChapter(Physical(lessonChapter), lessonChapter, "Câu và ngữ pháp");
+        version.AddChapter(Physical(vocabularyChapter), vocabularyChapter, "Từ vựng đi lại");
         Add("5d6a8626-d82e-4a55-ae9a-ec8ac4e9c3a7", lessonChapter, grammar);
         Add("bb49620b-efe8-4bfa-840a-cd691eef2072", lessonChapter, sentence);
         Add("288a0967-53a7-47d5-a875-b5e9d9acfae0", vocabularyChapter,
@@ -71,10 +78,12 @@ public static class LocalDemoCurriculum
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
 
+        Guid Physical(Guid id) => number == 1 ? id : AcademicDemo.AcademicBootstrap.Stable($"manual-qa-curriculum-v{number}-{id}");
+
         void Add(string id, Guid chapter, CurriculumResource resource)
         {
             var identity = Guid.Parse(id);
-            version.AddItem(chapter, identity, identity, resource);
+            version.AddItem(Physical(chapter), Physical(identity), identity, resource);
         }
     }
 
@@ -96,7 +105,8 @@ public static class LocalDemoCurriculum
                          select new { version, lesson };
         var available = resource.Kind == CurriculumResourceKind.GrammarLesson
             ? await candidates.AnyAsync(row => row.version.Topics.Any(topic => topic.Slug == "grammar"), ct)
-            : await candidates.AnyAsync(row => row.lesson.Blocks.Any(block => block.SchemaVersion == "typing/1" || block.SchemaVersion == "typing/2"), ct);
+            : await candidates.AnyAsync(row => row.lesson.Blocks.Any(block => block.SchemaVersion == "typing/1" ||
+                block.SchemaVersion == "typing/2" || block.SchemaVersion == QuizExercise.Version), ct);
         if (!available)
             throw new InvalidOperationException("The demo requires an active A1 publication with an exact lesson of the requested kind.");
     }

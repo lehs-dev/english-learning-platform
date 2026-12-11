@@ -6,15 +6,15 @@ import OwlAssistant from './OwlAssistant';
 import GuidedTour, { learnerSteps, useGuidedTour } from './GuidedTour';
 import { academic, useRemote } from './academic';
 import { passwordError, registrationErrors } from './academic-auth.mjs';
-import { coursePrice } from './course-metadata';
 import { dateTime, duration, moduleName, WeekActivity } from './academic-activity';
 import { CourseHub, CurriculumPanel, CurriculumVocabularyPage, LoadState } from './academic-courses';
 import { StaffPortal } from './academic-staff';
 import { contentDefault } from './authored';
 import { packs, typingLessons } from './study/catalog';
 import { GrammarPage, PronunciationPage, ReadingPage, RoadmapStudy, TypingPage, VideoPage, VocabularyPage } from './study/StudyPages';
-import { HistoryPager } from './study/StudyHistory';
-import { speak } from './study/Runner';
+import { HistoryPager, StudyHistoryDetail } from './study/StudyHistory';
+import { CompletionResult } from './app/CompletionResult';
+import { ACCENTS, GOALS, LEVELS, MINUTES } from './preferences';
 import { skillByRoute, StudyGlyph, StudyHero } from './study/StudyUI';
 import './style.css';
 import './upgrade.css';
@@ -187,7 +187,7 @@ function Auth({ mode, setMode, close, submit, resetLink, onPasswordReset, admin 
       if (register) {
         await academic('/auth/demo-register', { name, email, password, confirmPassword: confirmation });
         switchMode('login');
-        setNotice('Đã tiếp nhận đăng ký demo. Bạn có thể đăng nhập bằng thông tin của mình.');
+        setNotice('Yêu cầu đăng ký đã được tiếp nhận. Nếu bạn đã có tài khoản, hãy đăng nhập hoặc khôi phục mật khẩu.');
       } else if (forgot) {
         await academic('/auth/forgot-password', { email: email.trim() });
         setNotice('Nếu email đủ điều kiện, liên kết sẽ có trong hộp thư demo Mailpit.');
@@ -299,7 +299,6 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   const [gear, setGear] = useState(false);
   const [lookup, setLookup] = useState(null);
   const [busy, setBusy] = useState(false);
-  const say = (text, accent) => speak(text, accent, 1, notify);
   const [dark, setDark] = useState(() => localStorage.getItem('estudy:dark') === 'yes');
   const draftKey = 'estudy:onboarding-draft:' + account.id;
   const [draft, setDraft] = useState(() => {
@@ -389,7 +388,7 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     {home.error || 'Đang tải hồ sơ…'}{home.error && <button className="btn" onClick={() => home.reload().catch(() => {})}>Thử lại</button>}
     <button className="btn" onClick={logout}>Đăng xuất</button></div>;
   if (setup) return <Onboarding61 data={data} userId={account.id} required={!data.onboarded}
-    patch={patch} onFinish={finishOnboarding} onLogout={logout} say={say}/>;
+    patch={patch} onFinish={finishOnboarding} onLogout={logout}/>;
 
   try { data.videos = JSON.parse(localStorage.getItem('estudy:local-video:' + account.id)) || []; }
   catch { data.videos = []; }
@@ -399,7 +398,7 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   const teacherArea = ['giao-vien', 'khoa-hoc', 'bai-duoc-giao'].includes(base);
   const nav = [{ id: '', name: 'Trang chủ', icon: '🏠', color: 'yellow' },
     ...contentDefault.modules.filter(module => !module.hidden && module.id !== 'tu-dien' && module.id !== 'giao-vien'),
-    { id: 'ban-be', name: 'Tiến độ & xếp hạng', icon: '🏆', color: 'peach' },
+    { id: 'hoat-dong', name: 'Tiến độ & xếp hạng', icon: '🏆', color: 'peach' },
     { id: 'giao-vien', name: 'Học cùng giáo viên', icon: '👩🏻‍🏫', color: 'pink' }];
   let page;
   const vocabularyGroup = parts[1]?.match(/^giao-trinh-([0-9a-f-]{36})$/i)?.[1];
@@ -422,7 +421,6 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     <div className="study-progress-layout"><Ranking account={account}/><History data={data}/></div>
   </>;
   else if (base === 'cai-dat' && params.get('tab') === 'activity') page = <History data={data}/>;
-  else if (base === 'cai-dat' && params.get('tab') === 'payments') page = <Panel title="Lịch sử giao dịch"><p>Thanh toán chưa mở trong bản demo.</p></Panel>;
   else if (base === 'cai-dat') page = <Profile data={data} refresh={home.reload} notify={notify} setDark={setDark}/>;
   else if (base === 'phap-ly') page = <Panel title="Thông tin bản demo"><p>{contentDefault.site.legal}</p></Panel>;
   else page = <Panel title="Không tìm thấy trang"><a href="#/">Về trang chủ →</a></Panel>;
@@ -457,7 +455,7 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
     <LoadState remote={dictionary} loading="Đang tải kho từ…"/>
     <button className="btn" onClick={() => setLookup(null)}>Đóng tra từ</button>
   </div>}
-  <OwlAssistant data={data} patch={patch} words={dictionary.value || []} notify={notify} say={say} lookup={dictionary.value ? lookup : null}
+  <OwlAssistant data={data} patch={patch} words={dictionary.value || []} notify={notify} lookup={dictionary.value ? lookup : null}
     onLookup={openDictionary} closeLookup={() => setLookup(null)}
     onTasks={() => { go('/'); setTimeout(() => document.querySelector('[data-tour=learner-plan]')?.scrollIntoView(), 100); }}
     onReport={() => notify('Báo lỗi: gửi mô tả cho nhóm EStudy trong buổi demo.')}
@@ -500,7 +498,7 @@ function Home({ data, catalog, site, check, busy, openDictionary }) {
       <LoadState remote={catalog} loading="Đang tải khóa học…"/>
       {catalog.value?.items.length === 0 && <p>Chưa có khóa học xuất bản.</p>}
       <div className="study-grid">{catalog.value?.items.slice(0, 3).map(course => <a key={course.id} className="study-tile" href={'#/khoa-hoc/' + course.id}>
-        <span className="study-tile-icon">📘</span><div><b>{course.title}</b><small>{course.level} · {coursePrice(course.priceVnd)}</small></div><span>›</span></a>)}</div>
+        <span className="study-tile-icon">📘</span><div><b>{course.title}</b><small>{course.level}{course.teacherName && ` · ${course.teacherName}`}</small></div><span>›</span></a>)}</div>
     </Panel><div className="split">
       <Panel title="🗒️ Kế hoạch hôm nay" tour="learner-plan" color="yellow" extra={data.dailyPlan.length > 0 && <span className="ring">{done.length}/{data.dailyPlan.length}<small>bài</small></span>}>
         <div className="rows">{data.dailyPlan.map(item => <a className={'line ' + (item.completionKey === next?.completionKey ? 'highlight' : '')} key={item.completionKey} href={'#/' + item.id}>
@@ -555,34 +553,54 @@ function History({ data, short }) {
   const history = useRemote(short ? null : `/demo/history?page=${page}&pageSize=20`, data.id);
   const completed = short ? data.history.slice(0, 4) : history.value?.items;
   return <Panel title="📅 Lịch sử học tập" color="pink" extra={short && <a href="#/hoat-dong">Xem tất cả →</a>}>
+    {!short && <a href="#/tu-vung/review">Ôn từ đến hạn →</a>}
     {!short && <LoadState remote={history} loading="Đang tải lịch sử…"/>}
     {completed?.length === 0 && <p>Chưa có phiên học hoàn thành.</p>}
-    <div className="rows">{completed?.map(s => <div className="line" key={s.id}>
-      <div><b>{s.title}</b><small>{s.courseTitle || moduleName(s.module)} · {dateTime.format(new Date(s.completedAt))} · {duration(s.durationSeconds)}</small></div>
-      <span>{s.percent === null ? 'Không tính điểm' : Number(s.percent.toFixed(1)) + '%'}</span>
-    </div>)}</div>
+    <div className="rows">{completed?.map(row => <HistoryRow key={row.id} row={row} accountId={data.id}/>)}</div>
     {!short && history.value && <HistoryPager page={page} hasMore={history.value.hasMore} onChange={setPage}/>}
   </Panel>;
 }
 
+function HistoryRow({ row, accountId }) {
+  const [open, setOpen] = useState(false);
+  const course = row.module === 'Course';
+  const detail = useRemote(open ? course ? `/sessions/${row.id}/result` : `/demo/history/${row.id}` : null, accountId);
+  const category = row.isRetry ? 'Ôn câu sai' : row.mode === 'review' ? 'Ôn từ đến hạn' : row.courseTitle || moduleName(row.module);
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="breakable"><b>{row.title}</b>
+      {(row.isRetry || row.mode === 'review') && row.title !== category && ` · ${category}`} ·{' '}
+      {row.percent === null ? 'Không tính điểm' : Number(row.percent.toFixed(1)) + '%'}</summary>
+    <small>{category} · {dateTime.format(new Date(row.completedAt))} · {duration(row.durationSeconds)}</small>
+    {open && <><LoadState remote={detail} loading="Đang tải chi tiết phiên…"/>
+      {detail.value && (course ? <CompletionResult result={detail.value}/> : <StudyHistoryDetail detail={detail.value}/>)}</>}
+  </details>;
+}
+
 function Profile({ data, refresh, notify, setDark }) {
-  const [name, setName] = useState(data.name);
+  const [values, setValues] = useState(() => ({...data.preferences}));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const joined = data.joinedAt
     ? new Date(data.joinedAt).toLocaleDateString('vi-VN', { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' })
     : null;
 
+  function change(key, value) {
+    setValues(current => ({
+      ...current, [key]: value,
+      ...(key === 'level' && LEVELS.indexOf(value) > LEVELS.indexOf(current.targetLevel) ? {targetLevel: value} : {})
+    }));
+  }
   async function save(e) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      await academic('/demo/profile', { ...data.preferences, name }, data.id);
-      await refresh();
+      await academic('/demo/profile', values, data.id);
+      const updated = await refresh();
+      setValues({...updated.preferences});
       notify('Đã cập nhật hồ sơ');
-    } catch (failure) { setError(failure.message); }
+    } catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
 
@@ -598,11 +616,11 @@ function Profile({ data, refresh, notify, setDark }) {
       <section className="study-card settings-card" aria-labelledby="settings-profile">
         <h2 id="settings-profile">Hồ sơ học viên</h2>
         <LearnerAvatar data={data} refresh={refresh}/>
-        <form className="settings-profile-form" onSubmit={save}>
+        <form id="learner-profile" className="settings-profile-form" onSubmit={save}>
           <div className="settings-fields">
             <label>Tên hiển thị
               <input required minLength={2} maxLength={40} autoComplete="nickname" disabled={busy}
-                value={name} onChange={event => setName(event.target.value)}/>
+                value={values.name} onChange={event => change('name', event.target.value)}/>
             </label>
             <label>Email<input type="email" value={data.email} readOnly/></label>
           </div>
@@ -610,7 +628,10 @@ function Profile({ data, refresh, notify, setDark }) {
             <div><dt>Trạng thái tài khoản</dt><dd><span className="settings-account-status">{data.accountStatus}</span></dd></div>
             {joined && <div><dt>Ngày tham gia</dt><dd><time dateTime={data.joinedAt}>{joined}</time></dd></div>}
           </dl>
-          {error && <p className="study-error" role="alert">{error}</p>}
+          {error && <p className="study-error" role="alert">{error} <button type="button" className="btn study-button" disabled={busy} onClick={async () => {
+            try { const current = await refresh(); setValues({...current.preferences}); setError(''); }
+            catch (failure) { setError(failure.message); }
+          }}>Tải hồ sơ mới nhất</button></p>}
           <button className="btn study-button study-primary" type="submit" disabled={busy}>
             {busy ? 'Đang lưu…' : 'Lưu hồ sơ'}
           </button>
@@ -619,11 +640,24 @@ function Profile({ data, refresh, notify, setDark }) {
       <div className="settings-side">
         <section className="study-card settings-card" aria-labelledby="settings-learning">
           <h2 id="settings-learning">Tùy chọn học tập</h2>
-          <dl className="settings-learning-facts">
-            <div><dt>Trình độ hiện tại</dt><dd><span className="study-tag">{data.level}</span></dd></div>
-            <div><dt>Mục tiêu mỗi ngày</dt><dd>{data.minutes} phút</dd></div>
-            <div><dt>Giọng đọc</dt><dd>{data.accent}</dd></div>
-          </dl>
+          <div className="settings-fields settings-preferences">
+            <label>Trình độ hiện tại<select form="learner-profile" disabled={busy} value={values.level} onChange={e => change('level', e.target.value)}>
+              {LEVELS.map(level => <option key={level}>{level}</option>)}</select></label>
+            <label>Trình độ mục tiêu<select form="learner-profile" disabled={busy} value={values.targetLevel} onChange={e => change('targetLevel', e.target.value)}>
+              {LEVELS.slice(LEVELS.indexOf(values.level)).map(level => <option key={level}>{level}</option>)}</select></label>
+            <label>Mục đích học<select form="learner-profile" disabled={busy} value={values.goal} onChange={e => change('goal', e.target.value)}>
+              {GOALS.map(goal => <option key={goal}>{goal}</option>)}</select></label>
+            <label>Giọng đọc mặc định<select form="learner-profile" disabled={busy} value={values.accent} onChange={e => change('accent', e.target.value)}>
+              {ACCENTS.map(accent => <option key={accent}>{accent}</option>)}</select></label>
+            <label>Thời lượng mỗi ngày<select form="learner-profile" disabled={busy} value={values.minutes} onChange={e => change('minutes', Number(e.target.value))}>
+              {MINUTES.map(minutes => <option key={minutes} value={minutes}>{minutes} phút</option>)}</select></label>
+          </div>
+          <label className="settings-theme settings-privacy">
+            <span>Cho phép chia sẻ hoạt động</span>
+            <input form="learner-profile" type="checkbox" role="switch" disabled={busy} checked={values.privacy}
+              onChange={e => change('privacy', e.target.checked)}/>
+            <span className="settings-toggle" aria-hidden="true"/>
+          </label>
           <a className="btn study-button settings-setup" href="#/chao-mung">Thiết lập lại hành trình học</a>
         </section>
         <section className="study-card settings-card" aria-labelledby="settings-appearance">
@@ -708,7 +742,7 @@ function LearnerAvatar({ data, refresh }) {
     finally { setBusy(false); }
   }
 
-  return <form className="settings-avatar-form" onSubmit={change} aria-label="Ảnh đại diện">
+  return <form className="settings-avatar-form" onSubmit={change} aria-label="Quản lý ảnh đại diện">
     <div className="settings-avatar">
       {image ? <img className="academic-avatar-preview" src={image}
         alt={preview ? 'Ảnh đã chọn' : 'Ảnh đại diện hiện tại'}/> : <span aria-hidden="true">{initials}</span>}

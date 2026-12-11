@@ -122,6 +122,8 @@ Nếu chạy từ Windows hoặc dùng setup khác, API nhận `ConnectionString
 
 Dừng API trước khi chạy seed hoặc reset. `seed` áp dụng migration còn thiếu và bổ sung các bản ghi fixture khi chưa có. Dùng `reset` để xóa và tạo lại đúng DB `EStudyM0DemoV62` trên SQL loopback, sau đó seed từ đầu. Hai lệnh tương ứng `--seed-demo` và `--reset-demo` của API.
 
+Tại mốc Hotfix DOT1, `seed` trên DB demo hiện có công bố bản mới của hai khóa mẫu khi nhận đúng fixture đang hoạt động. Ghi danh và kết quả đã có tiếp tục trỏ tới phiên bản cũ. [Báo cáo DOT1](../implementation/ESTUDY-MANUAL-QA-ROUND1.md)
+
 ```bash
 bash scripts/academic-demo.sh seed    # giữ dữ liệu hiện có
 bash scripts/academic-demo.sh reset   # chủ động đưa DB demo về fixture gốc
@@ -144,17 +146,22 @@ Email mặc định lấy từ `.env.example`, mật khẩu lấy theo vai trò 
 
 ## Kịch bản chấm
 
-1. Guest gõ thử câu trên landing, mở khóa đã công bố. Đăng ký bằng email giả như `hocvien@estudy.test` với mật khẩu đủ rule. Đi qua 6 bước onboarding rồi kiểm Home, điểm danh và kế hoạch ngày.
+Các bước dưới đây mô tả hành vi cần xác minh trước buổi chấm. [Yêu cầu nghiệp vụ hiện hành](../PRODUCT.md)
+
+1. Guest mở Landing và học thử trong trình duyệt. Xác minh quyền xem danh mục và chi tiết khóa Teacher yêu cầu đăng nhập Learner. Đăng ký bằng email giả như `hocvien@estudy.test` rồi đăng nhập và đi qua onboarding.
 2. Learner mở **Gõ câu → Lộ trình A1 → Bài 1 → Gõ lại**, làm ba câu và xem kết quả. Dùng gợi ý ở một câu rồi ôn lại từ màn hình kết quả. Tải lại để xem phiên và lịch sử. Lần hoàn thành đầu nhận XP, lần ôn câu sai giữ nguyên XP.
 3. Mở **Ngữ pháp → Động từ to be** và làm một lượt trắc nghiệm hoặc điền từ. Tra `hello` qua Cú EStudy, lưu từ, mở **Từ vựng của tôi → Ôn từ đến hạn**. Chọn **Quên** để kiểm thời hạn mới sau 10 phút.
-4. Chọn giáo trình **Tiếng Anh hằng ngày** ở **Lộ trình**, mở một bài thuộc khóa. Chọn **Tiếng Anh trong lớp học**, mở nhóm **Trong lớp học**, học hết hai thẻ rồi quay lại xem trạng thái **Đã học**. Kiểm tra **Phát âm → /iː/**, một bài **Đọc & Dịch** và **Video → English greetings**, bật phụ đề và phát một đoạn.
-5. Teacher mở **Học viên** và **Giao bài**. Tạo khóa, thêm bài học, thêm bài tập gõ câu rồi **Gửi duyệt**.
-6. Admin mở **Kiểm duyệt khóa**, xem nội dung, duyệt rồi xuất bản. Xem người dùng và hồ sơ ứng tuyển. Đăng xuất, mở danh mục Guest và thấy khóa mới. Đăng nhập lại bằng Learner để kiểm tra lịch sử, kho từ và kết quả đã lưu.
+4. Chọn giáo trình **Tiếng Anh hằng ngày** ở **Lộ trình**, mở một bài thuộc khóa đã ghi danh. Chọn **Tiếng Anh trong lớp học**, mở nhóm **Trong lớp học**, học hết hai thẻ rồi quay lại xem trạng thái **Đã học**. Kiểm tra **Phát âm → /iː/**, một bài **Đọc & Dịch** và **Video → English greetings**, bật phụ đề và phát một đoạn.
+5. Teacher tạo khóa và thêm bài học. Gắn video hoặc audio có sẵn và thêm một bộ trắc nghiệm từ ngân hàng cá nhân. Mỗi câu có bốn lựa chọn và một đáp án đúng. Gửi khóa đi duyệt.
+6. Admin mở **Kiểm duyệt khóa**, duyệt và xuất bản. Learner chọn **Học cùng giáo viên** trên sidebar, tìm khóa kèm thông tin Teacher, mở chi tiết, ghi danh và vào bài học.
+7. Learner nộp trắc nghiệm, xem điểm và đáp án, rồi làm lại. Kiểm tra có thể hoàn thành bài ngay cả khi được 0 điểm. Tải lại trang và đối chiếu kết quả đã lưu trong SQL.
+
+Để trình diễn lời giải, vào **Học cùng giáo viên**, tìm khóa **Ôn động từ to be** của Ms. Linh và mở bài **Dùng am, is, are**. Chọn sai một câu trong bộ năm câu, nộp và xem **Giải thích đáp án** ở kết quả. Tải lại để đọc lời giải của lượt đã lưu. Trong ngân hàng Teacher, trường **Giải thích đáp án (tùy chọn)** lưu vào câu hỏi. Nếu câu hỏi đã có trong một bộ Quiz nháp, dùng **Cập nhật từ ngân hàng** để lấy nội dung sửa mới vào bản nháp.
 
 ## Phạm vi demo
 
 - V3 tiếp tục xử lý Identity, cookie/CSRF, ghi danh, phiên thuộc khóa, tiến độ và kiểm duyệt phiên bản. Phiên tự học có snapshot riêng trong SQL và ghi vào cùng ledger XP với V3. Kho từ V6.2 và V3 dùng chung ID SQL của từng mục từ và cùng lịch SRS P-05/v1. Học liệu cố định và đáp án tham chiếu build từ catalog V6.2.
-- Xác nhận email của đăng ký `@estudy.test` được mô phỏng. Admin demo dùng tài khoản seed và quyền server trong cấu hình Development đã xác minh. Learner có hồ sơ ứng tuyển được duyệt có thể đặt mật khẩu Teacher từ hồ sơ Learner rồi đăng nhập bằng tên riêng tại cổng Teacher. Các endpoint governance/MFA gốc vẫn phục vụ thiết lập V3 riêng. CMS demo hỗ trợ thông báo website. Bài được giao có thể là hoạt động tự học, bài trong khóa hoặc Quiz. Thảo luận và báo cáo gắn với bài học. Gửi email thật, live classes và thanh toán thuộc phần chưa triển khai trong demo. [Phạm vi và các phần còn mở](../implementation/ESTUDY-FUNCTIONAL-SCOPE.md)
+- Xác nhận email của đăng ký `@estudy.test` được mô phỏng. Admin demo dùng tài khoản seed và quyền server trong cấu hình Development đã xác minh. Learner có hồ sơ ứng tuyển được duyệt có thể đặt mật khẩu Teacher từ hồ sơ Learner rồi đăng nhập bằng tên riêng tại cổng Teacher. Các endpoint governance/MFA gốc vẫn phục vụ thiết lập V3 riêng. CMS demo hỗ trợ thông báo website. Bài được giao có thể là hoạt động tự học, bài trong khóa hoặc Quiz. Thảo luận và báo cáo gắn với bài học. Gửi email thật và live classes chưa triển khai. [Yêu cầu nghiệp vụ hiện hành](../PRODUCT.md)
 - IPA và shadowing dùng ghi âm tại trình duyệt để học viên tự nghe lại. Các mục tự xác nhận và đánh giá nhớ từ có điểm rỗng. Giọng TTS và quyền micro do thiết bị quyết định. Ba MP4 và sáu phụ đề VTT dùng clip tổng hợp do nhóm EStudy tạo. [Nguồn học liệu](../estudy-demo-v6.2/docs/AGENT-INTEGRATION-V6.2.md)
 - Theme, hướng dẫn, nháp onboarding và nháp câu chưa gửi là trạng thái giao diện. Danh sách URL video cá nhân được đánh dấu cục bộ. Core data lưu qua API, và lỗi API được hiển thị trên màn hình.
 - Kết quả chạy và phạm vi đã kiểm chứng được ghi trong checkpoint. [Tiến độ tích hợp](IMPLEMENTATION-STATUS.md)
