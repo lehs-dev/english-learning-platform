@@ -330,7 +330,11 @@ async function main() {
         const reply = `Teacher Chromium ${mark}`;
         const reason = `Báo cáo Chromium ${mark}`;
         await button(discussion, 'Viết bình luận').click();
-        await discussion.getByLabel('Nội dung bình luận').fill(comment);
+        const commentInput = discussion.getByLabel('Nội dung bình luận');
+        await commentInput.fill('   ');
+        await discussion.getByText('Nhập nội dung trước khi gửi.', { exact: true }).waitFor();
+        assert.equal(await button(discussion, 'Gửi').isEnabled(), false);
+        await commentInput.fill(comment);
         await submit(discussion, 'Gửi', discussionPath, 204);
         await discussion.getByText(comment, { exact: true }).waitFor();
         assert.equal(await discussion.locator('.academic-comment-text b').count(), 0);

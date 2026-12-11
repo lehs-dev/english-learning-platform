@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { academic, useRemote } from './academic';
 import { dateTime } from './academic-activity';
 import { Modal } from './v6/ui';
@@ -29,6 +29,9 @@ export function CourseDiscussion({ versionId, lessonId, accountId }) {
   const request = useRef(null);
   const removing = useRef(false);
   const editor = useRef(null);
+  const editorHintId = useId();
+  const hasContent = Boolean(form?.text.trim());
+  const whitespaceOnly = Boolean(form?.text) && !hasContent;
   const root = `/lesson-discussions/${versionId}/${lessonId}`;
   const remote = useRemote(`${root}?page=${page}`, accountId);
   useEffect(() => { editor.current?.focus(); }, [form?.kind, form?.comment?.id]);
@@ -57,7 +60,7 @@ export function CourseDiscussion({ versionId, lessonId, accountId }) {
 
   function submit(event) {
     event.preventDefault();
-    if (!form.text.trim()) return;
+    if (busy || !hasContent) return;
     request.current ??= crypto.randomUUID();
     const comment = form.comment;
     if (form.kind === 'edit') {
@@ -141,9 +144,11 @@ export function CourseDiscussion({ versionId, lessonId, accountId }) {
     {form && <form className="academic-form" onSubmit={submit}>
       <label>{{ report: 'Lý do báo cáo', reply: 'Nội dung trả lời', hide: 'Lý do ẩn bình luận' }[form.kind] || 'Nội dung bình luận'}
         <textarea ref={editor} value={form.text} rows={3} maxLength={['report', 'hide'].includes(form.kind) ? 500 : 2000} required disabled={busy}
+          aria-invalid={whitespaceOnly} aria-describedby={whitespaceOnly ? editorHintId : undefined}
           onChange={event => { request.current = null; setForm({ ...form, text: event.target.value }); }}/>
       </label>
-      <div className="study-actions"><button className="btn dark" type="submit" disabled={busy}>{busy ? 'Đang gửi…' : form.kind === 'hide' ? 'Xác nhận ẩn' : 'Gửi'}</button>
+      {whitespaceOnly && <small id={editorHintId} role="status">Nhập nội dung trước khi gửi.</small>}
+      <div className="study-actions"><button className="btn dark" type="submit" disabled={busy || !hasContent}>{busy ? 'Đang gửi…' : form.kind === 'hide' ? 'Xác nhận ẩn' : 'Gửi'}</button>
         <button className="btn" type="button" disabled={busy} onClick={() => setForm(null)}>Hủy</button></div>
     </form>}
     {remote.value?.items.length === 0 && <p className="muted">Chưa có bình luận trên trang này.</p>}

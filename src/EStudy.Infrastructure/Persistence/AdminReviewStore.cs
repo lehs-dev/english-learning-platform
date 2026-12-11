@@ -67,7 +67,7 @@ internal sealed class AdminReviewStore(StudyDbContext db) : IAdminReviewQueries
 
     public async Task<AdminReviewQueuePage> ListAsync(AdminReviewQueueFilter filter, CancellationToken ct)
     {
-        var query = QueueRows(filter.Status == PublicationStatus.ChangesRequested);
+        var query = QueueRows(includeReturned: filter.Status is null or PublicationStatus.ChangesRequested);
         if (filter.Status.HasValue)
             query = query.Where(c => c.Status == filter.Status.Value);
         if (filter.Search is { Length: > 0 } search)

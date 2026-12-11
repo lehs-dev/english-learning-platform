@@ -494,8 +494,10 @@ def admin_flow(base, course, application, teacher):
     payload = {"revision": item["revision"], "reviewRequestId": item["reviewRequestId"]}
     teacher.request(prefix + "/approve", payload, expected=403)
     returned = admin.request(prefix + "/return", payload | {"note": "Bổ sung mục tiêu ôn tập."})
-    changes = admin.request("/admin/courses/queue?" + urlencode({"status": "ChangesRequested", "q": course, "pageSize": 1}))
+    queue_search = {"q": course, "pageSize": 1}
+    changes = admin.request("/admin/courses/queue?" + urlencode(queue_search | {"status": "ChangesRequested"}))
     assert changes["total"] == 1 and changes["items"][0]["courseVersionId"] == course
+    assert admin.request("/admin/courses/queue?" + urlencode(queue_search)) == changes
     studio = "/studio/courses/" + course
     teacher.request("/teacher/demo/courses/" + course, {
         "revision": returned["revision"], "action": "edit-course", "title": returned["title"],

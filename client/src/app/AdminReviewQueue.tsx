@@ -3,14 +3,18 @@ import type { FormEvent } from 'react';
 import { api, ApiError } from '../shared/api';
 import type { Actor, Course } from '../shared/api';
 
+const statusLabels = {
+  InReview: 'Chờ duyệt',
+  Approved: 'Đã duyệt · chờ xuất bản',
+  ChangesRequested: 'Yêu cầu sửa',
+};
 type QueueItem = {
   courseVersionId: string; courseId: string; versionNumber: number;
-  title: string; level: string; status: 'InReview' | 'Approved'; revision: string;
+  title: string; level: string; status: keyof typeof statusLabels; revision: string;
   reviewRequestId: string | null; round: number | null; provenance: string;
 };
 type QueuePage = { items: QueueItem[]; total: number; page: number; pageSize: number; totalPages: number };
 type Detail = { item: QueueItem; content: Course; reviewerId: string | null; activePublicationVersionId: string | null };
-const statusLabel = (status: string) => status === 'Approved' ? 'Đã duyệt · chờ xuất bản' : 'Chờ duyệt';
 const message = (error: unknown) => error instanceof Error ? error.message : 'Không tải được dữ liệu.';
 
 async function loadReview<T>(path: string, accountId: string, signal: AbortSignal): Promise<T> {
@@ -24,7 +28,7 @@ async function loadReview<T>(path: string, accountId: string, signal: AbortSigna
 function ReviewContent({ detail }: { detail: Detail }) {
   const { content, item } = detail;
   return <article className="panel" aria-label="Chi tiết kiểm duyệt chỉ đọc">
-    <span className="tag">{statusLabel(item.status)} · Phiên bản {item.versionNumber}</span>
+    <span className="tag">{statusLabels[item.status]} · Phiên bản {item.versionNumber}</span>
     <h3>{content.title}</h3>
     <p className="muted breakable">Version ID: {item.courseVersionId}</p>
     <p>{item.round === null ? 'Dữ liệu legacy: chưa có thông tin vòng duyệt.' : `Vòng duyệt ${item.round}`}</p>
@@ -132,17 +136,19 @@ export function AdminReviewQueue({ accountId, permissions, refreshKey, refreshin
       <h2>Hàng chờ kiểm duyệt</h2>
       <label>Trạng thái<select value={status} disabled={busy || refreshing} onChange={e => {
         setResult(null); setSelected(null); setDetail(null); setStatus(e.target.value); setPage(1);
-      }}><option value="">Tất cả</option><option value="InReview">Chờ duyệt</option><option value="Approved">Đã duyệt · chờ xuất bản</option></select></label>
+      }}><option value="">Tất cả</option>{Object.entries(statusLabels).map(([value, label]) =>
+        <option key={value} value={value}>{label}</option>)}</select></label>
       {loading && <p role="status">Đang tải hàng chờ…</p>}
       {error && <p role="alert">{error}</p>}
       {result && !refreshing && <>
         <p role="status">{result.total} nội dung · Trang {result.page}/{Math.max(1, result.totalPages)}</p>
         {!result.items.length && <p>Không có nội dung trong trang này.</p>}
         <ul>{result.items.map(item => <li key={item.courseVersionId}>
-          <strong>{item.title}</strong> · {item.level} · v{item.versionNumber} · {statusLabel(item.status)}
-          <button type="button" className="secondary" disabled={busy || refreshing} aria-pressed={selected?.courseVersionId === item.courseVersionId} onClick={() => {
-            if (selected !== item) { setDetail(null); setSelected(item); setDetailError(''); }
-          }}>Xem chi tiết {item.title}</button>
+          <strong>{item.title}</strong> · {item.level} · v{item.versionNumber} · {statusLabels[item.status]}
+          {item.status === 'ChangesRequested' ? <span> · Chờ giảng viên sửa và gửi lại</span> :
+            <button type="button" className="secondary" disabled={busy || refreshing} aria-pressed={selected?.courseVersionId === item.courseVersionId} onClick={() => {
+              if (selected !== item) { setDetail(null); setSelected(item); setDetailError(''); }
+            }}>Xem chi tiết {item.title}</button>}
         </li>)}</ul>
         <div className="actions"><button type="button" disabled={busy || refreshing || page <= 1} onClick={() => changePage(page - 1)}>Trang trước</button>
           <button type="button" disabled={busy || refreshing || page >= result.totalPages} onClick={() => changePage(page + 1)}>Trang sau</button></div>
