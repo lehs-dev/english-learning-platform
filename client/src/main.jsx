@@ -12,7 +12,7 @@ import { StaffPortal } from './academic-staff';
 import { contentDefault } from './authored';
 import { packs, typingLessons } from './study/catalog';
 import { GrammarPage, PronunciationPage, ReadingPage, RoadmapStudy, TypingPage, VideoPage } from './study/StudyPages';
-import { VocabularyPage } from './study/VocabularyPage';
+import { isVocabularyFocus, VocabularyPage } from './study/VocabularyPage';
 import { HistoryPager, StudyHistoryDetail } from './study/StudyHistory';
 import { CompletionResult } from './app/CompletionResult';
 import { ACCENTS, GOALS, LEVELS, MINUTES } from './preferences';
@@ -423,7 +423,8 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   else if (base === 'phap-ly') page = <Panel title="Thông tin bản demo"><p>{contentDefault.site.legal}</p></Panel>;
   else page = <Panel title="Không tìm thấy trang"><a href="#/">Về trang chủ →</a></Panel>;
 
-  return <div className="app" onKeyDown={event => { if (event.key === 'Escape') { setMenu(false); setGear(false); } }}>
+  return <div className={isVocabularyFocus(parts) ? 'app vocabulary-focus' : 'app'}
+    onKeyDown={event => { if (event.key === 'Escape') { setMenu(false); setGear(false); } }}>
     {menu && <button type="button" className="academic-menu-shade" aria-label="Đóng điều hướng" onClick={() => setMenu(false)}/>}
     <aside className={menu ? 'sidebar open' : 'sidebar'}>
     <a href="#/" className="brand"><Brand/></a>

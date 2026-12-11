@@ -387,7 +387,15 @@ async function main() {
       const secondWordPage = await secondPageResponse.json();
       assert.ok(secondWordPage.items.every(word => !firstWordPage.items.some(previous => previous.id === word.id)));
       await page.getByRole('link', { name: /Từ vựng mở rộng/ }).click();
-      await page.getByRole('button', { name: /Bắt đầu luyện|Tiếp tục phiên đang học/ }).waitFor();
+      await page.getByRole('link', { name: /^Lượt 1\b/ }).click();
+      const flash = page.getByRole('region', { name: 'Phiên flashcard', exact: true });
+      await flash.getByRole('button', { name: 'Hiện đáp án', exact: true }).press('Space');
+      await flash.getByRole('button', { name: 'Lật lại thẻ', exact: true }).waitFor();
+      await flash.getByRole('button', { name: '✓ Đã học từ này', exact: true }).click();
+      await flash.getByText('1/20', { exact: true }).waitFor();
+      await flash.getByRole('button', { name: 'Hiện đáp án', exact: true }).waitFor();
+      await flash.getByRole('button', { name: '← Tạm dừng', exact: true }).click();
+      await page.getByRole('heading', { name: 'Chọn lượt học', exact: true }).waitFor();
       await page.goto(new URL('/#/tu-vung', base).href);
       await page.getByRole('link', { name: /Từ vựng C2/ }).click();
       await page.getByRole('heading', { name: 'Từ vựng C2', level: 1 }).waitFor();

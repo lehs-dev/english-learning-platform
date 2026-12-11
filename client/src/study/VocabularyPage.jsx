@@ -9,25 +9,34 @@ import './vocabulary.css';
 
 const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const topicNames = ['Du lịch', 'Đời sống', 'Ẩm thực', 'Con người', 'Giáo dục', 'Công việc', 'Sức khỏe', 'Thiên nhiên'];
-const modes = [['flash', 'Thẻ ghi nhớ'], ['meaning', 'Chọn nghĩa'], ['spell', 'Gõ từ']];
 const number = count => (count ?? 0).toLocaleString('vi-VN');
 const dueFor = (data, word) => Date.parse(data.srs?.[word.en]?.dueAt) <= Date.parse(data.calculatedAt);
+
+export function isVocabularyFocus(parts) {
+  return parts[0] === 'tu-vung' && (parts[1] === 'review' || parts.length >= 3 && parts.at(-1) === 'hoc')
+    && !parts[1]?.startsWith('giao-trinh-');
+}
 
 export function VocabularyPage(ctx) {
   return ctx.parts[1] ? <WordBank ctx={ctx}/> : <VocabularyHome ctx={ctx}/>;
 }
 
-function Deck({ title, count, band, to, children }) {
+function Deck({ title, count, band, to, tone, children }) {
   const total = count?.total ?? 0;
   const learned = count?.learned ?? 0;
-  return <a className="study-tile vocab-deck" href={'#' + to}>
-    <span className="study-tile-icon" aria-hidden="true"><StudyGlyph kind="Vocabulary"/></span>
-    <b>{title}</b>
-    <p>{children}</p>
-    <div className="vocab-deck-count"><strong>{number(total)}</strong> từ <span className="study-tag">{band}</span></div>
-    <progress aria-label={'Tiến độ ' + title} value={learned} max={total || 1}/>
-    <small>{number(learned)} từ đã học</small>
+  return <a className="study-tile vocab-deck" data-tone={tone} href={'#' + to}>
+    <div className="vocab-deck-heading"><div><span className="study-tag">{band}</span><b>{title}</b><p>{children}</p></div>
+      <DeckCover/>
+    </div>
+    <div className="vocab-deck-progress"><div className="vocab-deck-count"><strong>{number(total)}</strong> từ
+      <small>{number(learned)} đã học</small></div>
+      <progress aria-label={'Tiến độ ' + title} value={learned} max={total || 1}/>
+    </div>
   </a>;
+}
+
+function DeckCover() {
+  return <span className="vocab-deck-cover" aria-hidden="true"><StudyGlyph kind="Vocabulary"/></span>;
 }
 
 function VocabularyHome({ ctx }) {
@@ -42,20 +51,20 @@ function VocabularyHome({ ctx }) {
       <a href="#/tu-vung?tab=cua-toi" aria-current={mine ? 'page' : undefined}>Từ vựng của tôi</a>
     </nav>
     {mine ? <PersonalBank ctx={ctx}/> : <>
-      <section className="study-card">
+      <section className="study-card vocab-shelf">
         <h2>Bộ từ đề xuất</h2>
         <div className="vocab-featured">
           <a className="study-tile vocab-deck vocab-own-deck" href="#/tu-vung?tab=cua-toi">
-            <span className="study-tile-icon" aria-hidden="true"><StudyGlyph kind="Vocabulary"/></span>
-            <b>Bộ từ vựng của bạn</b>
-            <p>Từ bạn lưu khi tra cứu hoặc làm bài.</p>
+            <div className="vocab-deck-heading"><div>
+              <b>Bộ từ vựng của bạn</b><p>Từ đã lưu và các bộ từ bạn tự tạo.</p>
+            </div><DeckCover/></div>
             <div className="vocab-deck-count"><strong>{number(data.saved.length)}</strong> từ đã lưu</div>
           </a>
           {summary && <>
-            <Deck title="Từ vựng cốt lõi" count={summary.core} band="A1–B1" to="/tu-vung/cot-loi">
+            <Deck title="Từ vựng cốt lõi" count={summary.core} band="A1–B1" to="/tu-vung/cot-loi" tone="core">
               Từ thường gặp trong giao tiếp, học tập và đời sống.
             </Deck>
-            <Deck title="Từ vựng mở rộng" count={summary.advanced} band="B2–C1" to="/tu-vung/nang-cao">
+            <Deck title="Từ vựng mở rộng" count={summary.advanced} band="B2–C1" to="/tu-vung/nang-cao" tone="advanced">
               Mở rộng vốn từ cho bài đọc và giao tiếp nâng cao.
             </Deck>
           </>}
@@ -63,27 +72,27 @@ function VocabularyHome({ ctx }) {
         {data.dueWords > 0 && <div className="vocab-review-callout">
           <b>{number(data.dueWords)} từ đến hạn ôn</b><Link to="/tu-vung/review">Ôn ngay</Link>
         </div>}
+        {summary && <section className="vocab-topics">
+          <h2>Học theo chủ đề</h2>
+          <div className="vocab-topic-grid">{vocabTopics.map((topic, index) => {
+            const progress = summary.topics[topic];
+            return progress && <a className="study-tile vocab-topic-tile" href={'#/tu-vung/chu-de-' + slug(topic)} key={topic}>
+              <b>{topicNames[index]}</b><span className="vocab-topic-count">
+                <span>{number(progress.learned)} đã học</span><strong>{number(progress.total)} từ</strong>
+              </span>
+              <progress aria-label={'Tiến độ ' + topicNames[index]} value={progress.learned} max={progress.total || 1}/>
+            </a>;
+          })}</div>
+        </section>}
         <RemoteNotice remote={overview} loading="Đang tải các bộ từ…"/>
       </section>
-      {summary && <>
-        <section className="study-card">
-          <h2>Bộ từ theo trình độ</h2>
-          <div className="study-feature-grid">{levels.filter(level => summary.levels[level]?.total > 0).map(level =>
-            <a className="study-tile study-feature-tile" key={level} href={'#/tu-vung/mo-rong-' + level.toLowerCase()}>
-              <span className="study-tile-icon" aria-hidden="true">{level}</span>
-              <div><b>Từ vựng {level}</b><small>{number(summary.levels[level].total)} từ</small></div>
-              <small>{number(summary.levels[level].learned)} đã học</small>
-            </a>)}</div>
-        </section>
-        <section className="study-card">
-          <h2>Học theo chủ đề</h2>
-          <div className="study-grid">{vocabTopics.map((topic, index) => summary.topics[topic] && (
-            <a className="study-tile" href={'#/tu-vung/chu-de-' + slug(topic)} key={topic}>
-              <span className="study-tile-icon" aria-hidden="true"><StudyGlyph kind="Vocabulary"/></span>
-              <div><b>{topicNames[index]}</b><small>{number(summary.topics[topic].total)} từ</small></div>
-            </a>))}</div>
-        </section>
-      </>}
+      {summary && <section className="study-card vocab-levels">
+        <h2>Bộ từ theo trình độ</h2>
+        <div className="vocab-level-grid">{levels.filter(level => summary.levels[level]?.total > 0).map(level =>
+          <a className="study-tile vocab-level-tile" key={level} href={'#/tu-vung/mo-rong-' + level.toLowerCase()} aria-label={'Từ vựng ' + level}>
+            <b>{level}</b><small>{number(summary.levels[level].total)} từ</small>
+          </a>)}</div>
+      </section>}
       <section className="study-card"><h2>Kho từ EStudy{summary && ' · ' + number(summary.total) + ' từ'}</h2>
         <WordBrowser ctx={ctx}/>
       </section>
@@ -119,22 +128,55 @@ function WordBank({ ctx }) {
   const back = personal ? '/tu-vung?tab=cua-toi' : '/tu-vung';
   const legacySuffix = parts[2] === 'hoc' ? '' : parts[2] || '';
   const legacyTopic = !personal && /^vset-\d$/.test(legacySuffix) ? vocabTopics[Number(legacySuffix.slice(5))] : null;
+  if (isVocabularyFocus(parts)) return <FocusedWordBank ctx={ctx} bank={bank} details={details}
+    topic={legacyTopic} suffix={legacySuffix} back={back}/>;
   return <>
     <StudyHero kind="Vocabulary" title={details.title} back={back}
-      sub={bank === 'review' ? number(details.words.length) + ' từ cần ôn' : undefined}/>
-    <WordBrowser {...{ctx, bank, back}} local={details.words} title={details.title} topic={legacyTopic} suffix={legacySuffix}/>
+      sub="Chọn lượt học rồi lật thẻ để ghi nhớ từng từ."/>
+    <WordBrowser {...{ctx, bank}} local={details.words} topic={legacyTopic} suffix={legacySuffix}/>
   </>;
 }
 
-function WordBrowser({ ctx, bank, local, title, topic, suffix = '', back }) {
+function flashRoute(bank, suffix) {
+  return ['/tu-vung', bank, suffix, 'hoc'].filter(Boolean).join('/');
+}
+
+const pageSize = 20;
+function readPage(params) {
+  const page = Number(params.get('luot'));
+  return Number.isSafeInteger(page) && page > 0 ? page : 1;
+}
+
+function FocusedWordBank({ ctx, bank, details, suffix, topic, back }) {
+  const { data, params } = ctx;
+  const review = bank === 'review';
+  const page = review ? 1 : readPage(params);
+  const query = new URLSearchParams({ bank, page: String(page) });
+  if (topic) query.set('topic', topic);
+  const remote = useRemote(details.words ? null : '/demo/vocabulary?' + query, data.id);
+  const words = details.words?.slice((page - 1) * pageSize, page * pageSize) ?? remote.value?.items ?? [];
+  const actualPage = remote.value?.page ?? page;
+  const completionSource = ['tu-vung', bank, suffix, actualPage > 1 ? 'luot-' + actualPage : ''].filter(Boolean).join('/');
+  const activity = vocabActivity(words, words, completionSource, details.title, review ? 'review' : 'flash');
+  const library = ['/tu-vung', bank, suffix].filter(Boolean).join('/');
+  const returnTo = review ? back : library + (actualPage > 1 ? '?luot=' + actualPage : '');
+  if (!details.words && !remote.value) return <section className="study-card vocab-focus-loading">
+    <Link to={returnTo}>← Về bộ từ</Link><RemoteNotice remote={remote} loading="Đang tải flashcard…"/>
+  </section>;
+  return <Runner key={activity.id} activity={activity} ctx={ctx} back={returnTo} flashCards={{
+    label: review ? 'Ôn đến hạn' : 'Lượt ' + actualPage,
+    words: [...(data.savedWords || []), ...words],
+    next: !review && (remote.value?.pages ?? Math.ceil((details.words?.length ?? 0) / pageSize)) > actualPage
+      ? flashRoute(bank, suffix) + '?luot=' + (actualPage + 1) : null,
+  }}/>;
+}
+
+function WordBrowser({ ctx, bank, local, topic, suffix = '' }) {
   const { data } = ctx;
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [level, setLevel] = useState('');
-  const [page, setPage] = useState(1);
-  const modeKey = 'estudy:study-mode:' + data.id + ':' + ctx.parts.join('/');
-  const [mode, setMode] = useState(() => sessionStorage.getItem(modeKey) || 'flash');
-  const review = bank === 'review';
+  const [page, setPage] = useState(() => readPage(ctx.params));
   const params = new URLSearchParams({page: String(page)});
   if (bank) params.set('bank', bank);
   if (level) params.set('level', level);
@@ -149,25 +191,33 @@ function WordBrowser({ ctx, bank, local, title, topic, suffix = '', back }) {
 
   const eligible = local?.filter(word => !level || word.level === level || word.levels?.includes(level));
   const localWords = eligible && (query.trim() ? rankWords(eligible, query) : eligible);
-  const localPages = localWords ? Math.max(1, Math.ceil(localWords.length / 20)) : 1;
+  const localPages = localWords ? Math.max(1, Math.ceil(localWords.length / pageSize)) : 1;
   const actualPage = localWords ? Math.min(page, localPages) : remote.value?.page ?? page;
-  const words = localWords ? localWords.slice((actualPage - 1) * 20, actualPage * 20) : remote.value?.items ?? [];
+  const words = localWords ? localWords.slice((actualPage - 1) * pageSize, actualPage * pageSize) : remote.value?.items ?? [];
   const count = localWords?.length ?? remote.value?.count;
   const pages = localWords ? localPages : remote.value?.pages ?? 1;
   const hasResults = Boolean(local || remote.value) && Boolean(local || debounced === query.trim());
-  const activityId = ['tu-vung', bank, suffix, actualPage > 1 ? 'luot-' + actualPage : ''].filter(Boolean).join('/');
-  const practiceMode = review ? 'review' : mode;
-
-  function chooseMode(value) {
-    sessionStorage.setItem(modeKey, value);
-    setMode(value);
-  }
+  const batchCount = local ? local.length : remote.value?.bankTotal ?? 0;
+  const batchPages = Math.ceil(batchCount / pageSize);
+  const defaultList = !query.trim() && !level;
+  const batchStart = Math.max(1, actualPage - 2);
+  const batchEnd = Math.min(batchPages, batchStart + 4);
 
   return <>
-    {bank && !review && <div className="study-modes" role="group" aria-label="Chế độ luyện">
-      {modes.map(([value, label]) => <button type="button" key={value} onClick={() => chooseMode(value)}
-        aria-pressed={mode === value}>{label}</button>)}
-    </div>}
+    {bank && batchPages > 0 && <section className="study-card vocab-batches">
+      <div className="study-between"><h2>Chọn lượt học</h2><span className="study-tag">{number(batchCount)} từ · {number(batchPages)} lượt</span></div>
+      <div className="vocab-batch-grid">{Array.from({length: batchEnd - batchStart + 1}, (_, index) => {
+        const batch = batchStart + index;
+        return <Link to={flashRoute(bank, suffix) + '?luot=' + batch} key={batch}>
+          <b>Lượt {batch}</b><small>{Math.min(pageSize, batchCount - (batch - 1) * pageSize)} từ</small>
+        </Link>;
+      })}</div>
+      {batchPages > 1 && <label className="vocab-batch-picker">Đến lượt
+        <select aria-label="Đến lượt" value={Math.min(actualPage, batchPages)} onChange={event => {
+          setQuery(''); setDebounced(''); setLevel(''); setPage(Number(event.target.value));
+        }}>{Array.from({length: batchPages}, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}</select>
+      </label>}
+    </section>}
     <div className="study-filter">
       <label className="study-search">
         <span className="study-sr-only">Tìm học liệu</span>
@@ -179,16 +229,14 @@ function WordBrowser({ ctx, bank, local, title, topic, suffix = '', back }) {
       </select>
       {hasResults && <small aria-live="polite">{number(count)} từ</small>}
     </div>
-    {bank && hasResults && <>
-      {count > 20 && <p className="study-note">Lượt này luyện {words.length} từ trong trang {actualPage}.</p>}
-      <Runner key={activityId + ':' + practiceMode}
-        activity={vocabActivity(words, words, activityId, title, practiceMode)} ctx={ctx} back={back}/>
-    </>}
     <div className={bank ? 'study-card' : undefined}>
-      {bank && <h2>Từ trong bộ</h2>}
+      {bank && <div className="study-between"><h2>Từ trong bộ</h2>
+        {hasResults && words.length > 0 && defaultList
+          && <Link to={flashRoute(bank, suffix) + '?luot=' + actualPage}>Học bằng flashcard</Link>}
+      </div>}
       <RemoteNotice remote={remote} loading="Đang tải từ vựng…"/>
       {hasResults && <>
-        <WordRows words={words} ctx={ctx} empty={review ? 'Không có từ đến hạn trong bộ lọc.' : 'Không có từ phù hợp.'}/>
+        <WordRows words={words} ctx={ctx} empty="Không có từ phù hợp."/>
         <HistoryPager page={actualPage} hasMore={actualPage < pages} onChange={setPage}/>
       </>}
     </div>
