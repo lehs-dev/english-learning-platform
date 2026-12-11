@@ -60,9 +60,10 @@ function VideoPlayer({ v, ctx }) {
   const end = useRef(null);
   const played = useRef(null);
   const [selection, setMode] = useStudyMode(ctx, 'watch');
+  const [openTestMode, setOpenTestMode] = useState(null);
   const activeTest = ctx.data.sessions?.find(row => row.activityId === 'video/' + v.id &&
     row.status === 'InProgress' && row.intent === 'Test');
-  const mode = activeTest?.mode ?? selection;
+  const mode = activeTest?.mode ?? openTestMode ?? selection;
   const watching = mode === 'watch';
   const [caption, setCaption] = useState('off');
   const [captionStatus, setCaptionStatus] = useState({});
@@ -158,8 +159,8 @@ function VideoPlayer({ v, ctx }) {
     </div>)}
   </div></div></section>
     <Modes modes={[["watch", "Xem video"], ["dictation", "Nghe chép"], ["shadowing", "Nghe & nhại"], ["quiz", "Chọn nghĩa"], ["translate", "Dịch"]]}
-      mode={mode} disabled={Boolean(activeTest)} M={value => { setMode(value); setCaption('off'); setTranscript(false); end.current = null; played.current = null; video.current?.pause(); } }/>
-    {!watching && <Runner key={v.id + mode} activity={videoActivity(v, mode)} ctx={ctx} onPlay={play} back="/video"/>}
+      mode={mode} disabled={Boolean(activeTest || openTestMode)} M={value => { setMode(value); setCaption('off'); setTranscript(false); end.current = null; played.current = null; video.current?.pause(); } }/>
+    {!watching && <Runner key={v.id + mode} activity={videoActivity(v, mode)} ctx={ctx} onPlay={play} onTestState={open => setOpenTestMode(open ? mode : null)} back="/video"/>}
   </>;
 }
 export function VideoPage(ctx){const {parts,data,patch,notify,params}=ctx;const content=getContent();const [query,Q]=useState(''),[level,L]=useState(''),[url,U]=useState(''),[tab,T]=useState(params.get('tab')==='cua-toi'?'mine':'explore');useEffect(()=>T(params.get('tab')==='cua-toi'?'mine':'explore'),[params.get('tab')]);const v=videoLessons.find(v=>v.id===parts[1]&&content.videos.some(x=>x[0]===v.title));if(parts[1]){if(v)return <><Head title={v.title} kind="Video" sub={`${v.level} · ${v.duration} giây · ${v.cues.length} đoạn`} back="/video"/><VideoPlayer v={v} ctx={ctx}/></>;const personal=parts[1].startsWith('ca-nhan-')?data.videos[Number(parts[1].slice(8))]:null;const meta=content.videos.find(x=>slug(x[0])===parts[1]);return <><Head title={meta?.[0]||'Video cá nhân'} kind="Video" back="/video"/><section className="study-card"><p>Chưa có transcript và media được cấp quyền cho bài này; chưa tạo bài tập hoặc điểm số.</p>{personal&&/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(personal)&&<a href={personal} target="_blank" rel="noreferrer">Mở video ngoài ↗</a>}</section></>}

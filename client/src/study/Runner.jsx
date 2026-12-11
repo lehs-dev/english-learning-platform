@@ -36,7 +36,7 @@ export function AudioButton({text,data,notify,children='🔊 Nghe mẫu',rate=1,
   </>;
 }
 
-export function Runner({activity,ctx,back,onPlay,onComplete}){
+export function Runner({activity,ctx,back,onPlay,onComplete,onTestState}){
  const {data,patch,notify,openDictionary,refresh}=ctx;
  const history=data.sessions||[];
  const videoTest = activity.module === 'Video';
@@ -81,7 +81,12 @@ export function Runner({activity,ctx,back,onPlay,onComplete}){
    }
    finally{pending.current=false;B(false)}
  }
- function show(session){sessionRef.current=session;S(session)}
+
+ function show(session){
+   sessionRef.current=session;
+   S(session);
+   if(session)onTestState?.(session.intent==='Test'&&session.status==='InProgress');
+ }
  async function write(session,action,p={}){
    const input={...p,expectedRevision:session.revision};
    const key=JSON.stringify([session.id,action,input]);
@@ -95,10 +100,18 @@ export function Runner({activity,ctx,back,onPlay,onComplete}){
  }
  function begin(resume=true,retrySessionId){
    return request(async()=>{
-     let session=await start(data.id,activity,intent,resume,retrySessionId);
-     if(session.pausedAt)session=(await write(session,'resume')).session;
-     show(session);
-     await refresh();
+     const openingTest=intent==='Test'&&!retrySessionId;
+     if(openingTest)onTestState?.(true);
+     let session;
+     try {
+       session=await start(data.id,activity,intent,resume,retrySessionId);
+       if(session.pausedAt)session=(await write(session,'resume')).session;
+       show(session);
+       await refresh();
+     } catch(error) {
+       if(openingTest&&!session)onTestState?.(false);
+       throw error;
+     }
    });
  }
  function resumeRetry(session){
@@ -146,6 +159,7 @@ export function Runner({activity,ctx,back,onPlay,onComplete}){
    request(async()=>{
      await write(session,'abandon');
      show(null);
+     onTestState?.(false);
      await refresh();
    });
  }
@@ -183,8 +197,8 @@ export function Runner({activity,ctx,back,onPlay,onComplete}){
    <p role="status">Hãy nghe mẫu trước khi trả lời.</p>
    <Button disabled={busy} onClick={()=>submit('',true)}>Bỏ qua</Button>
  </div>}
- {(!audioBlocked||graded)&&item.type==='text'&&<form onSubmit={e=>{e.preventDefault();if(graded)next();else submit(answer)}}><label className="study-label">Đáp án của bạn<textarea rows={3} aria-label="Đáp án của bạn" value={graded?.value??answer} disabled={!!graded} placeholder="Nhập câu hoặc từ tiếng Anh…" maxLength={2000} onChange={e=>draft(e.target.value)} onBlur={saveDraft}/></label><div className="study-actions">{!graded&&<>{(!speechRequired||videoTest)&&s.intent!=='Test'&&<Button onClick={()=>command('hint',{itemId:item.id})} disabled={hint||busy}>Hiện đáp án hỗ trợ</Button>}<Button onClick={()=>submit('',true)}>Bỏ qua</Button></>}<button type="submit" className="btn study-button study-primary" disabled={busy||(!graded&&!answer.trim())}>{submitLabel}</button></div>{hint&&!graded&&<p className="study-hint">{expected} · Câu dùng hỗ trợ không tính điểm đúng.</p>}</form>}
- {(!audioBlocked||graded)&&item.type==='choice'&&<><div className="study-choices">{item.options.map(o=><button key={o} className={(graded&&s.intent!=='Test'&&o===item.correct?'good ':'')+(graded&&s.intent!=='Test'&&o===graded.value&&o!==item.correct?'bad ':'')+(!graded&&answer===o?'chosen':'')} disabled={!!graded} onClick={()=>draft(o)}>{o}</button>)}</div><div className="study-actions">{!graded&&<Button onClick={()=>submit('',true)}>Bỏ qua</Button>}<Button primary disabled={busy||(!graded&&!answer)} onClick={()=>graded?next():submit(answer)}>{submitLabel}</Button></div></>}
+ {(!audioBlocked||graded)&&item.type==='text'&&<form onSubmit={e=>{e.preventDefault();if(graded)next();else submit(answer)}}><label className="study-label">Đáp án của bạn<textarea rows={3} aria-label="Đáp án của bạn" value={graded?.value??answer} disabled={!!graded} placeholder="Nhập câu hoặc từ tiếng Anh…" maxLength={2000} onChange={e=>draft(e.target.value)} onBlur={saveDraft}/></label><div className="study-actions">{!graded&&<>{(!speechRequired||videoTest)&&s.intent!=='Test'&&<Button onClick={()=>command('hint',{itemId:item.id})} disabled={hint||busy}>Hiện đáp án hỗ trợ</Button>}<Button disabled={busy} onClick={()=>submit('',true)}>Bỏ qua</Button></>}<button type="submit" className="btn study-button study-primary" disabled={busy||(!graded&&!answer.trim())}>{submitLabel}</button></div>{hint&&!graded&&<p className="study-hint">{expected} · Câu dùng hỗ trợ không tính điểm đúng.</p>}</form>}
+ {(!audioBlocked||graded)&&item.type==='choice'&&<><div className="study-choices">{item.options.map(o=><button key={o} className={(graded&&s.intent!=='Test'&&o===item.correct?'good ':'')+(graded&&s.intent!=='Test'&&o===graded.value&&o!==item.correct?'bad ':'')+(!graded&&answer===o?'chosen':'')} disabled={!!graded} onClick={()=>draft(o)}>{o}</button>)}</div><div className="study-actions">{!graded&&<Button disabled={busy} onClick={()=>submit('',true)}>Bỏ qua</Button>}<Button primary disabled={busy||(!graded&&!answer)} onClick={()=>graded?next():submit(answer)}>{submitLabel}</Button></div></>}
  {item.type==='confirm'&&<Button primary disabled={showCard&&!flip&&!graded} onClick={()=>graded?next():submit('confirmed')}>{graded?'Tiếp tục →':'Đã học / đã luyện'}</Button>}{item.type==='rating'&&<><p className="muted">Tự đánh giá mức độ nhớ; không phải điểm thi.</p><div className="study-actions">{graded?<Button primary onClick={next}>Tiếp tục →</Button>:[['Again','Quên · 10 phút'],['Hard','Khó'],['Good','Nhớ'],['Easy','Dễ']].map(([v,l])=><Button key={v} disabled={!flip} onClick={()=>submit(v)}>{l}</Button>)}</div></>}
  {item.word&&s.intent!=='Test'&&<div className="study-actions"><Button onClick={()=>openDictionary(item.word)}>Tra từ</Button><Button onClick={()=>{patch(d=>({saved:[...new Set([...d.saved,item.word])]})).then(()=>notify('Đã lưu từ')).catch(()=>{})}} disabled={data.saved.includes(item.word)}>{data.saved.includes(item.word)?'✓ Đã lưu':'☆ Lưu từ'}</Button></div>}
  {graded&&s.intent!=='Test'&&<div className={'study-feedback '+(graded.earned===1?'good':graded.earned===0?'bad':'neutral')} role="status"><b>{graded.correct===null?'Đã ghi nhận':graded.earned===1?'Chính xác!':graded.assisted?'Đã dùng hỗ trợ · không tính điểm':graded.skipped?'Đã bỏ qua':'Chưa khớp đáp án'}</b>{expected&&<p>Đáp án: {expected}</p>}{item.type==='text'&&!graded.correct&&graded.value&&<div className="study-diff">{answerDiff(graded.value,expected).map((x,n)=><span key={n} className={x.kind}>{x.text}</span>)}</div>}{item.translation&&<p>{item.translation}</p>}{item.explanation&&<small>{item.explanation}</small>}{item.type==='rating'&&<p>Lần ôn tiếp: {data.srs?.[item.word]?.due||'—'}</p>}</div>}{errorView}<div className="study-bottom"><Button disabled={busy} onClick={pause}>← Tạm dừng</Button>{videoTest&&s.intent==='Test'&&<Button disabled={busy} onClick={()=>cancelTest(s)}>Hủy bài kiểm tra</Button>}<Button disabled={s.index===0} onClick={()=>command('move',{index:s.index-1})}>Câu trước</Button></div></section>
