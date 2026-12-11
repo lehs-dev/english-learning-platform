@@ -6,19 +6,20 @@ EStudy là nền tảng học tiếng Anh phục vụ đồ án sinh viên. Ưu 
 
 ## Guest
 
-- Xem trang Landing, học thử và khám phá khóa học.
-- Đăng ký và đăng nhập.
+- Chỉ xem Landing, học thử, đăng ký và đăng nhập. Danh mục và chi tiết khóa Teacher dành cho Learner đã đăng nhập.
+- Học thử chạy hoàn toàn trong trình duyệt với học liệu mẫu. Lượt học thử không tạo phiên học, tiến độ hoặc XP trên server.
 
 ## Learner
 
 - Tự học qua các mục gõ câu, từ vựng, ngữ pháp, phát âm, đọc và dịch, video và từ điển.
 - Theo dõi lộ trình, tiến độ, XP, streak và lịch sử học.
-- Ghi danh khóa học và học cùng Teacher.
+- Chọn **Học cùng giáo viên** trên sidebar để xem danh sách khóa đã công bố. Mỗi khóa hiển thị kèm thông tin Teacher phụ trách.
+- Chọn một khóa để xem chi tiết trước khi ghi danh. Ghi danh thành công mở quyền học các bài trong khóa đó.
 
 ## Teacher
 
-- Tạo và quản lý khóa học. Mỗi khóa có nhiều bài học.
-- Một bài học có thể có văn bản, video, audio và tối đa một bộ trắc nghiệm. Quy tắc này áp dụng cho mọi khóa Teacher, gồm toàn bộ khóa mẫu hiện hành.
+- Tạo và quản lý khóa học, gồm các bài học trong từng khóa. Trong trình soạn bài, Teacher có thể thêm văn bản, video, audio và tối đa một bộ trắc nghiệm.
+- Phần bài tập có điểm trong bài Teacher dùng trắc nghiệm. Áp dụng quy tắc này cho phiên bản đang công bố của toàn bộ khóa mẫu. Bảo toàn lịch sử và kết quả học đã lưu theo phiên bản ghi danh.
 - Mỗi Teacher có ngân hàng câu hỏi cá nhân. Mỗi câu hỏi có nội dung văn bản và đúng bốn lựa chọn, trong đó chỉ một lựa chọn đúng.
 - Một bộ trắc nghiệm thường có khoảng 20 câu. Số lượng câu hỏi linh hoạt.
 - Học viên nộp bài, xem điểm và đáp án ngay, và có thể làm lại. Không yêu cầu điểm tối thiểu để tiếp tục học hoặc hoàn thành bài học.
