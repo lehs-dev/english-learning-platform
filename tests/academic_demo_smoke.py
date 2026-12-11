@@ -243,18 +243,25 @@ def learner_flow(base, suffix):
     exercise = next(activity for activity in session["activities"] if activity["type"] == "Exercise")
     assert exercise["schemaVersion"] == "quiz/1"
     questions = exercise["payload"]["questions"]
-    assert [question["prompt"] for question in questions] == [
-        "She ___ a student.", "I ___ ready for class.", "They ___ in the classroom.",
+    expected_answers = [
+        ("She ___ a student.", "is"),
+        ("I ___ ready for class.", "am"),
+        ("They ___ in the classroom.", "are"),
     ]
+    # The current curriculum points to the expanded lesson, which retains the original quiz items.
+    fixture = Path(__file__).resolve().parents[1] / "src/EStudy.Infrastructure/AcademicDemo/published-lessons.json"
+    published_questions = json.loads(fixture.read_text(encoding="utf-8"))["to-be"]["questions"]
+    expected_answers.extend((row["prompt"], row["options"][row["correctIndex"]]) for row in published_questions)
+    assert [question["prompt"] for question in questions] == [prompt for prompt, _ in expected_answers]
     assert all(len(question["options"]) == 4 for question in questions)
     choices = [
         next(option["id"] for option in question["options"] if option["text"] == answer)
-        for question, answer in zip(questions, ("is", "am", "are"), strict=True)
+        for question, (_, answer) in zip(questions, expected_answers, strict=True)
     ]
     result_v3 = learner.request(f"/sessions/{session['id']}/answers", {"revision": session["revision"],
                                 "requestKey": str(uuid4()), "exerciseId": exercise["exerciseId"],
                                 "answer": {"selectedOptionIds": choices}})
-    assert result_v3["correct"] and result_v3["earnedPoints"] == 3
+    assert result_v3["correct"] and result_v3["earnedPoints"] == result_v3["maxPoints"] == len(expected_answers)
     final = learner.request(f"/sessions/{session['id']}/complete", {
         "revision": result_v3["revision"], "requestKey": str(uuid4()),
     })

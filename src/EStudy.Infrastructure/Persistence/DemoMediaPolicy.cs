@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using EStudy.Application.Common;
 using EStudy.Application.Media;
 using EStudy.Domain.Media;
+using EStudy.Infrastructure.AcademicDemo;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -16,7 +17,7 @@ namespace EStudy.Infrastructure.Persistence;
 internal sealed record DemoMediaRights(string License, string Evidence, string Attribution);
 internal sealed class DemoMediaPolicy(IConfiguration config, IHostEnvironment environment, StudyDbContext db)
 {
-    private const string FixtureLicense = "EStudy-Authored-Development-Demo";
+    internal const string FixtureLicense = "EStudy-Authored-Development-Demo";
     private const string TeacherLicense = "EStudy-Teacher-Declaration-Demo";
     private const string TeacherEvidence = "Teacher declared the right to use this resource in the EStudy local demo.";
     internal static readonly IReadOnlySet<string> Mimes = new HashSet<string>(StringComparer.Ordinal)
@@ -48,6 +49,8 @@ internal sealed class DemoMediaPolicy(IConfiguration config, IHostEnvironment en
     private DemoMediaRights? FindFixture(string hash, string mime)
     {
         if (!Enabled || !Mimes.Contains(mime)) return null;
+        if (AcademicBootstrap.IsTarget(config) && AcademicBootstrap.BundledLessonMediaRights(hash, mime) is { } bundled)
+            return bundled;
         var matches = config.GetSection("DevelopmentMedia:Approved").GetChildren()
             .Where(row => string.Equals(row["Sha256"], hash, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (matches.Length != 1) return null;

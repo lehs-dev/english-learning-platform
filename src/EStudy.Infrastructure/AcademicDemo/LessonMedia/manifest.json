@@ -1,0 +1,54 @@
+{
+  "an-uong": {
+    "title": "Video giảng bài · Gọi món tại quán",
+    "primary": {
+      "file": "an-uong.mp4",
+      "mime": "video/mp4",
+      "sha256": "3eb537f161b8fc64227e6eea7e0b1fc872dc90026fb3d5ffb926da666e7945c6"
+    },
+    "transcript": {
+      "file": "an-uong.txt",
+      "mime": "text/plain",
+      "sha256": "d163f429b72d022c447835041d678db710053436706137ecdd8158a36cdb0579"
+    }
+  },
+  "greetings": {
+    "title": "Video giảng bài · Chào hỏi và giới thiệu",
+    "primary": {
+      "file": "greetings.mp4",
+      "mime": "video/mp4",
+      "sha256": "205378803e6c2941992796a92ffafbb04d80157e9747452521a9b2dfaab9f73a"
+    },
+    "transcript": {
+      "file": "greetings.txt",
+      "mime": "text/plain",
+      "sha256": "05e98d558de119e2de198829db46023f6019685afc794c764bd4969d69ecb65b"
+    }
+  },
+  "du-lich": {
+    "title": "Audio giảng bài · Tại nhà ga và khách sạn",
+    "primary": {
+      "file": "du-lich.mp3",
+      "mime": "audio/mpeg",
+      "sha256": "448ca0546808874d079a4bda64d8dfd92acae7a869b7a104e309662db63452bd"
+    },
+    "transcript": {
+      "file": "du-lich.txt",
+      "mime": "text/plain",
+      "sha256": "32a82652a183e43e69d2b4f2ec48e412551fe4e55b282fdf4770ff627464db14"
+    }
+  },
+  "email-cong-viec": {
+    "title": "Audio giảng bài · Viết email theo dõi công việc",
+    "primary": {
+      "file": "email-cong-viec.mp3",
+      "mime": "audio/mpeg",
+      "sha256": "b10f0d99afe39dbc497d648f4e3db198810b29b5f952346927b4f3e62df9a145"
+    },
+    "transcript": {
+      "file": "email-cong-viec.txt",
+      "mime": "text/plain",
+      "sha256": "643c22d1f6f439aadfff11d0361652f28a83ac59db35769d8adc5a0b01ec23f0"
+    }
+  }
+}

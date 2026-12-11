@@ -63,6 +63,7 @@ public static partial class AcademicBootstrap
                         "Dịch sang tiếng Anh. Viết lại toàn bộ câu hoàn chỉnh.\nXin chào, tôi là Minh.",
                         "Hello, I am Minh.", Guid.NewGuid());
                 }
+                return Task.CompletedTask;
             });
         }
         await SeedCurriculumAsync(2, QaV2);
@@ -88,7 +89,22 @@ public static partial class AcademicBootstrap
             ]));
         await SeedCurriculumAsync(3, id => QuizV3(QaV2(id)));
 
-        async Task PublishFixtureAsync(QaCourse sample, int number, Func<Guid, Guid> physicalId, Action<CourseVersion> prepare)
+        var teaching = ReadLessonSamples();
+        await PublishFixtureAsync(samples[0] with { SourceId = QuizV3(sentenceV2.SourceId) }, 4, LessonRevision,
+            draft => ReplacePublishedLessonsAsync(db, draft, teaching, ["greetings"], now, ct));
+        await PublishFixtureAsync(samples[1] with { SourceId = QuizV3(grammarV2.SourceId) }, 4, LessonRevision,
+            draft => ReplacePublishedLessonsAsync(db, draft, teaching, ["to-be"], now, ct));
+        await PublishFixtureAsync(samples[2] with { SourceId = QaV2(samples[2].SourceId) }, 3, LessonRevision,
+            draft => ReplacePublishedLessonsAsync(db, draft, teaching, ["paid-travel"], now, ct));
+        foreach (var sample in Courses.Where(course => course.Status == PublicationStatus.Published))
+        {
+            var fixture = samples.Single(row => row.CourseId == Stable("polish-course-" + sample.Key));
+            await PublishFixtureAsync(fixture with { SourceId = QaV2(fixture.SourceId) }, 3, LessonRevision,
+                draft => ReplacePublishedLessonsAsync(db, draft, teaching, sample.Sources, now, ct));
+        }
+        await SeedCurriculumAsync(4, id => LessonRevision(QuizV3(QaV2(id))));
+
+        async Task PublishFixtureAsync(QaCourse sample, int number, Func<Guid, Guid> physicalId, Func<CourseVersion, Task> prepare)
         {
             // The same publication lock protects concurrent enrollments and Teacher/Admin changes.
             await publications.InTransactionAsync(sample.CourseId, PublicationLock.Exclusive, async () =>
@@ -120,9 +136,12 @@ public static partial class AcademicBootstrap
                 }
 
                 var draft = source.CloneAsDraft(number, Guid.NewGuid(), ids, now);
-                var tags = await db.Topics.Where(topic => sample.Tags.Contains(topic.Slug)).ToArrayAsync(ct);
-                draft.EditDetails(source.Title, source.Summary, source.Objective, Guid.NewGuid(), topics: tags);
-                prepare(draft);
+                if (number == 2)
+                {
+                    var tags = await db.Topics.Where(topic => sample.Tags.Contains(topic.Slug)).ToArrayAsync(ct);
+                    draft.EditDetails(source.Title, source.Summary, source.Objective, Guid.NewGuid(), topics: tags);
+                }
+                await prepare(draft);
                 draft.SubmitForReview(Guid.NewGuid(), Stable($"manual-qa-review-{draft.Id}"), now);
                 draft.Approve(Admin, Guid.NewGuid(), now);
                 draft.Publish(Admin, now, Guid.NewGuid());
@@ -155,7 +174,7 @@ public static partial class AcademicBootstrap
             await LocalDemoCurriculum.SeedAcademicRevisionAsync(root, curriculum, number, ct);
         }
 
-        void ReplaceWithQuiz(CourseVersion draft, string title, string instruction, DemoQuizQuestion[] items)
+        Task ReplaceWithQuiz(CourseVersion draft, string title, string instruction, DemoQuizQuestion[] items)
         {
             var lesson = draft.Lessons.Single();
             var existing = lesson.Blocks.Single(block => block.Exercise is not null);
@@ -184,6 +203,7 @@ public static partial class AcademicBootstrap
                 JsonSerializer.Serialize(new QuizRubric(answers.ToArray()), AcademicCatalog.Json),
                 null, items.Length, false, Guid.NewGuid(),
                 Stable($"course-quiz-block-{draft.Id}"), Stable($"course-quiz-exercise-{draft.Id}"));
+            return Task.CompletedTask;
         }
 
         static QaCourse Polish(string key, int teacherIndex, string[] tags) =>
