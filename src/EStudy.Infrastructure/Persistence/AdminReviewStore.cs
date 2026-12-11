@@ -11,6 +11,7 @@ internal sealed class AdminReviewStore(StudyDbContext db) : IAdminReviewQueries
         public Guid VersionId { get; init; }
         public Guid CourseId { get; init; }
         public Guid AuthorId { get; init; }
+        public string? TeacherName { get; init; }
         public int VersionNumber { get; init; }
         public required string Title { get; init; }
         public ProficiencyLevel Level { get; init; }
@@ -23,7 +24,7 @@ internal sealed class AdminReviewStore(StudyDbContext db) : IAdminReviewQueries
 
         public AdminReviewQueueItem ToItem() => new(VersionId, CourseId, VersionNumber, Title, Level.ToString(),
             Status.ToString(), Revision, RequestId, Round, RequestId.HasValue ? "ReviewRequest" : "LegacyVersion",
-            AssignedReviewerId, AssignmentRevision);
+            AssignedReviewerId, AssignmentRevision, TeacherName);
     }
 
     private IQueryable<QueueRow> QueueRows(bool includeReturned = false)
@@ -50,6 +51,8 @@ internal sealed class AdminReviewStore(StudyDbContext db) : IAdminReviewQueries
                    VersionId = version.Id,
                    CourseId = version.CourseId,
                    AuthorId = version.AuthorId,
+                   TeacherName = db.AccountStates.AsNoTracking().Where(account => account.UserId == version.AuthorId)
+                       .Select(account => account.DisplayName).FirstOrDefault(),
                    VersionNumber = version.Number,
                    Title = version.Title,
                    Level = version.Level,
@@ -70,8 +73,8 @@ internal sealed class AdminReviewStore(StudyDbContext db) : IAdminReviewQueries
         if (filter.Search is { Length: > 0 } search)
             query = Guid.TryParse(search, out var id)
                 ? query.Where(row => row.CourseId == id || row.VersionId == id || row.AuthorId == id)
-                : query.Where(row => row.Title.Contains(search) || db.AccountStates.Any(account =>
-                    account.UserId == row.AuthorId && account.DisplayName != null && account.DisplayName.Contains(search)));
+                : query.Where(row => row.Title.Contains(search) ||
+                    (row.TeacherName != null && row.TeacherName.Contains(search)));
         var total = await query.CountAsync(ct);
         // Order before Skip/Take; Id breaks ties even under case-insensitive SQL collation.
         var rows = await query.OrderBy(c => c.Title).ThenBy(c => c.VersionId)

@@ -176,6 +176,13 @@ Các bước dưới đây mô tả hành vi cần xác minh trước buổi ch�
 
 Seed cập nhật năm khóa Teacher mẫu còn dùng bài dịch chấm điểm. Khóa mẫu đã gửi duyệt được mở vòng duyệt mới cho nội dung cập nhật, cùng lịch sử các quyết định trước đó. Đối chiếu cục bộ trên SQL Server cho thấy 17 khóa mẫu với 53 bài, mỗi bài có một bộ trắc nghiệm. Kiểm thử trình duyệt đã gửi góp ý cho khóa QA, tải lại để xem trạng thái **Yêu cầu sửa** và đối chiếu góp ý với dữ liệu Teacher cùng nhật ký SQL.
 
+### Trình diễn vai trò Teacher và Admin
+
+- **Teacher soạn khóa.** Đăng nhập Ms. Linh và mở **Khóa học → Bước đầu giao tiếp tiếng Anh**. Bản v3 đang công bố có bốn bài, mỗi bài có trắc nghiệm. Bản v1 và v2 xuất hiện trong lịch sử phiên bản để tra cứu các lượt học cũ. Mở **Nói chuyện hằng ngày** để thử soạn và xem trước từ bản nháp.
+- **Teacher giao Quiz.** Mở **Giao bài** và tìm **Quiz mở đầu · Bước đầu giao tiếp tiếng Anh**. Seed tạo bài giao trên bản v3 đang công bố cho Minh Anh nếu tài khoản đủ quyền và chưa ghi danh ở phiên bản khác. Từ cổng Learner, Minh Anh mở **Bài được giao**, học và nộp Quiz. Teacher quay lại **Giao bài** để xem điểm và gửi nhận xét. Seed lặp lại giữ kết quả, hạn và trạng thái hiện tại của bài giao.
+- **Admin duyệt khóa của Teacher.** Mở **Kiểm duyệt khóa** và tìm hồ sơ **Tiếng Anh tại quán cà phê** của Ms. Linh nếu hồ sơ còn trong hàng chờ. Xem bài giảng, media và đáp án. Nếu yêu cầu sửa, Teacher nhận góp ý và gửi lại. Sau khi duyệt, Admin thực hiện bước **Xuất bản** riêng.
+- **Admin quản lý học liệu tự học.** Từ **Học liệu tự học**, Admin soạn và công bố nội dung vào các mục Gõ câu, Ngữ pháp, Phát âm và các phân hệ tự học khác. Learner mở bài đã công bố từ mục tương ứng trên sidebar.
+
 ## Phạm vi demo
 
 - V3 tiếp tục xử lý Identity, cookie/CSRF, ghi danh, phiên thuộc khóa, tiến độ và kiểm duyệt phiên bản. Phiên tự học có snapshot riêng trong SQL và ghi vào cùng ledger XP với V3. Kho từ V6.2 và V3 dùng chung ID SQL của từng mục từ và cùng lịch SRS P-05/v1. Học liệu cố định và đáp án tham chiếu build từ catalog V6.2.

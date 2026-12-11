@@ -12,7 +12,10 @@ public sealed record ContentBlockDto(Guid Id, string Type, int Position, string 
 public sealed record LessonDto(Guid Id, Guid SectionId, string Title, int Position, IReadOnlyList<ContentBlockDto> Blocks, decimal? PassThresholdOverride = null);
 public sealed record SectionDto(Guid Id, string Title, string? Objective, int Position, bool IsDefault, IReadOnlyList<LessonDto> Lessons);
 public sealed record TopicDto(string Slug, string Name);
-public sealed record CourseDto(Guid Id, Guid CourseId, string Title, string Level, string Status, Guid Revision, string? ReviewNote, IReadOnlyList<LessonDto> Lessons, string? Summary = null, string? Objective = null, IReadOnlyList<TopicDto>? Topics = null, IReadOnlyList<SectionDto>? Sections = null, int VersionNumber = 1, Guid? BasedOnVersionId = null, decimal? PassThresholdOverride = null, int PriceVnd = 0, bool CanArchive = false);
+public sealed record CourseDto(Guid Id, Guid CourseId, string Title, string Level, string Status, Guid Revision, string? ReviewNote, IReadOnlyList<LessonDto> Lessons, string? Summary = null, string? Objective = null, IReadOnlyList<TopicDto>? Topics = null, IReadOnlyList<SectionDto>? Sections = null, int VersionNumber = 1, Guid? BasedOnVersionId = null, decimal? PassThresholdOverride = null, int PriceVnd = 0, bool CanArchive = false)
+{
+    public string? PublicationState { get; init; }
+}
 public sealed record CatalogItem(Guid Id, string Title, string Level, DateTimeOffset? PublishedAt, int PriceVnd = 0,
     string? TeacherName = null, Guid? CourseId = null);
 public sealed record CatalogFilter(ProficiencyLevel? Level, string? Search, int Page, string? TopicSlug = null,

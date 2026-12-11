@@ -45,3 +45,9 @@ Diễn tập trên bản Docker local dùng SQL Server `EStudyM0DemoV62`. Thao t
 - Khi tắt giọng hệ thống trong Chromium headless, **Nghe chép**, từ **beautiful** và mẫu **about** nhận WAV thật từ API và phát đến sự kiện kết thúc. API sinh tệp khác nhau cho Anh–Anh và Anh–Mỹ. Kho từ chung có 4.923 đầu từ qua API, gồm 5.865 mục nghĩa Oxford trong SQL Server. Flashcard lật được.
 - Ở cổng Giảng viên, nút **Mở trình soạn khóa** dẫn đến danh sách khóa. Form tạo mới hiển thị ở 1280 px và 390 px, giới hạn ba nhãn và lưu bản nháp A2. Tải lại trang mở đúng bản nháp. SQL Server xác nhận trạng thái `Draft`. Bản demo dùng lại SQL Server `EStudyM0DemoV62` hiện có.
 - Build riêng API và frontend qua Docker thành công. `tests/academic_demo_study_materials.py` xác minh quyền, lưu phiên theo phiên bản học liệu, chấm điểm và SRS sau khi tích hợp Oxford. [Cách vận hành bản demo](../integration/ACADEMIC-DEMO-RUNBOOK.md)
+
+## Kiểm lại dữ liệu Teacher và Admin
+
+- SQL Server demo có 13 phiên bản đang công bố và 41 bài tại thời điểm kiểm tra. Mỗi bài có một bộ trắc nghiệm. **Bước đầu giao tiếp tiếng Anh** v1 còn bài gõ cũ và cửa sổ công bố đã kết thúc. Bản v3 đang công bố có bốn bộ trắc nghiệm.
+- Chromium mở đường dẫn Teacher v1, theo liên kết đến đúng v3 rồi quay lại xem v1 trong **Lịch sử phiên bản**. Admin thấy Ms. Linh trong hàng chờ và mở được giáo trình của **Tiếng Anh tại quán cà phê**.
+- Teacher thấy bài giao **Quiz mở đầu · Bước đầu giao tiếp tiếng Anh** cho Minh Anh. Learner mở bài giao và đến đúng bài **Câu đơn và to be · Bài 2** của v3. SQL Server ghi một ghi danh mẫu trên v3 và một bài Quiz. Chạy lại seed trên cùng DB giữ nguyên ID và hạn nộp.

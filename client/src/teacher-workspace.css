@@ -131,6 +131,37 @@
 }
 .teacher-overview a:focus-visible { outline: 2px solid var(--teacher-accent); outline-offset: 3px; }
 .teacher-studio-intro { margin: 0 0 15px; color: #53675f; line-height: 1.5; }
+.teacher-studio-views { margin-bottom: 10px; }
+.teacher-course-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid #d4e2da;
+  border-radius: 12px;
+  background: #f3f7f2;
+  color: #3f5950;
+}
+.teacher-course-context p { flex-basis: 100%; margin: 0; }
+.teacher-course-context a { color: #22604e; font-weight: 700; text-underline-offset: .15em; }
+.teacher-course-state {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #edf1ee;
+  color: #47564e;
+  font-size: .78rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.teacher-course-state[data-state=Published],
+.teacher-course-state[data-state=Approved] { background: #dcefe2; color: #20573e; }
+.teacher-course-state[data-state=InReview] { background: #e5edf9; color: #2d547c; }
+.teacher-course-state[data-state=ChangesRequested],
+.teacher-course-state[data-state=Draft] { background: #f4e9cf; color: #6b4a15; }
 
 .v6-modal:has(.teacher-course-form) {
   width: min(100%, 660px);

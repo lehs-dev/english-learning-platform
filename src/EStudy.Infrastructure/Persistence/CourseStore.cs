@@ -245,11 +245,26 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
             (TeacherAccessQuery.EligibleTeachers(db, Permissions.ManageOwnTeacherProfile).Contains(authorId) &&
              db.Set<TeacherCourseScope>().Any(scope => scope.TeacherId == authorId && scope.CourseId == c.CourseId && scope.Authoring) &&
              !db.CourseVersions.Any(other => other.CourseId == c.CourseId && (other.AuthorId != c.AuthorId || !other.ContributorProvenanceComplete)))), ct);
-        var publishedIds = rows.Where(version => version.Status == "Published").Select(version => version.Id).ToArray();
+        var publishedIds = rows.Where(version => version.Status is "Published" or "Archived").Select(version => version.Id).ToArray();
         if (publishedIds.Length == 0) return rows;
-        var canArchive = (await ActivePublications().Where(version => version.AuthorId == authorId && publishedIds.Contains(version.Id))
-            .Select(version => version.Id).ToArrayAsync(ct)).ToHashSet();
-        return rows.Select(row => row with { CanArchive = canArchive.Contains(row.Id) }).ToArray();
+        var publications = await db.CourseVersions.AsNoTracking().Where(version => publishedIds.Contains(version.Id))
+            .Select(version => new
+            {
+                version.Id,
+                version.AuthorId,
+                Active = db.Set<PublicationWindow>().Any(window => window.CourseVersionId == version.Id && window.EndedAt == null),
+                Blocked = db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == version.Id),
+            }).ToDictionaryAsync(version => version.Id, ct);
+        return rows.Select(row =>
+        {
+            if (!publications.TryGetValue(row.Id, out var publication)) return row;
+            return row with
+            {
+                PublicationState = publication.Blocked ? "Hidden" :
+                    row.Status == "Published" && !publication.Active ? "Superseded" : row.Status,
+                CanArchive = row.Status == "Published" && publication.AuthorId == authorId && publication.Active && !publication.Blocked,
+            };
+        }).ToArray();
     }
     public Task<IReadOnlyList<CourseDto>> PendingAsync(CancellationToken ct) => ReadAsync(db.CourseVersions.Where(c => c.Status == PublicationStatus.InReview || c.Status == PublicationStatus.Approved), ct);
     private static async Task<IReadOnlyList<CourseDto>> ReadAsync(IQueryable<CourseVersion> source, CancellationToken ct)

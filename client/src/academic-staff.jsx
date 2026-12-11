@@ -88,7 +88,14 @@ export function StaffPortal({ account, parts, logout, onRename }) {
       ['Đã xuất bản', data?.published], ['Chờ duyệt', data?.pending, () => go('review')],
       ['Lượt ghi danh', data?.enrollments, () => go('enrollments')], ['Phiên học', data && data.studySessions + data.courseSessions, () => go('reports')],
     ];
-    panel = data && <><Card title={'Chào ' + account.name}><Metrics items={metrics}/></Card>
+    panel = data && <><Card title="Công việc quản trị">
+      <p>Kiểm duyệt khóa do giảng viên gửi. Mở Học liệu tự học để biên soạn nội dung học viên dùng trực tiếp.</p>
+      <div className="v6-actions">
+        <a className="btn dark" href={link('review')}>Mở hàng chờ duyệt</a>
+        <a className="btn" href={link('resources')}>Soạn học liệu tự học</a>
+        <a className="btn" href={link('users')}>Mở danh sách tài khoản</a>
+      </div>
+    </Card><Card title="Tình hình nền tảng"><Metrics items={metrics}/></Card>
       <StaffActivity data={data} admin={admin}/></>;
   } else if (!admin && tab === 'courses') {
     panel = data && (data.canCreateCourses
@@ -278,18 +285,45 @@ function StaffActivity({ data, admin }) {
   </Card></>;
 }
 
+const studioStates = ['ChangesRequested', 'Draft', 'InReview', 'Approved', 'Published'];
+const studioState = version => version.publicationState || version.status;
+const studioStateLabel = state => state === 'Published' ? 'Đang công bố' : status(state);
+const studioCourseRoute = id => '#/teacher/courses/' + id;
+const studioHelp = {
+  Draft: 'Thêm bài giảng và trắc nghiệm vào giáo trình rồi gửi Admin duyệt.',
+  ChangesRequested: 'Chỉnh nội dung theo góp ý rồi gửi lại cho Admin.',
+  InReview: 'Admin đang kiểm tra bài giảng, media và trắc nghiệm. Góp ý sẽ xuất hiện ở đây.',
+  Approved: 'Admin đã duyệt nội dung. Khóa sẽ nhận ghi danh sau khi Admin xuất bản.',
+  Published: 'Học viên có thể tìm và ghi danh vào phiên bản này trong danh mục khóa học.',
+  Superseded: 'Phiên bản này giữ nội dung và kết quả của các lượt ghi danh trước đây.',
+  Archived: 'Phiên bản đã dừng nhận ghi danh. Học viên đã ghi danh có thể tiếp tục học.',
+  Hidden: 'Admin đã ẩn phiên bản này khỏi danh mục và tạm dừng truy cập.',
+};
+
 function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDashboard }) {
   const [form, setForm] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
+  const [showHistory, setShowHistory] = useState(false);
   const course = remote.value?.find(row => row.id === courseId);
+  const state = course && studioState(course);
   const editable = course && ['Draft', 'ChangesRequested'].includes(course.status);
+  const currentRows = remote.value?.filter(row => studioStates.includes(studioState(row))).sort((left, right) =>
+    studioStates.indexOf(studioState(left)) - studioStates.indexOf(studioState(right)) ||
+    left.title.localeCompare(right.title, 'vi') || right.versionNumber - left.versionNumber) ?? [];
+  const historyRows = remote.value?.filter(row => !studioStates.includes(studioState(row))).sort((left, right) =>
+    left.title.localeCompare(right.title, 'vi') || right.versionNumber - left.versionNumber) ?? [];
+  const shownRows = showHistory ? historyRows : currentRows;
+  const related = course ? currentRows.filter(row => row.courseId === course.courseId && row.id !== course.id) : [];
+  const activeVersion = related.find(row => studioState(row) === 'Published');
+  const workingVersion = related.find(row => studioState(row) !== 'Published');
+  const canClone = ['Published', 'Archived'].includes(state) && !activeVersion && !workingVersion;
   const root = '/studio/courses';
   const path = root + '/' + courseId;
   const review = async () => { await remote.reload(); await reloadDashboard(); };
   const finish = async () => { await review(); setForm(null); };
   const edit = (action, values, after = finish) => run('/teacher/demo/courses/' + courseId,
     { action, revision: course.revision, ...values }, after);
-  const select = id => { location.hash = '/teacher/courses/' + id; };
+  const select = id => { location.hash = studioCourseRoute(id); };
   const closeConfirmation = () => setConfirmation(null);
   const afterConfirmation = async () => { closeConfirmation(); await finish(); };
   const confirmRemoval = (title, message, action, values, after = afterConfirmation) =>
@@ -307,14 +341,33 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
 
   return <><LoadState remote={remote}/>
     {remote.value && !course && <Card title="Khóa học của tôi" extra={<Button primary onClick={() => setForm({ type: 'course-new' })}>+ Tạo khóa học</Button>}>
-      <p className="teacher-studio-intro">Mở bản nháp để thêm bài học và gửi duyệt. Với khóa đã xuất bản, chọn <strong>Tạo bản sửa</strong> để cập nhật nội dung.</p>
-      <Table rows={remote.value} columns={[
-        ['Khóa học', row => row.title], ['Trình độ', row => row.level], ['Phiên bản', row => 'v' + row.versionNumber],
-        ['Trạng thái', row => status(row.status)],
-        ['Giáo trình', row => <Button onClick={() => select(row.id)}>Mở →</Button>],
-      ]}/></Card>}
+      {courseId && <p role="status">Không tìm thấy phiên bản khóa trong danh sách của bạn.</p>}
+      <div className="v6-actions teacher-studio-views" role="group" aria-label="Nhóm phiên bản khóa">
+        <Button primary={!showHistory} aria-pressed={!showHistory} onClick={() => setShowHistory(false)}>Đang quản lý</Button>
+        <Button primary={showHistory} aria-pressed={showHistory} onClick={() => setShowHistory(true)}>Lịch sử phiên bản</Button>
+      </div>
+      <p className="teacher-studio-intro">{showHistory
+        ? 'Xem lại các phiên bản đã thay thế, lưu trữ hoặc bị ẩn.'
+        : 'Mở bản nháp để soạn bài, theo dõi bản gửi duyệt hoặc xem bản đang nhận ghi danh.'}</p>
+      <Table key={String(showHistory)} rows={shownRows} search={row => row.title} filterKey={studioState}
+        filterOptions={[...new Set(shownRows.map(studioState))].map(value => ({ value, title: studioStateLabel(value) }))}
+        placeholder="Tìm khóa học…" columns={[
+          ['Khóa học', row => <a href={studioCourseRoute(row.id)}>{row.title}</a>],
+          ['Trình độ', row => row.level], ['Phiên bản', row => 'v' + row.versionNumber],
+          ['Trạng thái', row => <span className="teacher-course-state" data-state={studioState(row)}>{studioStateLabel(studioState(row))}</span>],
+          ['Giáo trình', row => <Button onClick={() => select(row.id)}>Mở →</Button>],
+        ]}/></Card>}
     {course && <><Card title={course.title} extra={<a href="#/teacher/courses" className="btn">← Danh sách khóa</a>}>
-      <p>{course.level} · {status(course.status)} · v{course.versionNumber}</p>
+      <div className="teacher-course-context">
+        <span className="teacher-course-state" data-state={state}>{studioStateLabel(state)}</span>
+        <span>{course.level} · Phiên bản v{course.versionNumber}</span>
+        <p>{studioHelp[state]}</p>
+        {activeVersion && <a href={studioCourseRoute(activeVersion.id)}>Mở bản đang công bố · v{activeVersion.versionNumber} →</a>}
+        {workingVersion && !editable && <a href={studioCourseRoute(workingVersion.id)}>
+          {studioState(workingVersion) === 'Draft' ? 'Mở bản nháp' : 'Mở bản ' + studioStateLabel(studioState(workingVersion)).toLowerCase()}
+          {' · v' + workingVersion.versionNumber} →
+        </a>}
+      </div>
       {course.summary && <p>{course.summary}</p>}{course.objective && <p>{course.objective}</p>}
       {course.reviewNote && <p className="v6-error academic-comment-text"><strong>Góp ý duyệt</strong>{'\n' + course.reviewNote}</p>}
       <div className="v6-actions">
@@ -325,7 +378,7 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
           {course.status === 'Draft' && <Button danger disabled={busy} onClick={() =>
             confirmRemoval('Xóa bản nháp', 'Xóa bản nháp này và toàn bộ nội dung bên trong?', 'delete-course', {},
               async () => { await afterConfirmation(); location.hash = '/teacher/courses'; })}>Xóa bản nháp</Button>}</>}
-        {['Published', 'Archived'].includes(course.status) && <Button disabled={busy} onClick={() => run(path + '/clone', { revision: course.revision },
+        {canClone && <Button primary disabled={busy} onClick={() => run(path + '/clone', { revision: course.revision },
           async value => { await finish(); select(value.id); }, 'Đã tạo bản sửa từ khóa công bố.')}>Tạo bản sửa</Button>}
         {course.canArchive && <Button disabled={busy} onClick={() => setConfirmation({
           title: 'Lưu trữ khóa', message: 'Học viên đã ghi danh có thể tiếp tục học. Khóa sẽ ngừng nhận ghi danh mới.',
@@ -774,6 +827,7 @@ function Applications({ rows, reload, run, busy, error }) {
 }
 
 function ReviewCourses({ account, reloadDashboard }) {
+  const reviewStatuses = { InReview: 'Chờ duyệt', Approved: 'Đã duyệt · Chờ xuất bản', ChangesRequested: 'Yêu cầu sửa' };
   const [queuePage, setQueuePage] = useState(1);
   const [queueStatus, setQueueStatus] = useState('');
   const [queueSearch, setQueueSearch] = useState('');
@@ -862,19 +916,23 @@ function ReviewCourses({ account, reloadDashboard }) {
   }
 
   return <><Card title="Hàng chờ kiểm duyệt"><LoadState remote={queue}/>
+    <p className="muted">Xem bài giảng, media và đáp án trước khi duyệt hoặc gửi góp ý. Khi khóa đã duyệt, mở lại hồ sơ để xuất bản.</p>
     <div className="v6-toolbar">
       <label>Tìm khóa hoặc giảng viên<input value={queueSearch} maxLength={160}
         onChange={event => { setQueuePage(1); setQueueSearch(event.target.value); }}/></label>
       <FilterSelect title="Trạng thái hàng chờ" value={queueStatus} onChange={value => { setQueuePage(1); setQueueStatus(value); }}
-        items={['InReview', 'ChangesRequested', 'Approved'].map(value => ({ value, title: status(value) }))}/>
+        items={Object.entries(reviewStatuses).map(([value, title]) => ({ value, title }))}/>
     </div>
     {error && <p role="alert" className="v6-error">{error}</p>}{notice && <p role="status" className="v6-notice">{notice}</p>}
-    {queue.value && <Table rows={queue.value.items.map(row => ({ ...row, id: row.courseVersionId }))} columns={[
-      ['Khóa học', row => row.title], ['Trạng thái', row => status(row.status)],
+    {queue.value && <Table rows={queue.value.items.map(row => ({ ...row, id: row.courseVersionId }))}
+      placeholder="Lọc trong trang này…" columns={[
+      ['Khóa học', row => row.title], ['Giảng viên', row => row.teacherName || '—'],
+      ['Trạng thái', row => reviewStatuses[row.status]],
       ['Phiên bản', row => 'v' + row.versionNumber],
       ['Người duyệt', row => moderators.value?.find(item => item.id === row.assignedReviewerId)?.name || (row.assignedReviewerId ? 'Đã phân công' : '—')],
       ['Thao tác', row => <div className="v6-actions">
-        {row.status !== 'ChangesRequested' && <Button onClick={() => openReview(row)}>Xem hồ sơ</Button>}
+        {row.status === 'ChangesRequested' ? <small>Chờ giảng viên sửa và gửi lại</small> :
+          <Button onClick={() => openReview(row)}>Xem hồ sơ</Button>}
         {row.status === 'InReview' && row.reviewRequestId && !!moderators.value?.length && <Button onClick={() => {
           setError(''); setAssignment({ row, reviewer: '', reason: '' });
         }}>Phân công người duyệt</Button>}
@@ -931,6 +989,7 @@ function ReviewCourses({ account, reloadDashboard }) {
     {selected && <Modal title={selected.title} close={() => { if (!busy) setSelected(null); }}>
       <LoadState remote={details}/>
       {details.value && <>
+        {selected.teacherName && <p className="muted">Giảng viên <strong>{selected.teacherName}</strong></p>}
         <ReviewContent item={selected} content={details.value.content}/>
         {decisionError && <p role="alert" className="v6-error">{decisionError}</p>}
         {selected.status === 'InReview' && (returnNote === null ?
