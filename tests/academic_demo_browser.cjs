@@ -163,7 +163,7 @@ async function checkSelfStudy(page, context) {
   await page.waitForFunction(() => window.demoVoice.spoken.some(call => call.word === 'sheep' && call.selected === 'en-AU'));
   await page.evaluate(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true }));
   await example.click();
-  await page.getByText('Thiết bị chưa hỗ trợ giọng đọc.', { exact: true }).waitFor();
+  await page.getByText('Đã phát mẫu tổng hợp Anh-Anh có sẵn.', { exact: true }).waitFor();
 
   await page.getByRole('button', { name: 'Nghe & nhại', exact: true }).click();
   await page.getByRole('button', { name: /Bắt đầu luyện|Tiếp tục phiên đang học/ }).click();
@@ -268,7 +268,7 @@ async function main() {
     assert.equal(await passwordField.getAttribute('type'), 'password');
     await dialog.getByLabel('Xác nhận mật khẩu', { exact: true }).fill(password);
     await dialog.getByRole('button', { name: 'Đăng ký →', exact: true }).click();
-    await dialog.getByText(/Đã tiếp nhận đăng ký demo/).waitFor();
+    await dialog.getByText(/Yêu cầu đăng ký đã được tiếp nhận/).waitFor();
     await dialog.getByLabel('Mật khẩu', { exact: true }).fill(password);
     await dialog.getByLabel('Duy trì đăng nhập').check();
     const signIn = page.waitForResponse(response => response.url().endsWith('/auth/demo-login'));
