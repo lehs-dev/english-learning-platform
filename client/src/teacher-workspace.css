@@ -237,25 +237,18 @@
 .teacher-course-tags label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
+  gap: 8px;
+  min-height: 38px;
   padding: 4px 11px;
   border: 1px solid #cbdad0;
-  border-radius: 999px;
-  background: #fffefa;
+  border-radius: 10px;
+  background: #fff;
   cursor: pointer;
   white-space: nowrap;
 }
-.teacher-course-tags label:has(:checked) { background: #d5ebdc; border-color: #81ae97; }
-.teacher-course-tags label:has(:disabled) { color: #687870; cursor: default; }
-.teacher-course-tags input[type=checkbox] {
-  flex: none;
-  inline-size: 14px;
-  block-size: 14px;
-  margin: 0;
-  padding: 0;
-  accent-color: #22604e;
-}
+.teacher-course-tags label:has(:enabled):hover { border-color: #7ba48f; }
+.teacher-course-tags label:has(:checked) { background: #dcefe5; border-color: #70a38a; color: #174f3d; }
+.teacher-course-tags label:has(:disabled) { background: #f3f6f3; border-color: #d4ded8; color: #607269; cursor: not-allowed; }
 .teacher-course-form-actions {
   display: flex;
   flex-wrap: wrap;
