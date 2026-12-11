@@ -111,7 +111,7 @@ public sealed partial class AcademicStaff
         var guided = assignmentVersions.Length == 0 ? [] : await scoped.Where(version => assignmentVersions.Contains(version.Id))
             .Include(version => version.Lessons).ThenInclude(lesson => lesson.Blocks).ThenInclude(block => block.Exercise).ToArrayAsync(ct);
         var targetNames = guided.SelectMany(GuidedTargets).Select(target => (target.Id, target.Title))
-            .Concat(catalog.AssignmentOptions.Select(target => (target.Id, target.Title)))
+            .Concat((await AssignmentOptionsAsync(ct)).Select(target => (target.Id, target.Title)))
             .ToDictionary(target => target.Id, target => target.Title, StringComparer.Ordinal);
         var assignmentActivities = assignmentResults.GroupBy(row => new { row.CourseVersionId, row.ActivityId }).Select(group =>
         {

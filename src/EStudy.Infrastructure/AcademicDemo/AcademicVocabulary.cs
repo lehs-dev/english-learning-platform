@@ -6,22 +6,24 @@ using static EStudy.Infrastructure.AcademicDemo.AcademicCatalog;
 
 namespace EStudy.Infrastructure.AcademicDemo;
 
-public sealed class AcademicVocabulary(StudyDbContext db, AcademicCatalog authored)
+public sealed class AcademicVocabulary(StudyDbContext db, AcademicCatalog authored, AcademicMaterials materials)
 {
     internal const string Source = "EStudy V6.2 · Học liệu từ vựng";
     private const string Attribution = "Nội dung tự biên soạn cho EStudy";
     private const string Evidence = "Học liệu EStudy trong docs/estudy-demo-v6.2 và AcademicDemo/catalog.json";
     private const string PrimarySense = "v62-primary";
+    internal const string ManagedSense = "academic-cms-v1";
     private Task<Word[]>? snapshot;
 
     public async Task<IReadOnlyList<Word>> DictionaryAsync(string? query, string? language, CancellationToken ct) =>
         AcademicCatalog.Dictionary(await WordsAsync(ct), query, language);
 
-    internal Task<Word[]> WordsAsync(CancellationToken ct) => snapshot ??= ReadAsync(ct);
+    internal Task<Word[]> WordsAsync(CancellationToken ct) => snapshot ??= materials.WordsAsync(ct);
 
-    private async Task<Word[]> ReadAsync(CancellationToken ct)
+    internal static async Task<Word[]> ReadOriginalWordsAsync(StudyDbContext db, AcademicCatalog authored, CancellationToken ct)
     {
-        var entries = await AuthoredVocabulary.Active(db, includeAcademic: true).Where(entry => entry.LanguageCode == "en")
+        var entries = await AuthoredVocabulary.Active(db, includeAcademic: true, includeArchived: true)
+            .Where(entry => entry.LanguageCode == "en" && entry.SenseKey != ManagedSense)
             .OrderBy(entry => entry.NormalizedTerm).ThenBy(entry => entry.SenseKey).ThenBy(entry => entry.Id).ToArrayAsync(ct);
         var memberships = await (from member in db.Set<VocabularyGroupEntryRow>().AsNoTracking()
                                  join wordGroup in db.Set<VocabularyGroupRow>().AsNoTracking() on member.GroupId equals wordGroup.Id
@@ -65,7 +67,7 @@ public sealed class AcademicVocabulary(StudyDbContext db, AcademicCatalog author
             options = distractors.Append(word.Vi).Order(StringComparer.Ordinal).ToArray();
         }
         return new(word.Id, type, mode == "spell" ? word.Vi : word.En, options, mode == "meaning" ? word.Vi : null,
-            mode == "spell" ? [word.En] : null, word.En, word.En + " — " + word.Vi, word.Example, null,
+            mode == "spell" ? [word.En] : null, word.En, word.En + " — " + word.Vi, word.Example, word.Trans ?? word.Vi,
             null, false, word.En, word.Vi, word.Ipa, false);
     }
 

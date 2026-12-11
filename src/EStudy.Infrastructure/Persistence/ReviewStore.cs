@@ -1,6 +1,7 @@
 using EStudy.Application.Retention;
 using EStudy.Domain.Engagement;
 using EStudy.Domain.Retention;
+using EStudy.Infrastructure.Retention;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +13,7 @@ internal sealed class ReviewStore(StudyDbContext db, StudyDayStore studyDays) : 
     {
         var due = db.Set<LearnerVocabulary>().AsNoTracking()
             .Where(x => x.UserId == userId && !x.IsSuspended && x.DueAt <= cutoff)
-            .Join(db.Set<VocabularyEntry>().AsNoTracking().Where(e => e.RetiredAt == null),
+            .Join(AuthoredVocabulary.Available(db).Where(e => e.RetiredAt == null),
                 item => item.EntryId, entry => entry.Id, (item, entry) => new { Item = item, Entry = entry });
         var total = await due.CountAsync(ct);
         var items = await due.OrderBy(x => x.Item.DueAt).ThenBy(x => x.Item.Id)

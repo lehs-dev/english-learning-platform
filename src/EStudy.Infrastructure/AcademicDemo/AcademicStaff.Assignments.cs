@@ -53,7 +53,7 @@ public sealed partial class AcademicStaff
         if (eligible != learners.Length) throw AcademicStudy.Missing();
 
         var targets = GuidedTargets(course).ToDictionary(option => option.Id, option => (Guid?)option.LessonId, StringComparer.Ordinal);
-        foreach (var option in catalog.AssignmentOptions) targets.Add(option.Id, null);
+        foreach (var option in await AssignmentOptionsAsync(ct)) targets.Add(option.Id, null);
         if (activities.Any(id => !targets.ContainsKey(id))) throw AcademicStudy.Invalid("Có nội dung không thuộc phạm vi giao bài.");
         db.Add(new AcademicAssignmentBatch { Id = input.RequestId, TeacherId = actor.Id, Fingerprint = fingerprint });
         foreach (var learner in learners)

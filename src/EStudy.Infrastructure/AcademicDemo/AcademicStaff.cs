@@ -21,7 +21,7 @@ public interface IAcademicTeacherDecisions
 
 public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog catalog,
     UserManager<IdentityUser<Guid>> users, ICourseRepository courses, TimeProvider clock,
-    IAcademicTeacherDecisions teacherDecisions, IIdentityAccess identity)
+    IAcademicTeacherDecisions teacherDecisions, IIdentityAccess identity, AcademicMaterials materials)
 {
     public sealed record AssignmentInput(Guid CourseVersionId, Guid LearnerId, string Title,
         string Instructions, string ActivityId, DateTimeOffset DueAt, Guid RequestId);
@@ -134,7 +134,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         var graded = recent.Where(row => row.Percent.HasValue).ToArray();
         return new
         {
-            roster, assignments, assignmentOptions = catalog.AssignmentOptions.Select(item => new { item.Id, item.Title }),
+            roster, assignments, assignmentOptions = (await AssignmentOptionsAsync(ct)).Select(item => new { item.Id, item.Title }),
             guidedAssignmentOptions = await GuidedAssignmentOptionsAsync(teacher, ct),
             completedAssignments = assignments.Where(row => row.CompletedOnTime).Select(row => row.Id),
             learnerCount = learners.Count,
@@ -157,7 +157,7 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
         var title = input.Title?.Trim();
         var instructions = input.Instructions?.Trim();
         if (title?.Length is not (>= 1 and <= 120) || instructions?.Length is not (>= 1 and <= 1200) ||
-            !catalog.AssignmentOptions.Any(p => p.Id == input.ActivityId) || input.RequestId == Guid.Empty ||
+            !(await AssignmentOptionsAsync(ct)).Any(p => p.Id == input.ActivityId) || input.RequestId == Guid.Empty ||
             input.DueAt <= clock.GetUtcNow() || input.DueAt > clock.GetUtcNow().AddYears(1))
             throw AcademicStudy.Invalid("Điền tên, hướng dẫn, bài học và hạn giao hợp lệ.");
         if (!await (from version in PublishedCourses
@@ -346,6 +346,9 @@ public sealed partial class AcademicStaff(StudyDbContext db, AcademicCatalog cat
     public async Task<string> AnnouncementAsync(CancellationToken ct) =>
         await db.Set<AcademicSite>().AsNoTracking().Where(row => row.Id == 1)
             .Select(row => row.Announcement).SingleOrDefaultAsync(ct) ?? "";
+
+    private async Task<IReadOnlyList<AcademicCatalog.PlanItem>> AssignmentOptionsAsync(CancellationToken ct) =>
+        catalog.AssignmentOptions(await materials.ActivitiesAsync(ct));
 
     public async Task PublishAnnouncementAsync(Guid admin, AnnouncementInput input, CancellationToken ct)
     {

@@ -24,8 +24,9 @@ public sealed class AcademicCatalog
 
     internal Activity? Find(string id, string mode) => activities.GetValueOrDefault((id, mode));
     internal IEnumerable<Activity> Activities => fixture.Activities;
+    internal IEnumerable<Activity> LessonActivities(string id) => fixture.Activities.Where(activity => activity.Id == id);
 
-    internal object[] ModuleProgress(IReadOnlySet<string> done, int vocabularyCompleted) => fixture.Activities
+    internal static object[] ModuleProgress(IReadOnlyList<Activity> available, IReadOnlySet<string> done, int vocabularyCompleted) => available
         .Where(activity => activity.Module != "Vocabulary").GroupBy(activity => activity.Module)
         .Select(group => (Module: group.Key, Keys: group.Select(a => a.CompletionKey).Distinct().ToArray()))
         .Select(group => (object)new { module = group.Module, completed = group.Keys.Count(done.Contains), total = (int?)group.Keys.Length })
@@ -33,12 +34,24 @@ public sealed class AcademicCatalog
     public IReadOnlyList<PlanItem> Plan => fixture.Plan.Select(row => new PlanItem(row[0].GetString()!,
         row[1].GetString()!, row[2].GetString()!, row[3].GetInt32())).ToArray();
 
-    internal IReadOnlyList<PlanItem> AssignmentOptions => Plan.Concat(fixture.Activities.Where(a =>
-        (a.Module, a.Mode) is ("Typing", "translate") or ("Grammar", "choice") or ("Reading", "comprehension") or ("Video", "dictation"))
-        .Select(a => new PlanItem(a.Module, $"{a.Level} · {a.Title}", a.Id, 0, a.CompletionKey)))
-        .DistinctBy(item => item.Id).ToArray();
+    internal IReadOnlyList<PlanItem> AssignmentOptions(IReadOnlyList<Activity> available)
+    {
+        var assignable = available.Where(a => (a.Module, a.Mode) is ("Typing", "translate") or ("Grammar", "choice") or
+            ("Reading", "comprehension") or ("Video", "dictation")).ToDictionary(a => a.Id, StringComparer.Ordinal);
+        var suggestions = new List<PlanItem>();
+        foreach (var item in Plan)
+        {
+            if (item.Id.StartsWith("tu-vung/", StringComparison.Ordinal))
+                suggestions.Add(item);
+            else if (assignable.Remove(item.Id, out var lesson))
+                suggestions.Add(lesson.Version == 1 ? item : item with { Title = lesson.Title });
+        }
+        suggestions.AddRange(assignable.Values.Select(a => new PlanItem(a.Module, $"{a.Level} · {a.Title}", a.Id, 0, a.CompletionKey)));
+        return suggestions;
+    }
 
-    internal IReadOnlyList<PlanItem> DailyPlan(string level, int minutes, IReadOnlySet<string> done,
+    internal static IReadOnlyList<PlanItem> DailyPlan(IReadOnlyList<Activity> available, IReadOnlyList<Word> words,
+        string level, int minutes, IReadOnlySet<string> done,
         IReadOnlySet<string> todayDone, IReadOnlyDictionary<string, decimal> active, IReadOnlyList<PlanItem> guidedTasks)
     {
         var levels = new[] { "A1", "A2", "B1", "B2", "C1", "C2" };
@@ -62,11 +75,13 @@ public sealed class AcademicCatalog
             remaining -= item.Minutes;
         }
         return plan.Select(row => row.Item with { RemainingMinutes = row.Remaining }).ToArray();
+
+        IEnumerable<PlanItem> Candidates(string candidate) => Suggestions(candidate, available, words);
     }
 
-    private IEnumerable<PlanItem> Candidates(string level)
+    private static IEnumerable<PlanItem> Suggestions(string level, IReadOnlyList<Activity> available, IReadOnlyList<Word> words)
     {
-        foreach (var activity in fixture.Activities.Where(activity => activity.Level == level))
+        foreach (var activity in available.Where(activity => activity.Level == level))
         {
             var suggestion = (activity.Module, activity.Mode) switch
             {
@@ -78,7 +93,7 @@ public sealed class AcademicCatalog
             };
             if (suggestion is not null) yield return suggestion;
         }
-        if (fixture.Words.Any(word => word.Level == level))
+        if (words.Any(word => word.Level == level))
             yield return new("Từ vựng", $"Từ vựng {level}", $"tu-vung/mo-rong-{level.ToLowerInvariant()}", 5);
     }
 

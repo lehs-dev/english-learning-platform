@@ -2,8 +2,9 @@ import React,{useEffect,useRef,useState} from 'react';
 import {contentDefault as authored} from '../authored.js';
 const getContent=()=>authored;
 const uid=()=>crypto.randomUUID();
-import {packs,typingLessons,videoLessons} from './catalog.js';
-import {typingActivity,grammarCatalog,grammarActivity,readingCatalog,readingActivity,translationActivity,vocabActivity,vocabTopics,soundInfo,soundActivity,videoActivity,slug} from './activities.js';
+import {videoLessons} from './catalog.js';
+import {vocabActivity,vocabTopics,slug} from './activities.js';
+import {typingGroups, typingPath} from './managed-materials.js';
 import {rankWords,searchKey,vnDay} from './model.js';
 import {Runner,Button,Link,AudioButton} from './Runner.jsx';
 import {StudyHistory} from './StudyHistory.jsx';
@@ -18,11 +19,19 @@ function History({ctx,kind,scope}) {
 function Stats({ ctx, kind }) {
   const values = ctx.data.moduleStatistics?.[kind];
   const accuracy = values?.total ? Math.round(100 * values.earned / values.total) + '%' : '—';
-  return <dl className="study-stats">
-    <div><dt>Phiên hoàn thành</dt><dd>{values?.completed ?? 0}</dd></div>
-    <div><dt>Phiên đang học</dt><dd>{values?.inProgress ?? 0}</dd></div>
-    <div><dt>Đúng không hỗ trợ</dt><dd>{accuracy}</dd></div>
-  </dl>;
+  const continued = ctx.data.materials?.filter(material => material.isArchived && material.module === kind) ?? [];
+  return <>
+    <dl className="study-stats">
+      <div><dt>Phiên hoàn thành</dt><dd>{values?.completed ?? 0}</dd></div>
+      <div><dt>Phiên đang học</dt><dd>{values?.inProgress ?? 0}</dd></div>
+      <div><dt>Đúng không hỗ trợ</dt><dd>{accuracy}</dd></div>
+    </dl>
+    {continued.length > 0 && <section className="study-card">
+      <h2>Tiếp tục phiên đang học</h2>
+      <div className="study-actions">{continued.map(material =>
+        <Link key={material.id} to={'/' + material.id}>{material.title}</Link>)}</div>
+    </section>}
+  </>;
 }
 function Empty({back,msg='Không tìm thấy học liệu này.'}){return <section className="study-card study-empty"><h2>{msg}</h2><p>Chọn nội dung đang có trong danh mục để tiếp tục.</p><Link to={back}>← Về danh sách</Link></section>}
 function Filter({ query, Q, level, L, levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'], count }) {
@@ -64,45 +73,77 @@ function Modes({ modes, mode, M, disabled, label = 'Chế độ luyện' }) {
   </div>;
 }
 const includes=(value,q)=>searchKey(value).includes(searchKey(q));
+const practiceModes = {
+  Typing: [['translate', 'Dịch sang Anh'], ['copy', 'Gõ lại'], ['listen', 'Nghe chép']],
+  Grammar: [['choice', 'Trắc nghiệm'], ['fill', 'Điền từ']],
+  Reading: [['read', 'Xác nhận đã đọc'], ['comprehension', 'Đọc hiểu'], ['translate', 'Dịch sang Anh']],
+  Pronunciation: [['imitate', 'Nghe & nhại'], ['contrast', 'Phân biệt từ']],
+  Video: [['dictation', 'Nghe chép'], ['shadowing', 'Nghe & nhại'], ['quiz', 'Chọn nghĩa'], ['translate', 'Dịch']],
+};
+
+function MaterialModes({ material, mode, M }) {
+  const modes = practiceModes[material.module].filter(([key]) => material.modes.includes(key));
+  return modes.length > 1 && <Modes {...{ modes, mode, M }}/>;
+}
+
+function MaterialRunner({ material, mode, ...props }) {
+  const { id, title, module, level, practice } = material;
+  const preview = practice?.[mode];
+  return <Runner key={id + ':' + mode} activity={{ id, title, module, level, mode, items: [], preview,
+    resumeOnly: !preview }} {...props}/>;
+}
+
+function visible(materials) {
+  return materials.filter(item => !item.isArchived);
+}
+
+function availableMode(material, mode) {
+  return material.modes.includes(mode) ? mode : material.modes[0];
+}
+
 export function TypingPage(ctx) {
   const { parts, data } = ctx;
   const [query, Q] = useState('');
   const [level, L] = useState('');
-  const [mode, M] = useStudyMode(ctx, 'translate');
-  const sharedPairs = getContent().sentences.filter(([en, vi]) => en && vi)
-    .map(([en, vi], index) => ({ id: 'shared-sentence-' + index, en, vi }));
-  const catalog = [...packs, { id: 'kho-chung', title: 'Ngân hàng câu chung', level: '—', version: 1, pairs: sharedPairs }];
+  const [selection, M] = useStudyMode(ctx, 'translate');
+  const catalog = typingGroups(data.materials);
   const group = catalog.find(pack => pack.id === parts[1]);
   if (parts[1] && !group) return <Empty back="/go-cau"/>;
 
   if (group) {
-    const lessons = typingLessons(group);
-    const lesson = lessons.find(item => item.id === parts[2]);
+    const lessons = visible(group.lessons);
+    const lesson = group.lessons.find(item => item.id === parts.join('/'));
     const groupRoute = '/go-cau/' + group.id;
-    if (parts[2] && !lesson) return <Empty back={groupRoute} msg="Bài mẫu này chưa có bộ câu riêng."/>;
+    if (parts[2] && !lesson) return <Empty back={groupRoute}/>;
 
-    if (lesson) return <>
-      <Head title={lesson.title} kind="Typing" sub={lesson.items.length + ' câu'} back={groupRoute}/>
-      <Modes modes={[['translate', 'Dịch sang Anh'], ['copy', 'Gõ lại'], ['listen', 'Nghe chép']]} mode={mode} M={M}/>
-      <Runner key={lesson.id + mode} activity={typingActivity(group, lesson, mode)} ctx={ctx} back={groupRoute}/>
-      <p className="study-note">Bài gõ đối chiếu với kho đáp án mẫu. Một số cách dịch đúng có thể chưa có trong kho.</p>
-    </>;
+    if (lesson) {
+      const mode = availableMode(lesson, selection);
+      return <>
+        <Head title={lesson.title} kind="Typing" sub={lesson.itemCount + ' câu'} back={groupRoute}/>
+        <MaterialModes material={lesson} {...{ mode, M }}/>
+        <MaterialRunner material={lesson} {...{ mode, ctx }} back={groupRoute}/>
+        <p className="study-note">Bài gõ đối chiếu với kho đáp án mẫu. Một số cách dịch đúng có thể chưa có trong kho.</p>
+      </>;
+    }
 
-    const completed = lessons.filter(item => data.done.includes('go-cau/' + group.id + '/' + item.id)).length;
+    const completed = lessons.filter(item => data.done.includes(item.id)).length;
+    const sentenceCount = lessons.reduce((total, item) => total + item.itemCount, 0);
     return <>
-      <Head title={group.title} kind="Typing" sub={group.pairs.length + ' câu · ' + lessons.length + ' bài'} back="/go-cau"/>
+      <Head title={group.title} kind="Typing" sub={sentenceCount + ' câu · ' + lessons.length + ' bài'} back="/go-cau"/>
       <section className="study-card">
         <div className="study-between"><h2>Danh sách bài học</h2><span className="study-tag">{completed}/{lessons.length} bài đã học</span></div>
-        <LessonPath lessons={lessons} groupId={group.id} done={data.done}/>
+        <LessonPath lessons={lessons} done={data.done}/>
+        {!lessons.length && <p className="study-empty">Chưa có bài được công bố.</p>}
       </section>
       <History ctx={ctx} kind="Typing" scope={'go-cau/' + group.id + '/'}/>
     </>;
   }
 
-  const filtered = catalog.filter(pack => includes(pack.title, query) && (!level || pack.level === level));
+  const filtered = catalog.map(pack => ({ ...pack, lessons: visible(pack.lessons) }))
+    .filter(pack => pack.lessons.length && includes(pack.title, query) && (!level || pack.level === level));
   const routes = filtered.filter(pack => pack.id.startsWith('lo-trinh-'));
   const topics = filtered.filter(pack => !pack.id.startsWith('lo-trinh-'));
-  const recommended = packs.find(pack => pack.id === 'lo-trinh-' + data.level.toLowerCase());
+  const recommended = filtered.find(pack => pack.id === 'lo-trinh-' + data.level.toLowerCase());
   return <>
     <Head title="Học qua gõ câu" kind="Typing" action={recommended && {
       to: '/go-cau/' + recommended.id, label: 'Mở lộ trình ' + recommended.level,
@@ -114,14 +155,14 @@ export function TypingPage(ctx) {
       {routes.length > 0 && <section className="study-catalog-section">
         <h3>Lộ trình theo trình độ</h3>
         <div className="study-feature-grid">{routes.map(pack =>
-          <CardLink key={pack.id} title={pack.title} sub={typingLessons(pack).length + ' bài'} icon={pack.level}
+          <CardLink key={pack.id} title={pack.title} sub={pack.lessons.length + ' bài'} icon={pack.level}
             to={'/go-cau/' + pack.id} tag={pack === recommended ? 'Cấp của bạn' : undefined}
             feature showArrow={pack.level !== 'C2'}/>)}</div>
       </section>}
       {topics.length > 0 && <section className="study-catalog-section">
         <h3>Luyện theo tình huống</h3>
         <div className="study-grid">{topics.map(pack =>
-          <CardLink key={pack.id} title={pack.title} sub={pack.pairs.length + ' câu · ' + typingLessons(pack).length + ' bài'}
+          <CardLink key={pack.id} title={pack.title} sub={pack.lessons.length + ' bài'}
             tag={pack.level === '—' ? undefined : pack.level} to={'/go-cau/' + pack.id} kind="Typing" showArrow={false}/>)}</div>
       </section>}
       {!filtered.length && <p className="study-empty">Không có bài phù hợp.</p>}
@@ -145,89 +186,235 @@ export function VocabularyPage(ctx){const {data,parts,params,patch,notify,openDi
    {vocabularyLevels.map(level => <CardLink key={level} title={'Từ vựng '+level} icon={level} feature showArrow={false}
      sub={words.filter(word => word.level === level).length+' từ'} to={'/tu-vung/mo-rong-'+level.toLowerCase()}/>)}
  </div></section><section className="study-card"><h2>Học theo chủ đề</h2><div className="study-grid">{vocabTopics.map((t,i)=><CardLink key={t} title={viTopics[i]} sub={words.filter(w=>w.topic===t).length + ' từ'} kind="Vocabulary" showArrow={false} to={'/tu-vung/chu-de-'+slug(t)}/>)}</div></section><section className="study-card"><h2>Kho từ EStudy · {words.length} mục</h2><Filter {...{query,Q,level,L}} count={filtered.length}/><div className="study-wordlist">{filtered.map(w=><div key={w.id}><button className="study-word" onClick={()=>openDictionary(w.en)}><b>{w.en}</b><small>{w.vi} · {w.type}</small></button><span className="study-tag">{w.level||'—'}</span><Button disabled={data.saved.includes(w.en)} onClick={()=>patch(d=>({saved:[...new Set([...d.saved,w.en])]}))}>{data.saved.includes(w.en)?'✓ Đã lưu':'☆ Lưu'}</Button></div>)}</div>{!filtered.length&&<p>Không có từ phù hợp.</p>}</section></>}<History ctx={ctx} kind="Vocabulary"/></>}
-export function GrammarPage(ctx){const {parts,data,notify}=ctx;const content=getContent();const catalog=[...grammarCatalog(content),{id:'kho-cau-hoi-chung',title:'Kho câu hỏi ngữ pháp chung',level:'—',rule:'Câu hỏi mẫu để ôn nhiều chủ điểm ngữ pháp.',examples:[],errors:[],items:content.questions.filter(q=>q[0]&&Array.isArray(q[1])&&q[1].includes(q[2])&&new Set(q[1]).size===q[1].length).map(([prompt,options,correct],i)=>({id:'shared-q-'+i,type:'choice',prompt,options,correct,explanation:'Đáp án theo kho câu hỏi chung.'}))}];const [query,Q]=useState(''),[level,L]=useState(''),[mode,M]=useStudyMode(ctx,'choice');const g=catalog.find(g=>g.id===parts[1]);if(parts[1]&&!g)return <Empty back="/ngu-phap"/>;if(g)return <><Head title={g.title} kind="Grammar" sub={`${g.level} · ${g.items.length} câu luyện riêng`} back="/ngu-phap"/><section className="study-card"><h2>Quy tắc cần nhớ</h2><p className="study-rule">{g.rule||'Chưa có nội dung lý thuyết.'}</p><h3>Ví dụ</h3>{g.examples.map(x=><div key={x} className="study-example"><span>{x}</span><AudioButton text={x} {...{data,notify}}>🔊</AudioButton></div>)}{g.errors.length>0&&<><h3>Lỗi thường gặp</h3>{g.errors.map(e=><p key={e} className="study-hint">{e}</p>)}</>}</section><section className="study-card"><h2>Luyện tập chủ điểm</h2><Modes modes={[["choice","Trắc nghiệm"],["fill","Điền từ"]]} mode={mode} M={M}/></section><Runner key={g.id+mode} activity={grammarActivity(g,mode)} ctx={ctx} back="/ngu-phap"/></>;
- const filtered = catalog.filter(item => includes(item.title, query) && (!level || item.level === level));
- return <>
-   <Head title="Ngữ pháp" kind="Grammar"/>
-   <Stats ctx={ctx} kind="Grammar"/>
-   <section className="study-card">
-     <h2>Chủ điểm ngữ pháp</h2>
-     <Filter {...{query, Q, level, L}} count={filtered.length}/>
-     {[...new Set(filtered.map(item => item.level))].map(groupLevel => <section className="study-catalog-section" key={groupLevel}>
-       <h3>{groupLevel === '—' ? 'Ôn tổng hợp' : 'Trình độ ' + groupLevel}</h3>
-       <div className="study-grid">{filtered.filter(item => item.level === groupLevel).map(item =>
-         <CardLink key={item.id} title={item.title} sub={item.items.length + ' câu · Lý thuyết và bài tập'}
-           tag={data.done.includes('ngu-phap/' + item.id) ? 'Đã học' : undefined}
-           kind="Grammar" to={'/ngu-phap/' + item.id} showArrow={false}/>)}</div>
-     </section>)}
-     {!filtered.length && <p className="study-empty">Chưa có chủ điểm phù hợp.</p>}
-   </section>
-   <History ctx={ctx} kind="Grammar"/>
- </>;
+export function GrammarPage(ctx) {
+  const { parts, data, notify } = ctx;
+  const [query, Q] = useState('');
+  const [level, L] = useState('');
+  const [selection, M] = useStudyMode(ctx, 'choice');
+  const lesson = data.materials.find(item => item.id === parts.join('/'));
+  if (parts[1] && !lesson) return <Empty back="/ngu-phap"/>;
+  if (lesson) {
+    const mode = availableMode(lesson, selection);
+    return <>
+      <Head title={lesson.title} kind="Grammar" sub={[lesson.level, lesson.itemCount + ' câu luyện riêng'].filter(Boolean).join(' · ')}
+        back="/ngu-phap"/>
+      <section className="study-card">
+        <h2>Quy tắc cần nhớ</h2>
+        <p className="study-rule study-material-body">{lesson.body}</p>
+        {lesson.examples?.length > 0 && <>
+          <h3>Ví dụ</h3>
+          {lesson.examples.map((text, index) => <div key={index} className="study-example">
+            <span>{text}</span><AudioButton {...{ text, data, notify }}>🔊</AudioButton>
+          </div>)}
+        </>}
+        {lesson.notes?.length > 0 && <>
+          <h3>Lỗi thường gặp</h3>
+          {lesson.notes.map((text, index) => <p key={index} className="study-hint">{text}</p>)}
+        </>}
+      </section>
+      <MaterialModes material={lesson} {...{ mode, M }}/>
+      <MaterialRunner material={lesson} {...{ mode, ctx }} back="/ngu-phap"/>
+    </>;
+  }
+
+  const filtered = visible(data.materials).filter(item => includes(item.title, query) && (!level || item.level === level));
+  return <>
+    <Head title="Ngữ pháp" kind="Grammar"/>
+    <Stats ctx={ctx} kind="Grammar"/>
+    <section className="study-card">
+      <h2>Chủ điểm ngữ pháp</h2>
+      <Filter {...{ query, Q, level, L }} count={filtered.length}/>
+      {[...new Set(filtered.map(item => item.level))].map(groupLevel => <section className="study-catalog-section" key={groupLevel || 'general'}>
+        <h3>{!groupLevel || groupLevel === '—' ? 'Ôn tổng hợp' : 'Trình độ ' + groupLevel}</h3>
+        <div className="study-grid">{filtered.filter(item => item.level === groupLevel).map(item =>
+          <CardLink key={item.id} title={item.title} sub={item.itemCount + ' câu · Lý thuyết và bài tập'}
+            tag={data.done.includes(item.id) ? 'Đã học' : undefined} kind="Grammar" to={'/' + item.id} showArrow={false}/>)}
+        </div>
+      </section>)}
+      {!filtered.length && <p className="study-empty">Chưa có chủ điểm phù hợp.</p>}
+    </section>
+    <History ctx={ctx} kind="Grammar"/>
+  </>;
 }
-export function PronunciationPage(ctx){const {parts,data,patch,notify}=ctx;const sounds=getContent().sounds.map(soundInfo);const [mode,M]=useStudyMode(ctx,'imitate'),[query,Q]=useState(''),[savingAccent,setSavingAccent]=useState(false);async function changeAccent(accent){if(accent===data.accent)return;setSavingAccent(true);try{await patch({accent});notify('Đã đổi giọng học mặc định toàn hệ thống sang '+accent+'.')}catch{}finally{setSavingAccent(false)}}let symbol;try{symbol=parts[1]==='i-long'?'iː':decodeURIComponent(parts[1]||'')}catch{}const info=sounds.find(s=>s.symbol===symbol);if(parts[1]&&!info)return <Empty back="/phat-am"/>;if(info){const id='phat-am/'+parts[1];return <><Head title={'Luyện âm /'+info.symbol+'/'} kind="Pronunciation" sub={info.group} back="/phat-am"/><section className="study-card"><div className="study-between"><h2>Vị trí miệng và luồng hơi</h2><span className="study-ipa">/{info.symbol}/</span></div><p className="study-rule">{info.note}</p><p className="muted">Bảng IPA minh họa Anh-Anh; một số âm khác theo giọng. Hai mục t/d và s/z là nhóm đuôi từ, không phải âm vị riêng.</p>{info.targets.map((w,i)=><div className="study-example" key={w}><b>{w}</b><AudioButton text={w} {...{data,notify}}>🔊 Nghe</AudioButton>{info.contrasts[i]&&<><span>Đối chiếu: {info.contrasts[i]}</span><AudioButton text={info.contrasts[i]} {...{data,notify}}>🔊</AudioButton></>}</div>)}</section><Modes modes={[["imitate","Nghe & nhại"],...(info.contrasts.length?[["contrast","Phân biệt từ"]]:[])]} mode={mode} M={M}/><Runner key={id+mode} activity={soundActivity(info,id,mode)} ctx={ctx} back="/phat-am"/></>}
- const rows = sounds.filter(sound => includes(sound.symbol + ' ' + sound.example + ' ' + sound.group, query));
- return <>
-   <Head title="Phát âm" kind="Pronunciation"/>
-   <Stats ctx={ctx} kind="Pronunciation"/>
-   <section className="study-card">
-     <div className="study-between"><h2>Bảng âm IPA & âm cuối</h2>
-       <Modes modes={[['Anh-Anh', 'Anh-Anh'], ['Anh-Mỹ', 'Anh-Mỹ']]} mode={data.accent} M={changeAccent} disabled={savingAccent}/>
-     </div>
-     <Filter {...{query, Q}} count={rows.length}/>
-     <div className="study-sound-groups">{[...new Set(rows.map(sound => sound.group))].map(group =>
-       <section className="study-sound-group" key={group}>
-         <h3>{group}</h3>
-         <div className="study-sounds">{rows.filter(sound => sound.group === group).map(sound => {
-           const id = sound.symbol === 'iː' ? 'i-long' : encodeURIComponent(sound.symbol);
-           return <div className="study-sound" key={sound.symbol}>
-             <a href={'#/phat-am/' + id}><b>/{sound.symbol}/</b><small>{sound.example}</small></a>
-             <AudioButton text={sound.example} {...{data, notify}}>Nghe<span className="study-sr-only"> {sound.example}</span></AudioButton>
-           </div>;
-         })}</div>
-       </section>)}</div>
-     {!rows.length && <p className="study-empty">Không tìm thấy âm phù hợp.</p>}
-   </section>
-   <History ctx={ctx} kind="Pronunciation"/>
- </>;
+
+export function PronunciationPage(ctx) {
+  const { parts, data, patch, notify } = ctx;
+  const [selection, M] = useStudyMode(ctx, 'imitate');
+  const [query, Q] = useState('');
+  const [savingAccent, setSavingAccent] = useState(false);
+  async function changeAccent(accent) {
+    if (accent === data.accent) return;
+    setSavingAccent(true);
+    try {
+      await patch({ accent });
+      notify('Đã đổi giọng học mặc định toàn hệ thống sang ' + accent + '.');
+    } catch {} finally { setSavingAccent(false); }
+  }
+
+  // Normalize copied hashes for IPA names, which can arrive with lower-case escape sequences.
+  const id = parts[1] ? 'phat-am/' + normalizeSoundRoute(parts[1]) : '';
+  const lesson = data.materials.find(item => item.id === id);
+  if (parts[1] && !lesson) return <Empty back="/phat-am"/>;
+  if (lesson) {
+    const mode = availableMode(lesson, selection);
+    return <>
+      <Head title={lesson.title} kind="Pronunciation" sub={lesson.topic} back="/phat-am"/>
+      <section className="study-card">
+        <div className="study-between"><h2>Vị trí miệng và luồng hơi</h2><span className="study-ipa">/{lesson.symbol}/</span></div>
+        <p className="study-rule study-material-body">{lesson.body}</p>
+        {lesson.pairs.map(({ en, vi }, index) => <div className="study-example" key={index}>
+          <b>{en}</b><AudioButton text={en} {...{ data, notify }}>🔊 Nghe</AudioButton>
+          {vi && <><span>Đối chiếu: {vi}</span><AudioButton text={vi} {...{ data, notify }}>🔊</AudioButton></>}
+        </div>)}
+      </section>
+      <MaterialModes material={lesson} {...{ mode, M }}/>
+      <MaterialRunner material={lesson} {...{ mode, ctx }} back="/phat-am"/>
+    </>;
+  }
+
+  const rows = visible(data.materials).filter(sound => includes([sound.symbol, sound.title, sound.pairs[0]?.en, sound.topic].join(' '), query));
+  return <>
+    <Head title="Phát âm" kind="Pronunciation"/>
+    <Stats ctx={ctx} kind="Pronunciation"/>
+    <section className="study-card">
+      <div className="study-between"><h2>Bảng âm IPA & âm cuối</h2>
+        <Modes modes={[['Anh-Anh', 'Anh-Anh'], ['Anh-Mỹ', 'Anh-Mỹ']]} mode={data.accent} M={changeAccent} disabled={savingAccent}/>
+      </div>
+      <Filter {...{ query, Q }} count={rows.length}/>
+      <div className="study-sound-groups">{[...new Set(rows.map(sound => sound.topic))].map(group =>
+        <section className="study-sound-group" key={group || 'general'}>
+          <h3>{group || 'Luyện tổng hợp'}</h3>
+          <div className="study-sounds">{rows.filter(sound => sound.topic === group).map(sound => {
+            const example = sound.pairs[0]?.en;
+            return <div className="study-sound" key={sound.id}>
+              <a href={'#/' + sound.id}><b>/{sound.symbol}/</b><small>{example}</small></a>
+              {example && <AudioButton text={example} {...{ data, notify }}>
+                Nghe<span className="study-sr-only"> {example}</span>
+              </AudioButton>}
+            </div>;
+          })}</div>
+        </section>)}
+      </div>
+      {!rows.length && <p className="study-empty">Không tìm thấy âm phù hợp.</p>}
+    </section>
+    <History ctx={ctx} kind="Pronunciation"/>
+  </>;
 }
-export function ReadingPage(ctx){const {parts,data,notify,openDictionary}=ctx;const catalog=readingCatalog(getContent());const [query,Q]=useState(''),[level,L]=useState(''),[mode,M]=useStudyMode(ctx,'comprehension'),[bilingual,B]=useState(false),[group,G]=useState('lo-trinh-'+data.level.toLowerCase());if(parts[1]==='tung-cau'){const pack=packs.find(p=>p.id===group)||packs[0];return <><Head title="Luyện dịch từng câu" kind="Reading" back="/luyen-dich-thuat"/><section className="study-card"><label>Chọn bộ câu <select value={pack.id} onChange={e=>G(e.target.value)}>{packs.map(p=><option key={p.id} value={p.id}>{p.title} · {p.level}</option>)}</select></label><p>So sánh với bản dịch tham chiếu, không chấm ngữ nghĩa tự do.</p></section><Runner key={pack.id} activity={translationActivity(pack.pairs,'luyen-dich-thuat/tung-cau/'+pack.id)} ctx={ctx} back="/luyen-dich-thuat"/></>}
- const a=catalog.find(a=>a.id===parts[2]);const readingMode=a&&!a.questions.length&&mode==='comprehension'?'read':mode;if(parts[1]&&!a)return <Empty back="/luyen-dich-thuat"/>;if(a)return <><Head title={a.title} kind="Reading" sub={`${a.level} · ${a.topic} · ${a.paragraphs.join(' ').length? a.paragraphs.map(x=>x[0]).join(' ').split(/\s+/).length:0} từ`} back="/luyen-dich-thuat"/>{readingMode!=='translate'&&<section className="study-card"><div className="study-between"><h2>Bài đọc</h2><div className="study-actions"><AudioButton text={a.paragraphs.map(x=>x[0]).join(' ')} {...{data,notify}}>🔊 Nghe toàn bài</AudioButton><Button onClick={()=>B(!bilingual)}>{bilingual?'Ẩn bản dịch':'Hiện bản dịch'}</Button></div></div>{a.paragraphs.map(([en,vi],i)=><div className="study-paragraph" key={i}><p>{en.split(/(\p{L}[\p{L}\p{M}]*(?:['’\-‐‑]\p{L}[\p{L}\p{M}]*)*)/u).map((w,n)=>/^\p{L}/u.test(w)?<button key={n} className="study-inline-word" onClick={()=>openDictionary(w)}>{w}</button>:<React.Fragment key={n}>{w}</React.Fragment>)}</p>{bilingual&&<p className="muted">{vi||'Chưa có bản dịch.'}</p>}<AudioButton text={en} {...{data,notify}}>🔊 Nghe đoạn {i+1}</AudioButton></div>)}<div className="study-actions">{a.words.map(w=><Button key={w} onClick={()=>openDictionary(w)}>{w} ↗</Button>)}</div><small>Chạm vào từ để tra ngay bằng cú EStudy.</small></section>}<Modes modes={[["read","Xác nhận đã đọc"],...(a.questions.length?[["comprehension","Đọc hiểu"]]:[]),["translate","Dịch sang Anh"]]} mode={readingMode} M={M}/><Runner key={a.id+readingMode} activity={readingActivity(a,readingMode)} ctx={ctx} back="/luyen-dich-thuat"/></>;
- const filtered = catalog.filter(article => includes(article.title + ' ' + article.topic, query) && (!level || article.level === level));
- return <>
-   <Head title="Đọc & dịch" kind="Reading" action={{ to: '/luyen-dich-thuat/tung-cau/theo-bai', label: 'Luyện dịch từng câu' }}/>
-   <Stats ctx={ctx} kind="Reading"/>
-   <section className="study-card">
-     <h2>Thư viện bài đọc</h2>
-     <Filter {...{query, Q, level, L}} count={filtered.length}/>
-     <div className="study-reading-grid">{filtered.map(article => <a key={article.id} className="study-tile study-reading-tile"
-       href={'#/luyen-dich-thuat/bai-doc/' + article.id}>
-       <span className="study-tag">{article.level} · {article.paragraphs.length} đoạn</span>
-       <b>{article.title}</b>
-       <p>{article.paragraphs[0]?.[0]}</p>
-       <span className="study-reading-action">Mở bài đọc <span aria-hidden="true">→</span></span>
-     </a>)}</div>
-     {!filtered.length && <p className="study-empty">Không có bài đọc phù hợp.</p>}
-   </section>
-   <History ctx={ctx} kind="Reading"/>
- </>;
+
+function normalizeSoundRoute(value) {
+  try {
+    const symbol = decodeURIComponent(value);
+    return symbol === 'iː' ? 'i-long' : encodeURIComponent(symbol);
+  } catch { return value; }
 }
-function VideoPlayer({ v, ctx }) {
+
+export function ReadingPage(ctx) {
+  const { parts, data, notify, openDictionary } = ctx;
+  const [query, Q] = useState('');
+  const [level, L] = useState('');
+  const [selection, M] = useStudyMode(ctx, 'comprehension');
+  const [bilingual, B] = useState(false);
+  if (parts[1] === 'tung-cau') return <TranslationPage ctx={ctx}/>;
+
+  const lesson = data.materials.find(item => item.id === parts.join('/'));
+  if (parts[1] && !lesson) return <Empty back="/luyen-dich-thuat"/>;
+  if (lesson) {
+    const mode = availableMode(lesson, selection);
+    const fullText = lesson.pairs.map(pair => pair.en).join(' ');
+    return <>
+      <Head title={lesson.title} kind="Reading" back="/luyen-dich-thuat"
+        sub={[lesson.level, lesson.topic, fullText.trim().split(/\s+/).length + ' từ'].filter(Boolean).join(' · ')}/>
+      {mode !== 'translate' && <section className="study-card">
+        <div className="study-between"><h2>Bài đọc</h2><div className="study-actions">
+          <AudioButton text={fullText} {...{ data, notify }}>🔊 Nghe toàn bài</AudioButton>
+          <Button onClick={() => B(!bilingual)}>{bilingual ? 'Ẩn bản dịch' : 'Hiện bản dịch'}</Button>
+        </div></div>
+        {lesson.pairs.map(({ en, vi }, index) => <div className="study-paragraph" key={index}>
+          <p className="study-material-body">{en.split(/(\p{L}[\p{L}\p{M}]*(?:['’\-‐‑]\p{L}[\p{L}\p{M}]*)*)/u).map((word, n) =>
+            /^\p{L}/u.test(word) ? <button key={n} className="study-inline-word" onClick={() => openDictionary(word)}>{word}</button>
+              : <React.Fragment key={n}>{word}</React.Fragment>)}</p>
+          {bilingual && <p className="muted study-material-body">{vi || 'Chưa có bản dịch.'}</p>}
+          <AudioButton text={en} {...{ data, notify }}>🔊 Nghe đoạn {index + 1}</AudioButton>
+        </div>)}
+        <div className="study-actions">{lesson.examples?.map((word, index) =>
+          <Button key={index} onClick={() => openDictionary(word)}>{word} ↗</Button>)}</div>
+        <small>Chạm vào từ để tra ngay bằng cú EStudy.</small>
+      </section>}
+      <MaterialModes material={lesson} {...{ mode, M }}/>
+      <MaterialRunner material={lesson} {...{ mode, ctx }} back="/luyen-dich-thuat"/>
+    </>;
+  }
+
+  const filtered = visible(data.materials).filter(item => item.id.startsWith('luyen-dich-thuat/bai-doc/') &&
+    includes(item.title + ' ' + (item.topic || ''), query) && (!level || item.level === level));
+  return <>
+    <Head title="Đọc & dịch" kind="Reading" action={{ to: '/luyen-dich-thuat/tung-cau/theo-bai', label: 'Luyện dịch từng câu' }}/>
+    <Stats ctx={ctx} kind="Reading"/>
+    <section className="study-card">
+      <h2>Thư viện bài đọc</h2>
+      <Filter {...{ query, Q, level, L }} count={filtered.length}/>
+      <div className="study-reading-grid">{filtered.map(article => <a key={article.id} className="study-tile study-reading-tile"
+        href={'#/' + article.id}>
+        <span className="study-tag">{article.level || 'Tổng hợp'} · {article.itemCount} đoạn</span>
+        <b>{article.title}</b>
+        <p>{article.pairs[0]?.en}</p>
+        <span className="study-reading-action">Mở bài đọc <span aria-hidden="true">→</span></span>
+      </a>)}</div>
+      {!filtered.length && <p className="study-empty">Không có bài đọc phù hợp.</p>}
+    </section>
+    <History ctx={ctx} kind="Reading"/>
+  </>;
+}
+
+function TranslationPage({ ctx }) {
+  const { data, parts } = ctx;
+  const requested = parts[2] === 'theo-bai' ? '' : parts.join('/');
+  const all = data.materials.filter(item => item.id.startsWith('luyen-dich-thuat/tung-cau/'));
+  const rows = visible(all);
+  const initial = all.find(item => item.id === requested) ?? rows.find(item => item.level === data.level) ?? rows[0];
+  const [selected, setSelected] = useState(initial?.id);
+  const lesson = all.find(item => item.id === selected);
+  if (!lesson) return <Empty back="/luyen-dich-thuat" msg="Chưa có bộ câu để luyện dịch."/>;
+  const options = lesson.isArchived ? [lesson, ...rows] : rows;
+  return <>
+    <Head title="Luyện dịch từng câu" kind="Reading" back="/luyen-dich-thuat"/>
+    <section className="study-card">
+      <label>Chọn bộ câu <select value={lesson.id} onChange={event => setSelected(event.target.value)}>
+        {options.map(item => <option key={item.id} value={item.id}>{item.title} · {item.level}</option>)}
+      </select></label>
+      <p>So sánh với bản dịch tham chiếu.</p>
+    </section>
+    <MaterialRunner material={lesson} mode="translate" ctx={ctx} back="/luyen-dich-thuat"/>
+  </>;
+}
+
+function subtitleSource(video, language) {
+  if (!video.customCaptions) return video.media.replace('.mp4', '') + '-' + language + '.vtt';
+  const time = seconds => new Date(seconds * 1000).toISOString().slice(11, 23);
+  const text = value => value.replace(/\s+/g, ' ').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const cues = video.cues.map(cue => time(cue.start) + ' --> ' + time(cue.end) + '\n' + text(cue[language]));
+  return 'data:text/vtt;charset=utf-8,' + encodeURIComponent('WEBVTT\n\n' + cues.join('\n\n'));
+}
+
+function VideoPlayer({ material, ctx }) {
+  const v = material.video;
   const video = useRef(null);
   const end = useRef(null);
   const played = useRef(null);
   const [selection, setMode] = useStudyMode(ctx, 'watch');
   const [openTestMode, setOpenTestMode] = useState(null);
-  const activeTest = ctx.data.sessions?.find(row => row.activityId === 'video/' + v.id &&
+  const activeTest = ctx.data.sessions?.find(row => row.activityId === material.id &&
     row.status === 'InProgress' && row.intent === 'Test');
-  const mode = activeTest?.mode ?? openTestMode ?? selection;
+  const modes = [...(material.isArchived ? [] : [['watch', 'Xem video']]),
+    ...practiceModes.Video.filter(([key]) => material.modes.includes(key))];
+  const selected = modes.some(([key]) => key === selection) ? selection : modes[0]?.[0];
+  const mode = activeTest?.mode ?? openTestMode ?? selected;
   const watching = mode === 'watch';
   const [caption, setCaption] = useState('off');
   const [captionStatus, setCaptionStatus] = useState({});
   const [cue, setCue] = useState(0);
   const [error, setError] = useState('');
   const [transcript, setTranscript] = useState(false);
-  const tracks = v.media.replace('.mp4', '');
 
   function play(index, rate = 1, onFinished) {
     const element = video.current;
@@ -290,7 +477,7 @@ function VideoPlayer({ v, ctx }) {
     <video ref={video} hidden={!watching} controls={watching} preload="metadata" playsInline src={v.media} onTimeUpdate={updateTime}
       onError={() => setError('Video không tải được. Tệp nội bộ nằm trong public/media.')}>
       {watching && [['en', 'English'], ['vi', 'Tiếng Việt']].map(([language, label]) => <track key={language} kind="subtitles"
-        srcLang={language} label={label} src={`${tracks}-${language}.vtt`}/>)}
+        srcLang={language} label={label} src={subtitleSource(v, language)}/>)}
     </video>
     {error && <p role="alert">{error}</p>}
     {watching && <><div className="study-actions">
@@ -315,24 +502,97 @@ function VideoPlayer({ v, ctx }) {
       {watching && transcript && <><p>{clip.en}</p><small>{clip.vi}</small></>}
     </div>)}
   </div></div></section>
-    <Modes modes={[["watch", "Xem video"], ["dictation", "Nghe chép"], ["shadowing", "Nghe & nhại"], ["quiz", "Chọn nghĩa"], ["translate", "Dịch"]]}
+    <Modes modes={modes}
       mode={mode} disabled={Boolean(activeTest || openTestMode)} M={value => { setMode(value); setCaption('off'); setTranscript(false); end.current = null; played.current = null; video.current?.pause(); } }/>
-    {!watching && <Runner key={v.id + mode} activity={videoActivity(v, mode)} ctx={ctx} onPlay={play} onTestState={open => setOpenTestMode(open ? mode : null)} back="/video"/>}
+    {!watching && <MaterialRunner material={material} {...{ mode, ctx }} onPlay={play}
+      onTestState={open => setOpenTestMode(open ? mode : null)} back="/video"/>}
   </>;
 }
-export function VideoPage(ctx){const {parts,data,patch,notify,params}=ctx;const content=getContent();const [query,Q]=useState(''),[level,L]=useState(''),[url,U]=useState(''),[tab,T]=useState(params.get('tab')==='cua-toi'?'mine':'explore');useEffect(()=>T(params.get('tab')==='cua-toi'?'mine':'explore'),[params.get('tab')]);const v=videoLessons.find(v=>v.id===parts[1]&&content.videos.some(x=>x[0]===v.title));if(parts[1]){if(v)return <><Head title={v.title} kind="Video" sub={`${v.level} · ${v.duration} giây · ${v.cues.length} đoạn`} back="/video"/><VideoPlayer v={v} ctx={ctx}/></>;const personal=parts[1].startsWith('ca-nhan-')?data.videos[Number(parts[1].slice(8))]:null;const meta=content.videos.find(x=>slug(x[0])===parts[1]);return <><Head title={meta?.[0]||'Video cá nhân'} kind="Video" back="/video"/><section className="study-card"><p>Chưa có transcript và media được cấp quyền cho bài này; chưa tạo bài tập hoặc điểm số.</p>{personal&&/^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(personal)&&<a href={personal} target="_blank" rel="noreferrer">Mở video ngoài ↗</a>}</section></>}
- const ready=videoLessons.filter(v=>content.videos.some(x=>x[0]===v.title)&&includes(v.title+' '+v.topic,query)&&(!level||v.level===level));const meta=content.videos.filter(x=>!videoLessons.some(v=>v.title===x[0])&&includes(x[0],query)&&!level);return <><Head title="Video luyện tập" kind="Video"/><Stats ctx={ctx} kind="Video"/><Modes modes={[["explore","Khám phá"],["mine","Video của tôi"]]} mode={tab} M={T}/>{tab==='mine'?<section className="study-card"><h2>Video đã lưu</h2><form className="study-actions" onSubmit={e=>{e.preventDefault();try{const u=new URL(url);if(u.protocol!=='https:'||!['www.youtube.com','youtube.com','youtu.be'].includes(u.hostname))throw Error();patch(d=>({videos:[...new Set([...d.videos,u.href])]}));U('')}catch{notify('Chỉ hỗ trợ liên kết HTTPS YouTube hợp lệ.')}}}><input value={url} onChange={e=>U(e.target.value)} aria-label="Liên kết YouTube" placeholder="https://youtu.be/…" required/><button type="submit" className="btn study-primary">Lưu liên kết</button></form>{data.videos.map((u,i)=><div className="study-between" key={u}><Link to={'/video/ca-nhan-'+i}>{u}</Link><Button onClick={()=>patch(d=>({videos:d.videos.filter(x=>x!==u)}))}>Bỏ lưu</Button></div>)}</section>:<section className="study-card"><h2>Video có bài luyện</h2><Filter {...{query,Q,level,L}} count={ready.length+meta.length}/><div className="study-video-grid">{ready.map(video => <a className="study-tile study-video-tile" href={'#/video/' + video.id} key={video.id}>
-       <div className="study-video-cover"><StudyGlyph kind="Video"/><span>{video.duration} giây</span></div>
-       <div className="study-video-caption"><span className="study-tag">{video.level}</span><b>{video.title}</b>
-         <small>{video.cues.length} đoạn · 4 chế độ luyện</small></div>
-     </a>)}</div>{!ready.length && !meta.length && <p className="study-empty">Không có video phù hợp.</p>}{meta.length>0&&<><h3>Danh mục tham khảo · chưa có media</h3><div className="study-grid">{meta.map(x=><CardLink key={x[0]} title={x[0]} sub={x[1]+' · Chưa có bài luyện'} to={'/video/'+slug(x[0])} kind="Video"/>)}</div></>}</section>}<History ctx={ctx} kind="Video"/></>}
+const videoReferences = getContent().videos.filter(row => !videoLessons.some(video => video.title === row[0]));
+
+export function VideoPage(ctx) {
+  const { parts, data, patch, notify, params } = ctx;
+  const [query, Q] = useState('');
+  const [level, L] = useState('');
+  const [url, U] = useState('');
+  const [tab, T] = useState(params.get('tab') === 'cua-toi' ? 'mine' : 'explore');
+  useEffect(() => T(params.get('tab') === 'cua-toi' ? 'mine' : 'explore'), [params.get('tab')]);
+  const lesson = data.materials.find(item => item.id === parts.join('/'));
+  if (parts[1]) {
+    if (lesson) return <>
+      <Head title={lesson.title} kind="Video" back="/video"
+        sub={[lesson.level, lesson.video.duration + ' giây', lesson.itemCount + ' đoạn'].filter(Boolean).join(' · ')}/>
+      <VideoPlayer material={lesson} ctx={ctx}/>
+    </>;
+    const personal = parts[1].startsWith('ca-nhan-') ? data.videos[Number(parts[1].slice(8))] : null;
+    const reference = videoReferences.find(row => slug(row[0]) === parts[1]);
+    if (!personal && !reference) return <Empty back="/video"/>;
+    return <>
+      <Head title={reference?.[0] || 'Video cá nhân'} kind="Video" back="/video"/>
+      <section className="study-card">
+        <p>Chưa có transcript và media được cấp quyền cho bài này.</p>
+        {personal && /^https:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(personal) &&
+          <a href={personal} target="_blank" rel="noreferrer">Mở video ngoài ↗</a>}
+      </section>
+    </>;
+  }
+
+  const ready = visible(data.materials).filter(item => includes(item.title + ' ' + (item.topic || ''), query) && (!level || item.level === level));
+  const references = videoReferences.filter(row => includes(row[0], query) && !level);
+  function saveLink(event) {
+    event.preventDefault();
+    try {
+      const link = new URL(url);
+      if (link.protocol !== 'https:' || !['www.youtube.com', 'youtube.com', 'youtu.be'].includes(link.hostname)) throw Error();
+      patch(current => ({ videos: [...new Set([...current.videos, link.href])] }));
+      U('');
+    } catch { notify('Chỉ hỗ trợ liên kết HTTPS YouTube hợp lệ.'); }
+  }
+
+  return <>
+    <Head title="Video luyện tập" kind="Video"/>
+    <Stats ctx={ctx} kind="Video"/>
+    <Modes modes={[['explore', 'Khám phá'], ['mine', 'Video của tôi']]} mode={tab} M={T}/>
+    {tab === 'mine' ? <section className="study-card">
+      <h2>Video đã lưu</h2>
+      <form className="study-actions" onSubmit={saveLink}>
+        <input value={url} onChange={event => U(event.target.value)} aria-label="Liên kết YouTube" placeholder="https://youtu.be/…" required/>
+        <button type="submit" className="btn study-primary">Lưu liên kết</button>
+      </form>
+      {data.videos.map((link, index) => <div className="study-between" key={link}>
+        <Link to={'/video/ca-nhan-' + index}>{link}</Link>
+        <Button onClick={() => patch(current => ({ videos: current.videos.filter(item => item !== link) }))}>Bỏ lưu</Button>
+      </div>)}
+    </section> : <section className="study-card">
+      <h2>Video có bài luyện</h2>
+      <Filter {...{ query, Q, level, L }} count={ready.length + references.length}/>
+      <div className="study-video-grid">{ready.map(item => <a className="study-tile study-video-tile" href={'#/' + item.id} key={item.id}>
+        <div className="study-video-cover"><StudyGlyph kind="Video"/><span>{item.video.duration} giây</span></div>
+        <div className="study-video-caption">
+          <span className="study-tag">{item.level || 'Tổng hợp'}</span><b>{item.title}</b>
+          <small>{item.itemCount} đoạn · {item.modes.length} chế độ luyện</small>
+        </div>
+      </a>)}</div>
+      {!ready.length && !references.length && <p className="study-empty">Không có video phù hợp.</p>}
+      {references.length > 0 && <>
+        <h3>Danh mục tham khảo · chưa có media</h3>
+        <div className="study-grid">{references.map(row => <CardLink key={row[0]} title={row[0]}
+          sub={row[1] + ' · Chưa có bài luyện'} to={'/video/' + slug(row[0])} kind="Video"/>)}
+        </div>
+      </>}
+    </section>}
+    <History ctx={ctx} kind="Video"/>
+  </>;
+}
+
 export function RoadmapStudy({ data }) {
-  const pack = packs.find(item => item.id === 'lo-trinh-' + data.level.toLowerCase()) || packs[0];
-  const lessons = typingLessons(pack);
-  const finished = lessons.filter(lesson => data.done.includes('go-cau/' + pack.id + '/' + lesson.id)).length;
+  const pack = typingPath(data.materials, data.level);
+  if (!pack) return <Empty back="/go-cau" msg="Chưa có bài gõ trong lộ trình tự học."/>;
+  const lessons = visible(pack.lessons);
+  const finished = lessons.filter(lesson => data.done.includes(lesson.id)).length;
   const percent = Math.round(100 * finished / lessons.length);
   return <>
-    <Head title="Lộ trình học tập" kind="Roadmap" sub={`Trình độ ${data.level} · Mục tiêu ${data.targetLevel}`}
+    <Head title="Lộ trình học tập" kind="Roadmap" sub={['Trình độ ' + data.level, 'Mục tiêu ' + data.targetLevel].join(' · ')}
       action={{ to: '/go-cau/' + pack.id, label: 'Mở lộ trình gõ câu' }}/>
     <section className="study-card study-roadmap">
       <div className="study-roadmap-meter">
@@ -341,9 +601,8 @@ export function RoadmapStudy({ data }) {
         <p>{finished}/{lessons.length} bài gõ đã học</p>
         <progress aria-label="Tiến độ lộ trình gõ câu" value={finished} max={lessons.length}/>
         <div className="study-actions"><Link to="/ngu-phap">Ngữ pháp</Link><Link to="/tu-vung">Từ vựng</Link></div>
-        <small className="study-note">Tiến độ dựa trên học liệu mẫu của EStudy.</small>
       </div>
-      <LessonPath lessons={lessons} groupId={pack.id} done={data.done}/>
+      <LessonPath lessons={lessons} done={data.done}/>
     </section>
   </>;
 }

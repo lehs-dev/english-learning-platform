@@ -37,16 +37,15 @@ export function StudyHero({ title, kind, sub, back, action }) {
   </header>;
 }
 
-export function LessonPath({ lessons, groupId, done }) {
-  const prefix = 'go-cau/' + groupId + '/';
-  const next = lessons.find(lesson => !done.includes(prefix + lesson.id));
+export function LessonPath({ lessons, done }) {
+  const next = lessons.find(lesson => !done.includes(lesson.id));
   return <ol className="study-lesson-path">{lessons.map((lesson, index) => {
-    const complete = done.includes(prefix + lesson.id);
+    const complete = done.includes(lesson.id);
     const current = lesson === next;
     return <li key={lesson.id}>
-      <a className={'study-tile' + (current ? ' study-next' : '')} href={'#/' + prefix + lesson.id}>
+      <a className={'study-tile' + (current ? ' study-next' : '')} href={'#/' + lesson.id}>
         <span className="study-path-step" aria-hidden="true">{complete ? '✓' : index + 1}</span>
-        <div><b>Bài {index + 1}</b><small>{lesson.items.length} câu · 3 chế độ</small></div>
+        <div><b>{lesson.title}</b><small>{lesson.itemCount} câu · {lesson.modes.length} chế độ</small></div>
         {(complete || current) && <span className="study-tag">{complete ? 'Đã học' : 'Tiếp theo'}</span>}
         <span className="study-arrow" aria-hidden="true">→</span>
       </a>

@@ -1,6 +1,7 @@
 using EStudy.Application.Common;
 using EStudy.Application.Retention;
 using EStudy.Domain.Retention;
+using EStudy.Infrastructure.Retention;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,7 +10,7 @@ namespace EStudy.Infrastructure.Persistence;
 internal sealed class VocabularyStore(StudyDbContext db) : IVocabularyRepository, IVocabularyQueries, IVocabularyUnitOfWork
 {
     public Task<VocabularyEntry?> FindEntryAsync(Guid entryId, CancellationToken ct) =>
-        db.Set<VocabularyEntry>().AsNoTracking().SingleOrDefaultAsync(e => e.Id == entryId && e.RetiredAt == null, ct);
+        AuthoredVocabulary.Available(db).SingleOrDefaultAsync(e => e.Id == entryId && e.RetiredAt == null, ct);
 
     public Task<LearnerVocabulary?> FindAsync(Guid userId, Guid entryId, CancellationToken ct) =>
         db.Set<LearnerVocabulary>().SingleOrDefaultAsync(x => x.UserId == userId && x.EntryId == entryId, ct);
@@ -18,7 +19,7 @@ internal sealed class VocabularyStore(StudyDbContext db) : IVocabularyRepository
 
     public async Task<IReadOnlyList<VocabularyEntryDto>> EntriesAsync(string? languageCode, string? normalizedPrefix, int skip, int take, CancellationToken ct)
     {
-        var query = db.Set<VocabularyEntry>().AsNoTracking().Where(e => e.RetiredAt == null);
+        var query = AuthoredVocabulary.Available(db).Where(e => e.RetiredAt == null);
         if (languageCode is not null) query = query.Where(e => e.LanguageCode == languageCode);
         if (normalizedPrefix is not null) query = query.Where(e => e.NormalizedTerm.StartsWith(normalizedPrefix));
         var rows = await query.OrderBy(e => e.NormalizedTerm).ThenBy(e => e.LanguageCode).ThenBy(e => e.SenseKey).ThenBy(e => e.Id)
@@ -28,7 +29,9 @@ internal sealed class VocabularyStore(StudyDbContext db) : IVocabularyRepository
 
     public async Task<IReadOnlyList<BankItemDto>> BankAsync(Guid userId, int skip, int take, CancellationToken ct)
     {
-        var rows = await db.Set<LearnerVocabulary>().AsNoTracking().Where(x => x.UserId == userId && !x.IsSuspended)
+        var available = AuthoredVocabulary.Available(db);
+        var rows = await db.Set<LearnerVocabulary>().AsNoTracking().Where(x => x.UserId == userId && !x.IsSuspended &&
+                available.Any(entry => entry.Id == x.EntryId))
             .OrderByDescending(x => x.AddedAt).ThenBy(x => x.Id).Skip(skip).Take(take)
             .Join(db.Set<VocabularyEntry>().AsNoTracking(), item => item.EntryId, entry => entry.Id,
                 (item, entry) => new { Item = item, Entry = entry })

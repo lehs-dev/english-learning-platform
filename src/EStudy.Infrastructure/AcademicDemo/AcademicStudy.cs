@@ -21,7 +21,7 @@ namespace EStudy.Infrastructure.AcademicDemo;
 
 public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog catalog, ICurriculumQueries curricula,
     AcademicStaff assignments, AcademicVocabulary vocabulary, ReviewUseCases reviews,
-    IStudyPreferenceCommit studyPreferences, TimeProvider clock)
+    IStudyPreferenceCommit studyPreferences, AcademicMaterials materials, TimeProvider clock)
 {
     private static readonly TimeSpan DemoOffset = TimeSpan.FromHours(7);
     private static readonly string[] Levels = ["A1", "A2", "B1", "B2", "C1", "C2"];
@@ -127,6 +127,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var streak = 0;
         while (activeDays.Contains(anchor.AddDays(-streak))) streak++;
         var xp = await db.Set<XpLedgerEntry>().Where(x => x.LearnerId == learner).SumAsync(x => (long)x.Delta, ct);
+        var available = await materials.ActivitiesAsync(ct);
         return new
         {
             preferences, avatarRevision, timeZoneId = learning?.TimeZoneId ?? "Asia/Ho_Chi_Minh", xp, streak,
@@ -137,7 +138,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 pair => new { pair.Card.Stage, pair.Card.DueAt, due = pair.Card.DueAt.ToOffset(DemoOffset).ToString("dd/MM HH:mm") }),
             customSets = profile.Sets,
             profile.DictionaryHistory,
-            dailyPlan = catalog.DailyPlan(preferences.Level, preferences.Minutes, done, todayDone, active, guidedTasks),
+            dailyPlan = DailyPlan(available, words, preferences.Level, preferences.Minutes, done, todayDone, active, guidedTasks),
             todayDone, history, moduleStatistics, calculatedAt = now,
             durationSeconds = time.SelectMany(day => day).Sum(),
             weeklyActivity = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).Select(date => new
@@ -145,7 +146,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 date, sessions = time[date].Count(), durationSeconds = time[date].Sum(),
                 checkedIn = profile.CheckIns.Contains(date)
             }),
-            moduleProgress = catalog.ModuleProgress(done, completed.Where(s => s.Module == "Vocabulary" && s.CompletionKey != "tu-vung/review")
+            moduleProgress = ModuleProgress(available, done, completed.Where(s => s.Module == "Vocabulary" && s.CompletionKey != "tu-vung/review")
                 .Select(s => s.CompletionKey).Distinct(StringComparer.Ordinal).Count()),
             dueWords = savedBank.Count(pair => pair.Card.DueAt <= now),
             curriculum = await CurriculumProgressAsync(learner, now, ct),
@@ -377,7 +378,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 ? await CurriculumVocabularyActivityAsync(learner, input, ct)
                 : input.ActivityId.StartsWith("tu-vung/", StringComparison.Ordinal)
                 ? await VocabularyActivityAsync(learner, input, now, ct)
-                : catalog.Find(input.ActivityId, input.Mode) ?? throw Missing();
+                : await materials.FindActivityAsync(input.ActivityId, input.Mode, ct) ?? throw Missing();
         }
         if (intent == "Test" && (activity.Mode == "copy" || activity.Items.All(item => item.Type is "confirm" or "rating")))
             throw Invalid("Chế độ kiểm tra chỉ dành cho hoạt động có thể chấm điểm.");
@@ -537,7 +538,9 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         };
         var ids = allowed.ToHashSet();
         if (!requested.IsSubsetOf(ids)) throw Invalid("Danh sách từ đã thay đổi. Hãy tải lại và chọn bài ôn.");
-        var authoredItems = template.Items.Where(item => requested.Contains(item.Id)).ToArray();
+        var authoredItems = template.Items.Where(item => requested.Contains(item.Id) &&
+            catalog.Words.TryGetValue(item.Id, out var original) && byId[item.Id] is var current &&
+            current.Vi == original.Vi && current.Ipa == original.Ipa && current.Example == original.Example && current.Trans == original.Trans).ToArray();
         var authoredIds = authoredItems.Select(item => item.Id).ToHashSet();
         var items = authoredItems.Concat(words.Where(word => requested.Contains(word.Id) && !authoredIds.Contains(word.Id))
             .Select(word => AcademicVocabulary.PracticeItem(word, words, input.Mode))).ToArray();
@@ -547,8 +550,7 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     private async Task<int> RateAsync(Guid learner, Guid sessionId, Item item, RecallRating rating,
         DateTimeOffset now, CancellationToken ct)
     {
-        var word = (await vocabulary.WordsAsync(ct)).SingleOrDefault(word => word.Id == item.Id);
-        var card = word?.EntryId is Guid entryId ? await db.Set<LearnerVocabulary>().AsNoTracking().SingleOrDefaultAsync(
+        var card = await materials.ReviewEntryIdAsync(item.Id, ct) is Guid entryId ? await db.Set<LearnerVocabulary>().AsNoTracking().SingleOrDefaultAsync(
             saved => saved.UserId == learner && saved.EntryId == entryId && !saved.IsSuspended, ct) : null;
         if (card is null) throw Invalid("Từ này đã được bỏ lưu.");
         if (card.DueAt > now) throw Invalid("Từ này đã được ôn. Hãy cập nhật danh sách đến hạn.");

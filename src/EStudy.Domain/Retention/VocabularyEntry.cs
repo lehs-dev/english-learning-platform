@@ -88,6 +88,21 @@ public sealed class VocabularyEntry
         return normalized;
     }
 
+    public void ReviseDefinition(string meaning, string? ipa, string? partOfSpeech, string? example, Guid revision)
+    {
+        if (revision == Guid.Empty)
+            throw new DomainException("retention.invalid_identity", "Entry revision is required.");
+        var nextMeaning = Required(meaning, 2000, "meaning");
+        var nextIpa = Optional(ipa, 200, "ipa");
+        var nextPartOfSpeech = Optional(partOfSpeech, 32, "part_of_speech");
+        var nextExample = Optional(example, 2000, "example");
+        Meaning = nextMeaning;
+        Ipa = nextIpa;
+        PartOfSpeech = nextPartOfSpeech;
+        Example = nextExample;
+        Rev = revision;
+    }
+
     private static string Required(string? value, int maxLength, string field)
     {
         var trimmed = value?.Trim();

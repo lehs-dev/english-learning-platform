@@ -461,3 +461,6 @@ html[data-dark=yes] .study-workspace {
   .study-workspace .study-stats dt { font-size: .7rem; }
   .study-workspace .study-tile { gap: 8px; }
 }
+.study-material-body {
+  white-space: pre-line;
+}

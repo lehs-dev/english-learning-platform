@@ -40,6 +40,8 @@ internal static class AcademicEndpoints
             study.DashboardAsync(AccountId(http), ct));
         learner.MapGet("/dictionary", (string? q, string? language, AcademicVocabulary vocabulary, CancellationToken ct) =>
             vocabulary.DictionaryAsync(q, language, ct));
+        learner.MapGet("/study-materials", (HttpContext http, string? module, AcademicMaterials materials, CancellationToken ct) =>
+            materials.LearnerLessonsAsync(AccountId(http), module, ct));
         learner.MapGet("/curriculum-vocabulary/{groupId:guid}", (Guid groupId, HttpContext http,
             AcademicStudy study, CancellationToken ct) => study.CurriculumVocabularyAsync(AccountId(http), groupId, ct));
         learner.MapGet("/assignments", (HttpContext http, AcademicStaff staff, CancellationToken ct) =>
@@ -216,6 +218,17 @@ internal static class AcademicEndpoints
             await staff.PublishAnnouncementAsync(AccountId(http), input, ct);
             return Results.NoContent();
         });
+        var materials = admin.MapGroup("/study-materials");
+        materials.MapGet("", (HttpContext http, AcademicMaterials service, CancellationToken ct) =>
+            service.ListAsync((Actor)http.Items[typeof(Actor)]!, ct));
+        materials.MapGet("/detail", (HttpContext http, string? id, AcademicMaterials service, CancellationToken ct) =>
+            service.DetailAsync((Actor)http.Items[typeof(Actor)]!, id, ct));
+        materials.MapPost("/draft", (HttpContext http, AcademicMaterials.DraftInput input, AcademicMaterials service, CancellationToken ct) =>
+            service.SaveDraftAsync(AccountId(http), input, ct));
+        materials.MapPost("/publish", (HttpContext http, AcademicMaterials.StateInput input, AcademicMaterials service, CancellationToken ct) =>
+            service.SetPublicationAsync(AccountId(http), input, false, ct));
+        materials.MapPost("/archive", (HttpContext http, AcademicMaterials.StateInput input, AcademicMaterials service, CancellationToken ct) =>
+            service.SetPublicationAsync(AccountId(http), input, true, ct));
     }
 
     private static void Guard(RouteGroupBuilder group, string kind) =>

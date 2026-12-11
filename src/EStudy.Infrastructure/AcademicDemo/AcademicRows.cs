@@ -63,6 +63,17 @@ internal static class AcademicMapping
     {
         builder.ConfigureAcademicDiscussion();
         builder.ConfigureAcademicQuestions();
+        builder.Entity<AcademicMaterialRow>(b =>
+        {
+            b.ToTable("StudyMaterials", "academic");
+            b.Property(row => row.Id).HasMaxLength(240).UseCollation("Latin1_General_100_BIN2").ValueGeneratedNever();
+            b.Property(row => row.Module).HasMaxLength(24);
+            b.Property(row => row.Revision).IsConcurrencyToken();
+            b.HasIndex(row => row.Module);
+            b.HasIndex(row => row.VocabularyEntryId).IsUnique().HasFilter("[VocabularyEntryId] IS NOT NULL");
+            b.HasOne<EStudy.Domain.Retention.VocabularyEntry>().WithMany().HasForeignKey(row => row.VocabularyEntryId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
         builder.Entity<AcademicLearner>(b =>
         {
             b.ToTable("Learners", "academic");

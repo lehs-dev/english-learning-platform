@@ -30,7 +30,8 @@ EStudy là nền tảng học tiếng Anh phục vụ đồ án sinh viên. Ưu 
 - Quản lý tài khoản và quyền.
 - Kiểm duyệt khóa học của Teacher.
 - Xem thống kê, báo cáo và nhật ký.
-- Quản lý học liệu tự học thuộc định hướng sản phẩm. CMS biên soạn hiện chưa hoàn thiện. Giữ nguyên phạm vi CMS đến sau buổi bảo vệ.
+- Biên soạn nội dung mà Learner sử dụng trong mục Tự học. Admin tạo, sửa bản nháp, công bố và lưu trữ bài gõ câu, ngữ pháp, phát âm, đọc và dịch, video, từ vựng và nội dung tra từ điển của EStudy.
+- Bản đã công bố phục vụ lượt học mới trong khi Admin sửa bản nháp. Phiên đang học và kết quả đã lưu giữ nội dung của lượt đó. Video tự học dùng tệp nội bộ có quyền sử dụng.
 
 ## Phạm vi bản bảo vệ
 

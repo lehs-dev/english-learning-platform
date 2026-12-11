@@ -7,6 +7,7 @@ import { QuizComposer, TeacherQuestionBank } from './TeacherQuestions';
 import { DraftPreview } from './app/DraftPreview';
 import { QuestionAudio } from './shared/ActivityRenderer';
 import { AcademicAnalytics, AcademicAudit } from './AcademicAdminReportsPanel';
+import { AcademicStudyMaterials } from './AcademicStudyMaterials';
 import { StudioMediaForm } from './app/StudioMediaForm';
 import { TeacherProfileEditor, TeacherProfileReview } from './app/TeacherProfilesPage';
 import { assignmentStatus, CountBars, dateTime, moduleName } from './academic-activity';
@@ -20,6 +21,7 @@ const teacherNav = [
 const adminNav = [
   ['overview', 'Tổng quan'], ['users', 'Người dùng'], ['roles', 'Vai trò & quyền'],
   ['accounts', 'Hồ sơ ứng tuyển'], ['review', 'Kiểm duyệt khóa'], ['courses', 'Khóa học'],
+  ['resources', 'Học liệu tự học'],
   ['enrollments', 'Ghi danh'], ['results', 'Kết quả học tập'], ['discussion-reports', 'Báo cáo bình luận'], ['cms', 'Nội dung website'], ['reports', 'Thống kê'],
   ['audit', 'Nhật ký'], ['profile', 'Hồ sơ'],
 ];
@@ -118,6 +120,8 @@ export function StaffPortal({ account, parts, logout, onRename }) {
     panel = <AdminRecords key={tab} tab={tab} accountId={account.id}/>;
   } else if (admin && tab === 'results') {
     panel = data && <AdminResults data={data}/>;
+  } else if (admin && tab === 'resources') {
+    panel = <AcademicStudyMaterials accountId={account.id}/>;
   } else if (admin && tab === 'cms') {
     panel = data && <Card title="Thông báo trên website">
       <Form busy={busy} key={data.announcement} initial={{ announcement: data.announcement }} fields={[{ ...f('Nội dung', 'announcement', 'textarea'), maxLength: 400 }]}

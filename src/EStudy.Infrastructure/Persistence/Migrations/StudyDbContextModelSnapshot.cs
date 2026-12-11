@@ -2659,6 +2659,51 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.ToTable("LearnerAvatars", "academic");
                 });
 
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicMaterialRow", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(240)
+                        .HasColumnType("nvarchar(240)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Draft")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Module")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<string>("Published")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("VocabularyEntryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Module");
+
+                    b.HasIndex("VocabularyEntryId")
+                        .IsUnique()
+                        .HasFilter("[VocabularyEntryId] IS NOT NULL");
+
+                    b.ToTable("StudyMaterials", "academic");
+                });
+
             modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicQuestion", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4706,6 +4751,14 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .HasForeignKey("EStudy.Infrastructure.AcademicDemo.AcademicLearnerAvatar", "LearnerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicMaterialRow", b =>
+                {
+                    b.HasOne("EStudy.Domain.Retention.VocabularyEntry", null)
+                        .WithMany()
+                        .HasForeignKey("VocabularyEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicQuestion", b =>

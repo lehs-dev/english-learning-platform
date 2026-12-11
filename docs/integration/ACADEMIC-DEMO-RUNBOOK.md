@@ -116,6 +116,14 @@ Video nhận MP4 (H.264) và WebM. Audio nhận MP3, WAV và WebM. Mỗi tệp v
 
 Media có sẵn của module tự học được phục vụ từ tài nguyên Vite.
 
+### Học liệu tự học
+
+Đăng nhập cổng Admin bằng tài khoản demo và mở **Học liệu tự học**. Chọn phân hệ, mở một bài hiện có hoặc bấm **Thêm học liệu**. Lưu bản nháp, sau đó chọn **Công bố bản nháp** để học viên thấy nội dung trong phân hệ tương ứng. **Lưu trữ** ẩn học liệu khỏi danh mục. Admin có thể mở lại học liệu đã lưu trữ để công bố lại. Trình soạn video chọn từ các tệp nội bộ có sẵn và cho sửa lời thoại từng đoạn.
+
+Compose tự áp dụng migration khi API khởi động. Khi chạy trên host, dùng lệnh `bash scripts/academic-demo.sh seed` trước khi chạy API đã build để thêm bảng học liệu vào DB demo hiện có. Các bản nháp, bản công bố và nhật ký của Admin được lưu trong SQL Server.
+
+Sau khi nạp biến tài khoản demo, chạy `python3 tests/academic_demo_study_materials.py` để đối chiếu quyền, danh mục các phân hệ, bản nháp, công bố, phiên học theo phiên bản và lịch ôn từ vựng. Smoke tạo tài khoản Learner giả riêng và lưu trữ các học liệu thử sau khi chạy.
+
 Nếu chạy từ Windows hoặc dùng setup khác, API nhận `ConnectionStrings__StudyDb` theo mẫu `Server=tcp:127.0.0.1,1433;Database=EStudyM0DemoV62;User Id=sa;Password=<mật khẩu SQL local>;Encrypt=True;TrustServerCertificate=True`. Chạy với `ASPNETCORE_ENVIRONMENT=Development` và launch profile `http`. Có thể đặt `DataProtection__KeysPath` đến một thư mục riêng tuyệt đối. Trên Linux thư mục phải có quyền `0700`, giữ cùng thư mục qua restart để dùng lại cookie.
 
 ## Seed lại và reset

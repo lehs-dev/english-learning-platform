@@ -10,7 +10,7 @@ import { dateTime, duration, moduleName, WeekActivity } from './academic-activit
 import { CourseHub, CurriculumPanel, CurriculumVocabularyPage, LoadState } from './academic-courses';
 import { StaffPortal } from './academic-staff';
 import { contentDefault } from './authored';
-import { packs, typingLessons } from './study/catalog';
+import { typingPath } from './study/managed-materials';
 import { GrammarPage, PronunciationPage, ReadingPage, RoadmapStudy, TypingPage, VideoPage, VocabularyPage } from './study/StudyPages';
 import { HistoryPager, StudyHistoryDetail } from './study/StudyHistory';
 import { CompletionResult } from './app/CompletionResult';
@@ -295,6 +295,9 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   const params = new URLSearchParams(route.split('?')[1]);
   const home = useRemote('/demo/home', account.id);
   const dictionary = useRemote('/demo/dictionary', account.id);
+  const typingOverview = ['', 'landing', 'tu-dien', 'lo-trinh'].includes(base);
+  const materialModule = typingOverview ? 'Typing' : base !== 'tu-vung' && pages[base] ? skillByRoute[base] : null;
+  const materials = useRemote(materialModule ? '/demo/study-materials?module=' + materialModule : null, account.id);
   const [menu, setMenu] = useState(false);
   const [gear, setGear] = useState(false);
   const [lookup, setLookup] = useState(null);
@@ -308,7 +311,7 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   const queue = useRef(Promise.resolve());
   const data = { ...home.value, ...home.value?.preferences, id: account.id, email: account.email, dark,
     joinedAt: account.joinedAt, accountStatus: account.isSuspended ? 'Tạm khóa' : account.activationState === 'Active' ? 'Đang hoạt động' : 'Chờ kích hoạt',
-    onboardingDraft: draft, words: dictionary.value, saved: home.value?.saved || [] };
+    onboardingDraft: draft, words: dictionary.value, materials: materials.value, saved: home.value?.saved || [] };
   current.current = data;
   const setup = home.value && (!data.onboarded || base === 'chao-mung');
   const tour = useGuidedTour('learner', account.id, Boolean(home.value && !setup && !base));
@@ -403,15 +406,18 @@ function Learner({ account, route, parts, catalog, site, notify, logout }) {
   let page;
   const vocabularyGroup = parts[1]?.match(/^giao-trinh-([0-9a-f-]{36})$/i)?.[1];
   const skill = vocabularyGroup ? undefined : skillByRoute[base];
-  if (!base || base === 'landing' || base === 'tu-dien') page = <Home {...{ data, catalog, site, check, busy, openDictionary }}/>;
+  if (!base || base === 'landing' || base === 'tu-dien') page = <Home {...{ data, catalog, site, check, busy, openDictionary, materials }}/>;
   else if (base === 'tu-vung' && vocabularyGroup) page = <CurriculumVocabularyPage key={vocabularyGroup} groupId={vocabularyGroup} context={context}/>;
   else if (base === 'tu-vung' && !dictionary.value) page = <Panel title="Từ vựng">{dictionary.error ? <p role="alert">{dictionary.error} <button className="btn" onClick={() => dictionary.reload().catch(() => {})}>Thử lại</button></p> : <p role="status">Đang tải kho từ…</p>}</Panel>;
-  else if (Study) page = <Study key={parts.join('/')} {...context}/>;
+  else if (Study) page = materialModule && !materials.value
+    ? <LoadState remote={materials} loading="Đang tải học liệu…"/> : <Study key={parts.join('/')} {...context}/>;
   else if (teacherArea) page = <CourseHub {...{ parts, params, catalog, account }} refresh={home.reload}/>;
   else if (base === 'lo-trinh') page = <>
-    {!parts[1] && <RoadmapStudy {...context}/>}
+    {!parts[1] && <LoadState remote={materials} loading="Đang tải lộ trình tự học…"/>}
+    {!parts[1] && materials.value && <RoadmapStudy {...context}/>}
     <CurriculumPanel account={account} parts={parts} notify={notify} refresh={home.reload}/>
-    {parts[1] && <RoadmapStudy {...context}/>}
+    {parts[1] && <LoadState remote={materials} loading="Đang tải lộ trình tự học…"/>}
+    {parts[1] && materials.value && <RoadmapStudy {...context}/>}
   </>;
   else if (base === 'ban-be' || base === 'hoat-dong') page = <>
     <StudyHero title="Tiến độ & xếp hạng" kind="Progress"
@@ -467,13 +473,13 @@ function Panel({ title, children, color = 'cream', extra, tour }) {
   return <section data-tour={tour} className={'panel ' + color}><div className="section-head"><h2>{title}</h2>{extra}</div>{children}</section>;
 }
 
-function Home({ data, catalog, site, check, busy, openDictionary }) {
+function Home({ data, catalog, site, check, busy, openDictionary, materials }) {
   const done = data.dailyPlan.filter(item => data.todayDone.includes(item.completionKey));
   const next = data.dailyPlan.find(item => !data.todayDone.includes(item.completionKey));
   const cards = contentDefault.modules.filter(module => !module.hidden && module.id !== 'tu-dien');
-  const pack = packs.find(item => item.id === 'lo-trinh-' + data.level.toLowerCase()) || packs[0];
-  const lessons = typingLessons(pack);
-  const count = lessons.filter(lesson => data.done.includes('go-cau/' + pack.id + '/' + lesson.id)).length;
+  const pack = typingPath(data.materials ?? [], data.level);
+  const lessons = pack?.lessons.filter(lesson => !lesson.isArchived) ?? [];
+  const count = lessons.filter(lesson => data.done.includes(lesson.id)).length;
   const today = data.weeklyActivity.at(-1).date;
   return <>{site.value?.announcement && <div className="site-announcement">{site.value.announcement}</div>}
     <section className="greeting panel cream home61-hero"><div className="home61-intro"><div>
@@ -509,7 +515,8 @@ function Home({ data, catalog, site, check, busy, openDictionary }) {
         <div className="plan-foot"><b>Bài đã làm · {done.reduce((sum, item) => sum + item.minutes, 0)}/{data.minutes} phút ước tính</b></div>
       </Panel>
       <Panel title="🗺️ Lộ trình & giáo trình" tour="learner-road" extra={<a href="#/lo-trinh">Mở →</a>}>
-        <div className="road-stat"><strong>{Math.round(count * 100 / lessons.length)}%</strong><p>{count}/{lessons.length} bài gõ trong lộ trình {pack.level}</p></div>
+        <LoadState remote={materials} loading="Đang tải lộ trình tự học…"/>
+        {pack && <div className="road-stat"><strong>{Math.round(count * 100 / lessons.length)}%</strong><p>{count}/{lessons.length} bài gõ trong lộ trình {pack.level}</p></div>}
         {data.curriculum ? <><p><b>{data.curriculum.title}</b> · {data.curriculum.completed}/{data.curriculum.total} mục đã học</p>
           <a className="btn" href={'#/lo-trinh/' + data.curriculum.id}>Tiếp tục giáo trình →</a></> :
           <a className="btn" href="#/lo-trinh">Chọn giáo trình →</a>}

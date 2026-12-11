@@ -41,6 +41,8 @@ var academicDemo = builder.Environment.IsDevelopment() && AcademicBootstrap.IsTa
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton(new CourseTuitionPolicy(Enabled: !academicDemo));
 builder.Services.AddSingleton<AcademicCatalog>();
+builder.Services.AddSingleton<AcademicMaterialCatalog>();
+builder.Services.AddScoped<AcademicMaterials>();
 builder.Services.AddScoped<AcademicVocabulary>();
 builder.Services.AddScoped<AcademicAccounts>();
 builder.Services.AddScoped<AcademicStudy>();
