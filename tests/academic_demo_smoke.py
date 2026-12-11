@@ -309,12 +309,23 @@ def teacher_flow(base, suffix):
     assert dashboard["completedCourseEnrollments"] == sum(row["completedAt"] is not None for row in dashboard["roster"])
     assert sum(row["count"] for row in dashboard["enrollmentStatuses"]) == len(dashboard["roster"])
     assert sum(row["count"] for row in dashboard["assignmentStatuses"]) == len(dashboard["assignments"])
-    recipient = next(row for row in dashboard["roster"] if row["name"] == "Minh Anh")
     student = Client(base)
     student.login(demo_setting("StudentEmail"))
+    # Existing demo enrollments can pin superseded versions. New assignments
+    # need an enrollment in a currently published version owned by this teacher.
+    assignable = {row["versionId"] for row in dashboard["guidedAssignmentOptions"]}
+    version_id = next((row["versionId"] for row in dashboard["roster"] if
+        row["learnerId"] == student.account and row["status"] == "Active" and row["versionId"] in assignable), None)
+    if version_id is None:
+        available = student.request("/catalog?" + urlencode({
+            "teacher": teacher.account, "paid": "false", "excludeEnrolled": "true",
+        }))["items"]
+        version_id = next(row["id"] for row in available if row["id"] in assignable)
+        enrollment = student.request("/enrollments", {"courseVersionId": version_id, "expectedAccountId": student.account})
+        assert enrollment["courseVersionId"] == version_id
     earlier = student.request("/demo/sessions", {"activityId": ACTIVITY, "mode": "copy", "resume": False})
     assignment = {
-        "courseVersionId": recipient["versionId"], "learnerId": recipient["learnerId"],
+        "courseVersionId": version_id, "learnerId": student.account,
         "title": "Bài giao API " + suffix, "instructions": "Luyện bài gõ câu", "activityId": ACTIVITY,
         "dueAt": (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=7)).isoformat(), "requestId": str(uuid4()),
     }
