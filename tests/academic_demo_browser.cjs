@@ -384,10 +384,10 @@ async function main() {
         await enroll.or(firstLesson).first().waitFor();
         if (await enroll.isVisible()) await enroll.click();
         await firstLesson.click();
-        await page.getByRole('button', { name: /Mở bài học/ }).click();
+        await page.getByRole('button', { name: /^(Mở bài học|Học lại bài) →$/ }).click();
         const quiz = page.getByRole('button', { name: 'Nộp bài', exact: true });
         await quiz.waitFor();
-        assert.equal(await page.getByText('Morning là buổi sáng.', { exact: true }).count(), 0);
+        assert.equal(await page.getByText('Đáp án · Good morning', { exact: true }).count(), 0);
         await page.getByRole('radio', { name: 'A. Good morning', exact: true }).check();
         await page.getByRole('radio', { name: 'B. Goodbye', exact: true }).check();
         await quiz.click();
