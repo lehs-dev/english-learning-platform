@@ -32,7 +32,7 @@ public sealed partial class AcademicStudy
     internal async Task SeedStudyBankAsync(Guid learner, DateTimeOffset now, int index, CancellationToken ct)
     {
         var (row, profile) = await LoadAsync(learner, ct);
-        if (profile.Bank.Count == 0)
+        if (!profile.BankMigrated && profile.Bank.Count == 0)
         {
             var words = catalog.Words.Values.Where(word => word.Level == profile.Preferences.Level)
                 .OrderBy(word => word.En, StringComparer.Ordinal).Skip(index % 3).Take(4 + index % 4).ToArray();

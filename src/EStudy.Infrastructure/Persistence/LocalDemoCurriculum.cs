@@ -96,7 +96,7 @@ public static class LocalDemoCurriculum
                          select new { version, lesson };
         var available = resource.Kind == CurriculumResourceKind.GrammarLesson
             ? await candidates.AnyAsync(row => row.version.Topics.Any(topic => topic.Slug == "grammar"), ct)
-            : await candidates.AnyAsync(row => row.lesson.Blocks.Any(block => block.SchemaVersion == "typing/1"), ct);
+            : await candidates.AnyAsync(row => row.lesson.Blocks.Any(block => block.SchemaVersion == "typing/1" || block.SchemaVersion == "typing/2"), ct);
         if (!available)
             throw new InvalidOperationException("The demo requires an active A1 publication with an exact lesson of the requested kind.");
     }

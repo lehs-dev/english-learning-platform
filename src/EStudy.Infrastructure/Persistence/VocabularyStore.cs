@@ -12,7 +12,7 @@ internal sealed class VocabularyStore(StudyDbContext db) : IVocabularyRepository
         db.Set<VocabularyEntry>().AsNoTracking().SingleOrDefaultAsync(e => e.Id == entryId && e.RetiredAt == null, ct);
 
     public Task<LearnerVocabulary?> FindAsync(Guid userId, Guid entryId, CancellationToken ct) =>
-        db.Set<LearnerVocabulary>().AsNoTracking().SingleOrDefaultAsync(x => x.UserId == userId && x.EntryId == entryId, ct);
+        db.Set<LearnerVocabulary>().SingleOrDefaultAsync(x => x.UserId == userId && x.EntryId == entryId, ct);
 
     public void Add(LearnerVocabulary item) => db.Set<LearnerVocabulary>().Add(item);
 
@@ -28,7 +28,7 @@ internal sealed class VocabularyStore(StudyDbContext db) : IVocabularyRepository
 
     public async Task<IReadOnlyList<BankItemDto>> BankAsync(Guid userId, int skip, int take, CancellationToken ct)
     {
-        var rows = await db.Set<LearnerVocabulary>().AsNoTracking().Where(x => x.UserId == userId)
+        var rows = await db.Set<LearnerVocabulary>().AsNoTracking().Where(x => x.UserId == userId && !x.IsSuspended)
             .OrderByDescending(x => x.AddedAt).ThenBy(x => x.Id).Skip(skip).Take(take)
             .Join(db.Set<VocabularyEntry>().AsNoTracking(), item => item.EntryId, entry => entry.Id,
                 (item, entry) => new { Item = item, Entry = entry })
@@ -40,6 +40,11 @@ internal sealed class VocabularyStore(StudyDbContext db) : IVocabularyRepository
     public async Task CommitAsync(CancellationToken ct)
     {
         try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.ChangeTracker.Clear();
+            throw new UseCaseException(409, "retention.bank_changed", "The saved vocabulary changed. Refresh and retry.");
+        }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException sql &&
             sql.Number is 2601 or 2627 &&
             sql.Message.Contains("UX_LearnerVocabulary_UserId_EntryId", StringComparison.Ordinal))

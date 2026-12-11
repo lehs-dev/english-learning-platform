@@ -240,8 +240,12 @@ def fresh(opts, url, env):
         # physical IDs. It does not exercise UC-24 publication transition.
         _, version2, lesson2, _, _, ids2 = seed_version(opts, owner, course, 2, seed_publication=True)
         a.post("/sessions", request_body(enrollment, lesson2), HTTPStatus.NOT_FOUND, "content.not_found")
-        new_enrollment = a.post("/enrollments", {"courseVersionId": version2})["id"]
-        v2 = a.post("/sessions", request_body(new_enrollment, lesson2))
+        pinned = a.post("/enrollments", {"courseVersionId": version2})
+        assert (pinned["id"], pinned["courseVersionId"], pinned["courseId"]) == (enrollment, version, course)
+        newcomer = b.post("/enrollments", {"courseVersionId": version2})
+        assert newcomer["courseVersionId"] == version2 and newcomer["courseId"] == course and newcomer["id"] != enrollment
+        v2 = b.post("/sessions", request_body(newcomer["id"], lesson2))
+        a.request("/sessions/" + v2["id"], HTTPStatus.NOT_FOUND, code="content.not_found")
         assert_v1(v2, 5, ids2[lesson2, 1][0])
         assert v2["lessonTitle"] == "Version 2 mixed"
         assert v2["currentActivity"]["payload"] == {"text": "Version 2 instruction"}

@@ -35,8 +35,7 @@ public sealed class LearnerVocabulary
     {
         if (IsSuspended)
             throw new DomainException("review.suspended", "Vocabulary item is suspended.");
-        if (revision == Guid.Empty || revision == Revision)
-            throw new DomainException("review.invalid_revision", "A new revision is required.");
+        RequireRevision(revision);
         var transition = new ReviewSchedule(Stage, DueAt).Review(rating, now);
         Stage = transition.Next.Stage;
         DueAt = transition.Next.DueAt;
@@ -44,5 +43,28 @@ public sealed class LearnerVocabulary
         PolicyVersion = transition.PolicyVersion;
         Revision = revision;
         return transition;
+    }
+
+    public void ImportSchedule(ReviewSchedule schedule, DateTimeOffset? lastReviewedAt, Guid revision)
+    {
+        RequireRevision(revision);
+        Stage = schedule.Stage;
+        DueAt = schedule.DueAt;
+        LastReviewedAt = lastReviewedAt?.ToUniversalTime();
+        PolicyVersion = ReviewSchedule.PolicyVersion;
+        Revision = revision;
+    }
+
+    public void SetSuspended(bool suspended, Guid revision)
+    {
+        RequireRevision(revision);
+        IsSuspended = suspended;
+        Revision = revision;
+    }
+
+    private void RequireRevision(Guid revision)
+    {
+        if (revision == Guid.Empty || revision == Revision)
+            throw new DomainException("review.invalid_revision", "A new revision is required.");
     }
 }

@@ -23,7 +23,7 @@ public static partial class AcademicBootstrap
 {
     public const string DatabaseName = "EStudyM0DemoV62";
     public const string CreatorRole = "AcademicTeacher";
-    private const string AdminRole = "AcademicAdmin";
+    internal const string AdminRole = "AcademicAdmin";
     private static readonly Guid Student = Stable("learner-minh-anh");
     private static readonly Guid Ha = Stable("learner-ngoc-ha");
     internal static readonly Guid Demo = Stable("learner-demo");
@@ -91,6 +91,16 @@ public static partial class AcademicBootstrap
 
             if (!await db.Set<TeacherAccountLink>().AnyAsync(x => x.TeacherId == Teacher, ct))
                 db.Set<TeacherAccountLink>().Add(new(sponsor, Teacher, now));
+            var profileApplicationId = Stable("application-teacher-linh");
+            if (!await db.Set<TeacherApplication>().AnyAsync(row => row.Id == profileApplicationId, ct))
+            {
+                var profileApplication = TeacherApplication.Submit(profileApplicationId, sponsor,
+                    new("Ms. Linh", "Hướng dẫn tiếng Anh giao tiếp cho người mới bắt đầu.",
+                        "Hướng dẫn luyện nói và ngữ pháp trong câu lạc bộ tiếng Anh của trường.",
+                        "Hồ sơ mẫu phục vụ trình diễn EStudy.", "Hồ sơ học thuật mẫu ngành Ngôn ngữ Anh."), Guid.NewGuid(), now);
+                profileApplication.Approve(Admin, profileApplication.Rev, Guid.NewGuid(), now);
+                db.Set<TeacherApplication>().Add(profileApplication);
+            }
             if (!await db.Set<TeacherApplication>().AnyAsync(x => x.Id == Stable("application-ha"), ct))
                 db.Set<TeacherApplication>().Add(TeacherApplication.Submit(Stable("application-ha"), Ha,
                     new("Ngọc Hà", "Hồ sơ minh họa của nhóm EStudy.", "Hướng dẫn câu lạc bộ tiếng Anh.",
@@ -103,11 +113,14 @@ public static partial class AcademicBootstrap
                 "Điền câu đầy đủ: She ___ a student.", "She is a student.", true, "grammar");
             await EnsureCourse("review", Stable("version-review"), "Tiếng Anh tại quán cà phê", "Gọi đồ uống",
                 "Dịch: Tôi muốn một ly cà phê.", "I would like a cup of coffee.", false, null);
+            await EnsureCourse("paid-travel", Stable("version-paid-travel"), "Tiếng Anh khi đi du lịch", "Hỏi đường",
+                "Dịch: Nhà ga ở đâu?", "Where is the station?", true, "travel", 149000);
             await db.SaveChangesAsync(ct);
 
             foreach (var learner in new[] { Student, Ha })
                 if (!await db.Enrollments.AnyAsync(row => row.UserId == learner && row.CourseVersionId == SentenceCourse, ct))
-                    db.Enrollments.Add(Enrollment.Create(Stable("enroll-" + learner), learner, SentenceCourse, Guid.NewGuid(), now));
+                    db.Enrollments.Add(Enrollment.Create(Stable("enroll-" + learner), learner, SentenceCourse, Guid.NewGuid(), now,
+                        EnrollmentSource.DemoSeed));
             if (!await db.Set<AcademicAssignment>().AnyAsync(row => row.Id == Stable("assignment-1"), ct))
                 db.Set<AcademicAssignment>().Add(new()
                 {
@@ -120,6 +133,7 @@ public static partial class AcademicBootstrap
         }
 
         await LocalDemoVocabulary.SeedAsync(services, ct);
+        await scope.ServiceProvider.GetRequiredService<AcademicVocabulary>().SeedAsync(ct);
         var curriculum = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["DemoCurriculum:SentenceVersionId"] = SentenceCourse.ToString(),
@@ -146,6 +160,7 @@ public static partial class AcademicBootstrap
             await db.SaveChangesAsync(ct);
         }
         await SeedPolishAsync(db, catalog, study, EnsureAccount, now, ct);
+        await study.MigrateStudyBanksAsync(ct);
         Console.WriteLine($"Academic demo seeded in {DatabaseName}.");
 
         string ReadEmail(string key)
@@ -205,19 +220,20 @@ public static partial class AcademicBootstrap
         }
 
         async Task EnsureCourse(string key, Guid versionId, string title, string lessonTitle, string prompt, string answer,
-            bool publish, string? topicSlug)
+            bool publish, string? topicSlug, int priceVnd = 0)
         {
             if (await db.CourseVersions.AnyAsync(row => row.Id == versionId, ct)) return;
             var topics = topicSlug is null ? [] : await db.Topics.Where(t => t.Slug == topicSlug).ToArrayAsync(ct);
             var version = CourseVersion.Create(Stable("course-" + key), versionId, Teacher, title, ProficiencyLevel.A1,
-                Guid.NewGuid(), "Bài học tiếng Anh do nhóm EStudy biên soạn.", "Luyện các mẫu câu quen thuộc.", topics);
+                Guid.NewGuid(), "Bài học tiếng Anh do nhóm EStudy biên soạn.", "Luyện các mẫu câu quen thuộc.", topics, priceVnd, now);
             var lesson = Stable("lesson-" + key);
             version.AddLesson(lesson, lessonTitle, "Đọc hướng dẫn, sau đó nhập câu tiếng Anh.", Guid.NewGuid(),
                 null, Stable("section-" + key), Stable("instruction-" + key));
             version.AddExercise(lesson, ExerciseType.Typing,
                 System.Text.Json.JsonSerializer.Serialize(new { prompt }),
                 System.Text.Json.JsonSerializer.Serialize(new { expected = answer }),
-                "Đối chiếu mẫu câu tiếng Anh.", 1, true, Guid.NewGuid(), Stable("block-" + key), Stable("exercise-" + key));
+                "Đối chiếu mẫu câu tiếng Anh.", 1, true, Guid.NewGuid(), Stable("block-" + key), Stable("exercise-" + key),
+                normalizeTypingAnswer: true);
             version.SubmitForReview(Guid.NewGuid(), Stable("review-" + key), now);
             db.CourseVersions.Add(version);
             if (!publish) return;
@@ -246,6 +262,6 @@ public static partial class AcademicBootstrap
             string.Join(" ", result.Errors.Select(error => error.Description)));
     }
 
-    private static Guid Stable(string key) =>
+    internal static Guid Stable(string key) =>
         new(SHA256.HashData(Encoding.UTF8.GetBytes("estudy-v62:" + key)).AsSpan(0, 16));
 }

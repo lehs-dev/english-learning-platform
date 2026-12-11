@@ -5,11 +5,12 @@ using EStudy.Domain.Content;
 namespace EStudy.Application.Content;
 
 public sealed record AdminReviewQueueItem(Guid CourseVersionId, Guid CourseId, int VersionNumber,
-    string Title, string Level, string Status, Guid Revision, Guid? ReviewRequestId, int? Round, string Provenance);
+    string Title, string Level, string Status, Guid Revision, Guid? ReviewRequestId, int? Round, string Provenance,
+    Guid? AssignedReviewerId = null, Guid? AssignmentRevision = null);
 public sealed record AdminReviewQueuePage(IReadOnlyList<AdminReviewQueueItem> Items, int Total, int Page, int PageSize, int TotalPages);
 public sealed record AdminReviewDetail(AdminReviewQueueItem Item, CourseDto Content, Guid? ReviewerId,
     Guid? ActivePublicationVersionId = null);
-public sealed record AdminReviewQueueFilter(PublicationStatus? Status, int Page, int PageSize);
+public sealed record AdminReviewQueueFilter(PublicationStatus? Status, int Page, int PageSize, string? Search = null);
 
 public interface IAdminReviewQueries
 {
@@ -18,11 +19,9 @@ public interface IAdminReviewQueries
     Task<AdminReviewDetail?> DetailAsync(AdminReviewQueueItem item, CancellationToken ct);
 }
 
-// UC-26 is a query-only use case. No repository or unit of work is available here.
-// The M0 contract grants global review access; assignment is not yet a runtime policy.
 public sealed class AdminReviewQueue(IAdminReviewQueries queries)
 {
-    public async Task<AdminReviewQueuePage> ListAsync(Actor actor, string? status, int page, int pageSize, CancellationToken ct)
+    public async Task<AdminReviewQueuePage> ListAsync(Actor actor, string? status, int page, int pageSize, CancellationToken ct, string? search = null)
     {
         RequireReview(actor);
         if (page < 1 || page > 1000000 || pageSize < 1 || pageSize > 50)
@@ -32,15 +31,19 @@ public sealed class AdminReviewQueue(IAdminReviewQueries queries)
             null => null,
             "InReview" => PublicationStatus.InReview,
             "Approved" => PublicationStatus.Approved,
-            _ => throw new UseCaseException(400, "content.invalid_review_status", "Choose InReview or Approved.")
+            "ChangesRequested" => PublicationStatus.ChangesRequested,
+            _ => throw new UseCaseException(400, "content.invalid_review_status", "Choose InReview, ChangesRequested or Approved.")
         };
-        return await queries.ListAsync(new AdminReviewQueueFilter(filter, page, pageSize), ct);
+        if (search?.Length > 160) throw new UseCaseException(400, "content.invalid_search", "Tìm kiếm tối đa 160 ký tự.");
+        return await queries.ListAsync(new AdminReviewQueueFilter(filter, page, pageSize, search?.Trim()), ct);
     }
 
     public async Task<AdminReviewDetail> DetailAsync(Actor actor, Guid versionId, Guid revision, Guid? requestId, CancellationToken ct)
     {
         RequireReview(actor);
         var item = await queries.FindItemAsync(versionId, ct) ?? throw NotFound();
+        if (item.Status == "InReview" && item.AssignedReviewerId is Guid id && id != actor.Id && !actor.Has(Permissions.AssignRoles))
+            throw new UseCaseException(403, "content.reviewer_assigned", "Vòng duyệt này đã có người phụ trách.");
         if (revision != item.Revision) throw Stale();
         if (requestId is null && item.ReviewRequestId.HasValue)
             throw new UseCaseException(400, "content.review_request_required", "Choose a review request from the queue.");

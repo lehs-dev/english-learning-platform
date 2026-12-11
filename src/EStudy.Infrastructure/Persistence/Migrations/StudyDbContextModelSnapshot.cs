@@ -17,7 +17,7 @@ namespace EStudy.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -88,6 +88,9 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<Guid>("AuthorId")
                         .HasColumnType("uniqueidentifier");
 
@@ -99,6 +102,9 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("CourseId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Level")
                         .IsRequired()
@@ -115,6 +121,9 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<decimal?>("PassThresholdOverride")
                         .HasPrecision(9, 6)
                         .HasColumnType("decimal(9,6)");
+
+                    b.Property<int>("PriceVnd")
+                        .HasColumnType("int");
 
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("datetimeoffset");
@@ -157,6 +166,8 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
                     b.ToTable("CourseVersions", "content", t =>
                         {
+                            t.HasCheckConstraint("CK_CourseVersions_PriceVnd", "[PriceVnd] >= 0");
+
                             t.HasCheckConstraint("CK_CourseVersions_Threshold", "[PassThresholdOverride] BETWEEN 0 AND 100");
                         });
                 });
@@ -378,6 +389,13 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("AssignedReviewerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AssignmentRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("CourseVersionId")
                         .HasColumnType("uniqueidentifier");
 
@@ -413,6 +431,8 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedReviewerId");
 
                     b.HasIndex("CourseVersionId")
                         .IsUnique()
@@ -1163,6 +1183,9 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("AvatarId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("DecidedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -1194,6 +1217,10 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProfileId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Qualifications")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -1212,6 +1239,8 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("AvatarId");
+
                     b.HasIndex("ReviewerId");
 
                     b.HasIndex("ProfileId", "SubmittedRevision")
@@ -1229,6 +1258,9 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("ApprovedSnapshotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AvatarId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("DisplayName")
@@ -1250,6 +1282,10 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(19)
                         .HasColumnType("nvarchar(19)");
+
+                    b.Property<string>("Qualifications")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("ReviewReason")
                         .HasMaxLength(1000)
@@ -1279,6 +1315,8 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AvatarId");
 
                     b.HasIndex("TeacherId")
                         .IsUnique();
@@ -1373,7 +1411,7 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_AnswerSubmissions_Attempt", "[AttemptNumber] >= 1");
 
-                            t.HasCheckConstraint("CK_AnswerSubmissions_Points", "[MaxPoints] BETWEEN 1 AND 100 AND (([IsCorrect] = 1 AND [Revealed] = 0 AND [EarnedPoints] = [MaxPoints]) OR (([IsCorrect] = 0 OR [Revealed] = 1) AND [EarnedPoints] = 0))");
+                            t.HasCheckConstraint("CK_AnswerSubmissions_Points", "[MaxPoints] BETWEEN 1 AND 100 AND (([IsCorrect] = 1 AND [Revealed] = 0 AND [EarnedPoints] = [MaxPoints]) OR (([IsCorrect] = 0 OR [Revealed] = 1) AND [EarnedPoints] = 0) OR ([EvaluatorVersion] = 'quiz/1' AND [IsCorrect] = 0 AND [Revealed] = 0 AND [EarnedPoints] > 0 AND [EarnedPoints] < [MaxPoints]))");
                         });
                 });
 
@@ -1394,6 +1432,11 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Revision")
                         .IsConcurrencyToken()
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2190,10 +2233,10 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("BlockId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("CaptionsAssetId")
+                    b.Property<Guid?>("CaptionsAssetId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("TranscriptAssetId")
+                    b.Property<Guid?>("TranscriptAssetId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("VideoAssetId")
@@ -2394,11 +2437,18 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("AuthorId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("BatchId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("CourseVersionId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTimeOffset>("DueAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Feedback")
+                        .HasMaxLength(1200)
+                        .HasColumnType("nvarchar(1200)");
 
                     b.Property<string>("Instructions")
                         .IsRequired()
@@ -2407,6 +2457,20 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("LearnerId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("LessonId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("PassPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<Guid?>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -2417,11 +2481,150 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CourseVersionId");
 
+                    b.HasIndex("LessonId");
+
                     b.HasIndex("AuthorId", "DueAt");
 
                     b.HasIndex("LearnerId", "DueAt");
 
-                    b.ToTable("Assignments", "academic");
+                    b.HasIndex("BatchId", "LearnerId", "ActivityId")
+                        .IsUnique()
+                        .HasFilter("[BatchId] IS NOT NULL");
+
+                    b.ToTable("Assignments", "academic", t =>
+                        {
+                            t.HasCheckConstraint("CK_AcademicAssignments_PassPercent", "[PassPercent] > 0 AND [PassPercent] <= 100");
+                        });
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicAssignmentBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherId");
+
+                    b.ToTable("AssignmentBatches", "academic");
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicDiscussionComment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuthorKind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<Guid>("CourseVersionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("EditedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("LessonId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("RemovedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorId");
+
+                    b.HasIndex("LessonId");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("CourseVersionId", "LessonId", "ParentId", "CreatedAt");
+
+                    b.ToTable("DiscussionComments", "academic");
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicDiscussionReport", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CommentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool?>("HiddenOnResolution")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("InvestigationAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("InvestigationNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("ModeratorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("ReporterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ModeratorId");
+
+                    b.HasIndex("ReporterId");
+
+                    b.HasIndex("CommentId", "ReporterId")
+                        .IsUnique();
+
+                    b.HasIndex("ResolvedAt", "CreatedAt");
+
+                    b.ToTable("DiscussionReports", "academic");
                 });
 
             modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicLearner", b =>
@@ -2436,6 +2639,92 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Learners", "academic");
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicLearnerAvatar", b =>
+                {
+                    b.Property<Guid>("LearnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("LearnerId");
+
+                    b.ToTable("LearnerAvatars", "academic");
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("AudioAssetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CorrectIndex")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Explanation")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
+
+                    b.Property<string>("OptionsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Passage")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Prompt")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Skill")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Topic")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AudioAssetId");
+
+                    b.HasIndex("TeacherId", "ArchivedAt", "UpdatedAt");
+
+                    b.ToTable("TeacherQuestions", "academic", t =>
+                        {
+                            t.HasCheckConstraint("CK_TeacherQuestions_CorrectIndex", "[CorrectIndex] BETWEEN 0 AND 7");
+                        });
                 });
 
             modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicSession", b =>
@@ -3240,6 +3529,20 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EStudy.Infrastructure.Persistence.TeacherProfileAvatar", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TeacherProfileAvatars", "identity");
+                });
+
             modelBuilder.Entity("EStudy.Infrastructure.Persistence.XpLedgerEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3741,6 +4044,11 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("EStudy.Domain.Content.ReviewRequest", b =>
                 {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedReviewerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EStudy.Domain.Content.CourseVersion", null)
                         .WithMany("ReviewRequests")
                         .HasForeignKey("CourseVersionId")
@@ -4032,6 +4340,11 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("EStudy.Domain.Identity.TeacherProfileSnapshot", b =>
                 {
+                    b.HasOne("EStudy.Infrastructure.Persistence.TeacherProfileAvatar", null)
+                        .WithMany()
+                        .HasForeignKey("AvatarId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EStudy.Domain.Identity.TeacherPublicProfile", null)
                         .WithMany()
                         .HasForeignKey("ProfileId")
@@ -4047,6 +4360,11 @@ namespace EStudy.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("EStudy.Domain.Identity.TeacherPublicProfile", b =>
                 {
+                    b.HasOne("EStudy.Infrastructure.Persistence.TeacherProfileAvatar", null)
+                        .WithMany()
+                        .HasForeignKey("AvatarId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EStudy.Domain.Identity.TeacherAccountLink", null)
                         .WithMany()
                         .HasForeignKey("TeacherId")
@@ -4257,14 +4575,12 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.HasOne("EStudy.Domain.Media.MediaAsset", null)
                         .WithMany()
                         .HasForeignKey("CaptionsAssetId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("EStudy.Domain.Media.MediaAsset", null)
                         .WithMany()
                         .HasForeignKey("TranscriptAssetId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("EStudy.Domain.Media.MediaAsset", null)
                         .WithMany()
@@ -4296,6 +4612,11 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("EStudy.Infrastructure.AcademicDemo.AcademicAssignmentBatch", null)
+                        .WithMany()
+                        .HasForeignKey("BatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("EStudy.Domain.Content.CourseVersion", null)
                         .WithMany()
                         .HasForeignKey("CourseVersionId")
@@ -4307,6 +4628,66 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                         .HasForeignKey("LearnerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("EStudy.Domain.Content.Lesson", null)
+                        .WithMany()
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicAssignmentBatch", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicDiscussionComment", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EStudy.Domain.Content.CourseVersion", null)
+                        .WithMany()
+                        .HasForeignKey("CourseVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EStudy.Domain.Content.Lesson", null)
+                        .WithMany()
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("EStudy.Infrastructure.AcademicDemo.AcademicDiscussionComment", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicDiscussionReport", b =>
+                {
+                    b.HasOne("EStudy.Infrastructure.AcademicDemo.AcademicDiscussionComment", null)
+                        .WithMany()
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("ModeratorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicLearner", b =>
@@ -4314,6 +4695,29 @@ namespace EStudy.Infrastructure.Persistence.Migrations
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
                         .WithOne()
                         .HasForeignKey("EStudy.Infrastructure.AcademicDemo.AcademicLearner", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicLearnerAvatar", b =>
+                {
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithOne()
+                        .HasForeignKey("EStudy.Infrastructure.AcademicDemo.AcademicLearnerAvatar", "LearnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EStudy.Infrastructure.AcademicDemo.AcademicQuestion", b =>
+                {
+                    b.HasOne("EStudy.Domain.Media.MediaAsset", null)
+                        .WithMany()
+                        .HasForeignKey("AudioAssetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser<System.Guid>", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

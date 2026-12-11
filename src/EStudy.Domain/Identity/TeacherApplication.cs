@@ -91,13 +91,21 @@ public sealed class TeacherApplication
         return new TeacherApplication(newId, ApplicantLearnerId, Id, form, revision, now);
     }
 
-    // The future authorized use case must persist this decision only in the same transaction
-    // as distinct Teacher account/role/link/notification/audit provisioning. No runtime caller yet.
+    // Persist approval in the same transaction as Teacher account provisioning.
     public void Approve(Guid actorId, Guid expectedRevision, Guid revision, DateTimeOffset now) =>
         Decide(TeacherApplicationStatus.Approved, actorId, expectedRevision, revision, null, now);
 
     public void Reject(Guid actorId, Guid expectedRevision, Guid revision, string? reason, DateTimeOffset now) =>
         Decide(TeacherApplicationStatus.Rejected, actorId, expectedRevision, revision, reason, now);
+
+    public void RecordProvisioning(Guid expectedRevision, Guid revision)
+    {
+        if (Status != TeacherApplicationStatus.Approved || Rev != expectedRevision)
+            throw new DomainException("teacher_application.stale_revision", "The approved application revision changed.");
+        if (revision == Guid.Empty || revision == Rev)
+            throw new DomainException("teacher_application.invalid_revision", "A new revision is required.");
+        Rev = revision;
+    }
 
     private void Decide(TeacherApplicationStatus status, Guid actorId, Guid expectedRevision,
         Guid revision, string? reason, DateTimeOffset now)

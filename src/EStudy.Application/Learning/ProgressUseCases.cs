@@ -13,6 +13,7 @@ public sealed record ProgressLessonDto(
     Guid LessonId, string LessonTitle, int SectionPosition, int LessonPosition,
     bool IsCompleted, bool HasPassed, decimal? BestScore, Guid? LastSessionId,
     DateTimeOffset? FirstCompletedAt, Guid? OpenSessionId = null);
+public sealed record CourseProgressSummary(int TotalLessons, int CompletedLessons, int PassedLessons, DateTimeOffset? FirstCompletedAt);
 
 public sealed record ProgressActivityDto(
     Guid SessionId, Guid CourseVersionId, Guid LessonId, string LessonTitle, string Mode,
@@ -27,6 +28,7 @@ public sealed record ProgressPage<T>(Guid AccountId, int Page, int PageSize, boo
 public interface IProgressQueries
 {
     Task<IReadOnlyList<ProgressEnrollmentDto>> EnrollmentsAsync(Guid userId, int offset, int take, CancellationToken ct);
+    Task<CourseProgressSummary?> CourseSummaryAsync(Guid userId, Guid enrollmentId, CancellationToken ct);
     Task<IReadOnlyList<ProgressLessonDto>?> LessonsAsync(Guid userId, Guid enrollmentId, int offset, int take, CancellationToken ct);
     Task<IReadOnlyList<ProgressActivityDto>?> ActivityAsync(Guid userId, Guid enrollmentId, int offset, int take, CancellationToken ct);
 }
@@ -52,6 +54,13 @@ public sealed class ProgressUseCases(IProgressQueries queries, LearnerOnboarding
         if (enrollmentId == Guid.Empty) throw NotFound();
         var rows = await queries.LessonsAsync(actor.Id, enrollmentId, offset, pageSize + 1, ct);
         return ToPage(actor, page, pageSize, rows ?? throw NotFound());
+    }
+
+    public async Task<CourseProgressSummary> CourseSummaryAsync(Actor actor, Guid enrollmentId, CancellationToken ct)
+    {
+        await onboarding.RequireEligibleAsync(actor, ct);
+        if (enrollmentId == Guid.Empty) throw NotFound();
+        return await queries.CourseSummaryAsync(actor.Id, enrollmentId, ct) ?? throw NotFound();
     }
 
     public async Task<ProgressPage<ProgressActivityDto>> ActivityAsync(Actor actor, Guid enrollmentId, int page, int pageSize, CancellationToken ct)

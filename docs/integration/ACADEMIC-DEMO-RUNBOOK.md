@@ -54,6 +54,8 @@ COMPOSE_PROJECT_NAME=estudy-v62-academic-fresh bash scripts/academic-demo.sh dow
 
 ## Chạy API và Vite trên host
 
+API cần runtime .NET và ASP.NET Core từ `10.0.16`. Kiểm bằng `dotnet --list-runtimes` trước khi build. SDK `10.0.405` đi kèm hai runtime đã vá. Compose dùng cùng bản vá cho runtime của container. [Bản phát hành .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0)
+
 Kiểm RAM và `docker ps` trước. Nếu đã có SQL Server local phục vụ demo, dùng cổng của nó và bỏ qua lệnh `sql`. Nếu dùng container riêng của đồ án, script tạo project Compose `estudy-v62-academic`, dùng 2 CPU, container 3 GiB, SQL memory limit 2048 MB và bind cổng SQL vào loopback. Giữ nguyên volume giữa các lần chạy.
 
 ```bash
@@ -71,7 +73,7 @@ bash scripts/academic-demo.sh seed
 bash scripts/academic-demo.sh api
 ```
 
-Khi tạo container lần đầu, chọn mật khẩu SA mạnh và dùng lại mật khẩu đó để kết nối volume cũ. Có thể đặt `MSSQL_PORT` cho SQL local ở cổng khác. SQL Server, API và SPA chỉ cần chạy local. Mailpit chỉ cần cho luồng email V3 ngoài kịch bản demo.
+Khi tạo container lần đầu, chọn mật khẩu SA mạnh và dùng lại mật khẩu đó để kết nối volume cũ. Có thể đặt `MSSQL_PORT` cho SQL local ở cổng khác. SQL Server, API và SPA chỉ cần chạy local.
 
 Terminal thứ hai, sau khi hoàn thành build API:
 
@@ -83,6 +85,36 @@ npm run preview
 ```
 
 Mở [EStudy](http://localhost:5173/) và [cổng quản trị](http://localhost:5173/admin). Dùng `npm run dev` thay cho preview khi sửa frontend. `/health/live` báo API đang chạy. Trang danh mục hoặc `/api/v1/catalog` kiểm kết nối SQL qua proxy.
+
+### Khôi phục mật khẩu bằng Mailpit
+
+Chạy API trên host và mở Mailpit cục bộ khi trình diễn luồng **Quên mật khẩu?**. Cấu hình mặc định chuyển thư tới `localhost:1025`. Mở hộp thư tại `http://localhost:8025/`. Dùng đúng origin Vite trong `Email__PublicOrigin` nếu đổi hostname hoặc cổng. Hộp thư chỉ tiếp nhận email giả của đồ án.
+
+```bash
+docker compose -f compose.yaml --profile mail up -d --no-deps mailpit
+# Ví dụ khi Vite preview chạy qua cổng 5183
+Email__PublicOrigin=http://localhost:5183 bash scripts/academic-demo.sh api
+# Dừng Mailpit của cùng project sau khi dùng
+docker compose -f compose.yaml --profile mail stop mailpit
+```
+
+### Video và audio riêng trong khóa học
+
+Trong bản nháp, Teacher chọn tệp, xác nhận quyền sử dụng và ghi nguồn. API tự tính SHA, giữ tệp ở `PendingScan` và dùng FFmpeg để kiểm tra giải mã. Chỉ tệp `Ready` được gắn vào bài, phát trong preview và gửi duyệt. Compose cài sẵn FFmpeg. Khi chạy API trên host, cài FFmpeg trong `PATH`. Lệnh demo mặc định bật `DevelopmentMedia__Enabled` và `DevelopmentMedia__AllowTeacherUploads`. Có thể đặt biến thứ hai thành `false` để chỉ cho phép fixture đã khai báo.
+
+Video nhận MP4 (H.264) và WebM. Audio nhận MP3, WAV và WebM. Mỗi tệp video/audio tối đa 16 MiB. Phụ đề VTT và bản chép lời TXT là tùy chọn, mỗi tệp tối đa 64 KiB. Media đã có phụ đề hoặc bản chép lời vẫn phát cùng phần nội dung đính kèm. Tệp lỗi giải mã chuyển sang `Quarantined`.
+
+Để chạy lại bộ smoke fixture cũ, giữ cấu hình `DevelopmentMedia__Approved__N__` cho từng tệp đã được phê duyệt trước.
+
+| Trường | Giá trị |
+| --- | --- |
+| `Sha256` | Digest từ `sha256sum` của đúng tệp |
+| `MimeType` | `video/webm`, `audio/webm`, `text/vtt` hoặc `text/plain` |
+| `RightsKind` | `EStudyOwned` hoặc `SyntheticFixture` |
+| `LanguageCode` | `en` |
+| `Evidence` và `Attribution` | Mô tả quyền và nguồn của tệp |
+
+Media có sẵn của module tự học được phục vụ từ tài nguyên Vite.
 
 Nếu chạy từ Windows hoặc dùng setup khác, API nhận `ConnectionStrings__StudyDb` theo mẫu `Server=tcp:127.0.0.1,1433;Database=EStudyM0DemoV62;User Id=sa;Password=<mật khẩu SQL local>;Encrypt=True;TrustServerCertificate=True`. Chạy với `ASPNETCORE_ENVIRONMENT=Development` và launch profile `http`. Có thể đặt `DataProtection__KeysPath` đến một thư mục riêng tuyệt đối. Trên Linux thư mục phải có quyền `0700`, giữ cùng thư mục qua restart để dùng lại cookie.
 
@@ -121,8 +153,8 @@ Email mặc định lấy từ `.env.example`, mật khẩu lấy theo vai trò 
 
 ## Phạm vi demo
 
-- V3 tiếp tục xử lý Identity, cookie/CSRF, ghi danh, phiên thuộc khóa, tiến độ và kiểm duyệt phiên bản. Phiên tự học có snapshot riêng trong SQL và ghi vào cùng ledger XP với V3. Kho V6.2 dùng ID của từ authored và chính sách SRS P-05/v1. Học liệu cố định và đáp án tham chiếu build từ catalog V6.2.
-- Xác nhận email của đăng ký `@estudy.test` được mô phỏng. Admin demo dùng tài khoản seed và quyền server trong cấu hình Development đã xác minh. Các endpoint governance/MFA gốc vẫn phục vụ thiết lập V3 riêng. Quy trình kích hoạt Teacher mới, gửi email, thanh toán, hoàn tiền, lịch dạy, hỏi đáp, cộng đồng và live classes nằm ngoài kịch bản này. CMS demo hỗ trợ thông báo website. Chấm điểm giao bài dùng kết quả bài tự học và hạn giao.
+- V3 tiếp tục xử lý Identity, cookie/CSRF, ghi danh, phiên thuộc khóa, tiến độ và kiểm duyệt phiên bản. Phiên tự học có snapshot riêng trong SQL và ghi vào cùng ledger XP với V3. Kho từ V6.2 và V3 dùng chung ID SQL của từng mục từ và cùng lịch SRS P-05/v1. Học liệu cố định và đáp án tham chiếu build từ catalog V6.2.
+- Xác nhận email của đăng ký `@estudy.test` được mô phỏng. Admin demo dùng tài khoản seed và quyền server trong cấu hình Development đã xác minh. Learner có hồ sơ ứng tuyển được duyệt có thể đặt mật khẩu Teacher từ hồ sơ Learner rồi đăng nhập bằng tên riêng tại cổng Teacher. Các endpoint governance/MFA gốc vẫn phục vụ thiết lập V3 riêng. CMS demo hỗ trợ thông báo website. Bài được giao có thể là hoạt động tự học, bài trong khóa hoặc Quiz. Thảo luận và báo cáo gắn với bài học. Gửi email thật, live classes và thanh toán thuộc phần chưa triển khai trong demo. [Phạm vi và các phần còn mở](../implementation/ESTUDY-FUNCTIONAL-SCOPE.md)
 - IPA và shadowing dùng ghi âm tại trình duyệt để học viên tự nghe lại. Các mục tự xác nhận và đánh giá nhớ từ có điểm rỗng. Giọng TTS và quyền micro do thiết bị quyết định. Ba MP4 và sáu phụ đề VTT dùng clip tổng hợp do nhóm EStudy tạo. [Nguồn học liệu](../estudy-demo-v6.2/docs/AGENT-INTEGRATION-V6.2.md)
 - Theme, hướng dẫn, nháp onboarding và nháp câu chưa gửi là trạng thái giao diện. Danh sách URL video cá nhân được đánh dấu cục bộ. Core data lưu qua API, và lỗi API được hiển thị trên màn hình.
 - Kết quả chạy và phạm vi đã kiểm chứng được ghi trong checkpoint. [Tiến độ tích hợp](IMPLEMENTATION-STATUS.md)

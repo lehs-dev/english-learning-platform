@@ -4,12 +4,15 @@ using EStudy.Application.Identity;
 using EStudy.Infrastructure.Identity;
 using EStudy.Domain.Content;
 using EStudy.Domain.Identity;
+using EStudy.Domain.Learning;
+using EStudy.Domain.Media;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace EStudy.Infrastructure.Persistence;
 
-internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore access) : ICourseRepository, ICourseQueries, IUnitOfWork, ICourseReviewAuditWriter
+internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore access, DemoMediaPolicy mediaPolicy)
+    : ICourseRepository, ICourseQueries, IUnitOfWork, ICourseReviewAuditWriter
 {
     public Task<CourseVersion?> FindAsync(Guid id, CancellationToken ct) => db.CourseVersions.Include(c => c.Lessons).Include(c => c.Sections).ThenInclude(s => s.Lessons).ThenInclude(l => l.Blocks).ThenInclude(b => b.Exercise).Include(c => c.Lessons).ThenInclude(l => l.Blocks).ThenInclude(b => b.Video).Include(c => c.Topics).Include(c => c.ReviewRequests).Include(c => c.Contributors).SingleOrDefaultAsync(c => c.Id == id, ct);
     public Task<bool> CanAuthorAsync(CourseVersion version, Actor actor, CancellationToken ct) =>
@@ -21,6 +24,30 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
         db.Set<TeacherAccountLink>().AsNoTracking()
             .Where(x => x.LearnerId == userId || x.TeacherId == userId)
             .Select(x => (Guid?)(x.LearnerId == userId ? x.TeacherId : x.LearnerId)).SingleOrDefaultAsync(ct);
+
+    public async Task RequireReadyMediaAsync(CourseVersion version, CancellationToken ct)
+    {
+        var blocks = version.Lessons.SelectMany(lesson => lesson.Blocks);
+        var bindings = blocks.Where(block => block.Video is not null)
+            .SelectMany(block => new[]
+            {
+                ((Guid?)block.Video!.VideoAssetId, block.IsAudio ? "audio" : "video"),
+                (block.Video.CaptionsAssetId, "text/vtt"), (block.Video.TranscriptAssetId, "text/plain")
+            }).Concat(blocks.Where(block => block.Exercise?.EvaluatorVersion == QuizExercise.Version)
+                .SelectMany(block => QuizExercise.Read(block.Payload, block.Exercise!.AnswerJson).Prompt.Questions)
+                .Select(question => (question.AudioAssetId, "audio"))).Distinct();
+        foreach (var (id, mimeType) in bindings)
+        {
+            if (id is not Guid assetId) continue;
+            var asset = await db.Set<MediaAsset>().AsNoTracking().SingleOrDefaultAsync(row => row.Id == assetId, ct);
+            if (asset is { Status: MediaStatus.Ready } && DemoMediaPolicy.Matches(asset.MimeType, mimeType) && mediaPolicy.IsApproved(asset))
+            {
+                var payload = await db.Set<PrivateMediaPayload>().AsNoTracking().SingleOrDefaultAsync(row => row.AssetId == assetId, ct);
+                if (payload?.ReadVerified(asset) is not null) continue;
+            }
+            throw new UseCaseException(409, "media.course_resource_unavailable", "Media, phụ đề hoặc bản chép lời của khóa chưa sẵn sàng.");
+        }
+    }
     public Task<int?> FindLatestOwnedVersionNumberAsync(Guid courseId, Guid authorId, CancellationToken ct) =>
         db.CourseVersions.Where(version => version.CourseId == courseId).GroupBy(version => version.CourseId)
             .Where(versions => versions.All(version => version.AuthorId == authorId))
@@ -89,11 +116,15 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
             var lessons = db.ChangeTracker.Entries<Lesson>()
                 .Where(e => e.Property<Guid>("CourseVersionId").CurrentValue == courseId)
                 .Select(e => e.Property(l => l.Position)).ToArray();
+            var lessonIds = course.Entity.Lessons.Select(lesson => lesson.Id).ToHashSet();
+            var blocks = db.ChangeTracker.Entries<ContentBlock>().Where(entry => lessonIds.Contains(entry.Entity.LessonId))
+                .Select(entry => entry.Property(block => block.Position)).ToArray();
+            if (blocks.All(position => !position.IsModified)) blocks = [];
             var originalMax = sections.Select(p => p.OriginalValue)
-                .Concat(lessons.Select(p => p.OriginalValue))
+                .Concat(lessons.Select(p => p.OriginalValue)).Concat(blocks.Select(p => p.OriginalValue))
                 .DefaultIfEmpty(0).Max();
             var targetMax = sections.Select(p => p.CurrentValue)
-                .Concat(lessons.Select(p => p.CurrentValue))
+                .Concat(lessons.Select(p => p.CurrentValue)).Concat(blocks.Select(p => p.CurrentValue))
                 .DefaultIfEmpty(0).Max();
             var offset = Math.Max(originalMax, targetMax);
             if (originalMax > int.MaxValue - offset)
@@ -101,25 +132,34 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
 
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE content.Sections SET [Position] = [Position] + {offset} WHERE [CourseVersionId] = {courseId}", ct);
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE content.Lessons SET [Position] = [Position] + {offset} WHERE [CourseVersionId] = {courseId}", ct);
+            if (blocks.Length > 0)
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE block SET [Position] = block.[Position] + {offset}
+                    FROM content.ContentBlocks block JOIN content.Lessons lesson ON lesson.Id = block.LessonId
+                    WHERE lesson.CourseVersionId = {courseId}
+                    """, ct);
             // Raw SQL bypassed EF's snapshots. Align the original positions
             // with the staged database values so EF's unique-index dependency
             // graph does not see a circular swap of the old positions.
-            foreach (var position in sections)
-            {
-                position.OriginalValue = checked(position.OriginalValue + offset);
-                position.IsModified = true;
-            }
-            foreach (var position in lessons)
-            {
-                position.OriginalValue = checked(position.OriginalValue + offset);
-                position.IsModified = true;
-            }
+            ShiftPositions(sections, offset);
+            ShiftPositions(lessons, offset);
+            ShiftPositions(blocks, offset);
             await db.SaveChangesAsync(ct);
             if (tx is not null) await tx.CommitAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
         {
             throw new UseCaseException(409, "content.concurrent_update", "Refresh the course and retry.");
+        }
+    }
+
+    private static void ShiftPositions<TEntity>(
+        IEnumerable<Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry<TEntity, int>> positions, int offset) where TEntity : class
+    {
+        foreach (var position in positions)
+        {
+            position.OriginalValue = checked(position.OriginalValue + offset);
+            position.IsModified = true;
         }
     }
 
@@ -158,33 +198,59 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
         // Filter the version's own topics (not other versions of its course).
         // Any translates to EXISTS, preserving one row per version.
         if (filter.TopicSlug is { } slug) query = query.Where(c => c.Topics.Any(t => t.Slug == slug));
+        if (filter.SkillSlug is { } skill) query = query.Where(c => c.Topics.Any(t => t.Slug == skill));
+        if (filter.TeacherId is Guid teacher) query = query.Where(c => c.AuthorId == teacher);
+        if (filter.Paid is bool paid) query = query.Where(c => (c.PriceVnd > 0) == paid);
+        if (filter.ExcludeEnrolledBy is Guid learner)
+        {
+            var ownedCourses = from enrollment in db.Enrollments
+                               join version in db.CourseVersions on enrollment.CourseVersionId equals version.Id
+                               where enrollment.UserId == learner && enrollment.Status != EnrollmentStatus.Withdrawn
+                               select version.CourseId;
+            query = query.Where(course => !ownedCourses.Contains(course.CourseId));
+        }
         var total = await query.CountAsync(ct);
+        var totalPages = (total + pageSize - 1) / pageSize;
         var page = Math.Clamp(filter.Page, 1, 1000);
         var rows = await query.OrderByDescending(c => c.PublishedAt).ThenBy(c => c.Id).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(c => new { c.Id, c.Title, c.Level, c.PublishedAt }).ToListAsync(ct);
-        var totalPages = (total + pageSize - 1) / pageSize;
-        return new CatalogPage(rows.Select(c => new CatalogItem(c.Id, c.Title, c.Level.ToString(), c.PublishedAt)).ToArray(), total, page, pageSize, totalPages);
+            .Select(c => new { c.Id, c.CourseId, c.Title, c.Level, c.PublishedAt, c.PriceVnd,
+                TeacherName = db.AccountStates.Where(a => a.UserId == c.AuthorId && !a.IsSuspended)
+                    .Select(a => a.DisplayName).FirstOrDefault() }).ToListAsync(ct);
+        return new CatalogPage(rows.Select(c => new CatalogItem(c.Id, c.Title, c.Level.ToString(), c.PublishedAt,
+            c.PriceVnd, c.TeacherName, c.CourseId)).ToArray(), total, page, pageSize, totalPages);
     }
     public async Task<CoursePreview?> PreviewAsync(Guid id, string? topicSlug, CancellationToken ct)
     {
         var query = ActivePublications().Where(c => c.Id == id);
         if (topicSlug is not null) query = query.Where(c => c.Topics.Any(t => t.Slug == topicSlug));
-        var course = await query.Include(c => c.Sections).ThenInclude(s => s.Lessons).SingleOrDefaultAsync(ct);
+        var course = await query.Include(c => c.Sections).ThenInclude(s => s.Lessons).Include(c => c.Topics).SingleOrDefaultAsync(ct);
         if (course is null) return null;
         // Lesson titles only: block payloads and exercise answers must
         // never leave the server through this preview DTO.
+        var teacherName = await db.AccountStates.Where(a => a.UserId == course.AuthorId && !a.IsSuspended)
+            .Select(a => a.DisplayName).SingleOrDefaultAsync(ct);
         return new CoursePreview(course.Id, course.CourseId, course.Title, course.Level.ToString(), course.PublishedAt,
-            course.Sections.OrderBy(s => s.Position).SelectMany(s => s.Lessons.OrderBy(l => l.Position)).Select(l => new PreviewLessonDto(l.Id, l.Title, l.Position)).ToArray());
+            course.Sections.OrderBy(s => s.Position).SelectMany(s => s.Lessons.OrderBy(l => l.Position)).Select(l => new PreviewLessonDto(l.Id, l.Title, l.Position)).ToArray(),
+            course.PriceVnd, course.Summary, course.Objective, teacherName is null ? null : course.AuthorId, teacherName,
+            course.Topics.OrderBy(t => t.Slug).Select(t => new TopicDto(t.Slug, t.Name)).ToArray());
     }
     private IQueryable<CourseVersion> ActivePublications() =>
         db.CourseVersions.AsNoTracking().Where(version => version.Status == PublicationStatus.Published
             && db.Set<PublicationWindow>().Any(window => window.CourseVersionId == version.Id && window.EndedAt == null)
             && !db.Set<CourseVersionAccessBlock>().Any(block => block.CourseVersionId == version.Id));
 
-    public Task<IReadOnlyList<CourseDto>> OwnAsync(Guid authorId, CancellationToken ct) => ReadAsync(db.CourseVersions.Where(c => c.AuthorId == authorId ||
-        (TeacherAccessQuery.EligibleTeachers(db, Permissions.ManageOwnTeacherProfile).Contains(authorId) &&
-         db.Set<TeacherCourseScope>().Any(scope => scope.TeacherId == authorId && scope.CourseId == c.CourseId && scope.Authoring) &&
-         !db.CourseVersions.Any(other => other.CourseId == c.CourseId && (other.AuthorId != c.AuthorId || !other.ContributorProvenanceComplete)))), ct);
+    public async Task<IReadOnlyList<CourseDto>> OwnAsync(Guid authorId, CancellationToken ct)
+    {
+        var rows = await ReadAsync(db.CourseVersions.Where(c => c.AuthorId == authorId ||
+            (TeacherAccessQuery.EligibleTeachers(db, Permissions.ManageOwnTeacherProfile).Contains(authorId) &&
+             db.Set<TeacherCourseScope>().Any(scope => scope.TeacherId == authorId && scope.CourseId == c.CourseId && scope.Authoring) &&
+             !db.CourseVersions.Any(other => other.CourseId == c.CourseId && (other.AuthorId != c.AuthorId || !other.ContributorProvenanceComplete)))), ct);
+        var publishedIds = rows.Where(version => version.Status == "Published").Select(version => version.Id).ToArray();
+        if (publishedIds.Length == 0) return rows;
+        var canArchive = (await ActivePublications().Where(version => version.AuthorId == authorId && publishedIds.Contains(version.Id))
+            .Select(version => version.Id).ToArrayAsync(ct)).ToHashSet();
+        return rows.Select(row => row with { CanArchive = canArchive.Contains(row.Id) }).ToArray();
+    }
     public Task<IReadOnlyList<CourseDto>> PendingAsync(CancellationToken ct) => ReadAsync(db.CourseVersions.Where(c => c.Status == PublicationStatus.InReview || c.Status == PublicationStatus.Approved), ct);
     private static async Task<IReadOnlyList<CourseDto>> ReadAsync(IQueryable<CourseVersion> source, CancellationToken ct)
     {

@@ -163,6 +163,10 @@ public sealed class ProgressUseCaseTests
             return Task.FromResult<IReadOnlyList<ProgressLessonDto>?>(Page(rows.OrderBy(x => x.SectionPosition).ThenBy(x => x.LessonPosition).ThenBy(x => x.LessonId), offset, take, ct));
         }
 
+        public Task<CourseProgressSummary?> CourseSummaryAsync(Guid userId, Guid enrollmentId, CancellationToken ct) =>
+            Task.FromResult<CourseProgressSummary?>(!Owns(userId, enrollmentId) ? null :
+                enrollmentId == E1 ? new(2, 1, 0, null) : new(1, 0, 0, null));
+
         public Task<IReadOnlyList<ProgressActivityDto>?> ActivityAsync(Guid userId, Guid enrollmentId, int offset, int take, CancellationToken ct)
         {
             if (!Owns(userId, enrollmentId)) return Task.FromResult<IReadOnlyList<ProgressActivityDto>?>(null);

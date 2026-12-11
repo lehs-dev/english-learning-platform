@@ -83,6 +83,8 @@ quoted_password="${MSSQL_SA_PASSWORD//\"/\"\"}"
 export ConnectionStrings__StudyDb="Server=tcp:127.0.0.1,$MSSQL_PORT;Database=EStudyM0DemoV62;User Id=sa;Password=\"$quoted_password\";Encrypt=True;TrustServerCertificate=True"
 unset quoted_password
 export ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development
+export DevelopmentMedia__Enabled="${DevelopmentMedia__Enabled:-true}"
+export DevelopmentMedia__AllowTeacherUploads="${DevelopmentMedia__AllowTeacherUploads:-true}"
 api=(env 'Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning' dotnet run --project src/EStudy.Api -c Release --no-build --launch-profile http)
 
 case "$action" in

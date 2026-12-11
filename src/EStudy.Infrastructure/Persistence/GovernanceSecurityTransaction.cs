@@ -12,7 +12,7 @@ internal static class GovernanceSecurityTransaction
 {
     internal const string Resource = "EStudy:Governance:Security";
 
-    internal static async Task<IDbContextTransaction> BeginAsync(StudyDbContext db, CancellationToken ct)
+    internal static async Task<IDbContextTransaction> BeginAsync(StudyDbContext db, CancellationToken ct, bool shared = false)
     {
         if (db.Database.CurrentTransaction is not null)
             throw new InvalidOperationException("Governance must start the outer transaction.");
@@ -20,9 +20,10 @@ internal static class GovernanceSecurityTransaction
         var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
+            var mode = shared ? "Shared" : "Exclusive";
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 DECLARE @result int;
-                EXEC @result = sys.sp_getapplock @Resource = {Resource}, @LockMode = N'Exclusive',
+                EXEC @result = sys.sp_getapplock @Resource = {Resource}, @LockMode = {mode},
                     @LockOwner = N'Transaction', @LockTimeout = 15000;
                 IF @result < 0 THROW 51075, 'Could not lock governance security.', 1;
                 """, ct);

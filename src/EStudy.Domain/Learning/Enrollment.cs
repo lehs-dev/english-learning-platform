@@ -6,6 +6,7 @@ namespace EStudy.Domain.Learning;
 // published course version. Later sessions/progress (UC-06+) always
 // hang off this enrollment; preview never creates one.
 public enum EnrollmentStatus { Active, Withdrawn, Completed }
+public enum EnrollmentSource { Unknown, SelfEnrollment, DemoSeed }
 
 public sealed class Enrollment
 {
@@ -14,11 +15,13 @@ public sealed class Enrollment
     public Guid UserId { get; private set; }
     public Guid CourseVersionId { get; private set; }
     public EnrollmentStatus Status { get; private set; }
+    public EnrollmentSource Source { get; private set; }
     public DateTimeOffset EnrolledAt { get; private set; }
     public DateTimeOffset? EndedAt { get; private set; }
     public Guid Revision { get; private set; }
 
-    public static Enrollment Create(Guid id, Guid userId, Guid courseVersionId, Guid revision, DateTimeOffset enrolledAt)
+    public static Enrollment Create(Guid id, Guid userId, Guid courseVersionId, Guid revision, DateTimeOffset enrolledAt,
+        EnrollmentSource source = EnrollmentSource.Unknown)
     {
         if (id == Guid.Empty || userId == Guid.Empty || courseVersionId == Guid.Empty || revision == Guid.Empty)
             throw new DomainException("learning.invalid_id", "Identifiers are required.");
@@ -28,6 +31,7 @@ public sealed class Enrollment
             UserId = userId,
             CourseVersionId = courseVersionId,
             Status = EnrollmentStatus.Active,
+            Source = source,
             EnrolledAt = enrolledAt,
             Revision = revision
         };

@@ -1,14 +1,20 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using EStudy.Domain.Common;
 using EStudy.Domain.Content;
 
 namespace EStudy.Application.Content;
 
 public sealed record ActivityOptionDto(string Id, string Text);
+public sealed record QuizQuestionView(string Id, string Prompt, QuizOption[] Options, string? Passage,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? HasAudio = null);
+public sealed record AuthorMediaPreview(Guid VideoAssetId, Guid? CaptionsAssetId, string Kind = "video", Guid? TranscriptAssetId = null);
 public sealed record ActivityViewDto(Guid Id, int Position, string Type, string SchemaVersion,
     Guid? ExerciseId = null, string? EvaluatorVersion = null, string? Text = null,
     IReadOnlyList<ActivityOptionDto>? Options = null, int? BlankCount = null,
-    int? MaxPoints = null, bool? Required = null, string? Error = null);
+    int? MaxPoints = null, bool? Required = null, string? Error = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<QuizQuestionView>? Questions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AuthorMediaPreview? Media = null);
 // One allowlist for authored draft blocks and pinned Learner activities.
 // Inputs are server-owned. The answer is validated but never serialized.
 public static class ActivityViewEncoder
@@ -16,7 +22,11 @@ public static class ActivityViewEncoder
     public static ActivityViewDto Encode(ContentBlock block) => Encode(
         block.Id, block.Position, block.Type, block.SchemaVersion, block.Payload,
         block.Exercise?.Id, block.Exercise?.EvaluatorVersion, block.Exercise?.AnswerJson,
-        block.Exercise?.MaxPoints ?? 0, block.Exercise?.Required ?? block.RequiresAcknowledgment);
+        block.Exercise?.MaxPoints ?? 0, block.Exercise?.Required ?? block.RequiresAcknowledgment) with
+    {
+        Media = block.Video is { } video ? new(video.VideoAssetId, video.CaptionsAssetId,
+            block.IsAudio ? "audio" : "video", video.TranscriptAssetId) : null
+    };
 
     // UC-06/07 snapshot adapter passes immutable SessionActivity fields
     // here, never reading the current authored block or sending raw payload.
@@ -46,11 +56,21 @@ public static class ActivityViewEncoder
             {
                 "mcq/1" => ExerciseType.Mcq,
                 "fill-blank/1" => ExerciseType.FillBlank,
-                "typing/1" => ExerciseType.Typing,
+                "typing/1" or "typing/2" => ExerciseType.Typing,
+                QuizExercise.Version => ExerciseType.Quiz,
                 _ => (ExerciseType?)null
             };
             if (type is null) return Unsupported();
             ExerciseSchema.Validate(type.Value, payloadJson, answerJson);
+            if (type == ExerciseType.Quiz)
+            {
+                var quiz = QuizExercise.Read(payloadJson, answerJson);
+                if (quiz.Prompt.Questions.Length != maxPoints) return Unsupported();
+                return new(id, position, "quiz", schemaVersion, exerciseId, evaluatorVersion, quiz.Prompt.Prompt,
+                    MaxPoints: maxPoints, Required: required, Questions: quiz.Prompt.Questions.Select(question =>
+                        new QuizQuestionView(question.Id, question.Prompt, question.Options, question.Passage,
+                            question.AudioAssetId.HasValue ? true : null)).ToArray());
+            }
             var prompt = payload.GetProperty("prompt").GetString()!;
             IReadOnlyList<ActivityOptionDto>? options = type == ExerciseType.Mcq
                 ? payload.GetProperty("options").EnumerateArray().Select(option =>

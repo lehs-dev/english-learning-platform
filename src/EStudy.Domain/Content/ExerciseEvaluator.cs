@@ -23,11 +23,19 @@ public static class ExerciseEvaluator
         try
         {
             using var response = JsonDocument.Parse(responseJson);
+            if (type == ExerciseType.Quiz)
+            {
+                var quiz = QuizExercise.Read(promptJson, rubricJson);
+                if (quiz.Prompt.Questions.Length != maxPoints) throw InvalidRubric();
+                var correctCount = quiz.Review(ReadArray(ResponseProperty(response.RootElement, "selectedOptionIds")))
+                    .Count(answer => answer.Correct);
+                return new(evaluatorVersion, correctCount == maxPoints, correctCount);
+            }
             var correct = type switch
             {
                 ExerciseType.Mcq => GradeMcq(prompt.RootElement, rubric.RootElement, response.RootElement),
                 ExerciseType.FillBlank => GradeFillBlank(rubric.RootElement, response.RootElement),
-                ExerciseType.Typing => GradeTyping(rubric.RootElement, response.RootElement),
+                ExerciseType.Typing => GradeTyping(evaluatorVersion, rubric.RootElement, response.RootElement),
                 _ => throw InvalidRubric()
             };
             return new(evaluatorVersion, correct, correct ? maxPoints : 0);
@@ -50,6 +58,7 @@ public static class ExerciseEvaluator
             ExerciseType.FillBlank => rubric.RootElement.GetProperty("acceptedAnswers").EnumerateArray()
                 .Select(blank => blank[0].GetString()!).ToArray(),
             ExerciseType.Typing => [rubric.RootElement.GetProperty("expected").GetString()!],
+            ExerciseType.Quiz => QuizExercise.Read(promptJson, rubricJson).ReferenceAnswers(),
             _ => throw InvalidRubric()
         };
     }
@@ -58,7 +67,8 @@ public static class ExerciseEvaluator
     {
         "mcq/1" => ExerciseType.Mcq,
         "fill-blank/1" => ExerciseType.FillBlank,
-        "typing/1" => ExerciseType.Typing,
+        "typing/1" or "typing/2" => ExerciseType.Typing,
+        QuizExercise.Version => ExerciseType.Quiz,
         _ => throw new DomainException("learning.unsupported_evaluator", "Unsupported evaluator version.")
     };
 
@@ -67,6 +77,13 @@ public static class ExerciseEvaluator
         try { ExerciseSchema.Validate(type, promptJson, rubricJson); }
         catch (InvalidOperationException) { throw InvalidRubric(); }
         catch (DomainException) { throw InvalidRubric(); }
+    }
+
+    public static IReadOnlyList<QuizReview> ReviewQuiz(string promptJson, string rubricJson, string responseJson)
+    {
+        var quiz = QuizExercise.Read(promptJson, rubricJson);
+        using var response = JsonDocument.Parse(responseJson);
+        return quiz.Review(ReadArray(ResponseProperty(response.RootElement, "selectedOptionIds")));
     }
 
     private static string[] CorrectOptionTexts(JsonElement prompt, JsonElement rubric)
@@ -108,9 +125,20 @@ public static class ExerciseEvaluator
         return correct;
     }
 
-    private static bool GradeTyping(JsonElement rubric, JsonElement response) =>
-        string.Equals(Normalize(ReadText(ResponseProperty(response, "text"))),
-            NormalizeRubric(rubric.GetProperty("expected").GetString()!), StringComparison.Ordinal);
+    private static bool GradeTyping(string version, JsonElement rubric, JsonElement response)
+    {
+        var submitted = ReadText(ResponseProperty(response, "text"));
+        var expected = rubric.GetProperty("expected").GetString()!;
+        return version == "typing/2" ? NormalizeTypingAnswer(submitted) == NormalizeTypingAnswer(expected)
+            : Normalize(submitted) == NormalizeRubric(expected);
+    }
+
+    public static string NormalizeTypingComparison(string version, string value) =>
+        version == "typing/2" ? NormalizeTypingAnswer(value) : NormalizeRubric(value);
+
+    public static string NormalizeTypingAnswer(string value) => Normalize(value)
+        .ToLowerInvariant().Replace('’', '\'').Replace('‘', '\'').Replace('“', '"').Replace('”', '"')
+        .TrimEnd(' ', '.', '!', '?', ',', ';', ':');
 
     private static JsonElement ResponseProperty(JsonElement response, string name)
     {

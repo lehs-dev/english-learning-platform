@@ -73,6 +73,22 @@ internal sealed class ProgressStore(StudyDbContext db) : IProgressQueries, ILear
             open.Where(s => s.LessonId == lesson.Id).Select(s => (Guid?)s.Id).FirstOrDefault())).ToListAsync(ct);
     }
 
+    public async Task<CourseProgressSummary?> CourseSummaryAsync(Guid userId, Guid enrollmentId, CancellationToken ct)
+    {
+        var enrollment = await OwnedEnrollmentAsync(userId, enrollmentId, ct);
+        if (enrollment is null) return null;
+        var lessons = db.Set<Lesson>().AsNoTracking().Where(lesson =>
+            EF.Property<Guid>(lesson, "CourseVersionId") == enrollment.CourseVersionId);
+        var total = await lessons.CountAsync(ct);
+        var completed = await CompletedSessions.Where(session => session.EnrollmentId == enrollmentId &&
+                session.CourseVersionId == enrollment.CourseVersionId && lessons.Any(lesson => lesson.Id == session.LessonId))
+            .GroupBy(session => session.LessonId)
+            .Select(group => new { first = group.Min(session => session.CompletedAt), passed = group.Any(session => session.Completion!.Passed == true) })
+            .ToArrayAsync(ct);
+        return new(total, completed.Length, completed.Count(row => row.passed),
+            total > 0 && completed.Length == total ? completed.Max(row => row.first) : null);
+    }
+
     public async Task<IReadOnlyList<ProgressActivityDto>?> ActivityAsync(Guid userId, Guid enrollmentId, int offset, int take,
         CancellationToken ct)
     {

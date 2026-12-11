@@ -7,8 +7,10 @@ namespace EStudy.Application.Content;
 
 public sealed record TakedownInput(Guid ExpectedAccountId, Guid Revision, string? Reason, string? RequestKey);
 public sealed record TakedownResult(Guid CourseVersionId, DateTimeOffset BlockedAt);
-public sealed record PublishedVersionItem(Guid Id, string Title, int Number, Guid Revision, bool IsBlocked);
-public sealed record PublishedVersionPage(Guid AccountId, IReadOnlyList<PublishedVersionItem> Items, int Page, bool HasMore);
+public sealed record RestorationInput(Guid ExpectedAccountId, Guid Revision, Guid BlockId, string? Reason);
+public sealed record PublishedVersionItem(Guid Id, string Title, int Number, Guid Revision, bool IsBlocked,
+    Guid? BlockId = null, bool IsActive = false, bool IsArchived = false);
+public sealed record PublishedVersionPage(Guid AccountId, IReadOnlyList<PublishedVersionItem> Items, int Page, bool HasMore, bool CanRestore);
 
 public interface ICourseVersionAccess
 {
@@ -20,6 +22,7 @@ public interface ICourseTakedownStore
     Task<CourseVersionAccessBlock?> FindBlockAsync(Guid versionId, CancellationToken ct);
     Task<IReadOnlyList<PublishedVersionItem>> ReadPublishedAsync(int offset, int take, CancellationToken ct);
     void AddWithAudit(CourseVersionAccessBlock block);
+    void RemoveWithAudit(CourseVersionAccessBlock block, Guid actorId, DateTimeOffset restoredAt, string reason);
 }
 
 public sealed class CourseVersionAccess(ICourseVersionAccess access)
@@ -45,11 +48,39 @@ public sealed class CourseTakedownUseCases(ICoursePublications publications, ICo
         if (page is < 1 or > 1000)
             throw new UseCaseException(400, "content.invalid_page", "Choose a page from 1 to 1,000.");
         var rows = await store.ReadPublishedAsync((page - 1) * PageSize, PageSize + 1, ct);
-        return new(actor.Id, rows.Take(PageSize).ToArray(), page, rows.Count > PageSize);
+        return new(actor.Id, rows.Take(PageSize).ToArray(), page, rows.Count > PageSize, actor.Has(Permissions.Publish));
     }
 
     public Task<TakedownResult> TakeDownAsync(Actor actor, Guid versionId, TakedownInput input, CancellationToken ct) =>
         security.ExecuteAsync(actor, Permissions.Unpublish, current => TakeDownCoreAsync(current, versionId, input, ct), ct);
+
+    public Task RestoreAsync(Actor actor, Guid versionId, RestorationInput input, CancellationToken ct) =>
+        security.ExecuteAsync(actor, Permissions.Unpublish, async current =>
+        {
+            RequireGrant(current);
+            if (!current.Has(Permissions.Publish)) throw new UseCaseException(403, "access.denied", "Permission denied.");
+            if (input.ExpectedAccountId != current.Id)
+                throw new UseCaseException(409, "content.account_changed", "Account changed. Reload and retry.");
+            string reason;
+            try { reason = CourseVersionAccessBlock.NormalizeReason(input.Reason); }
+            catch (DomainException ex) { throw new UseCaseException(400, ex.Code, ex.Message); }
+
+            var courseId = await publications.FindCourseIdAsync(versionId, ct) ?? throw CourseVersionAccess.Denied();
+            return await publications.InTransactionAsync(courseId, PublicationLock.Exclusive, async () =>
+            {
+                var block = await store.FindBlockAsync(versionId, ct);
+                var active = await publications.FindActiveAsync(courseId, ct);
+                if (block is null || block.Id != input.BlockId || active?.Window.CourseVersionId != versionId)
+                    throw new UseCaseException(409, "content.restore_conflict", "Chỉ có thể khôi phục phiên bản hiện hành đang bị ẩn.");
+                var version = await versions.FindAsync(versionId, ct) ?? throw CourseVersionAccess.Denied();
+                await versions.RequireReadyMediaAsync(version, ct);
+                try { version.RestoreAccess(input.Revision, Guid.NewGuid(), current.Id); }
+                catch (DomainException ex) { throw new UseCaseException(409, ex.Code, ex.Message); }
+                store.RemoveWithAudit(block, current.Id, clock.GetUtcNow(), reason);
+                await unitOfWork.CommitAsync(ct);
+                return true;
+            }, ct);
+        }, ct);
 
     private async Task<TakedownResult> TakeDownCoreAsync(Actor actor, Guid versionId, TakedownInput input, CancellationToken ct)
     {

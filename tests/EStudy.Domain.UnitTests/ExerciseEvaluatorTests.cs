@@ -37,6 +37,15 @@ public sealed class ExerciseEvaluatorTests
         AssertGrade("typing/1", TypingPrompt, TypingRubric, response, correct);
 
     [Theory]
+    [InlineData("""{"text":"  TIE\u0302\u0301NG\u00a0  Vie\u0323\u0302t; : ?\t"}""", true)]
+    [InlineData("""{"text":"tiếng Việt"}""", true)]
+    [InlineData("""{"text":"tiếng Việt,"}""", true)]
+    [InlineData("""{"text":"Tieng Viet!"}""", false)]
+    [InlineData("""{"text":"Tiếng: Việt"}""", false)]
+    public void Academic_typing_normalizes_case_whitespace_and_final_punctuation(string response, bool correct) =>
+        AssertGrade("typing/2", TypingPrompt, TypingRubric, response, correct);
+
+    [Theory]
     [InlineData("null")]
     [InlineData("[]")]
     [InlineData("{")]
@@ -70,7 +79,7 @@ public sealed class ExerciseEvaluatorTests
     [Fact]
     public void Unknown_version_does_not_fall_back() =>
         Assert.Equal("learning.unsupported_evaluator", Assert.Throws<DomainException>(() =>
-            ExerciseEvaluator.Evaluate("typing/2", TypingPrompt, TypingRubric, 5, """{"text":"Tiếng Việt!"}""")).Code);
+            ExerciseEvaluator.Evaluate("typing/99", TypingPrompt, TypingRubric, 5, """{"text":"Tiếng Việt!"}""")).Code);
 
     [Theory]
     [InlineData("null")]
@@ -90,7 +99,7 @@ public sealed class ExerciseEvaluatorTests
     }
 
     [Theory]
-    [InlineData("typing/2", TypingPrompt, TypingRubric, "learning.unsupported_evaluator")]
+    [InlineData("typing/99", TypingPrompt, TypingRubric, "learning.unsupported_evaluator")]
     [InlineData("mcq/1", McqPrompt, """{"correctOptionIds":["missing"]}""", "content.invalid_exercise")]
     [InlineData("fill-blank/1", FillPrompt, """{"acceptedAnswers":[["café"],[]]}""", "content.invalid_exercise")]
     public void Reveal_fails_closed_when_version_or_rubric_is_invalid(string version, string prompt, string rubric, string code) =>

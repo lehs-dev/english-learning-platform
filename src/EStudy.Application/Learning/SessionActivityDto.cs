@@ -28,11 +28,12 @@ public sealed record SessionActivityDto(Guid? BlockId, Guid? ExerciseId, int Pos
                 options = view.Options!.Select(o => new { id = o.Id, text = o.Text })
             }),
             "typing" or "fill-blank" => JsonSerializer.SerializeToElement(new { prompt = view.Text }),
+            "quiz" => JsonSerializer.SerializeToElement(new { prompt = view.Text, questions = view.Questions }, new JsonSerializerOptions(JsonSerializerDefaults.Web)),
             _ => JsonSerializer.SerializeToElement(new { })
         };
         var dto = new SessionActivityDto(activity.BlockId, activity.ExerciseId, activity.Position, activity.Type.ToString(),
             activity.SchemaVersion, activity.EvaluatorVersion, payload, required, activity.MaxPoints, activity.AcknowledgedAt);
-        if (session is null || session.Mode == SessionMode.Test || view.ExerciseId is not Guid exerciseId)
+        if (session is null || session.Mode == SessionMode.Test || view.Type == "quiz" || view.ExerciseId is not Guid exerciseId)
             return dto;
 
         var usedHint = session.HasUsedAssistance(exerciseId, AssistanceKind.Hint);
@@ -41,7 +42,7 @@ public sealed record SessionActivityDto(Guid? BlockId, Guid? ExerciseId, int Pos
         return dto with
         {
             CanRequestHint = active && activity.Hint is not null && !usedHint,
-            CanReveal = active && !revealed,
+            CanReveal = active && !revealed && !session.HasCreditedAnswer(exerciseId),
             Hint = usedHint ? SessionAssistanceDto.GetContent(activity, AssistanceKind.Hint) : null,
             RevealedAnswer = revealed ? SessionAssistanceDto.GetContent(activity, AssistanceKind.Reveal) : null
         };

@@ -18,3 +18,14 @@ jobs:
       - run: npm --prefix client ci --no-audit --no-fund
       - run: npm --prefix client run build
       - run: npm --prefix client run test:reference
+      - run: node scripts/export-v62-catalog.mjs --check
+      - name: Run Domain, Application and Infrastructure unit projects
+        if: github.event_name != 'push'
+        shell: bash
+        run: |
+          for layer in Domain Application Infrastructure; do
+            project="tests/EStudy.$layer.UnitTests/EStudy.$layer.UnitTests.csproj"
+            dotnet restore "$project" --disable-parallel
+            dotnet test "$project" -c Release --no-restore -m:1 \
+              --settings tests/demo-light.runsettings -p:UseSharedCompilation=false -nr:false
+          done

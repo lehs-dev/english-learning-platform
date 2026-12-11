@@ -145,7 +145,12 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
         });
         builder.Entity<CourseVersion>(b =>
         {
-            b.ToTable("CourseVersions", "content", t => t.HasCheckConstraint("CK_CourseVersions_Threshold", "[PassThresholdOverride] BETWEEN 0 AND 100")); b.HasKey(c => c.Id);
+            b.ToTable("CourseVersions", "content", t =>
+            {
+                t.HasCheckConstraint("CK_CourseVersions_Threshold", "[PassThresholdOverride] BETWEEN 0 AND 100");
+                t.HasCheckConstraint("CK_CourseVersions_PriceVnd", "[PriceVnd] >= 0");
+            });
+            b.HasKey(c => c.Id);
             b.Property(c => c.PassThresholdOverride).HasPrecision(9, 6);
             b.HasAlternateKey(c => new { c.CourseId, c.Id });
             b.HasOne<CourseVersion>().WithMany().HasForeignKey(c => new { c.CourseId, c.BasedOnVersionId })
@@ -214,11 +219,13 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
             b.Property(r => r.Status).HasConversion<string>().HasMaxLength(32);
             b.Property(r => r.Reason).HasMaxLength(2000);
             b.Property(r => r.Revision).IsConcurrencyToken();
+            b.Property(r => r.AssignmentRevision).IsConcurrencyToken();
             b.HasIndex(r => new { r.CourseVersionId, r.Round }).IsUnique();
             b.HasIndex(r => r.CourseVersionId).IsUnique().HasFilter("[DecidedAt] IS NULL");
             b.HasIndex(r => new { r.Status, r.SubmittedAt, r.Id });
             b.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(r => r.SubmittedBy).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(r => r.DecidedBy).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(r => r.AssignedReviewerId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(r => r.SubmissionAudit).WithOne().HasForeignKey<ReviewSubmissionAudit>(a => a.ReviewRequestId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<LegacyReviewEvidence>(b =>
@@ -321,6 +328,7 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
             b.Property(e => e.Status).HasConversion<string>().HasMaxLength(32);
             b.Property(e => e.Revision).IsConcurrencyToken();
             b.HasOne<CourseVersion>().WithMany().HasForeignKey(e => e.CourseVersionId).OnDelete(DeleteBehavior.Restrict);
+            b.Property(e => e.Source).HasConversion<string>().HasMaxLength(24);
             b.HasOne<IdentityUser<Guid>>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Restrict);
             b.HasIndex(e => new { e.UserId, e.CourseVersionId }).IsUnique();
             b.HasIndex(e => new { e.UserId, e.Status, e.EnrolledAt });
@@ -427,7 +435,8 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
                 t.HasCheckConstraint("CK_AnswerSubmissions_Attempt", "[AttemptNumber] >= 1");
                 t.HasCheckConstraint("CK_AnswerSubmissions_Points", "[MaxPoints] BETWEEN 1 AND 100 AND " +
                     "(([IsCorrect] = 1 AND [Revealed] = 0 AND [EarnedPoints] = [MaxPoints]) OR " +
-                    "(([IsCorrect] = 0 OR [Revealed] = 1) AND [EarnedPoints] = 0))");
+                    "(([IsCorrect] = 0 OR [Revealed] = 1) AND [EarnedPoints] = 0) OR " +
+                    "([EvaluatorVersion] = 'quiz/1' AND [IsCorrect] = 0 AND [Revealed] = 0 AND [EarnedPoints] > 0 AND [EarnedPoints] < [MaxPoints]))");
             });
             b.HasKey(a => a.Id);
             b.Property(a => a.Id).ValueGeneratedNever();

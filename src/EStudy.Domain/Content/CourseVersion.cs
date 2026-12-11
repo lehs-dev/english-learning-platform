@@ -24,12 +24,15 @@ public sealed class CourseVersion
     public int Number { get; private set; }
     public string Title { get; private set; } = null!;
     public ProficiencyLevel Level { get; private set; }
+    public int PriceVnd { get; private set; }
     public string? Summary { get; private set; }
     public string? Objective { get; private set; }
     public PublicationStatus Status { get; private set; }
     public string? ReviewNote { get; private set; }
     public Guid? ReviewerId { get; private set; }
+    public DateTimeOffset? CreatedAt { get; private set; }
     public DateTimeOffset? PublishedAt { get; private set; }
+    public DateTimeOffset? ArchivedAt { get; private set; }
     public Guid Revision { get; private set; }
     public decimal? PassThresholdOverride { get; private set; }
     public IReadOnlyList<Section> Sections => _sections.AsReadOnly();
@@ -57,11 +60,13 @@ public sealed class CourseVersion
             ? request : null;
 
     public static CourseVersion Create(Guid courseId, Guid versionId, Guid authorId, string title, ProficiencyLevel level, Guid revision,
-        string? summary = null, string? objective = null, IReadOnlyList<Topic>? topics = null)
+        string? summary = null, string? objective = null, IReadOnlyList<Topic>? topics = null, int priceVnd = 0,
+        DateTimeOffset? createdAt = null)
     {
         if (courseId == Guid.Empty || versionId == Guid.Empty || authorId == Guid.Empty || revision == Guid.Empty)
             throw new DomainException("content.invalid_id", "Identifiers are required.");
         if (!Enum.IsDefined(level)) throw new DomainException("content.invalid_level", "Invalid level.");
+        CheckPrice(priceVnd);
         var validatedTopics = ValidateTopics(topics);
         var version = new CourseVersion
         {
@@ -72,9 +77,11 @@ public sealed class CourseVersion
             Number = 1,
             Title = Required(title, 160),
             Level = level,
+            PriceVnd = priceVnd,
             Summary = Optional(summary, 2000),
             Objective = Optional(objective, 1000),
             Status = PublicationStatus.Draft,
+            CreatedAt = createdAt,
             Revision = revision
         };
         version._topics.AddRange(validatedTopics);
@@ -84,7 +91,7 @@ public sealed class CourseVersion
 
     // UC-24 / BR-014: build a detached draft using the caller's reserved
     // version number and new physical identifiers.
-    public CourseVersion CloneAsDraft(int number, Guid revision, IReadOnlyDictionary<Guid, Guid> physicalIds)
+    public CourseVersion CloneAsDraft(int number, Guid revision, IReadOnlyDictionary<Guid, Guid> physicalIds, DateTimeOffset? createdAt = null)
     {
         if (Status != PublicationStatus.Published)
             throw new DomainException("content.invalid_transition", "Only a published version can be cloned.");
@@ -130,10 +137,12 @@ public sealed class CourseVersion
             Number = number,
             Title = Title,
             Level = Level,
+            PriceVnd = PriceVnd,
             PassThresholdOverride = PassThresholdOverride,
             Summary = Summary,
             Objective = Objective,
             Status = PublicationStatus.Draft,
+            CreatedAt = createdAt,
             Revision = revision
         };
 
@@ -162,7 +171,7 @@ public sealed class CourseVersion
                     if (block.Exercise is { } exercise)
                         newBlock.AttachExercise(new Exercise(physicalIds[exercise.Id], newBlock.Id, exercise.EvaluatorVersion,
                             exercise.AnswerJson, exercise.Feedback, exercise.Required, exercise.MaxPoints, exercise.Hint));
-                    if (block.Video is { } video) newBlock.AttachVideo(video.CopyForBlock(newBlock.Id));
+                    if (block.Video is { } video) newBlock.AttachVideo(video.CopyForBlock(newBlock.Id), block.IsAudio);
                     newLesson.AddBlock(newBlock);
                 }
             }
@@ -211,6 +220,20 @@ public sealed class CourseVersion
         Revision = revision;
     }
 
+    public Section RemoveEmptySection(Guid sectionId, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var section = FindSection(sectionId);
+        if (section.Lessons.Count > 0)
+            throw new DomainException("content.section_not_empty", "Chuyển hoặc xóa các bài học trước khi xóa chương.");
+        _sections.Remove(section);
+        _sections.Sort((left, right) => left.Position.CompareTo(right.Position));
+        for (var index = 0; index < _sections.Count; index++) _sections[index].SetPosition(index + 1);
+        Revision = revision;
+        return section;
+    }
+
     // defaultSectionId is required (no default value): a caller that adds a
     // lesson without a section must supply the id for the default section
     // that may have to be created. The revision is checked before the
@@ -255,17 +278,33 @@ public sealed class CourseVersion
         Revision = revision;
     }
 
-    public void EditDetails(string title, string? summary, string? objective, Guid revision)
+    public void EditDetails(string title, string? summary, string? objective, Guid revision,
+        ProficiencyLevel? level = null, int? priceVnd = null, IReadOnlyList<Topic>? topics = null)
     {
         RequireEditable();
         var validatedTitle = Required(title, 160);
         var validatedSummary = Optional(summary, 2000);
         var validatedObjective = Optional(objective, 1000);
+        if (level.HasValue && !Enum.IsDefined(level.Value)) throw new DomainException("content.invalid_level", "Chọn trình độ A1–C2.");
+        if (priceVnd.HasValue) CheckPrice(priceVnd.Value);
+        var validatedTopics = topics is null ? null : ValidateTopics(topics);
         CheckRevision(revision);
         Title = validatedTitle;
         Summary = validatedSummary;
         Objective = validatedObjective;
+        if (level.HasValue) Level = level.Value;
+        if (priceVnd.HasValue) PriceVnd = priceVnd.Value;
+        if (validatedTopics is not null)
+        {
+            _topics.RemoveAll(topic => !validatedTopics.Any(valid => valid.Id == topic.Id));
+            _topics.AddRange(validatedTopics.Where(topic => !_topics.Any(existing => existing.Id == topic.Id)).ToArray());
+        }
         Revision = revision;
+    }
+
+    private static void CheckPrice(int priceVnd)
+    {
+        if (priceVnd < 0) throw new DomainException("content.invalid_price", "Giá VND phải là số nguyên từ 0 trở lên.");
     }
 
     public Lesson RemoveLesson(Guid lessonId, Guid revision)
@@ -298,13 +337,32 @@ public sealed class CourseVersion
         RequireEditable();
         CheckRevision(revision);
         var block = ExerciseBlock(FindLesson(lessonId), blockId);
-        if (block.SchemaVersion != "typing/1")
+        if (block.SchemaVersion is not ("typing/1" or "typing/2"))
             throw new DomainException("content.invalid_exercise", "This editor supports typing exercises.");
         var payload = System.Text.Json.JsonSerializer.Serialize(new { prompt });
         var answer = System.Text.Json.JsonSerializer.Serialize(new { expected });
         ExerciseSchema.Validate(ExerciseType.Typing, payload, answer);
-        block.UpdatePayload(payload);
-        block.Exercise!.ChangeAnswer(answer);
+        block.EditTyping(payload, answer);
+        Revision = revision;
+    }
+
+    public QuizExercise ReadQuiz(Guid lessonId, Guid blockId)
+    {
+        var block = ExerciseBlock(FindLesson(lessonId), blockId);
+        if (block.SchemaVersion != QuizExercise.Version)
+            throw new DomainException("content.not_found", "Không tìm thấy Quiz trong bài học.");
+        return QuizExercise.Read(block.Payload, block.Exercise!.AnswerJson);
+    }
+
+    public void EditQuiz(Guid lessonId, Guid blockId, string prompt, string rubric, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var block = ExerciseBlock(FindLesson(lessonId), blockId);
+        if (block.SchemaVersion != QuizExercise.Version)
+            throw new DomainException("content.not_found", "Không tìm thấy Quiz trong bài học.");
+        var quiz = QuizExercise.Read(prompt, rubric);
+        block.EditQuiz(prompt, rubric, quiz.Prompt.Questions.Length);
         Revision = revision;
     }
 
@@ -326,8 +384,41 @@ public sealed class CourseVersion
         Revision = revision;
     }
 
+    public void EditInstructionBlock(Guid lessonId, Guid blockId, string text, bool requiresAcknowledgment, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var block = FindLesson(lessonId).Blocks.FirstOrDefault(block => block.Id == blockId && block.Type == BlockType.Instruction)
+            ?? throw new DomainException("content.not_found", "Instruction block not found.");
+        block.EditInstruction(Required(text, 4000), requiresAcknowledgment);
+        Revision = revision;
+    }
+
+    public ContentBlock RemoveInstructionBlock(Guid lessonId, Guid blockId, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var lesson = FindLesson(lessonId);
+        var block = lesson.Blocks.FirstOrDefault(block => block.Id == blockId && block.Type == BlockType.Instruction)
+            ?? throw new DomainException("content.not_found", "Instruction block not found.");
+        lesson.RemoveBlock(block);
+        Revision = revision;
+        return block;
+    }
+
+    public void ReorderBlocks(Guid lessonId, IReadOnlyList<Guid> blockIds, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var blocks = FindLesson(lessonId).Blocks.ToDictionary(block => block.Id);
+        if (blockIds.Count != blocks.Count || blockIds.Distinct().Count() != blocks.Count || !blockIds.All(blocks.ContainsKey))
+            throw new DomainException("content.invalid_order", "The ordered list must contain each item exactly once.");
+        for (var i = 0; i < blockIds.Count; i++) blocks[blockIds[i]].SetPosition(i + 1);
+        Revision = revision;
+    }
+
     public void AddExercise(Guid lessonId, ExerciseType type, string promptJson, string answerJson, string? feedback, int maxPoints, bool required, Guid revision, Guid blockId, Guid exerciseId,
-        string? hint = null)
+        string? hint = null, bool normalizeTypingAnswer = false)
     {
         RequireEditable();
         var lesson = FindLesson(lessonId);
@@ -338,8 +429,10 @@ public sealed class CourseVersion
         if (blockId == Guid.Empty || exerciseId == Guid.Empty || lesson.Blocks.Any(b => b.Id == blockId))
             throw new DomainException("content.invalid_block", "Block identifier is invalid or duplicated.");
         ExerciseSchema.Validate(type, promptJson, answerJson);
+        if (type == ExerciseType.Quiz && QuizExercise.Read(promptJson, answerJson).Prompt.Questions.Length != maxPoints)
+            throw new DomainException("content.invalid_exercise", "Mỗi câu Quiz có đúng một điểm.");
         CheckRevision(revision);
-        var version = ExerciseSchema.SchemaVersion(type);
+        var version = type == ExerciseType.Typing && normalizeTypingAnswer ? "typing/2" : ExerciseSchema.SchemaVersion(type);
         var block = new ContentBlock(blockId, lesson.Id, BlockType.Exercise, lesson.Blocks.Count + 1, promptJson, version);
         block.AttachExercise(new Exercise(exerciseId, blockId, version, answerJson, validatedFeedback, required, maxPoints, validatedHint));
         lesson.AddBlock(block);
@@ -475,13 +568,43 @@ public sealed class CourseVersion
         Status = PublicationStatus.Published; PublishedAt = now; Revision = revision;
     }
 
-    public void AttachVideo(Guid blockId, Guid videoId, Guid captionsId, Guid transcriptId, Guid revision)
+    public void Archive(DateTimeOffset now, Guid revision)
+    {
+        if (Status != PublicationStatus.Published || ArchivedAt.HasValue || PublishedAt > now)
+            throw new DomainException("content.invalid_transition", "Chỉ lưu trữ được phiên bản đang công bố.");
+        CheckRevision(revision);
+        ArchivedAt = now;
+        Revision = revision;
+    }
+
+    public void AttachVideo(Guid blockId, Guid videoId, Guid? captionsId, Guid? transcriptId, Guid revision,
+        bool audio = false, bool replace = false)
     {
         RequireEditable();
         CheckRevision(revision);
         var block = _lessons.SelectMany(l => l.Blocks).SingleOrDefault(b => b.Id == blockId)
             ?? throw new DomainException("content.not_found", "Block not found.");
-        block.AttachVideo(VideoAttachment.Create(blockId, videoId, captionsId, transcriptId));
+        block.AttachVideo(VideoAttachment.Create(blockId, videoId, captionsId, transcriptId), audio, replace);
+        Revision = revision;
+    }
+
+    public VideoAttachment DetachMedia(Guid blockId, Guid revision)
+    {
+        RequireEditable();
+        CheckRevision(revision);
+        var block = _lessons.SelectMany(lesson => lesson.Blocks).SingleOrDefault(block => block.Id == blockId)
+            ?? throw new DomainException("content.not_found", "Block not found.");
+        var removed = block.DetachMedia();
+        Revision = revision;
+        return removed;
+    }
+
+    public void RestoreAccess(Guid expectedRevision, Guid revision, Guid moderator)
+    {
+        if (Status != PublicationStatus.Published || !IsIndependent(moderator))
+            throw new DomainException("content.restore_forbidden", "An independent moderator must restore a published version.");
+        if (Revision != expectedRevision) throw new DomainException("content.stale_revision", "Refresh the version and retry.");
+        CheckRevision(revision);
         Revision = revision;
     }
 

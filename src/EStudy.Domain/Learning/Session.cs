@@ -214,6 +214,9 @@ public sealed class Session
     public bool HasUsedAssistance(Guid exerciseId, AssistanceKind kind) =>
         _assistance.Any(a => a.ExerciseId == exerciseId && a.Kind == kind);
 
+    public bool HasCreditedAnswer(Guid exerciseId) =>
+        _answerSubmissions.Any(attempt => attempt.ExerciseId == exerciseId && attempt.EarnedPoints > 0);
+
     public int EffectiveEarnedPoints(AnswerSubmission attempt) =>
         HasUsedAssistance(attempt.ExerciseId, AssistanceKind.Reveal) ? 0 : attempt.EarnedPoints;
 
@@ -254,12 +257,16 @@ public sealed class Session
             throw new DomainException("learning.assistance_not_allowed", "Hints and reveals are unavailable in Test mode.");
         var activity = _activities.SingleOrDefault(a => a.Type == BlockType.Exercise && a.ExerciseId == exerciseId)
             ?? throw new DomainException("learning.exercise_not_in_snapshot", "Exercise not found in this session snapshot.");
+        if (activity.SchemaVersion == QuizExercise.Version)
+            throw new DomainException("learning.assistance_not_allowed", "Nộp Quiz để xem đáp án và lời giải.");
         if (HasUsedAssistance(exerciseId, kind))
             throw new DomainException("learning.assistance_already_used", "This assistance has already been used for this exercise.");
         if (kind == AssistanceKind.Hint && activity.Hint is null)
             throw new DomainException("learning.hint_unavailable", "This exercise has no hint.");
         if (kind == AssistanceKind.Reveal)
         {
+            if (HasCreditedAnswer(exerciseId))
+                throw new DomainException("learning.answer_already_credited", "Câu này đã có điểm. Đáp án sẽ xuất hiện trong kết quả hoàn thành.");
             if (activity.EvaluatorVersion is null || activity.EvaluatorVersion != activity.SchemaVersion || activity.AnswerJson is null)
                 throw new DomainException("content.invalid_exercise", "Exercise snapshot is invalid.");
             _ = ExerciseEvaluator.RevealAnswer(activity.EvaluatorVersion, activity.Payload, activity.AnswerJson);

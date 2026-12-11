@@ -7,7 +7,8 @@ namespace EStudy.Infrastructure.AcademicDemo;
 public sealed partial class AcademicStudy
 {
     internal sealed record StudyActivity(Guid Id, Guid LearnerId, string Title, string Module, string Status,
-        DateTimeOffset UpdatedAt, DateTimeOffset? CompletedAt, decimal? Percent, string? ActivityId = null, bool IsRetry = false);
+        DateTimeOffset UpdatedAt, DateTimeOffset? CompletedAt, decimal? Percent, string? ActivityId = null, bool IsRetry = false,
+        DateTimeOffset? StartedAt = null, Guid? CourseVersionId = null);
 
     internal static async Task<StudyActivity[]> SelfStudyActivityAsync(StudyDbContext context, DateTimeOffset since,
         Guid[]? learnerIds, CancellationToken ct)
@@ -20,7 +21,7 @@ public sealed partial class AcademicStudy
             var state = Decode<State>(row.Payload);
             return new StudyActivity(state.Id, row.LearnerId, state.Activity.Title, state.Activity.Module, state.Status,
                 row.UpdatedAt, state.CompletedAt, state.CompletedAt.HasValue ? Grade(state).Percent : null,
-                state.Activity.Id, state.IsRetry);
+                state.Activity.Id, state.IsRetry, state.StartedAt);
         }).ToArray();
     }
 

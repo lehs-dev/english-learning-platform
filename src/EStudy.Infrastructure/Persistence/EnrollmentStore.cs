@@ -23,6 +23,11 @@ internal sealed class EnrollmentStore(StudyDbContext db) : IEnrollmentRepository
         Project(db.Enrollments.AsNoTracking().Where(e => e.UserId == userId && e.CourseVersionId == courseVersionId))
             .SingleOrDefaultAsync(ct);
 
+    public Task<EnrollmentDto?> GetForCourseAsync(Guid userId, Guid courseId, CancellationToken ct) =>
+        Project(db.Enrollments.AsNoTracking().Where(e => e.UserId == userId && e.Status != EnrollmentStatus.Withdrawn)
+            .Where(e => db.CourseVersions.Any(version => version.CourseId == courseId && version.Id == e.CourseVersionId))
+            .OrderBy(e => e.EnrolledAt).ThenBy(e => e.Id)).FirstOrDefaultAsync(ct);
+
     private IQueryable<EnrollmentDto> Project(IQueryable<Enrollment> enrollments) =>
         from enrollment in enrollments
         join version in db.CourseVersions.AsNoTracking() on enrollment.CourseVersionId equals version.Id

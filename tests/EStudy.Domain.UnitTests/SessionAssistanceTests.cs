@@ -43,23 +43,24 @@ public sealed class SessionAssistanceTests
     }
 
     [Fact]
-    public void Reveal_after_a_correct_answer_reduces_effective_score_without_rewriting_its_receipt()
+    public void Reveal_after_a_credited_answer_is_rejected_and_completion_keeps_the_points()
     {
         var session = Create();
         var exercise = RequiredExercise(session);
         var beforeReveal = Answer(session, exercise, "first-answer");
-        var receipt = Use(session, exercise, AssistanceKind.Reveal, "reveal");
+        var error = Assert.Throws<DomainException>(() => Use(session, exercise, AssistanceKind.Reveal, "reveal"));
+        Assert.Equal("learning.answer_already_credited", error.Code);
 
         Assert.Same(beforeReveal, session.FindAnswerReplay("first-answer", AnswerHash));
         Assert.Equal(5, beforeReveal.EarnedPoints);
         Assert.False(beforeReveal.Revealed);
-        Assert.Equal(0, session.EffectiveEarnedPoints(beforeReveal));
-        Assert.Same(receipt, Assert.Single(session.Assistance));
+        Assert.Equal(5, session.EffectiveEarnedPoints(beforeReveal));
+        Assert.Empty(session.Assistance);
 
         Complete(session);
-        Assert.Equal(0m, session.Completion!.EarnedPoints);
+        Assert.Equal(5m, session.Completion!.EarnedPoints);
         Assert.Equal(5m, session.Completion.MaxPoints);
-        Assert.False(session.IsPerfect);
+        Assert.True(session.IsPerfect);
     }
 
     [Fact]

@@ -10,6 +10,7 @@ internal sealed class AdminReviewStore(StudyDbContext db) : IAdminReviewQueries
     {
         public Guid VersionId { get; init; }
         public Guid CourseId { get; init; }
+        public Guid AuthorId { get; init; }
         public int VersionNumber { get; init; }
         public required string Title { get; init; }
         public ProficiencyLevel Level { get; init; }
@@ -17,15 +18,19 @@ internal sealed class AdminReviewStore(StudyDbContext db) : IAdminReviewQueries
         public Guid Revision { get; init; }
         public Guid? RequestId { get; init; }
         public int? Round { get; init; }
+        public Guid? AssignedReviewerId { get; init; }
+        public Guid? AssignmentRevision { get; init; }
 
         public AdminReviewQueueItem ToItem() => new(VersionId, CourseId, VersionNumber, Title, Level.ToString(),
-            Status.ToString(), Revision, RequestId, Round, RequestId.HasValue ? "ReviewRequest" : "LegacyVersion");
+            Status.ToString(), Revision, RequestId, Round, RequestId.HasValue ? "ReviewRequest" : "LegacyVersion",
+            AssignedReviewerId, AssignmentRevision);
     }
 
-    private IQueryable<QueueRow> QueueRows()
+    private IQueryable<QueueRow> QueueRows(bool includeReturned = false)
     {
         var versions = db.CourseVersions.AsNoTracking()
-            .Where(c => c.Status == PublicationStatus.InReview || c.Status == PublicationStatus.Approved);
+            .Where(c => c.Status == PublicationStatus.InReview || c.Status == PublicationStatus.Approved ||
+                includeReturned && c.Status == PublicationStatus.ChangesRequested);
         var rounds = db.ReviewRequests.AsNoTracking();
         var latestRounds = rounds.Where(review =>
             !rounds.Any(later => later.CourseVersionId == review.CourseVersionId && later.Round > review.Round));
@@ -33,6 +38,8 @@ internal sealed class AdminReviewStore(StudyDbContext db) : IAdminReviewQueries
                join review in latestRounds on version.Id equals review.CourseVersionId into latest
                from review in latest.DefaultIfEmpty()
                where (review == null && db.LegacyReviewEvidence.Any(e => e.CourseVersionId == version.Id))
+                   || (includeReturned && version.Status == PublicationStatus.ChangesRequested && review != null &&
+                       review.Status == ReviewRequestStatus.Returned)
                    || (review != null && review.Revision == version.Revision
                        && ((version.Status == PublicationStatus.InReview && review.Status == ReviewRequestStatus.Open
                                && review.SubmittedRevision == version.Revision)
@@ -42,21 +49,29 @@ internal sealed class AdminReviewStore(StudyDbContext db) : IAdminReviewQueries
                {
                    VersionId = version.Id,
                    CourseId = version.CourseId,
+                   AuthorId = version.AuthorId,
                    VersionNumber = version.Number,
                    Title = version.Title,
                    Level = version.Level,
                    Status = version.Status,
                    Revision = version.Revision,
                    RequestId = (Guid?)review!.Id,
-                   Round = (int?)review.Round
+                   Round = (int?)review.Round,
+                   AssignedReviewerId = review.AssignedReviewerId,
+                   AssignmentRevision = review.AssignmentRevision
                };
     }
 
     public async Task<AdminReviewQueuePage> ListAsync(AdminReviewQueueFilter filter, CancellationToken ct)
     {
-        var query = QueueRows();
+        var query = QueueRows(filter.Status == PublicationStatus.ChangesRequested);
         if (filter.Status.HasValue)
             query = query.Where(c => c.Status == filter.Status.Value);
+        if (filter.Search is { Length: > 0 } search)
+            query = Guid.TryParse(search, out var id)
+                ? query.Where(row => row.CourseId == id || row.VersionId == id || row.AuthorId == id)
+                : query.Where(row => row.Title.Contains(search) || db.AccountStates.Any(account =>
+                    account.UserId == row.AuthorId && account.DisplayName != null && account.DisplayName.Contains(search)));
         var total = await query.CountAsync(ct);
         // Order before Skip/Take; Id breaks ties even under case-insensitive SQL collation.
         var rows = await query.OrderBy(c => c.Title).ThenBy(c => c.VersionId)
@@ -74,7 +89,7 @@ internal sealed class AdminReviewStore(StudyDbContext db) : IAdminReviewQueries
     {
         // Recheck the selection in the statement that reads the nested content.
         var matchingRows = QueueRows().Where(row => row.VersionId == item.CourseVersionId
-            && row.Revision == item.Revision && row.RequestId == item.ReviewRequestId);
+            && row.Revision == item.Revision && row.RequestId == item.ReviewRequestId && row.AssignmentRevision == item.AssignmentRevision);
         var version = await db.CourseVersions.AsNoTracking()
             .Where(c => c.Id == item.CourseVersionId && c.Revision == item.Revision && matchingRows.Any())
             .Include(c => c.Sections).ThenInclude(s => s.Lessons).ThenInclude(l => l.Blocks).ThenInclude(b => b.Exercise)

@@ -68,8 +68,20 @@ public sealed class VocabularyUseCases(IVocabularyRepository repository, IVocabu
         if (input.ExpectedAccountId != actor.Id)
             throw new UseCaseException(409, "retention.account_changed", "Account changed. Reload before saving.");
         var existing = await repository.FindAsync(actor.Id, entryId, ct);
-        if (existing is not null) return ToDto(existing);
+        if (existing is not null && !existing.IsSuspended) return ToDto(existing);
         var entry = await RequireEntryAsync(entryId, ct);
+        if (existing is not null)
+        {
+            existing.SetSuspended(false, Guid.NewGuid());
+            try { await unitOfWork.CommitAsync(ct); }
+            catch (UseCaseException ex) when (ex.Code == "retention.bank_changed")
+            {
+                var winner = await repository.FindAsync(actor.Id, entryId, ct);
+                if (winner is not null && !winner.IsSuspended) return ToDto(winner);
+                throw;
+            }
+            return ToDto(existing);
+        }
 
         var item = LearnerVocabulary.Add(Guid.NewGuid(), actor.Id, entry, Guid.NewGuid(), clock.GetUtcNow());
         repository.Add(item);

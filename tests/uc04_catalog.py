@@ -108,7 +108,8 @@ def check_page(session, rows, page=1, **filters):
     assert result["totalPages"] == (len(matches) + 29) // 30
     assert [r["id"] for r in result["items"]] == [r["id"] for r in want], filters
     for item, row in zip(result["items"], want):
-        assert set(item) == {"id", "title", "level", "publishedAt"}
+        assert set(item) == {"id", "title", "level", "publishedAt", "priceVnd", "teacherName"}
+        assert item["priceVnd"] == 0
         assert item["title"] == row["title"] and item["level"] == row["level"]
     return result
 
@@ -189,7 +190,8 @@ def verify_browser(base_url, screenshot_dir):
                 page.get_by_role("button", name="Xem trước").first.click()
             preview = response.value
             assert preview.ok
-            assert set(preview.json()) == {"id", "courseId", "title", "level", "publishedAt", "lessons"}
+            assert set(preview.json()) == {"id", "courseId", "title", "level", "publishedAt", "lessons",
+                                           "priceVnd", "summary", "objective", "teacherId", "teacherName", "topics"}
             expect(page.get_by_text("Preview lesson", exact=True)).to_be_visible()
             expect(page.locator("main").get_by_text("PRIVATE_", exact=False)).to_have_count(0)
             page.get_by_role("button", name="← Quay lại catalog").click()
@@ -232,7 +234,9 @@ def verify(url, container, database, browser_base=None, screenshot_dir=None):
             session.request("/catalog?" + urlencode({"topic": slug}), HTTPStatus.BAD_REQUEST,
                             code="content.invalid_topic")
         preview = session.request("/catalog/" + rows[0]["id"])
-        assert set(preview) == {"id", "courseId", "title", "level", "publishedAt", "lessons"}
+        assert set(preview) == {"id", "courseId", "title", "level", "publishedAt", "lessons",
+                                "priceVnd", "summary", "objective", "teacherId", "teacherName", "topics"}
+        assert preview["priceVnd"] == 0
         assert preview["lessons"] == [{"id": lesson, "title": "Preview lesson", "position": 1}]
         for row in rows:
             if row["status"] != "Published":

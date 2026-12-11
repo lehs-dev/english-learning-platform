@@ -3,6 +3,7 @@ using EStudy.Application.Content;
 using EStudy.Application.Engagement;
 using EStudy.Application.Identity;
 using EStudy.Domain.Common;
+using EStudy.Domain.Content;
 using EStudy.Domain.Engagement;
 using EStudy.Domain.Learning;
 using System.Security.Cryptography;
@@ -18,13 +19,18 @@ public sealed record SessionDto(
     DateTimeOffset StartedAt, DateTimeOffset LastActivityAt,
     int? SnapshotVersion = null, int ActivityCount = 0, SessionActivityDto? CurrentActivity = null,
     SessionModeSettingsDto? ModeSettings = null, DateTimeOffset? PausedAt = null, Guid Revision = default,
-    IReadOnlyList<SessionActivityDto>? Activities = null, IReadOnlyList<AnswerResultDto>? LatestAttempts = null, Guid? ScorePolicyId = null)
+    IReadOnlyList<SessionActivityDto>? Activities = null, IReadOnlyList<AnswerResultDto>? LatestAttempts = null, Guid? ScorePolicyId = null,
+    IReadOnlyList<AnswerResultDto>? QuizAttempts = null)
 {
     // Shared by start, replay, resume and the owner-scoped read.
     public static SessionDto FromSession(Session session)
     {
         var legacy = session.SnapshotVersion is null;
         var current = session.Activities.SingleOrDefault(a => a.Position == session.Cursor + 1);
+        var quizAttempts = session.Mode == SessionMode.Test ? null : session.AnswerSubmissions
+            .Where(attempt => attempt.EvaluatorVersion == QuizExercise.Version)
+            .OrderByDescending(attempt => attempt.OccurredAt).ThenByDescending(attempt => attempt.AttemptNumber)
+            .Take(30).Select(attempt => AnswerResultDto.FromSession(session, attempt)).ToArray();
         return new SessionDto(
             session.Id, session.EnrollmentId, session.CourseVersionId, session.LessonId,
             session.LessonTitle, session.LessonInstruction, session.Mode.ToString(), session.Status.ToString(),
@@ -40,8 +46,8 @@ public sealed record SessionDto(
             session.AnswerSubmissions.GroupBy(a => a.ExerciseId).Select(g =>
             {
                 var attempt = g.MaxBy(a => a.AttemptNumber)!;
-                return AnswerResultDto.From(attempt, session.Mode, session.EffectiveEarnedPoints(attempt));
-            }).ToArray(), session.ScorePolicyId);
+                return AnswerResultDto.FromSession(session, attempt, session.EffectiveEarnedPoints(attempt));
+            }).ToArray(), session.ScorePolicyId, quizAttempts is { Length: > 0 } ? quizAttempts : null);
     }
 }
 
@@ -258,7 +264,7 @@ public sealed partial class SessionUseCases(
         try
         {
             var prior = session.FindAnswerReplay(key, hash);
-            if (prior is not null) return AnswerResultDto.From(prior, session.Mode);
+            if (prior is not null) return AnswerResultDto.FromSession(session, prior);
             // Validate request without staging changes. A malformed submission
             // does not even consume an idle transition or a request key.
             session.ValidateAnswerForSubmission(exerciseId, revision, responseJson);
@@ -267,7 +273,7 @@ public sealed partial class SessionUseCases(
             var lastActivity = session.LastActivityAt;
             outcome = session.SubmitAnswer(exerciseId, revision, key, hash, responseJson,
                 Guid.NewGuid(), Guid.NewGuid(), now);
-            if (outcome.Replayed) return AnswerResultDto.From(outcome.Submission!, session.Mode);
+            if (outcome.Replayed) return AnswerResultDto.FromSession(session, outcome.Submission!);
             await studyActivity.CommitAsync(actor.Id, session, ObservedBetween(lastActivity, now), now, ct);
         }
         catch (DomainException ex) { throw MapSubmissionError(ex); }
@@ -279,12 +285,12 @@ public sealed partial class SessionUseCases(
             AnswerSubmission? prior;
             try { prior = committed.FindAnswerReplay(key, hash); }
             catch (DomainException conflict) { throw MapSubmissionError(conflict); }
-            if (prior is not null) return AnswerResultDto.From(prior, committed.Mode);
+            if (prior is not null) return AnswerResultDto.FromSession(committed, prior);
             throw new UseCaseException(409, "learning.session_concurrent_update", "Refresh the session and retry.");
         }
         if (outcome.IdlePaused)
             throw new UseCaseException(409, "learning.session_paused", "Resume the session before answering.");
-        return AnswerResultDto.From(outcome.Submission!, session.Mode);
+        return AnswerResultDto.FromSession(session, outcome.Submission!);
     }
 
     private static UseCaseException MapSubmissionError(DomainException ex) => new(

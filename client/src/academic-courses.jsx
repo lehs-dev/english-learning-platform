@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { academic, useRemote } from './academic';
+import { courseLevels, coursePrice, courseSkills, courseTopics } from './course-metadata';
+import { CourseDiscussion } from './CourseDiscussion';
 import { assignmentStatus, dateTime } from './academic-activity';
 import { LearningActivities } from './app/LearningActivities';
 import { CompletionResult } from './app/CompletionResult';
@@ -20,20 +22,32 @@ export function LoadState({ remote, loading = 'Đang tải…' }) {
 export function CourseHub({ parts, params, catalog, account, onLogin, refresh }) {
   const [query, setQuery] = useState('');
   const [level, setLevel] = useState('');
+  const [skill, setSkill] = useState('');
+  const [topic, setTopic] = useState('');
+  const [teacher, setTeacher] = useState('');
+  const [paid, setPaid] = useState('');
   const [page, setPage] = useState(1);
   const catalogRoute = parts[0] === 'khoa-hoc';
   const tab = params.get('tab');
   const teacherId = params.get('teacher');
-  const directoryRoute = parts[0] === 'giao-vien' && (!tab || tab === 'teachers' || (tab === 'courses' && teacherId));
+  const directoryRoute = parts[0] === 'giao-vien' && (tab === 'teachers' || (tab === 'courses' && teacherId));
   const assignmentsRoute = parts[0] === 'bai-duoc-giao' || (account && tab === 'tasks');
+  const ownedRoute = Boolean(account && !directoryRoute && !assignmentsRoute && tab === 'cua-toi');
   const selected = catalogRoute && guid(parts[1]) ? parts[1] : null;
   const filters = new URLSearchParams({ page: String(page) });
   if (query.trim()) filters.set('q', query.trim());
   if (level) filters.set('level', level);
-  const filtered = Boolean(query.trim() || level || page !== 1);
-  const search = useRemote(filtered && !selected && !assignmentsRoute && !directoryRoute ? '/catalog?' + filters : null);
+  if (skill) filters.set('skill', skill);
+  if (topic) filters.set('topic', topic);
+  if (teacher) filters.set('teacher', teacher);
+  if (paid) filters.set('paid', paid);
+  if (account) filters.set('excludeEnrolled', 'true');
+  const filtered = filters.size > 1 || page !== 1;
+  const explore = !selected && !assignmentsRoute && !directoryRoute && !ownedRoute;
+  const search = useRemote(filtered && explore ? '/catalog?' + filters : null, account?.id);
   const source = filtered ? search : catalog;
-  const enrollments = useRemote(account && !selected && !assignmentsRoute && !directoryRoute ? '/enrollments' : null, account?.id);
+  const teachers = useRemote(explore ? '/catalog/demo-teachers' : null);
+  const enrollments = useRemote(!selected && ownedRoute ? '/enrollments' : null, account?.id);
   const assignments = useRemote(account && assignmentsRoute ? '/demo/assignments' : null, account?.id);
 
   if (selected) return <CourseDetail key={selected} id={selected} lessonId={parts[2]} sessionId={parts[3]}
@@ -42,26 +56,38 @@ export function CourseHub({ parts, params, catalog, account, onLogin, refresh })
   return <div className="v6-page">
     <header className="study-head study-reading"><div><h1>🎓 Học cùng giáo viên</h1><p>Khóa học và bài tập từ giảng viên EStudy.</p></div></header>
     <div className="hub-tabs">
-      <a className="btn" aria-current={directoryRoute ? 'page' : undefined} href="#/giao-vien">Giảng viên</a>
       <a className="btn"
-        aria-current={!assignmentsRoute && !directoryRoute ? 'page' : undefined} href="#/khoa-hoc">Danh mục khóa học</a>
+        aria-current={explore ? 'page' : undefined} href="#/khoa-hoc">Khám phá khóa học</a>
+      {account && <a className="btn" aria-current={ownedRoute ? 'page' : undefined} href="#/khoa-hoc?tab=cua-toi">Khóa của tôi</a>}
+      <a className="btn" aria-current={directoryRoute ? 'page' : undefined} href="#/giao-vien?tab=teachers">Giảng viên</a>
       {account && <a className="btn"
         aria-current={assignmentsRoute ? 'page' : undefined} href="#/bai-duoc-giao">Bài được giao</a>}
     </div>
     {directoryRoute ? <TeacherDirectory teacherId={teacherId}/> : assignmentsRoute && account ? <section className="study-card"><h2>Bài được giao</h2><LoadState remote={assignments}/>
       {assignments.value?.length === 0 && <p>Chưa có bài được giao.</p>}
-      <div className="study-grid">{assignments.value?.map(row => <a className="study-tile" key={row.id} href={href('/' + row.activityId)}>
-        <span className="study-tile-icon">📝</span><div><b>{row.title}</b><small>{row.course} · Hạn {dateTime.format(new Date(row.dueAt))}</small>
-          <small>{row.instructions}</small><small>{assignmentStatus(row.status)}{row.percent != null && ` · ${row.percent}%`}</small></div><span>›</span></a>)}</div></section>
+      <div className="study-grid">{assignments.value?.map(row => <article className="study-tile" key={row.id}>
+        <span className="study-tile-icon">📝</span><div>{row.revokedAt ? <b>{row.title}</b> :
+          <a href={href('/' + (row.launchPath || row.activityId))}><b>{row.title}</b></a>}
+          <small>{row.course} · Hạn {dateTime.format(new Date(row.dueAt))}</small>
+          <small>{row.instructions}</small><small>{assignmentStatus(row.status)}{row.percent != null && ` · ${row.percent}%`}
+            {row.passed != null && (row.passed ? ' · Đạt' : ' · Chưa đạt')}</small>
+          {row.feedback && <small>Nhận xét · {row.feedback}</small>}</div></article>)}</div></section>
       : <>
-        {account && <section className="study-card"><h2>Khóa của tôi</h2><LoadState remote={enrollments}/>
+        {ownedRoute ? <section className="study-card"><h2>Khóa của tôi</h2><LoadState remote={enrollments}/>
           <div className="study-grid">{enrollments.value?.map(course => <CourseTile key={course.id} course={{ ...course, id: course.courseVersionId }}/>)}</div>
-          {enrollments.value?.length === 0 && <p>Bạn chưa ghi danh khóa học nào.</p>}</section>}
+          {enrollments.value?.length === 0 && <p>Bạn chưa ghi danh khóa học nào.</p>}</section> :
         <section className="study-card"><h2>Khóa học đã xuất bản</h2>
           <div className="v6-toolbar">
             <SearchField value={query} onChange={value => { setQuery(value.slice(0, 160)); setPage(1); }} placeholder="Tìm tên khóa học…"/>
-            <FilterSelect title="Trình độ" value={level} onChange={value => { setLevel(value); setPage(1); }} items={['A1', 'A2', 'B1', 'B2', 'C1', 'C2']}/>
+            <FilterSelect title="Trình độ" value={level} onChange={value => { setLevel(value); setPage(1); }} items={courseLevels}/>
+            <FilterSelect title="Kỹ năng" value={skill} onChange={value => { setSkill(value); setPage(1); }} items={courseSkills}/>
+            <FilterSelect title="Chủ đề" value={topic} onChange={value => { setTopic(value); setPage(1); }} items={courseTopics}/>
+            <FilterSelect title="Giảng viên" value={teacher} onChange={value => { setTeacher(value); setPage(1); }}
+              items={teachers.value?.map(row => ({ value: row.id, title: row.name })) ?? []}/>
+            <FilterSelect title="Học phí" value={paid} onChange={value => { setPaid(value); setPage(1); }}
+              items={[{ value: 'false', title: 'Miễn phí' }, { value: 'true', title: 'Có phí' }]}/>
           </div>
+          {teachers.error && <LoadState remote={teachers}/>}
           <LoadState remote={source}/>
           {source.value?.items.length === 0 && <p>Không có khóa học phù hợp.</p>}
           <div className="study-grid">{source.value?.items.map(course => <CourseTile key={course.id} course={course}/>)}</div>
@@ -70,7 +96,7 @@ export function CourseHub({ parts, params, catalog, account, onLogin, refresh })
             <span>Trang {page}/{source.value.totalPages}</span>
             <button className="btn" disabled={page >= source.value.totalPages} onClick={() => setPage(page + 1)}>Sau →</button>
           </div>}
-        </section>
+        </section>}
       </>}
   </div>;
 }
@@ -79,29 +105,44 @@ function TeacherDirectory({ teacherId }) {
   const remote = useRemote('/catalog/demo-teachers');
   const [query, setQuery] = useState('');
   const names = remote.value?.filter(row => (!teacherId || row.id === teacherId) &&
-    searchKey(row.name).includes(searchKey(query)));
+    searchKey(row.name + ' ' + (row.specialties || '')).includes(searchKey(query)));
   return <section className="study-card"><div className="study-between"><h2>Giảng viên EStudy</h2>
-    {teacherId ? <a href="#/giao-vien">← Tất cả giảng viên</a> :
-      <SearchField value={query} onChange={setQuery} ariaLabel="Tìm giảng viên" placeholder="Tìm tên giảng viên…"/>}</div>
+    {teacherId ? <a href="#/giao-vien?tab=teachers">← Tất cả giảng viên</a> :
+      <SearchField value={query} onChange={setQuery} ariaLabel="Tìm giảng viên" placeholder="Tìm tên hoặc chuyên môn…"/>}</div>
     <LoadState remote={remote} loading="Đang tải giảng viên…"/>
     {names?.length === 0 && <p>Không tìm thấy giảng viên có khóa đã xuất bản.</p>}
     <div className="study-grid academic-card-actions">{names?.map(row => teacherId ? <div key={row.id} className="academic-directory-course-list">
-      <h3>{row.name}</h3>{row.courses.map(course => <CourseTile key={course.id} course={course}/>)}</div> :
+      {row.avatarUrl && <img className="academic-avatar-preview" alt={`Ảnh đại diện ${row.name}`} src={row.avatarUrl}/>}
+      <h3>{row.name}</h3>{row.introduction && <p>{row.introduction}</p>}
+      {row.specialties && <p><strong>Chuyên môn</strong> · {row.specialties}</p>}
+      {row.qualifications && <p><strong>Bằng cấp</strong> · {row.qualifications}</p>}
+      {row.experience && <p><strong>Kinh nghiệm</strong> · {row.experience}</p>}
+      {row.levels?.length > 0 && <p><strong>Trình độ giảng dạy</strong> · {row.levels.join(', ')}</p>}
+      {row.courses.map(course => <CourseTile key={course.id} course={course}/>)}</div> :
       <a key={row.id} className="study-tile" href={href('/giao-vien?tab=courses&teacher=' + row.id)}>
-        <span className="study-tile-icon">🎓</span><div><b>{row.name}</b><small>{row.courses.length} khóa đã xuất bản</small></div><span>›</span>
+        <span className="study-tile-icon">{row.avatarUrl ? <img className="academic-avatar" alt="" src={row.avatarUrl}/> : '🎓'}</span><div><b>{row.name}</b><small>{row.courses.length} khóa đã xuất bản</small>
+          {row.introduction && <small>{row.introduction}</small>}</div><span>›</span>
       </a>)}</div>
   </section>;
 }
 
 function CourseTile({ course }) {
   return <a className="study-tile" href={href('/khoa-hoc/' + course.id)}><span className="study-tile-icon">📘</span>
-    <div><b>{course.title}</b><small>{course.level} · Miễn phí</small></div><span>›</span></a>;
+    <div><b>{course.title}</b><small>{course.level} · {coursePrice(course.priceVnd)}{course.teacherName && ` · ${course.teacherName}`}</small></div><span>›</span></a>;
 }
 
 function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
-  const course = useRemote('/catalog/' + id);
-  const enrollment = useRemote(account ? '/enrollments/' + id : null, account?.id);
-  const progress = useRemote(account && enrollment.value?.enrollment ? '/progress/' + enrollment.value.enrollment.id + '/lessons' : null, account?.id);
+  const enrollment = useRemote(account ? `/enrollments/${id}?includePinned=true` : null, account?.id);
+  const currentEnrollment = enrollment.value?.enrollment;
+  const enrollmentId = currentEnrollment?.status !== 'Withdrawn' ? currentEnrollment?.id : null;
+  const pinned = enrollment.value?.pinnedEnrollment;
+  const coursePath = enrollmentId ? `/enrollments/${id}/outline` : `/catalog/${id}`;
+  const course = useRemote(account && !enrollment.value && !enrollment.error ? null : coursePath, account?.id);
+  const sessionOpen = Boolean(account && guid(sessionId));
+  const currentLesson = course.value?.lessons.findIndex(lesson => lesson.id === lessonId) ?? -1;
+  const progressPage = 1 + Math.floor(Math.max(0, currentLesson) / 50);
+  const progress = useRemote(enrollmentId && !sessionOpen ? `/progress/${enrollmentId}/lessons?pageSize=50&page=${progressPage}` : null, account?.id);
+  const summary = useRemote(enrollmentId && !sessionOpen ? `/progress/${enrollmentId}/summary` : null, account?.id);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [mode, setMode] = useState('Study');
@@ -109,7 +150,11 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
   async function enroll() {
     setBusy(true);
     setError('');
-    try { await academic('/enrollments', { courseVersionId: id, expectedAccountId: account.id }); await enrollment.reload(); }
+    try {
+      const enrolled = await academic('/enrollments', { courseVersionId: id, expectedAccountId: account.id });
+      if (enrolled.courseVersionId !== id) open('/khoa-hoc/' + enrolled.courseVersionId);
+      else await enrollment.reload();
+    }
     catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
@@ -118,52 +163,81 @@ function CourseDetail({ id, lessonId, sessionId, account, onLogin, refresh }) {
     setBusy(true);
     setError('');
     try {
-      const session = await academic('/sessions', { enrollmentId: enrollment.value.enrollment.id, lessonId,
-        mode, forceNew, requestKey: crypto.randomUUID() });
+      const session = await academic('/sessions', { enrollmentId, lessonId,
+        mode, forceNew, requestKey: crypto.randomUUID() }, account.id);
       open('/khoa-hoc/' + id + '/' + lessonId + '/' + session.id);
     } catch (error) { setError(error.message); }
     finally { setBusy(false); }
   }
 
-  if (account && guid(sessionId)) return <CourseSession key={sessionId} id={sessionId} account={account} refresh={refresh}
-    back={'/khoa-hoc/' + id}/>;
+  if (sessionOpen) return <CourseSession key={sessionId} id={sessionId} account={account} refresh={refresh}
+    courseId={id} lessons={course.value?.lessons}/>;
 
   const selected = course.value?.lessons.find(lesson => lesson.id === lessonId);
+  const openLessonSession = progress.value?.items.find(item => item.lessonId === lessonId)?.openSessionId;
+  const paidCourse = course.value?.priceVnd > 0;
   return <>
     <header className="study-head study-reading"><div><h1>{course.value?.title || 'Khóa học'}</h1>
-      {course.value && <p>Trình độ {course.value.level} · Miễn phí</p>}</div>
+      {course.value && <p>Trình độ {course.value.level} · {coursePrice(course.value.priceVnd)}</p>}</div>
       <a className="btn" href="#/khoa-hoc">← Danh mục</a></header>
     <LoadState remote={course}/><LoadState remote={enrollment}/>
     {error && <p role="alert" className="study-error">{error}</p>}
     {course.value && <section className="study-card">
+      {course.value.summary && <p>{course.value.summary}</p>}
+      {course.value.objective && <p><strong>Mục tiêu học tập</strong> · {course.value.objective}</p>}
+      {course.value.estimatedMinutes > 0 && <p><strong>Thời lượng dự kiến</strong> · {course.value.estimatedMinutes} phút</p>}
+      {course.value.teacherId && <p>Giảng viên <a href={href('/giao-vien?tab=courses&teacher=' + course.value.teacherId)}>{course.value.teacherName || 'Xem hồ sơ'}</a></p>}
       <h2>{selected?.title || 'Giáo trình khóa học'}</h2>
-      {!account && <button className="btn dark" onClick={onLogin}>Đăng nhập để ghi danh →</button>}
-      {account && enrollment.value && !enrollment.value.enrollment &&
+      <LoadState remote={summary}/>
+      {summary.value && <p>{summary.value.completedLessons}/{summary.value.totalLessons} bài hoàn thành · {summary.value.passedLessons} bài đạt
+        {summary.value.firstCompletedAt && ` · Hoàn thành khóa ngày ${dateTime.format(new Date(summary.value.firstCompletedAt))}`}</p>}
+      {pinned && <a className="btn dark" href={href('/khoa-hoc/' + pinned.courseVersionId)}>Mở khóa đã ghi danh →</a>}
+      {currentEnrollment?.status === 'Withdrawn' && !pinned && <p>Ghi danh này đã được hủy.</p>}
+      {paidCourse && !enrollmentId && !pinned && <p>Khóa học có phí đang chờ mở đăng ký.</p>}
+      {!account && !paidCourse && <button className="btn dark" onClick={onLogin}>Đăng nhập để ghi danh →</button>}
+      {!paidCourse && account && enrollment.value && !currentEnrollment && !pinned &&
         <button className="btn dark" onClick={enroll} disabled={busy}>Ghi danh miễn phí →</button>}
-      {selected && enrollment.value?.enrollment && <div className="study-actions">
+      {selected && enrollmentId && <div className="study-actions">
         <label>Hình thức <select value={mode} disabled={busy} onChange={e => setMode(e.target.value)}>
           <option value="Study">Học</option><option value="Practice">Luyện tập</option><option value="Test">Kiểm tra</option>
         </select></label>
-        <button className="btn dark" onClick={() => start()} disabled={busy}>Mở bài học →</button>
+        {openLessonSession ? <a className="btn dark" href={href(`/khoa-hoc/${id}/${lessonId}/${openLessonSession}`)}>Tiếp tục bài học →</a>
+          : <button className="btn dark" onClick={() => start()} disabled={busy}>Mở bài học →</button>}
         {error && <button className="btn" onClick={() => start(true)} disabled={busy}>Bắt đầu lại</button>}
       </div>}
-      <div className="study-grid">{course.value.lessons.map(lesson => {
+      {selected && enrollmentId && <LessonNavigation versionId={id} lessonId={lessonId} lessons={course.value.lessons}/>}
+      <div className="study-grid">{course.value.lessons.map((lesson, index) => {
         const completed = progress.value?.items?.some(item => item.lessonId === lesson.id && item.isCompleted);
-        return enrollment.value?.enrollment ? <a className="study-tile" key={lesson.id} href={href('/khoa-hoc/' + id + '/' + lesson.id)}>
-          <span className="study-tile-icon">{completed ? '✅' : '📖'}</span><b>{lesson.title}</b><span>›</span></a>
-          : <div className="study-tile" key={lesson.id}><span className="study-tile-icon">📖</span><b>{lesson.title}</b></div>;
+        const title = `Bài ${index + 1} · ${lesson.title}`;
+        return enrollmentId ? <a className="study-tile" key={lesson.id} href={href('/khoa-hoc/' + id + '/' + lesson.id)}>
+          <span className="study-tile-icon">{completed ? '✅' : '📖'}</span><b>{title}</b><span>›</span></a>
+          : <div className="study-tile" key={lesson.id}><span className="study-tile-icon">📖</span><b>{title}</b></div>;
       })}</div>
     </section>}
+    {selected && enrollmentId && <CourseDiscussion key={selected.id} versionId={id} lessonId={selected.id} accountId={account.id}/>}
   </>;
 }
 
-function CourseSession({ id, account, back, refresh }) {
+function LessonNavigation({ versionId, lessonId, lessons }) {
+  const index = lessons?.findIndex(lesson => lesson.id === lessonId) ?? -1;
+  if (index < 0 || lessons.length < 2) return null;
+  const previous = lessons[index - 1];
+  const next = lessons[index + 1];
+  const path = item => href(`/khoa-hoc/${versionId}/${item.id}`);
+  return <nav className="study-actions" aria-label="Điều hướng bài học">
+    {previous && <a className="btn" href={path(previous)}>← Bài trước · {previous.title}</a>}
+    {next && <a className="btn" href={path(next)}>Bài tiếp theo · {next.title} →</a>}
+  </nav>;
+}
+
+function CourseSession({ id, account, courseId, lessons, refresh }) {
   const remote = useRemote('/sessions/' + id, account.id);
   const [session, setSession] = useState(null);
   const current = session || remote.value;
   const result = useRemote(current?.status === 'Completed' ? '/sessions/' + id + '/result' : null, account.id);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const retry = useRef(null);
   const [error, setError] = useState('');
 
   async function command(path, data = {}) {
@@ -172,9 +246,12 @@ function CourseSession({ id, account, back, refresh }) {
     setBusy(true);
     setError('');
     try {
-      const payload = { revision: current.revision, requestKey: crypto.randomUUID(), ...data };
-      const answer = await academic('/sessions/' + id + '/' + path, payload);
+      const input = { revision: current.revision, ...data };
+      const intent = JSON.stringify([path, input]);
+      if (retry.current?.intent !== intent) retry.current = { intent, requestKey: crypto.randomUUID() };
+      const answer = await academic('/sessions/' + id + '/' + path, { ...input, requestKey: retry.current.requestKey }, account.id);
       setSession(await remote.reload());
+      retry.current = null;
       if (path === 'complete') await refresh?.();
       return answer;
     } catch (error) {
@@ -185,7 +262,7 @@ function CourseSession({ id, account, back, refresh }) {
   const issue = (...args) => command(...args).catch(() => {});
 
   return <>
-    <header className="study-head study-typing"><div><h1>{current?.lessonTitle || 'Bài học'}</h1></div><a href={href(back)} className="btn">← Về khóa học</a></header>
+    <header className="study-head study-typing"><div><h1>{current?.lessonTitle || 'Bài học'}</h1></div><a href={href(`/khoa-hoc/${courseId}`)} className="btn">← Về khóa học</a></header>
     <LoadState remote={remote}/>{error && <p className="study-error" role="alert">{error}</p>}
     {current && <section className="study-card">
       {current.status === 'Completed' ? <><LoadState remote={result}/>{result.value && <CompletionResult result={result.value}/>}</>
@@ -200,6 +277,9 @@ function CourseSession({ id, account, back, refresh }) {
             <button className="btn dark" onClick={() => issue('complete')} disabled={busy}>Hoàn thành bài học</button>
           </div></> : <p>Phiên học đã kết thúc.</p>}
     </section>}
+    {current?.courseVersionId === courseId && <LessonNavigation versionId={courseId} lessonId={current.lessonId} lessons={lessons}/>}
+    {current?.lessonId && current.courseVersionId && <CourseDiscussion versionId={current.courseVersionId}
+      lessonId={current.lessonId} accountId={account.id}/>}
   </>;
 }
 

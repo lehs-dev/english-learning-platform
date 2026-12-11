@@ -39,9 +39,14 @@ if (builder.Configuration["AcademicDemo:SqlPassword"] is { Length: > 0 } sqlPass
 }
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton<AcademicCatalog>();
+builder.Services.AddScoped<AcademicVocabulary>();
 builder.Services.AddScoped<AcademicAccounts>();
 builder.Services.AddScoped<AcademicStudy>();
 builder.Services.AddScoped<AcademicStaff>();
+builder.Services.AddScoped<AcademicDiscussions>();
+builder.Services.AddScoped<AcademicQuestionBank>();
+builder.Services.AddScoped<AcademicAdminReports>();
+builder.Services.AddScoped<AcademicCourseReviewAssignments>();
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
@@ -78,6 +83,12 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("report-intake", context => RateLimitPartition.GetSlidingWindowLimiter(
         context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new SlidingWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10), SegmentsPerWindow = 10, QueueLimit = 0 }));
+    o.AddPolicy("academic-comments", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 24, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.AddPolicy("development-upload", context => RateLimitPartition.GetConcurrencyLimiter(
+        context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new ConcurrencyLimiterOptions { PermitLimit = 2, QueueLimit = 0 }));
     o.AddPolicy("confirmation-resend", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 3, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 }));
     o.AddPolicy("registration", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
@@ -185,6 +196,7 @@ api.AddEndpointFilter(async (context, next) =>
     if (http.User.Identity?.IsAuthenticated == true &&
         !path.StartsWithSegments("/api/v1/auth") && !path.StartsWithSegments("/api/v1/teacher") &&
         !path.StartsWithSegments("/api/v1/studio") && !path.StartsWithSegments("/api/v1/catalog") &&
+        !(academicDemo && path.StartsWithSegments("/api/v1/lesson-discussions")) &&
         Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var currentId))
     {
         var identity = http.RequestServices.GetRequiredService<IIdentityAccess>();
@@ -247,7 +259,19 @@ mfa.MapPost("/challenge", (AdminMfaStartInput input, IAdminMfa service, Cancella
 mfa.MapPost("/verify", (AdminMfaVerifyInput input, IAdminMfa service, CancellationToken ct) => service.VerifyAsync(input, ct));
 mfa.MapGet("/workspace", (IAdminMfa service, CancellationToken ct) => service.RequireWorkspaceAsync(false, ct));
 mfa.MapGet("/sensitive-check", (IAdminMfa service, CancellationToken ct) => service.RequireWorkspaceAsync(true, ct));
-api.MapGet("/catalog", (string? level, string? q, string? topic, int? page, CourseUseCases useCases, CancellationToken ct) => useCases.CatalogAsync(level, q, page ?? 1, ct, topic));
+api.MapGet("/catalog", async (string? level, string? q, string? topic, int? page, Guid? teacher, bool? paid, string? skill,
+    bool? excludeEnrolled, HttpContext context, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
+{
+    Guid? learnerId = null;
+    if (excludeEnrolled == true)
+    {
+        context.Response.Headers.CacheControl = "private, no-store";
+        if (context.User.Identity?.IsAuthenticated == true &&
+            await GetActor(context.User, identity, ct) is { AccountKind: "Learner" } actor)
+            learnerId = actor.Id;
+    }
+    return await useCases.CatalogAsync(level, q, page ?? 1, ct, topic, teacher, paid, skill, learnerId);
+});
 api.MapGet("/catalog/{id:guid}", (Guid id, string? topic, CourseUseCases useCases, CancellationToken ct) => useCases.PreviewAsync(id, ct, topic));
 var profile = api.MapGroup("/profile").RequireAuthorization();
 profile.MapGet("/options", async (HttpContext context, ClaimsPrincipal principal, IIdentityAccess identity, LearningProfileUseCases useCases, CancellationToken ct) =>
@@ -314,11 +338,17 @@ enrollments.MapPost("", async (EnrollInput input, ClaimsPrincipal user, IIdentit
     Results.Ok(await useCases.EnrollAsync(await GetActor(user, identity, ct), input.CourseVersionId, ct, input.ExpectedAccountId)));
 enrollments.MapGet("", async (ClaimsPrincipal user, IIdentityAccess identity, EnrollmentUseCases useCases, CancellationToken ct) =>
     await useCases.ListAsync(await GetActor(user, identity, ct), ct));
-enrollments.MapGet("/{courseVersionId:guid}", async (Guid courseVersionId, HttpContext context, ClaimsPrincipal user,
+enrollments.MapGet("/{courseVersionId:guid}", async (Guid courseVersionId, bool? includePinned, HttpContext context, ClaimsPrincipal user,
     IIdentityAccess identity, EnrollmentUseCases useCases, CancellationToken ct) =>
 {
     context.Response.Headers.CacheControl = "no-store";
-    return await useCases.GetForVersionAsync(await GetActor(user, identity, ct), courseVersionId, ct);
+    return await useCases.GetForVersionAsync(await GetActor(user, identity, ct), courseVersionId, ct, includePinned == true);
+});
+enrollments.MapGet("/{courseVersionId:guid}/outline", async (Guid courseVersionId, HttpContext context, ClaimsPrincipal user,
+    IIdentityAccess identity, EnrollmentUseCases useCases, CancellationToken ct) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return await useCases.OutlineAsync(await GetActor(user, identity, ct), courseVersionId, ct);
 });
 var sessions = api.MapGroup("/sessions").RequireAuthorization();
 sessions.AddEndpointFilter(async (ctx, next) =>
@@ -363,6 +393,8 @@ progress.MapGet("", async (ClaimsPrincipal user, IIdentityAccess identity, Progr
 progress.MapGet("/{id:guid}/lessons", async (Guid id, ClaimsPrincipal user, IIdentityAccess identity,
     ProgressUseCases useCases, CancellationToken ct, int page = 1, int pageSize = ProgressUseCases.DefaultPageSize) =>
     await useCases.LessonsAsync(await GetActor(user, identity, ct), id, page, pageSize, ct));
+progress.MapGet("/{id:guid}/summary", async (Guid id, ClaimsPrincipal user, IIdentityAccess identity, ProgressUseCases useCases,
+    CancellationToken ct) => await useCases.CourseSummaryAsync(await GetActor(user, identity, ct), id, ct));
 progress.MapGet("/{id:guid}/activity", async (Guid id, ClaimsPrincipal user, IIdentityAccess identity,
     ProgressUseCases useCases, CancellationToken ct, int page = 1, int pageSize = ProgressUseCases.DefaultPageSize) =>
     await useCases.ActivityAsync(await GetActor(user, identity, ct), id, page, pageSize, ct));
@@ -493,7 +525,7 @@ studio.AddEndpointFilter(async (context, next) =>
 });
 studio.MapGet("", async (ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) => await useCases.OwnAsync(await GetActor(user, identity, ct), ct));
 studio.MapPost("", async (CreateCourse input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
-    Results.Ok(await useCases.CreateAsync(await GetActor(user, identity, ct), input.Title, input.Level, ct, input.Summary, input.Objective, input.Topics)));
+    Results.Ok(await useCases.CreateAsync(await GetActor(user, identity, ct), input.Title, input.Level, ct, input.Summary, input.Objective, input.Topics, input.PriceVnd)));
 studio.MapPost("/{id:guid}/scoring", async (Guid id, JsonElement input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
 {
     var command = ScoringPolicyInput.ParseOverride(input);
@@ -506,6 +538,8 @@ studio.MapPost("/{id:guid}/lessons/{lessonId:guid}/scoring", async (Guid id, Gui
 });
 studio.MapPost("/{id:guid}/clone", async (Guid id, RevisionInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     Results.Json(await useCases.CloneAsync(await GetActor(user, identity, ct), id, input.Revision, ct), statusCode: StatusCodes.Status201Created));
+studio.MapPost("/{id:guid}/archive", async (Guid id, RevisionInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
+    await useCases.ArchiveAsync(await GetActor(user, identity, ct), id, input.Revision, ct));
 studio.MapPost("/{id:guid}/lessons", async (Guid id, AddLesson input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     await useCases.AddLessonAsync(await GetActor(user, identity, ct), id, input.Revision, input.Title, input.Instruction, ct, input.SectionId));
 studio.MapPost("/{id:guid}/sections", async (Guid id, AddSection input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
@@ -522,9 +556,13 @@ studio.MapPost("/{id:guid}/lessons/{lessonId:guid}/move", async (Guid id, Guid l
     await useCases.MoveLessonAsync(await GetActor(user, identity, ct), id, lessonId, input.Revision, input.SectionId, input.Position, ct));
 studio.MapPost("/{id:guid}/lessons/{lessonId:guid}/instruction-blocks", async (Guid id, Guid lessonId, AddInstructionBlock input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     await useCases.AddInstructionBlockAsync(await GetActor(user, identity, ct), id, lessonId, input.Revision, input.Text, ct, input.RequiresAcknowledgment));
+studio.MapPost("/{id:guid}/lessons/{lessonId:guid}/blocks/reorder", async (Guid id, Guid lessonId, ReorderInput input, ClaimsPrincipal user,
+    IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
+    await useCases.ReorderBlocksAsync(await GetActor(user, identity, ct), id, lessonId, input.Revision, input.Ids, ct));
 studio.MapPost("/{id:guid}/lessons/{lessonId:guid}/exercises", async (Guid id, Guid lessonId, AddExercise input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     await useCases.AddExerciseAsync(await GetActor(user, identity, ct), id, lessonId, input.Revision, input.Type,
-        input.Prompt.GetRawText(), input.Answer.GetRawText(), input.Feedback, input.MaxPoints, input.Required, ct, input.Hint));
+        input.Prompt.GetRawText(), input.Answer.GetRawText(), input.Feedback, input.MaxPoints, input.Required, ct, input.Hint,
+        normalizeTypingAnswer: academicDemo));
 studio.MapGet("/{id:guid}/lessons/{lessonId:guid}/preview", async (HttpContext context, Guid id, Guid lessonId, Guid revision, ClaimsPrincipal user, IIdentityAccess identity, DraftPreviewUseCases useCases, CancellationToken ct) =>
 {
     context.Response.Headers.CacheControl = "no-store";
@@ -562,10 +600,17 @@ admin.MapPost("/{id:guid}/takedown", async (Guid id, TakedownInput input, HttpCo
     http.Response.Headers.CacheControl = "no-store";
     return await useCases.TakeDownAsync(await GetActor(user, identity, ct), id, input, ct);
 });
-admin.MapGet("/queue", async (string? status, int? page, int? pageSize, HttpContext http, ClaimsPrincipal user, IIdentityAccess identity, AdminReviewQueue queue, IGovernedAdminRead read, CancellationToken ct) =>
+admin.MapPost("/{id:guid}/restore", async (Guid id, RestorationInput input, HttpContext http, ClaimsPrincipal user,
+    IIdentityAccess identity, CourseTakedownUseCases useCases, CancellationToken ct) =>
 {
     http.Response.Headers.CacheControl = "no-store";
-    return await read.ExecuteAsync(Permissions.Review, false, async () => await queue.ListAsync(await GetActor(user, identity, ct), status, page ?? 1, pageSize ?? 20, ct), ct);
+    await useCases.RestoreAsync(await GetActor(user, identity, ct), id, input, ct);
+    return Results.NoContent();
+});
+admin.MapGet("/queue", async (string? status, int? page, int? pageSize, string? q, HttpContext http, ClaimsPrincipal user, IIdentityAccess identity, AdminReviewQueue queue, IGovernedAdminRead read, CancellationToken ct) =>
+{
+    http.Response.Headers.CacheControl = "no-store";
+    return await read.ExecuteAsync(Permissions.Review, false, async () => await queue.ListAsync(await GetActor(user, identity, ct), status, page ?? 1, pageSize ?? 20, ct, q), ct);
 });
 admin.MapGet("/{id:guid}/review-detail", async (Guid id, Guid revision, Guid? requestId, HttpContext http, ClaimsPrincipal user, IIdentityAccess identity, AdminReviewQueue queue, IGovernedAdminRead read, CancellationToken ct) =>
 {
@@ -575,6 +620,9 @@ admin.MapGet("/{id:guid}/review-detail", async (Guid id, Guid revision, Guid? re
 admin.MapGet("", (ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, IGovernedAdminRead read, CancellationToken ct) => read.ExecuteAsync(Permissions.Review, false, async () => await useCases.PendingAsync(await GetActor(user, identity, ct), ct), ct));
 admin.MapPost("/{id:guid}/approve", async (Guid id, ReviewDecisionInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     await useCases.ApproveAsync(await GetActor(user, identity, ct), id, input.Revision, ct, input.ReviewRequestId));
+admin.MapPost("/{id:guid}/review-assignment", async (Guid id, AcademicCourseReviewAssignments.Assignment input, ClaimsPrincipal user,
+    IIdentityAccess identity, AcademicCourseReviewAssignments assignments, CancellationToken ct) =>
+    Results.Ok(new { assignmentRevision = await assignments.AssignAsync(await GetActor(user, identity, ct), id, input, ct) }));
 admin.MapPost("/{id:guid}/return", async (Guid id, ReturnInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     await useCases.ReturnAsync(await GetActor(user, identity, ct), id, input.Revision, input.Note, ct, input.ReviewRequestId));
 admin.MapPost("/{id:guid}/publish", async (Guid id, PublishInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
@@ -597,7 +645,8 @@ record SubmitAnswerInput(Guid ExerciseId, Guid Revision, string RequestKey, Json
 record LearningCommandInput(Guid Revision, string RequestKey);
 record ConfirmEmailInput(Guid UserId, string? Token);
 record ResendConfirmationInput(string? Email);
-record CreateCourse(string Title, string Level, string? Summary = null, string? Objective = null, IReadOnlyList<string>? Topics = null);
+record CreateCourse(string Title, string Level, string? Summary = null, string? Objective = null,
+    IReadOnlyList<string>? Topics = null, int PriceVnd = 0);
 record AddLesson(Guid Revision, string Title, string Instruction, Guid? SectionId = null);
 record AddSection(Guid Revision, string Title, string? Objective = null);
 record RenameSection(Guid Revision, string Title, string? Objective = null);

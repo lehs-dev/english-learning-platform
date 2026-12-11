@@ -107,7 +107,7 @@ public static partial class AcademicBootstrap
             var key = "polish-course-" + sample.Key;
             var version = CourseVersion.Create(Stable(key), Stable(key + "-v1"), teachers[sample.TeacherIndex], sample.Title,
                 sample.Level, Stable(key + "-draft"), $"Câu tiếng Anh và tình huống luyện tập dành cho trình độ {sample.Level}.",
-                "Viết câu phù hợp với tình huống và so sánh với mẫu.");
+                "Viết câu phù hợp với tình huống và so sánh với mẫu.", createdAt: born);
             foreach (var source in sample.Sources)
             {
                 var activity = catalog.Find("go-cau/" + (source.Contains('/') ? source : source + "/bai-1"), "translate")!;
@@ -144,7 +144,8 @@ public static partial class AcademicBootstrap
             {
                 var course = candidates[(i + j) % candidates.Length];
                 var key = $"polish-enrollment-{i}-{j}";
-                var enrollment = Enrollment.Create(Stable(key), learner.Id, course.Id, Stable(key + "-rev"), assignedAt.AddDays(-1));
+                var enrollment = Enrollment.Create(Stable(key), learner.Id, course.Id, Stable(key + "-rev"), assignedAt.AddDays(-1),
+                    EnrollmentSource.DemoSeed);
                 db.Enrollments.Add(enrollment);
                 if (i < 25 && (i != 24 || j == 0))
                 {

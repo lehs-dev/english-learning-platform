@@ -6,7 +6,7 @@ namespace EStudy.Domain.Content;
 
 public enum BlockType { Instruction, Exercise }
 
-public enum ExerciseType { Mcq, FillBlank, Typing }
+public enum ExerciseType { Mcq, FillBlank, Typing, Quiz }
 
 // A lesson is an ordered list of blocks. Instruction blocks carry text and
 // are never scored; exercise blocks carry the prompt and own one Exercise
@@ -31,20 +31,53 @@ public sealed class ContentBlock
     public bool RequiresAcknowledgment { get; private set; }
     public Exercise? Exercise { get; private set; }
     public VideoAttachment? Video { get; private set; }
+    public bool IsAudio => IsAudioPayload(Payload);
     internal void SetPosition(int position) => Position = position;
     internal void UpdatePayload(string payload) =>
-        Payload = Video is null ? payload : VideoInstructionPayload(InstructionText(payload));
+        Payload = Video is null ? payload : MediaInstructionPayload(InstructionText(payload), IsAudio, Video);
 
-    internal void AttachVideo(VideoAttachment video)
+    internal void EditInstruction(string text, bool requiresAcknowledgment)
     {
-        if (Type != BlockType.Instruction || Exercise is not null || Video is not null ||
-            video.BlockId != Id)
-            throw new DomainException("media.invalid_attachment", "An instruction block may have one immutable video attachment.");
-        Video = video;
-        Payload = VideoInstructionPayload(InstructionText(Payload));
+        UpdatePayload(InstructionPayload(text));
+        RequiresAcknowledgment = requiresAcknowledgment;
     }
 
-    private static string VideoInstructionPayload(string text) => JsonSerializer.Serialize(new { text, hasVideo = true });
+    internal void AttachVideo(VideoAttachment video, bool audio = false, bool replace = false)
+    {
+        if (Type != BlockType.Instruction || Exercise is not null || Video is not null && !replace ||
+            video.BlockId != Id)
+            throw new DomainException("media.invalid_attachment", "An instruction block may have one media attachment.");
+        if (Video is null) Video = video;
+        else Video.ReplaceWith(video);
+        Payload = MediaInstructionPayload(InstructionText(Payload), audio, video);
+    }
+
+    internal VideoAttachment DetachMedia()
+    {
+        var attachment = Video ?? throw new DomainException("content.not_found", "Media attachment not found.");
+        Video = null;
+        Payload = InstructionPayload(InstructionText(Payload));
+        return attachment;
+    }
+
+    private static string MediaInstructionPayload(string text, bool audio, VideoAttachment attachment) =>
+        JsonSerializer.Serialize(new
+        {
+            text, hasVideo = true, mediaKind = audio ? "audio" : "video",
+            hasCaptions = attachment.CaptionsAssetId.HasValue, hasTranscript = attachment.TranscriptAssetId.HasValue
+        });
+
+    public static bool IsAudioPayload(string payload)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            return document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("mediaKind", out var kind) && kind.ValueKind == JsonValueKind.String &&
+                kind.GetString() == "audio";
+        }
+        catch (JsonException) { return false; }
+    }
 
     public static bool HasVideoPayload(string payload)
     {
@@ -57,6 +90,19 @@ public sealed class ContentBlock
         catch (JsonException) { return false; }
     }
     internal void AttachExercise(Exercise exercise) => Exercise = exercise;
+
+    internal void EditTyping(string payload, string answer)
+    {
+        Payload = payload;
+        SchemaVersion = "typing/2";
+        Exercise!.ChangeTypingAnswer(answer);
+    }
+
+    internal void EditQuiz(string payload, string rubric, int questionCount)
+    {
+        Payload = payload;
+        Exercise!.ChangeQuizRubric(rubric, questionCount);
+    }
 
     internal void ValidateForReview()
     {
@@ -90,12 +136,15 @@ public sealed class ContentBlock
         {
             "mcq/1" => ExerciseType.Mcq,
             "fill-blank/1" => ExerciseType.FillBlank,
-            "typing/1" => ExerciseType.Typing,
+            "typing/1" or "typing/2" => ExerciseType.Typing,
+            QuizExercise.Version => ExerciseType.Quiz,
             _ => throw new DomainException("content.invalid_review_content", "Unsupported evaluator version.")
         };
         try
         {
             ExerciseSchema.Validate(type, Payload, exercise.AnswerJson);
+            if (type == ExerciseType.Quiz && QuizExercise.Read(Payload, exercise.AnswerJson).Prompt.Questions.Length != exercise.MaxPoints)
+                throw new DomainException("content.invalid_exercise", "Mỗi câu Quiz có đúng một điểm.");
         }
         catch (DomainException ex)
         {
@@ -131,7 +180,16 @@ public sealed class Exercise
     public string? Feedback { get; private set; }
     public string? Hint { get; private set; }
     public bool Required { get; private set; }
-    internal void ChangeAnswer(string answerJson) => AnswerJson = answerJson;
+    internal void ChangeTypingAnswer(string answerJson)
+    {
+        EvaluatorVersion = "typing/2";
+        AnswerJson = answerJson;
+    }
+    internal void ChangeQuizRubric(string answerJson, int questionCount)
+    {
+        AnswerJson = answerJson;
+        MaxPoints = questionCount;
+    }
     public int MaxPoints { get; private set; }
 }
 
@@ -147,6 +205,7 @@ public static class ExerciseSchema
         ExerciseType.Mcq => "mcq/1",
         ExerciseType.FillBlank => "fill-blank/1",
         ExerciseType.Typing => "typing/1",
+        ExerciseType.Quiz => QuizExercise.Version,
         _ => throw new DomainException("content.invalid_exercise", "Unknown exercise type.")
     };
 
@@ -156,6 +215,11 @@ public static class ExerciseSchema
             throw Invalid("Exercise prompt and answer are required.");
         try
         {
+            if (type == ExerciseType.Quiz)
+            {
+                _ = QuizExercise.Read(promptJson, answerJson);
+                return;
+            }
             using var prompt = JsonDocument.Parse(promptJson);
             using var answer = JsonDocument.Parse(answerJson);
             if (prompt.RootElement.ValueKind != JsonValueKind.Object || answer.RootElement.ValueKind != JsonValueKind.Object)

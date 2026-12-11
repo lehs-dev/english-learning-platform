@@ -36,17 +36,29 @@ public sealed class ReviewRequest
     public DateTimeOffset? DecidedAt { get; private set; }
     public string? Reason { get; private set; }
     public Guid Revision { get; private set; }
+    public Guid? AssignedReviewerId { get; private set; }
+    public Guid? AssignmentRevision { get; private set; }
     public ReviewSubmissionAudit SubmissionAudit { get; private set; } = null!;
 
     internal void Decide(Guid reviewer, string? reason, Guid revision, DateTimeOffset now)
     {
         if (Status != ReviewRequestStatus.Open)
             throw new DomainException("content.invalid_transition", "Review request is closed.");
+        if (AssignedReviewerId.HasValue && AssignedReviewerId != reviewer)
+            throw new DomainException("content.reviewer_assigned", "This round has an assigned reviewer.");
         Status = reason is null ? ReviewRequestStatus.Approved : ReviewRequestStatus.Returned;
         DecidedBy = reviewer;
         DecidedAt = now;
         Reason = reason;
         Revision = revision;
+    }
+
+    public void Assign(Guid reviewer, Guid? expected, Guid next)
+    {
+        if (Status != ReviewRequestStatus.Open || expected != AssignmentRevision || reviewer == Guid.Empty || next == Guid.Empty)
+            throw new DomainException("content.stale_revision", "Refresh the review assignment.");
+        AssignedReviewerId = reviewer;
+        AssignmentRevision = next;
     }
 }
 
