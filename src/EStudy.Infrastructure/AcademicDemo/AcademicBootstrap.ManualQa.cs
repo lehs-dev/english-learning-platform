@@ -14,13 +14,13 @@ public static partial class AcademicBootstrap
 
     private static Guid QuizV3(Guid id) => Stable($"course-quiz-v3-{id}");
 
-    private sealed record DemoQuizQuestion(string Prompt, string[] Options, int CorrectIndex);
+    private sealed record DemoQuizQuestion(string Prompt, string[] Options, int CorrectIndex, string? Explanation = null);
     private sealed record QaCourse(Guid CourseId, Guid SourceId, Guid AuthorId, string[] Tags);
     private static async Task SeedManualQaCoursesAsync(IServiceProvider root, IServiceProvider services, DateTimeOffset now, CancellationToken ct)
     {
         var db = services.GetRequiredService<StudyDbContext>();
         var courses = services.GetRequiredService<ICourseRepository>();
-        var publications = services.GetRequiredService<ICoursePublications>();
+        var publications = services.GetRequiredService<CoursePublicationStore>();
         QaCourse[] samples =
         [
             new(Stable("course-sentence"), SentenceCourse, Teacher, ["listening", "speaking", "writing"]),
@@ -91,20 +91,35 @@ public static partial class AcademicBootstrap
 
         var teaching = ReadLessonSamples();
         await PublishFixtureAsync(samples[0] with { SourceId = QuizV3(sentenceV2.SourceId) }, 4, LessonRevision,
-            draft => ReplacePublishedLessonsAsync(db, draft, teaching, ["greetings"], now, ct));
+            draft => ReplaceSampleLessonsAsync(db, draft, teaching, ["greetings"], now, ct));
         await PublishFixtureAsync(samples[1] with { SourceId = QuizV3(grammarV2.SourceId) }, 4, LessonRevision,
-            draft => ReplacePublishedLessonsAsync(db, draft, teaching, ["to-be"], now, ct));
+            draft => ReplaceSampleLessonsAsync(db, draft, teaching, ["to-be"], now, ct));
         await PublishFixtureAsync(samples[2] with { SourceId = QaV2(samples[2].SourceId) }, 3, LessonRevision,
-            draft => ReplacePublishedLessonsAsync(db, draft, teaching, ["paid-travel"], now, ct));
+            draft => ReplaceSampleLessonsAsync(db, draft, teaching, ["paid-travel"], now, ct));
         foreach (var sample in Courses.Where(course => course.Status == PublicationStatus.Published))
         {
             var fixture = samples.Single(row => row.CourseId == Stable("polish-course-" + sample.Key));
             await PublishFixtureAsync(fixture with { SourceId = QaV2(fixture.SourceId) }, 3, LessonRevision,
-                draft => ReplacePublishedLessonsAsync(db, draft, teaching, sample.Sources, now, ct));
+                draft => ReplaceSampleLessonsAsync(db, draft, teaching, sample.Sources, now, ct));
         }
         await SeedCurriculumAsync(4, id => LessonRevision(QuizV3(QaV2(id))));
 
-        async Task PublishFixtureAsync(QaCourse sample, int number, Func<Guid, Guid> physicalId, Func<CourseVersion, Task> prepare)
+        foreach (var fixture in ReviewLessonFixtures(services.GetRequiredService<AcademicCatalog>()))
+        {
+            var sample = fixture.Course;
+            if (await db.CourseVersions.AsNoTracking().AnyAsync(version =>
+                    version.Id == sample.SourceId && version.Status == PublicationStatus.Published, ct))
+            {
+                await PublishFixtureAsync(sample, 2, LessonRevision,
+                    draft => PrepareReviewLessonsAsync(db, draft, teaching, fixture, now, ct),
+                    source => IsOriginalReviewFixture(source, fixture));
+            }
+            else
+                await UpgradeReviewLessonsAsync(db, courses, publications, teaching, fixture, now, ct);
+        }
+
+        async Task PublishFixtureAsync(QaCourse sample, int number, Func<Guid, Guid> physicalId, Func<CourseVersion, Task> prepare,
+            Func<CourseVersion, bool>? eligible = null)
         {
             // The same publication lock protects concurrent enrollments and Teacher/Admin changes.
             await publications.InTransactionAsync(sample.CourseId, PublicationLock.Exclusive, async () =>
@@ -116,7 +131,7 @@ public static partial class AcademicBootstrap
 
                 var source = await courses.FindAsync(sample.SourceId, ct);
                 if (source is null || source.CourseId != sample.CourseId || source.AuthorId != sample.AuthorId ||
-                    source.Status != PublicationStatus.Published || source.Number != number - 1)
+                    source.Status != PublicationStatus.Published || source.Number != number - 1 || eligible?.Invoke(source) == false)
                     return false;
 
                 var ids = new Dictionary<Guid, Guid> { [source.Id] = physicalId(source.Id) };
@@ -206,8 +221,9 @@ public static partial class AcademicBootstrap
             return Task.CompletedTask;
         }
 
-        static QaCourse Polish(string key, int teacherIndex, string[] tags) =>
-            new(Stable("polish-course-" + key), Stable($"polish-course-{key}-v1"),
-                teacherIndex == 0 ? Teacher : Stable($"polish-teacher-{teacherIndex + 1}"), tags);
     }
+
+    private static QaCourse Polish(string key, int teacherIndex, string[] tags) =>
+        new(Stable("polish-course-" + key), Stable($"polish-course-{key}-v1"),
+            teacherIndex == 0 ? Teacher : Stable($"polish-teacher-{teacherIndex + 1}"), tags);
 }

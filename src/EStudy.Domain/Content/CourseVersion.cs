@@ -551,6 +551,16 @@ public sealed class CourseVersion
         Status = PublicationStatus.ChangesRequested; ReviewNote = validated; ReviewerId = reviewer; Revision = revision;
     }
 
+    public void ReopenApprovedForEditing(Guid author, Guid revision)
+    {
+        if (author != AuthorId || ApprovedReviewRequest is null)
+            throw new DomainException("content.invalid_transition", "Chỉ tác giả có thể mở lại bản đã duyệt để biên soạn.");
+        CheckRevision(revision);
+        Status = PublicationStatus.Draft;
+        ReviewerId = null;
+        Revision = revision;
+    }
+
     private ReviewRequest RequireReviewRequest(ReviewRequest? current, Guid? requestId)
     {
         if (_reviewRequests.Count == 0 && !requestId.HasValue)

@@ -38,6 +38,31 @@ public sealed class CourseTests
     }
 
     [Fact]
+    public void ReopeningAnApprovedVersionRequiresANewApprovalAndPreservesTheOldDecision()
+    {
+        var course = Create();
+        var now = DateTimeOffset.UnixEpoch;
+        var reviewer = Guid.NewGuid();
+        var lesson = Guid.NewGuid();
+        course.AddLesson(lesson, "Hello", "Say hello", Guid.NewGuid(), null, Guid.NewGuid(), Guid.NewGuid());
+        course.SubmitForReview(Guid.NewGuid(), Guid.NewGuid(), now);
+        course.Approve(reviewer, Guid.NewGuid(), now.AddMinutes(1));
+        var approved = Assert.Single(course.ReviewRequests);
+
+        Assert.Throws<DomainException>(() => course.ReopenApprovedForEditing(reviewer, Guid.NewGuid()));
+        course.ReopenApprovedForEditing(course.AuthorId, Guid.NewGuid());
+        Assert.Equal(PublicationStatus.Draft, course.Status);
+        Assert.Null(course.ApprovedReviewRequestId);
+        Assert.Throws<DomainException>(() => course.Publish(reviewer, now.AddMinutes(2), Guid.NewGuid(), approved.Id));
+
+        course.EditLesson(lesson, "Greetings", "Choose an appropriate greeting", Guid.NewGuid(), Guid.NewGuid());
+        course.SubmitForReview(Guid.NewGuid(), Guid.NewGuid(), now.AddMinutes(2));
+        Assert.Equal(ReviewRequestStatus.Approved, approved.Status);
+        Assert.Equal(reviewer, approved.DecidedBy);
+        Assert.Equal(2, Assert.Single(course.ReviewRequests, request => request.Status == ReviewRequestStatus.Open).Round);
+    }
+
+    [Fact]
     public void EmptyCourseCannotBeSubmitted()
     { var c = Create(); var rev = c.Revision; Assert.Throws<DomainException>(() => c.SubmitForReview(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UnixEpoch)); Assert.Equal(PublicationStatus.Draft, c.Status); Assert.Equal(rev, c.Revision); }
     [Fact]

@@ -68,6 +68,16 @@ label.academic-checkbox{display:flex;align-items:center;gap:.5rem}
 .auth-upgrade label.academic-auth-remember{display:flex;align-items:center;gap:.5rem}
 .auth-upgrade label.academic-auth-remember input{width:auto}
 .academic-comment{padding:1rem 0;border-bottom:1px solid var(--ws-border,#dce4e6)}
+.academic-review-content{margin-block-end:1rem}
+.academic-review-content summary small{font-weight:500;color:#49616e}
+.academic-review-content .academic-comment:last-child{border-bottom:0;padding-bottom:0}
+.academic-review-content .academic-comment h4{margin:0 0 .4rem}
+.academic-review-questions{padding-inline-start:1.5rem}
+.academic-review-questions>li+li{margin-top:.85rem}
+.academic-review-questions ol{padding-inline-start:1.4rem}
+.academic-review-correct{color:#1c6552;font-weight:650}
+.academic-review-correct small{display:inline-block;margin-inline-start:.5rem;padding:.1rem .4rem;border-radius:.35rem;background:#e5f2ec}
+.academic-review-note{max-width:100%;margin-top:1rem}
 .academic-comment header{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap}
 .academic-comment-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .academic-comment-replies{border-inline-start:2px solid var(--ws-border,#dce4e6);margin:.75rem 0 0 .5rem;padding-inline-start:1rem}

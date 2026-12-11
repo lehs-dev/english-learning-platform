@@ -30,11 +30,14 @@ public static partial class AcademicBootstrap
         return JsonSerializer.Deserialize<Dictionary<string, LessonSample>>(stream, AcademicCatalog.Json)!;
     }
 
-    private static async Task ReplacePublishedLessonsAsync(StudyDbContext db, CourseVersion draft,
-        IReadOnlyDictionary<string, LessonSample> teaching, string[] keys, DateTimeOffset now, CancellationToken ct)
+    private static async Task ReplaceSampleLessonsAsync(StudyDbContext db, CourseVersion draft,
+        IReadOnlyDictionary<string, LessonSample> teaching, string[] keys, DateTimeOffset now, CancellationToken ct,
+        string[]? titles = null)
     {
-        var lessons = draft.Lessons.ToArray();
-        if (keys.Length != lessons.Length) throw new InvalidOperationException($"Lesson fixture count changed for {draft.Title}.");
+        var lessons = draft.Sections.OrderBy(section => section.Position)
+            .SelectMany(section => section.Lessons.OrderBy(lesson => lesson.Position)).ToArray();
+        if (keys.Length != lessons.Length || titles is not null && titles.Length != lessons.Length)
+            throw new InvalidOperationException($"Lesson fixture count changed for {draft.Title}.");
 
         if (draft.Summary?.StartsWith("Câu tiếng Anh và tình huống luyện tập", StringComparison.Ordinal) == true)
             draft.EditDetails(draft.Title, $"Các bài giảng và tình huống tiếng Anh ở trình độ {draft.Level}.",
@@ -48,7 +51,7 @@ public static partial class AcademicBootstrap
             var retained = previous is null ? null : draft.ReadQuiz(lesson.Id, previous.Id);
             var lessonText = sample.Note + "\n\nMẫu câu\n" +
                 string.Join("\n", sample.Examples.Select(pair => $"{pair[0]} — {pair[1]}"));
-            draft.EditLesson(lesson.Id, lesson.Title, lessonText, Guid.NewGuid(), Stable($"lesson-guide-{lesson.Id}"));
+            draft.EditLesson(lesson.Id, titles?[index] ?? lesson.Title, lessonText, Guid.NewGuid(), Stable($"lesson-guide-{lesson.Id}"));
             foreach (var block in lesson.Blocks.Where(block => block.Exercise is not null).ToArray())
                 draft.RemoveExercise(lesson.Id, block.Id, Guid.NewGuid());
 
@@ -80,12 +83,12 @@ public static partial class AcademicBootstrap
                 {
                     Id = id, TeacherId = draft.AuthorId, Level = draft.Level.ToString(), Prompt = item.Prompt,
                     OptionsJson = JsonSerializer.Serialize(item.Options, AcademicCatalog.Json),
-                    CorrectIndex = item.CorrectIndex, UpdatedAt = now, Revision = Guid.NewGuid()
+                    CorrectIndex = item.CorrectIndex, Explanation = item.Explanation, UpdatedAt = now, Revision = Guid.NewGuid()
                 });
                 var questionId = id.ToString("N");
                 var options = item.Options.Select((text, optionIndex) => new QuizOption($"{questionId}-{optionIndex}", text)).ToArray();
                 questions.Add(new(questionId, item.Prompt, options));
-                answers.Add(new(questionId, options[item.CorrectIndex].Id, null));
+                answers.Add(new(questionId, options[item.CorrectIndex].Id, item.Explanation));
             }
 
             draft.AddExercise(lesson.Id, ExerciseType.Quiz,

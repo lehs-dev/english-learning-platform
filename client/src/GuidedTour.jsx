@@ -45,7 +45,6 @@ export const adminSteps=[
   step('.ws-metrics','Tổng quan hệ thống','Theo dõi số người dùng, giáo viên và khóa học đang chờ duyệt từ dữ liệu mẫu.','📊'),
   step('[data-tour="admin-users"]','Quản lý người dùng','Tìm kiếm theo tên hoặc email và mô phỏng thao tác khóa, mở khóa tài khoản.','👥'),
   step('[data-tour="admin-courses"]','Duyệt khóa học','Xem nội dung giáo viên gửi, chọn duyệt hoặc từ chối. Trạng thái được lưu cục bộ.','✅'),
-  step('[data-tour="admin-cms"]','Quản trị nội dung website','Chỉnh sửa bản nháp landing page, danh mục và nội dung học. Xuất bản để thay đổi phía học viên.','✎'),
   step('[data-tour="admin-audit"]','Nhật ký thay đổi','Theo dõi các lần xuất bản, kiểm duyệt và thay đổi tài khoản.','◷'),
   step('[data-tour="admin-help"]','Xem lại hướng dẫn','Mở lại tour từ menu này bất cứ khi nào cần.','✨'),
 ];

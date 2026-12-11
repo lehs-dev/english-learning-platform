@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Brand } from './Landing51';
 import { academic, useRemote } from './academic';
 import { courseLevels, courseSkills, courseTopics } from './course-metadata';
@@ -22,7 +22,7 @@ const adminNav = [
   ['overview', 'Tổng quan'], ['users', 'Người dùng'], ['roles', 'Vai trò & quyền'],
   ['accounts', 'Hồ sơ ứng tuyển'], ['review', 'Kiểm duyệt khóa'], ['courses', 'Khóa học'],
   ['resources', 'Học liệu tự học'],
-  ['enrollments', 'Ghi danh'], ['results', 'Kết quả học tập'], ['discussion-reports', 'Báo cáo bình luận'], ['cms', 'Nội dung website'], ['reports', 'Thống kê'],
+  ['enrollments', 'Ghi danh'], ['results', 'Kết quả học tập'], ['discussion-reports', 'Báo cáo bình luận'], ['reports', 'Thống kê'],
   ['audit', 'Nhật ký'], ['profile', 'Hồ sơ'],
 ];
 const status = value => ({
@@ -36,7 +36,9 @@ const status = value => ({
 export function StaffPortal({ account, parts, logout, onRename }) {
   const admin = account.kind === 'Admin';
   const nav = admin ? adminNav : teacherNav;
-  const tab = (admin ? parts[0] : parts[1]) || 'overview';
+  const requestedTab = admin ? parts[0] : parts[1];
+  const legacyCms = admin && requestedTab === 'cms';
+  const tab = legacyCms ? 'overview' : requestedTab || 'overview';
   const link = key => '#/' + (admin ? '' : 'teacher/') + key;
   const dashboard = useRemote(admin ? '/admin/demo' : '/teacher/demo', account.id);
   const data = dashboard.value;
@@ -45,6 +47,10 @@ export function StaffPortal({ account, parts, logout, onRename }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+
+  useEffect(() => {
+    if (legacyCms) location.replace('#/overview');
+  }, [legacyCms]);
 
   async function run(path, body, after, message = 'Đã lưu thay đổi.') {
     if (pending.current) return;
@@ -122,12 +128,6 @@ export function StaffPortal({ account, parts, logout, onRename }) {
     panel = data && <AdminResults data={data}/>;
   } else if (admin && tab === 'resources') {
     panel = <AcademicStudyMaterials accountId={account.id}/>;
-  } else if (admin && tab === 'cms') {
-    panel = data && <Card title="Thông báo trên website">
-      <Form busy={busy} key={data.announcement} initial={{ announcement: data.announcement }} fields={[{ ...f('Nội dung', 'announcement', 'textarea'), maxLength: 400 }]}
-        onSave={values => run('/admin/demo/announcement', { announcement: values.announcement || '' }, dashboard.reload, 'Đã cập nhật website.')}
-        submit="Công bố thông báo"/>
-    </Card>;
   } else panel = <Card title="Không tìm thấy mục"><a href={link('overview')}>Về tổng quan</a></Card>;
 
   return <div className="workspace v6-workspace"><aside className="ws-nav v6-nav"><Brand/>
@@ -272,7 +272,7 @@ function CourseStudio({ accountId, remote, run, busy, error, courseId, reloadDas
     {course && <><Card title={course.title} extra={<a href="#/teacher/courses" className="btn">← Danh sách khóa</a>}>
       <p>{course.level} · {status(course.status)} · v{course.versionNumber}</p>
       {course.summary && <p>{course.summary}</p>}{course.objective && <p>{course.objective}</p>}
-      {course.reviewNote && <p className="v6-error">Góp ý duyệt: {course.reviewNote}</p>}
+      {course.reviewNote && <p className="v6-error academic-comment-text"><strong>Góp ý duyệt</strong>{'\n' + course.reviewNote}</p>}
       <div className="v6-actions">
         {editable && <><Button onClick={() => setForm({ type: 'course-edit' })}>Sửa khóa học</Button>
           <Button onClick={() => setForm({ type: 'lesson-new' })}>+ Thêm bài học</Button>
@@ -673,6 +673,8 @@ function ReviewCourses({ account, reloadDashboard }) {
   const [publishedPage, setPublishedPage] = useState(1);
   const published = useRemote(`/admin/courses/published?page=${publishedPage}`, account.id);
   const [selected, setSelected] = useState(null);
+  const [returnNote, setReturnNote] = useState(null);
+  const [decisionError, setDecisionError] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -680,26 +682,37 @@ function ReviewCourses({ account, reloadDashboard }) {
   const [takedownError, setTakedownError] = useState('');
   const [takedownNotice, setTakedownNotice] = useState('');
   const [assignment, setAssignment] = useState(null);
+  const decisionPending = useRef(false);
   const base = selected && '/admin/courses/' + selected.courseVersionId;
   const details = useRemote(base && base + '/review-detail?' + new URLSearchParams({
     revision: selected.revision, ...(selected.reviewRequestId ? { requestId: selected.reviewRequestId } : {}),
   }), account.id);
+  const assignedElsewhere = selected?.assignedReviewerId && selected.assignedReviewerId !== account.id;
 
-  async function decide(action, note) {
-    if (busy || !details.value) return;
-    setBusy(true); setError(''); setNotice('');
+  function openReview(row) {
+    setReturnNote(null);
+    setDecisionError('');
+    setSelected(row);
+  }
+
+  async function decide(action) {
+    const note = returnNote?.trim();
+    if (decisionPending.current || busy || !details.value ||
+        action === 'return' && (!note || note.length > 2000)) return;
+    decisionPending.current = true;
+    setBusy(true); setDecisionError(''); setNotice('');
     try {
       const payload = { revision: selected.revision, reviewRequestId: selected.reviewRequestId };
       if (action === 'publish') payload.expectedActiveVersionId = details.value.activePublicationVersionId;
       if (action === 'return') payload.note = note;
-      await academic(base + '/' + action, payload);
+      await academic(base + '/' + action, payload, account.id);
       setSelected(null);
-      await queue.reload();
-      await published.reload();
-      await reloadDashboard();
-      setNotice({ publish: 'Đã xuất bản khóa học.', return: 'Đã trả bản sửa.', approve: 'Đã duyệt khóa học.' }[action]);
-    } catch (error) { setError(error.message); }
-    finally { setBusy(false); }
+      setNotice({ publish: 'Đã xuất bản khóa học.', return: 'Đã gửi yêu cầu sửa cho giảng viên.', approve: 'Đã duyệt khóa học.' }[action]);
+      const updates = [queue.reload(), reloadDashboard()];
+      if (action === 'publish') updates.push(published.reload());
+      await Promise.allSettled(updates);
+    } catch (error) { setDecisionError(error.message); }
+    finally { decisionPending.current = false; setBusy(false); }
   }
 
   async function moderate(event) {
@@ -750,7 +763,7 @@ function ReviewCourses({ account, reloadDashboard }) {
       ['Phiên bản', row => 'v' + row.versionNumber],
       ['Người duyệt', row => moderators.value?.find(item => item.id === row.assignedReviewerId)?.name || (row.assignedReviewerId ? 'Đã phân công' : '—')],
       ['Thao tác', row => <div className="v6-actions">
-        {row.status !== 'ChangesRequested' && <Button onClick={() => setSelected(row)}>Xem hồ sơ</Button>}
+        {row.status !== 'ChangesRequested' && <Button onClick={() => openReview(row)}>Xem hồ sơ</Button>}
         {row.status === 'InReview' && row.reviewRequestId && !!moderators.value?.length && <Button onClick={() => {
           setError(''); setAssignment({ row, reviewer: '', reason: '' });
         }}>Phân công người duyệt</Button>}
@@ -805,17 +818,51 @@ function ReviewCourses({ account, reloadDashboard }) {
       </form>
     </Modal>}
     {selected && <Modal title={selected.title} close={() => { if (!busy) setSelected(null); }}>
-      <LoadState remote={details}/>{error && <p role="alert" className="v6-error">{error}</p>}
-      {details.value && <><p>{details.value.content.summary}</p>
-        <div className="academic-list">{details.value.content.lessons.map(lesson => <details key={lesson.id}><summary>{lesson.title}</summary>
-          {lesson.blocks.map(block => <ReviewBlock key={block.id} block={block} versionId={selected.courseVersionId}/>)}</details>)}</div>
-        <div className="v6-actions">{selected.status === 'InReview' ? <>
-          <Button primary disabled={busy || !!selected.assignedReviewerId && selected.assignedReviewerId !== account.id} onClick={() => decide('approve')}>Duyệt khóa học</Button>
-          <Button disabled={busy || !!selected.assignedReviewerId && selected.assignedReviewerId !== account.id} onClick={() => { const note = prompt('Góp ý chỉnh sửa'); if (note?.trim()) decide('return', note); }}>Yêu cầu sửa</Button>
-        </> : <Button primary disabled={busy} onClick={() => decide('publish')}>Xuất bản khóa học</Button>}</div>
+      <LoadState remote={details}/>
+      {details.value && <>
+        <ReviewContent item={selected} content={details.value.content}/>
+        {decisionError && <p role="alert" className="v6-error">{decisionError}</p>}
+        {selected.status === 'InReview' && (returnNote === null ?
+          <div className="v6-actions">
+            <Button primary disabled={busy || assignedElsewhere} onClick={() => decide('approve')}>Duyệt khóa học</Button>
+            <Button disabled={busy || assignedElsewhere} onClick={() => { setDecisionError(''); setReturnNote(''); }}>Yêu cầu sửa</Button>
+          </div> :
+          <form className="academic-form academic-review-note" onSubmit={event => { event.preventDefault(); decide('return'); }}>
+            <label>Góp ý gửi giảng viên<textarea autoFocus required rows={4} maxLength={2000} value={returnNote} disabled={busy}
+              onChange={event => setReturnNote(event.target.value)} placeholder="Ghi rõ bài học, câu hỏi hoặc nội dung cần chỉnh sửa."/></label>
+            <div className="v6-actions">
+              <Button type="submit" primary disabled={busy || assignedElsewhere || !returnNote.trim()}>
+                {busy ? 'Đang gửi…' : 'Gửi yêu cầu sửa'}
+              </Button>
+              <Button disabled={busy} onClick={() => { setReturnNote(null); setDecisionError(''); }}>Hủy</Button>
+            </div>
+          </form>
+        )}
+        {selected.status === 'Approved' &&
+          <Button primary disabled={busy} onClick={() => decide('publish')}>Xuất bản khóa học</Button>}
       </>}
     </Modal>}
   </>;
+}
+
+function ReviewContent({ item, content }) {
+  const sections = content.sections?.length ? content.sections : [{ id: content.id, isDefault: true, lessons: content.lessons }];
+  return <div className="academic-review-content">
+    <p className="muted">Trình độ {item.level} · Phiên bản {item.versionNumber} · {status(item.status)}</p>
+    {content.summary && <p>{content.summary}</p>}
+    {content.objective && <p className="academic-comment-text">{content.objective}</p>}
+    {sections.map(section => <div className="academic-list" key={section.id}>
+      {!section.isDefault && <h3>{section.title}</h3>}
+      {section.objective && <p className="academic-comment-text">{section.objective}</p>}
+      {section.lessons.map(lesson => {
+        const questions = lesson.blocks.reduce((count, block) => count + (block.payload.questions?.length || 0), 0);
+        return <details key={lesson.id}>
+          <summary>{lesson.title}{questions > 0 && <small> · {questions} câu trắc nghiệm</small>}</summary>
+          {lesson.blocks.map(block => <ReviewBlock key={block.id} block={block} versionId={item.courseVersionId}/>)}
+        </details>;
+      })}
+    </div>)}
+  </div>;
 }
 
 function ReviewBlock({ block, versionId }) {
@@ -823,8 +870,10 @@ function ReviewBlock({ block, versionId }) {
   const [error, setError] = useState(false);
   const media = `/api/v1/admin/courses/${versionId}/video/${block.id}`;
   const isAudio = block.payload.mediaKind === 'audio';
+  const questions = block.payload.questions;
   return <div className="academic-comment">
-    <strong>{block.payload.text || block.payload.prompt}</strong>
+    <h4>{questions ? 'Trắc nghiệm' : block.exercise ? 'Bài tập' : isAudio ? 'Âm thanh' : block.payload.hasVideo ? 'Video' : 'Bài giảng'}</h4>
+    {(block.payload.text || block.payload.prompt) && <p className="academic-comment-text">{block.payload.text || block.payload.prompt}</p>}
     {block.payload.hasVideo && <>{isAudio ?
       <audio controls preload="metadata" aria-label="Âm thanh chờ duyệt" src={`${media}/content`} onError={() => setError(true)}/> :
       <video controls preload="metadata" playsInline src={`${media}/content`} onError={() => setError(true)}>
@@ -832,12 +881,15 @@ function ReviewBlock({ block, versionId }) {
       </video>}
       {block.payload.hasTranscript !== false && <a href={`${media}/transcript`} target="_blank" rel="noreferrer">Đọc bản chép lời</a>}
       {error && <p role="alert">Học liệu hiện không sẵn sàng.</p>}</>}
-    {block.payload.questions && <ol>{block.payload.questions.map(question => {
+    {questions && <ol className="academic-review-questions">{questions.map(question => {
       const key = answer?.answers?.find(row => row.questionId === question.id);
       return <li key={question.id}><b>{question.prompt}</b>
         {question.passage && <p className="breakable">{question.passage}</p>}
         {question.audioAssetId && <QuestionAudio src={`/api/v1/admin/courses/${versionId}/quiz/${block.id}/${encodeURIComponent(question.id)}/audio`}/>}
-        <ul>{question.options.map(option => <li key={option.id}>{option.text}{option.id === key?.optionId && ' · Đáp án đúng'}</li>)}</ul>
+        <ol type="A">{question.options.map(option =>
+          <li key={option.id} className={option.id === key?.optionId ? 'academic-review-correct' : undefined}>
+            {option.text}{option.id === key?.optionId && <small>Đáp án đúng</small>}
+          </li>)}</ol>
         {key?.explanation && <p className="breakable">{key.explanation}</p>}
       </li>;
     })}</ol>}
