@@ -259,13 +259,11 @@
 .teacher-course-form-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
   gap: 8px;
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid #dce5df;
 }
-.teacher-course-form-actions button { min-height: 42px; }
 
 @media (min-width: 1150px) {
   .teacher-overview .academic-staff-charts { align-items: start; }

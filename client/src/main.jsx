@@ -26,6 +26,7 @@ import './study/study.css';
 import './academic.css';
 import './study/study-workspace.css';
 import './learner-settings.css';
+import './staff-workspace.css';
 
 const pages = {
   'go-cau': TypingPage, 'tu-vung': VocabularyPage, 'ngu-phap': GrammarPage,

@@ -1,0 +1,174 @@
+.staff-workspace {
+  --staff-control-height: 44px;
+  --staff-control-radius: 10px;
+  --staff-control-border: #b9c9c0;
+  --staff-control-text: #243d35;
+  --staff-label: #39584d;
+  --staff-focus: #24725d;
+  color-scheme: light;
+}
+
+.staff-workspace .v6-main :is(button, a).btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--staff-control-height);
+  max-width: 100%;
+  padding: 8px 14px;
+  border-radius: var(--staff-control-radius);
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 650;
+  text-align: center;
+  white-space: normal;
+}
+
+.staff-workspace .v6-main .btn:not(.dark, .v6-danger) {
+  border-color: var(--staff-control-border);
+  background: #fff;
+  color: var(--staff-control-text);
+}
+
+.staff-workspace .v6-main .btn:not(.dark, .v6-danger):hover:not(:disabled) {
+  border-color: #87aa99;
+  background: #f1f7f3;
+}
+
+.staff-workspace .v6-main .btn:disabled {
+  cursor: not-allowed;
+  opacity: .65;
+}
+
+.staff-workspace .v6-main :is(.ws-table, .v6-pagination) .btn {
+  min-height: 38px;
+  padding: 6px 11px;
+}
+
+.staff-workspace .v6-toolbar {
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+.staff-workspace :is(.v6-toolbar, .v6-form, .academic-form, .teacher-course-fields, .teacher-media-form, .material-editor)
+  label:has(> :is(input:not([type=checkbox], [type=radio], [type=range], [type=hidden]), select, textarea)) {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  color: var(--staff-label);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.staff-workspace .v6-toolbar > label:has(> :is(input:not([type=checkbox], [type=radio]), select)) {
+  flex: 0 1 clamp(9rem, 13vw, 12rem);
+}
+
+.staff-workspace .v6-toolbar.staff-review-filters > label:has(> input) {
+  flex: 1 1 18rem;
+  max-width: 28rem;
+}
+
+.staff-workspace .v6-toolbar .v61-filter {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.staff-workspace .v61-filter > span {
+  color: inherit;
+  font: inherit;
+  white-space: normal;
+}
+
+.staff-workspace :is(.v6-toolbar > label, .v6-form, .academic-form, .teacher-course-fields, .teacher-media-form, .material-editor)
+  :is(input:not([type=checkbox], [type=radio], [type=range], [type=hidden]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--staff-control-height);
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--staff-control-border);
+  border-radius: var(--staff-control-radius);
+  background: #fff;
+  color: var(--staff-control-text);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.staff-workspace .v6-toolbar :is(.v61-filter select, label > input, label > select) {
+  height: var(--staff-control-height);
+  max-width: 100%;
+}
+
+.staff-workspace .v6-toolbar > .btn { align-self: flex-end; }
+.staff-workspace .v6-toolbar > small { align-self: center; }
+.staff-workspace .v6-toolbar .v61-search {
+  height: var(--staff-control-height);
+  border-color: var(--staff-control-border);
+  background: #fff;
+}
+
+.staff-workspace .v6-toolbar > label:has(input[type=checkbox]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--staff-control-height);
+}
+
+.staff-workspace .cms-dialog input:is([type=checkbox], [type=radio]) {
+  flex: none;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--staff-focus);
+}
+
+.staff-workspace .v6-modal {
+  border: 1px solid #d9e5dc;
+  background: #fff;
+  color: var(--staff-control-text);
+}
+
+.staff-workspace .v6-modal:has(> .academic-form):not(:has(> .academic-review-content)) {
+  width: min(100%, 660px);
+  padding: clamp(17px, 3vw, 28px);
+  border-radius: 20px;
+}
+
+.staff-workspace .v6-modal > .v6-card-title {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e0e9e2;
+}
+
+.staff-workspace .v6-modal .academic-form > label { width: 100%; }
+
+.staff-workspace .v6-modal .academic-form > .v6-actions {
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid #e0e9e2;
+}
+
+.staff-workspace :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--staff-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .staff-workspace .v6-toolbar > label:has(> :is(input:not([type=checkbox], [type=radio]), select)) {
+    flex: 1 1 min(100%, 9.5rem);
+  }
+
+  .staff-workspace .v6-toolbar.staff-review-filters > label:has(> input) {
+    flex-basis: 100%;
+  }
+
+  .staff-workspace .teacher-course-fields { grid-template-columns: minmax(0, 1fr); }
+}

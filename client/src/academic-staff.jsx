@@ -137,7 +137,7 @@ export function StaffPortal({ account, parts, logout, onRename }) {
     panel = <AcademicStudyMaterials accountId={account.id}/>;
   } else panel = <Card title="Không tìm thấy mục"><a href={link('overview')}>Về tổng quan</a></Card>;
 
-  return <div className="workspace v6-workspace"><aside className="ws-nav v6-nav"><Brand/>
+  return <div className="workspace v6-workspace staff-workspace"><aside className="ws-nav v6-nav"><Brand/>
     <small>{admin ? 'QUẢN TRỊ · V6.2' : 'GIẢNG VIÊN · V6.2'}</small>
     <div className="v6-nav-items">{nav.map(([key, label]) => <a key={key} href={link(key)}
       aria-current={key === tab ? 'page' : undefined} className={key === tab ? 'active' : ''}><NavIcon id={key}/><span>{label}</span></a>)}</div>
@@ -861,7 +861,7 @@ function ReviewCourses({ account, reloadDashboard }) {
 
   return <><Card title="Hàng chờ kiểm duyệt"><LoadState remote={queue}/>
     <p className="muted">Xem bài giảng, media và đáp án trước khi duyệt hoặc gửi góp ý. Khi khóa đã duyệt, mở lại hồ sơ để xuất bản.</p>
-    <div className="v6-toolbar">
+    <div className="v6-toolbar staff-review-filters">
       <label>Tìm khóa hoặc giảng viên<input value={queueSearch} maxLength={160}
         onChange={event => { setQueuePage(1); setQueueSearch(event.target.value); }}/></label>
       <FilterSelect title="Trạng thái hàng chờ" value={queueStatus} onChange={value => { setQueuePage(1); setQueueStatus(value); }}
