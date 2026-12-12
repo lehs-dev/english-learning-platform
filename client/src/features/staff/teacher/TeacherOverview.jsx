@@ -1,5 +1,5 @@
-import { NavIcon } from '../../../v6/ui';
-import { StaffActivity } from '../StaffActivity';
+import { NavIcon } from '../../../shared/ui/NavIcon.jsx';
+import { StaffActivity } from '../StaffActivity.jsx';
 
 export function TeacherOverview({ data, link }) {
   const average =

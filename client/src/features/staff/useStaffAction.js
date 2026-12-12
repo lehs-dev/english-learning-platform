@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { academic } from '../../academic';
-import { useExclusiveAction } from '../../shared/useExclusiveAction';
+import { requestApi } from '../../shared/api/useRemote.js';
+import { useExclusiveAction } from '../../shared/hooks/useExclusiveAction.js';
 
 export function useStaffAction(accountId, tab) {
   const [error, setError] = useState('');
@@ -16,7 +16,7 @@ export function useStaffAction(accountId, tab) {
     return perform(async () => {
       setError('');
       setNotice('');
-      const value = await academic(path, body, accountId);
+      const value = await requestApi(path, body, accountId);
       await after?.(value);
       setNotice(message);
       return value;

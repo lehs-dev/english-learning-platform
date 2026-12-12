@@ -1,4 +1,5 @@
-import { Button, Card } from '../../../../v6/ui';
+import { Button } from '../../../../shared/ui/Button.jsx';
+import { Card } from '../../../../shared/ui/Card.jsx';
 
 export function CourseOutline({
   course,

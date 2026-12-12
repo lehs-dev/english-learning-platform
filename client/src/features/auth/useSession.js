@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { academic } from '../../academic';
-import { go } from '../../shared/navigation';
+import { requestApi } from '../../shared/api/useRemote.js';
+import { go } from '../../shared/navigation/useHashRoute.js';
 
 export function useSession({ adminPage, page, resetLink, notify }) {
   const [auth, setAuth] = useState(resetLink ? 'reset' : '');
@@ -13,7 +13,7 @@ export function useSession({ adminPage, page, resetLink, notify }) {
 
   const loadAccount = useCallback(async () => {
     try {
-      setAccount((await academic('/auth/demo-account')) || null);
+      setAccount((await requestApi('/auth/demo-account')) || null);
     } catch (error) {
       setAccount(null);
       if (error.status !== 401) setError(error.message);
@@ -27,7 +27,7 @@ export function useSession({ adminPage, page, resetLink, notify }) {
   }, [loadAccount]);
 
   async function login(email, password, rememberMe) {
-    await academic('/auth/demo-login', {
+    await requestApi('/auth/demo-login', {
       email,
       password,
       rememberMe,
@@ -37,7 +37,7 @@ export function useSession({ adminPage, page, resetLink, notify }) {
   }
 
   async function enterWorkspace() {
-    const user = await academic('/auth/demo-account');
+    const user = await requestApi('/auth/demo-account');
     if (!user)
       throw new Error(
         'Không mở được phiên đăng nhập. Hãy kiểm tra cookie của trình duyệt và thử lại.'
@@ -54,7 +54,7 @@ export function useSession({ adminPage, page, resetLink, notify }) {
     if (logoutPending.current) return;
     logoutPending.current = true;
     try {
-      await academic('/auth/logout', {});
+      await requestApi('/auth/logout', {});
     } catch (error) {
       if (error.status !== 401) {
         notify(error.message);

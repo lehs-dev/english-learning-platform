@@ -1,6 +1,8 @@
-import { dateTime, moduleName, CountBars } from '../../academic-activity';
-import { Card } from '../../v6/ui';
-import { status } from './status';
+import { dateTimeFormatter } from '../../shared/formatting/dateTime.js';
+import { studyModuleLabel } from '../../shared/formatting/studyModuleLabel.js';
+import { CountBars } from '../../shared/ui/CountBars.jsx';
+import { Card } from '../../shared/ui/Card.jsx';
+import { staffStatusLabel } from './staffStatusLabels.js';
 
 export function StaffActivity({ data, admin }) {
   return (
@@ -11,7 +13,7 @@ export function StaffActivity({ data, admin }) {
             <Card title="Vai trò tài khoản">
               <CountBars
                 items={data.accountKinds.map(row => [
-                  status(row.kind),
+                  staffStatusLabel(row.kind),
                   row.count,
                 ])}
               />
@@ -19,7 +21,7 @@ export function StaffActivity({ data, admin }) {
             <Card title="Trạng thái khóa học">
               <CountBars
                 items={data.courseStatuses.map(row => [
-                  status(row.status),
+                  staffStatusLabel(row.status),
                   row.count,
                 ])}
               />
@@ -27,7 +29,7 @@ export function StaffActivity({ data, admin }) {
             <Card title="Hồ sơ ứng tuyển giảng viên">
               <CountBars
                 items={data.applicationStatuses.map(row => [
-                  status(row.status),
+                  staffStatusLabel(row.status),
                   row.count,
                 ])}
               />
@@ -35,7 +37,7 @@ export function StaffActivity({ data, admin }) {
             <Card title="Sử dụng học liệu · 30 ngày">
               <CountBars
                 items={data.moduleUsage.map(row => [
-                  moduleName(row.module),
+                  studyModuleLabel(row.module),
                   row.count,
                 ])}
               />
@@ -46,7 +48,7 @@ export function StaffActivity({ data, admin }) {
             <Card title="Tình trạng ghi danh">
               <CountBars
                 items={data.enrollmentStatuses.map(row => [
-                  status(row.status),
+                  staffStatusLabel(row.status),
                   row.count,
                 ])}
               />
@@ -76,15 +78,15 @@ export function StaffActivity({ data, admin }) {
               <div>
                 <b>{row.title}</b>
                 <small>
-                  {row.name || 'Học viên'} · {moduleName(row.module)} ·{' '}
-                  {dateTime.format(new Date(row.updatedAt))}
+                  {row.name || 'Học viên'} · {studyModuleLabel(row.module)} ·{' '}
+                  {dateTimeFormatter.format(new Date(row.updatedAt))}
                 </small>
               </div>
               <span className="study-tag">
                 {row.percent == null
                   ? row.status === 'Completed'
                     ? 'Tự xác nhận'
-                    : status(row.status)
+                    : staffStatusLabel(row.status)
                   : `${Number(row.percent.toFixed(1))}%`}
               </span>
             </li>

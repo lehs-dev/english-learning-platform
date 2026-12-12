@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useRemote } from '../../academic';
-import { AudioButton } from '../../study/StudyControls.jsx';
-import { Runner } from '../../study/Runner.jsx';
-import { LoadState } from '../../shared/LoadState';
+import { useRemote } from '../../shared/api/useRemote.js';
+import { AudioButton } from '../self-study/StudyControls.jsx';
+import { Runner } from '../self-study/Runner.jsx';
+import { LoadState } from '../../shared/ui/LoadState.jsx';
 
 export function CurriculumVocabularyPage({ groupId, context }) {
   const remote = useRemote(

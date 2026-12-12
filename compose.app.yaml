@@ -1,5 +1,5 @@
 # Combine with compose.yaml and compose.demo.yaml for the three-container demo.
-name: estudy-v62-academic
+name: estudy-demo
 services:
   sqlserver:
     ports:
@@ -32,17 +32,18 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://127.0.0.1:5080
       AllowedHosts: localhost;127.0.0.1;guest.localhost;learner.localhost;teacher.localhost;admin.localhost
-      AcademicDemo__SeedOnStartup: "true"
-      AcademicDemo__SqlPassword: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
-      AcademicDemo__StudentEmail: ${AcademicDemo__StudentEmail:?Set AcademicDemo__StudentEmail in .env}
-      AcademicDemo__HaEmail: ${AcademicDemo__HaEmail:?Set AcademicDemo__HaEmail in .env}
-      AcademicDemo__TrialEmail: ${AcademicDemo__TrialEmail:?Set AcademicDemo__TrialEmail in .env}
-      AcademicDemo__TeacherEmail: ${AcademicDemo__TeacherEmail:?Set AcademicDemo__TeacherEmail in .env}
-      AcademicDemo__AdminEmail: ${AcademicDemo__AdminEmail:?Set AcademicDemo__AdminEmail in .env}
-      AcademicDemo__LearnerPassword: ${AcademicDemo__LearnerPassword:?Set AcademicDemo__LearnerPassword in .env}
-      AcademicDemo__TeacherPassword: ${AcademicDemo__TeacherPassword:?Set AcademicDemo__TeacherPassword in .env}
-      AcademicDemo__AdminPassword: ${AcademicDemo__AdminPassword:?Set AcademicDemo__AdminPassword in .env}
-      ConnectionStrings__StudyDb: Server=tcp:127.0.0.1,1433;Database=EStudyM0DemoV62;User Id=sa;Encrypt=True;TrustServerCertificate=True
+      LocalDemo__SeedOnStartup: "true"
+      Application__Mode: LocalDemo
+      LocalDemo__SqlPassword: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+      LocalDemo__StudentEmail: ${LocalDemo__StudentEmail:?Set LocalDemo__StudentEmail in .env}
+      LocalDemo__HaEmail: ${LocalDemo__HaEmail:?Set LocalDemo__HaEmail in .env}
+      LocalDemo__TrialEmail: ${LocalDemo__TrialEmail:?Set LocalDemo__TrialEmail in .env}
+      LocalDemo__TeacherEmail: ${LocalDemo__TeacherEmail:?Set LocalDemo__TeacherEmail in .env}
+      LocalDemo__AdminEmail: ${LocalDemo__AdminEmail:?Set LocalDemo__AdminEmail in .env}
+      LocalDemo__LearnerPassword: ${LocalDemo__LearnerPassword:?Set LocalDemo__LearnerPassword in .env}
+      LocalDemo__TeacherPassword: ${LocalDemo__TeacherPassword:?Set LocalDemo__TeacherPassword in .env}
+      LocalDemo__AdminPassword: ${LocalDemo__AdminPassword:?Set LocalDemo__AdminPassword in .env}
+      ConnectionStrings__StudyDb: Server=tcp:127.0.0.1,1433;Database=EStudyDemo;User Id=sa;Encrypt=True;TrustServerCertificate=True
       DataProtection__KeysPath: /var/lib/estudy/keys
       DevelopmentMedia__Enabled: "true"
       DevelopmentMedia__AllowTeacherUploads: "true"

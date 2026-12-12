@@ -12,3 +12,5 @@
 *.suo
 *.pfx
 *.log
+**/__pycache__/
+*.pyc

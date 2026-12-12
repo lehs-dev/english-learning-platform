@@ -1,7 +1,7 @@
 using EStudy.Domain.Content;
 using EStudy.Domain.Learning;
-using EStudy.Infrastructure.AcademicDemo;
 using EStudy.Infrastructure.Identity;
+using EStudy.Infrastructure.Persistence.SelfStudy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -14,11 +14,12 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
     public DbSet<LearningProfile> LearningProfiles => Set<LearningProfile>();
     public DbSet<AccountState> AccountStates => Set<AccountState>();
     public DbSet<CourseVersion> CourseVersions => Set<CourseVersion>();
-    public DbSet<ReviewRequest> ReviewRequests => Set<ReviewRequest>();
-    public DbSet<ReviewSubmissionAudit> ReviewSubmissionAudits =>
-        Set<ReviewSubmissionAudit>();
-    public DbSet<LegacyReviewEvidence> LegacyReviewEvidence =>
-        Set<LegacyReviewEvidence>();
+    public DbSet<EditorialReviewRequest> ReviewRequests =>
+        Set<EditorialReviewRequest>();
+    public DbSet<EditorialReviewSubmission> ReviewSubmissionAudits =>
+        Set<EditorialReviewSubmission>();
+    public DbSet<LegacyEditorialReviewEvidence> LegacyEditorialReviewEvidence =>
+        Set<LegacyEditorialReviewEvidence>();
     public DbSet<Section> Sections => Set<Section>();
     public DbSet<ContentBlock> ContentBlocks => Set<ContentBlock>();
     public DbSet<Exercise> Exercises => Set<Exercise>();
@@ -43,7 +44,7 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
         builder.ConfigureStudyDays();
         builder.ConfigureDailyPlans();
         builder.ConfigureXpLedger();
-        builder.ConfigureAcademicDemo();
+        builder.ConfigureSelfStudy();
         builder.ConfigureLeaderboardModeration();
         builder.ConfigureReview();
         builder.ConfigureTeacherApplications();

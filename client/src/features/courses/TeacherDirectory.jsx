@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { useRemote } from '../../academic';
-import { searchKey } from '../../preferences';
-import { SearchField } from '../../v6/ui';
-import { LoadState } from '../../shared/LoadState';
-import { teacherHref } from './routes';
-import { CourseTile } from './CourseTile';
+import { useRemote } from '../../shared/api/useRemote.js';
+import { searchKey } from '../../shared/formatting/searchKey.js';
+import { SearchField } from '../../shared/ui/SearchField.jsx';
+import { LoadState } from '../../shared/ui/LoadState.jsx';
+import { teacherHref } from './courseRoutes.js';
+import { CourseTile } from './CourseTile.jsx';
 
 export function TeacherDirectory({ teacherId }) {
   const remote = useRemote('/catalog/demo-teachers');

@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useRemote } from '../../../academic';
-import { LoadState } from '../../../shared/LoadState';
-import { Button, Card, FilterSelect, Metrics, Table } from '../../../v6/ui';
-import { status } from '../status';
+import { useRemote } from '../../../shared/api/useRemote.js';
+import { LoadState } from '../../../shared/ui/LoadState.jsx';
+import { Button } from '../../../shared/ui/Button.jsx';
+import { Card } from '../../../shared/ui/Card.jsx';
+import { FilterSelect } from '../../../shared/ui/FilterSelect.jsx';
+import { Metrics } from '../../../shared/ui/Metrics.jsx';
+import { DataTable } from '../../../shared/ui/DataTable.jsx';
+import { staffStatusLabel } from '../staffStatusLabels.js';
 
 export function TeacherReports({ accountId }) {
   const [filter, setFilter] = useState({});
@@ -64,7 +68,7 @@ export function TeacherReports({ accountId }) {
                 ...new Set(options.courses.map(course => course.status)),
               ].map(value => ({
                 value,
-                title: status(value),
+                title: staffStatusLabel(value),
               }))}
             />
             <FilterSelect
@@ -125,7 +129,7 @@ export function TeacherReports({ accountId }) {
       </Card>
       {report.value && (
         <Card title="Hoàn thành theo khóa">
-          <Table
+          <DataTable
             rows={report.value.courseRows}
             search={row => row.title}
             columns={[
@@ -137,7 +141,7 @@ export function TeacherReports({ accountId }) {
                   </a>
                 ),
               ],
-              ['Kiểm duyệt', row => status(row.status)],
+              ['Kiểm duyệt', row => staffStatusLabel(row.status)],
               ['Lượt ghi danh đến cuối kỳ', row => row.enrollments],
               ['Hoàn thành trong kỳ', row => row.completed],
               ['Tỷ lệ', row => percent(row.completed, row.enrollments)],
@@ -147,7 +151,7 @@ export function TeacherReports({ accountId }) {
       )}
       {report.value && (
         <Card title="Tiến độ theo bài học">
-          <Table
+          <DataTable
             rows={report.value.rows}
             search={row => row.title}
             columns={[
@@ -160,7 +164,10 @@ export function TeacherReports({ accountId }) {
                   </>
                 ),
               ],
-              ['Kiểm duyệt', row => status(courses.get(row.versionId)?.status)],
+              [
+                'Kiểm duyệt',
+                row => staffStatusLabel(courses.get(row.versionId)?.status),
+              ],
               ['Lượt ghi danh đã hoàn thành', row => row.completed],
               [
                 'Tỷ lệ hoàn thành',

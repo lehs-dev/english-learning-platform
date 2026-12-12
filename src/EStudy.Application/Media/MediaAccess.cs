@@ -5,7 +5,7 @@ using EStudy.Domain.Media;
 
 namespace EStudy.Application.Media;
 
-// Reusable preconditions, not a complete entitlement decision. StudyMediaStore
+// Reusable preconditions, not a complete entitlement decision. the application media services
 // checks current rows, authoring scope, approved bytes and revision under its
 // governance/publication transaction; this guard alone does not authorize playback.
 public static class MediaAccess

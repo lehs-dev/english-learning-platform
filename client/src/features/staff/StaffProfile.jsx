@@ -1,5 +1,7 @@
-import { TeacherProfileEditor } from '../../app/TeacherProfilesPage';
-import { Card, Form, f } from '../../v6/ui';
+import { TeacherProfileEditor } from '../teachers/TeacherProfileEditor.tsx';
+import { Card } from '../../shared/ui/Card.jsx';
+import { Form } from '../../shared/ui/Form.jsx';
+import { formField } from '../../shared/ui/formFields.js';
 
 export function StaffProfile({ account, onRename, action }) {
   const admin = account.kind === 'Admin';
@@ -13,7 +15,10 @@ export function StaffProfile({ account, onRename, action }) {
           key={account.name}
           initial={{ name: account.name }}
           fields={[
-            { ...f('Tên hiển thị', 'name', 'text', null, true), maxLength: 40 },
+            {
+              ...formField('Tên hiển thị', 'name', 'text', null, true),
+              maxLength: 40,
+            },
           ]}
           onSave={values =>
             action.run(path, values, () => onRename?.(values.name.trim()))

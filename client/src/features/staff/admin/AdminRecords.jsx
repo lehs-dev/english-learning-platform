@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { useRemote } from '../../../academic';
-import { dateTime, moduleName } from '../../../academic-activity';
-import { LoadState } from '../../../shared/LoadState';
-import { Button, Card, FilterSelect, Table } from '../../../v6/ui';
-import { status } from '../status';
+import { useRemote } from '../../../shared/api/useRemote.js';
+import { dateTimeFormatter } from '../../../shared/formatting/dateTime.js';
+import { studyModuleLabel } from '../../../shared/formatting/studyModuleLabel.js';
+import { LoadState } from '../../../shared/ui/LoadState.jsx';
+import { Button } from '../../../shared/ui/Button.jsx';
+import { Card } from '../../../shared/ui/Card.jsx';
+import { FilterSelect } from '../../../shared/ui/FilterSelect.jsx';
+import { DataTable } from '../../../shared/ui/DataTable.jsx';
+import { staffStatusLabel } from '../staffStatusLabels.js';
 
 const enrollmentSources = {
   SelfEnrollment: 'Tự ghi danh',
@@ -38,8 +42,9 @@ export function AdminRecords({ tab, accountId }) {
   const change = (field, value) =>
     setDraft(current => ({ ...current, [field]: value }));
   const options = values =>
-    values.map(value => ({ value, title: status(value) }));
-  const date = value => (value ? dateTime.format(new Date(value)) : '—');
+    values.map(value => ({ value, title: staffStatusLabel(value) }));
+  const date = value =>
+    value ? dateTimeFormatter.format(new Date(value)) : '—';
   return (
     <Card
       title={courseMode ? 'Tất cả phiên bản khóa' : 'Lượt ghi danh'}
@@ -181,7 +186,7 @@ export function AdminRecords({ tab, accountId }) {
                           <small>{row.id}</small>
                         </details>
                       </td>
-                      <td>{status(row.status)}</td>
+                      <td>{staffStatusLabel(row.status)}</td>
                       <td>
                         {date(row.recordedAt)}
                         {row.recordedAt && (
@@ -194,7 +199,7 @@ export function AdminRecords({ tab, accountId }) {
                       <td>{row.name || '—'}</td>
                       <td>{row.course}</td>
                       <td>{row.teacher || '—'}</td>
-                      <td>{status(row.status)}</td>
+                      <td>{staffStatusLabel(row.status)}</td>
                       <td>{enrollmentSources[row.source]}</td>
                       <td>{date(row.enrolledAt)}</td>
                     </tr>
@@ -234,7 +239,7 @@ export function AdminRecords({ tab, accountId }) {
 export function AdminResults({ data }) {
   return (
     <Card title="Kết quả gần đây · 30 ngày">
-      <Table
+      <DataTable
         rows={data.results}
         search={row => `${row.name || ''} ${row.title}`}
         filterTitle="Học liệu"
@@ -242,14 +247,17 @@ export function AdminResults({ data }) {
         filterOptions={[...new Set(data.results.map(row => row.module))].map(
           value => ({
             value,
-            title: moduleName(value),
+            title: studyModuleLabel(value),
           })
         )}
         columns={[
           ['Học viên', row => row.name || '—'],
           ['Bài học', row => row.title],
-          ['Học liệu', row => moduleName(row.module)],
-          ['Hoàn thành', row => dateTime.format(new Date(row.completedAt))],
+          ['Học liệu', row => studyModuleLabel(row.module)],
+          [
+            'Hoàn thành',
+            row => dateTimeFormatter.format(new Date(row.completedAt)),
+          ],
           [
             'Điểm',
             row =>

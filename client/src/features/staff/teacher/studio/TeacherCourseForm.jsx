@@ -3,8 +3,8 @@ import {
   courseLevels,
   courseSkills,
   courseTopics,
-} from '../../../../course-metadata';
-import { Button } from '../../../../v6/ui';
+} from '../../../courses/courseMetadata.js';
+import { Button } from '../../../../shared/ui/Button.jsx';
 
 export function TeacherCourseForm({ course, busy, onCancel, onSave }) {
   const [values, setValues] = useState(() => ({

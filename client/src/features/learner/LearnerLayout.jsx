@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Brand } from '../../Landing51';
-import { contentDefault } from '../../authored';
-import { isVocabularyFocus } from '../../study/VocabularyPage';
-import { skillByRoute, StudyGlyph } from '../../study/StudyUI';
-import { isCoursePage } from './LearnerPage';
+import { Brand } from '../../shared/ui/Brand.jsx';
+import { contentDefault } from '../self-study/data/authoredCatalog.js';
+import { skillByRoute, StudyGlyph } from '../self-study/StudyUI.jsx';
+import { isVocabularyFocus } from '../self-study/vocabulary/vocabularyRoutes.js';
+import { isCoursePage } from './LearnerPage.jsx';
 
 const nav = [
   { id: '', name: 'Trang chủ', icon: '🏠', color: 'yellow' },

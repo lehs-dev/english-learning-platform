@@ -1,6 +1,6 @@
-import { dateTime } from '../../academic-activity';
-import { LoadState } from '../../shared/LoadState';
-import { courseHref } from './routes';
+import { dateTimeFormatter } from '../../shared/formatting/dateTime.js';
+import { LoadState } from '../../shared/ui/LoadState.jsx';
+import { courseHref } from './courseRoutes.js';
 
 export function EnrollmentPanel({
   enrollment,
@@ -39,7 +39,7 @@ export function EnrollmentPanel({
             {progressSummary.completedLessons}/{progressSummary.totalLessons}{' '}
             bài hoàn thành
             {progressSummary.firstCompletedAt &&
-              ` · Hoàn thành khóa ngày ${dateTime.format(new Date(progressSummary.firstCompletedAt))}`}
+              ` · Hoàn thành khóa ngày ${dateTimeFormatter.format(new Date(progressSummary.firstCompletedAt))}`}
           </p>
         </>
       )}

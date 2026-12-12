@@ -1,4 +1,4 @@
-import { selectVersion } from './versions';
+import { selectVersion } from './courseVersions.js';
 
 export const courseRoot = '/studio/courses';
 

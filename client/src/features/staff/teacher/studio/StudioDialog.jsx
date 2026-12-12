@@ -1,8 +1,10 @@
-import { QuizComposer } from '../../../../TeacherQuestions';
-import { DraftPreview } from '../../../../app/DraftPreview';
-import { StudioMediaForm } from '../../../../app/StudioMediaForm';
-import { Form, Modal, f } from '../../../../v6/ui';
-import { TeacherCourseForm } from './TeacherCourseForm';
+import { Form } from '../../../../shared/ui/Form.jsx';
+import { Modal } from '../../../../shared/ui/Modal.jsx';
+import { formField } from '../../../../shared/ui/formFields.js';
+import { QuizComposer } from '../questions/QuizComposer.jsx';
+import { DraftPreview } from './DraftPreview.tsx';
+import { StudioMediaForm } from './StudioMediaForm.tsx';
+import { TeacherCourseForm } from './TeacherCourseForm.jsx';
 
 export function StudioDialog({
   form,
@@ -116,13 +118,19 @@ function StudioEditor({
             form.block?.payload.hasVideo
               ? [
                   {
-                    ...f('Tên học liệu', 'text', 'text', null, true),
+                    ...formField('Tên học liệu', 'text', 'text', null, true),
                     maxLength: 160,
                   },
                 ]
               : [
                   {
-                    ...f('Nội dung bài giảng', 'text', 'textarea', null, true),
+                    ...formField(
+                      'Nội dung bài giảng',
+                      'text',
+                      'textarea',
+                      null,
+                      true
+                    ),
                     maxLength: 4000,
                   },
                 ]
@@ -137,8 +145,14 @@ function StudioEditor({
           busy={busy}
           initial={form.section ?? {}}
           fields={[
-            { ...f('Tên chương', 'title', 'text', null, true), maxLength: 160 },
-            { ...f('Mục tiêu', 'objective', 'textarea'), maxLength: 1000 },
+            {
+              ...formField('Tên chương', 'title', 'text', null, true),
+              maxLength: 160,
+            },
+            {
+              ...formField('Mục tiêu', 'objective', 'textarea'),
+              maxLength: 1000,
+            },
           ]}
           onSave={values => save.section(form, values)}
         />
@@ -148,7 +162,7 @@ function StudioEditor({
         <Form
           busy={busy}
           fields={[
-            f(
+            formField(
               'Chương mới',
               'sectionId',
               'select',
@@ -188,16 +202,16 @@ function StudioEditor({
           }
           fields={[
             {
-              ...f('Tên bài học', 'title', 'text', null, true),
+              ...formField('Tên bài học', 'title', 'text', null, true),
               maxLength: 160,
             },
             {
-              ...f('Hướng dẫn', 'instruction', 'textarea', null, true),
+              ...formField('Hướng dẫn', 'instruction', 'textarea', null, true),
               maxLength: 4000,
             },
             ...(!form.lesson && hasChapters
               ? [
-                  f(
+                  formField(
                     'Chương (tùy chọn)',
                     'sectionId',
                     'select',
