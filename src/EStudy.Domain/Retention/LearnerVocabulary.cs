@@ -6,7 +6,9 @@ namespace EStudy.Domain.Retention;
 public sealed class LearnerVocabulary
 {
     public const string InitialPolicyVersion = ReviewSchedule.PolicyVersion;
+
     private LearnerVocabulary() { }
+
     public Guid Id { get; private set; }
     public Guid UserId { get; private set; }
     public Guid EntryId { get; private set; }
@@ -18,12 +20,24 @@ public sealed class LearnerVocabulary
     public string PolicyVersion { get; private set; } = null!;
     public Guid Revision { get; private set; }
 
-    public static LearnerVocabulary Add(Guid id, Guid userId, VocabularyEntry entry, Guid revision, DateTimeOffset now)
+    public static LearnerVocabulary Add(
+        Guid id,
+        Guid userId,
+        VocabularyEntry entry,
+        Guid revision,
+        DateTimeOffset now
+    )
     {
         if (id == Guid.Empty || userId == Guid.Empty || revision == Guid.Empty)
-            throw new DomainException("retention.invalid_identity", "Vocabulary identity, owner and revision are required.");
+            throw new DomainException(
+                "retention.invalid_identity",
+                "Vocabulary identity, owner and revision are required."
+            );
         if (entry.RetiredAt is not null)
-            throw new DomainException("retention.entry_unavailable", "Vocabulary entry is unavailable.");
+            throw new DomainException(
+                "retention.entry_unavailable",
+                "Vocabulary entry is unavailable."
+            );
         var schedule = ReviewSchedule.NewlyAdded(now);
         return new LearnerVocabulary
         {
@@ -34,13 +48,21 @@ public sealed class LearnerVocabulary
             DueAt = schedule.DueAt,
             AddedAt = schedule.DueAt,
             PolicyVersion = InitialPolicyVersion,
-            Revision = revision
+            Revision = revision,
         };
     }
-    public ReviewTransition RecordReview(RecallRating rating, DateTimeOffset now, Guid revision)
+
+    public ReviewTransition RecordReview(
+        RecallRating rating,
+        DateTimeOffset now,
+        Guid revision
+    )
     {
         if (IsSuspended)
-            throw new DomainException("review.suspended", "Vocabulary item is suspended.");
+            throw new DomainException(
+                "review.suspended",
+                "Vocabulary item is suspended."
+            );
         RequireRevision(revision);
         var transition = new ReviewSchedule(Stage, DueAt).Review(rating, now);
         Stage = transition.Next.Stage;
@@ -51,7 +73,11 @@ public sealed class LearnerVocabulary
         return transition;
     }
 
-    public void ImportSchedule(ReviewSchedule schedule, DateTimeOffset? lastReviewedAt, Guid revision)
+    public void ImportSchedule(
+        ReviewSchedule schedule,
+        DateTimeOffset? lastReviewedAt,
+        Guid revision
+    )
     {
         RequireRevision(revision);
         Stage = schedule.Stage;
@@ -71,6 +97,9 @@ public sealed class LearnerVocabulary
     private void RequireRevision(Guid revision)
     {
         if (revision == Guid.Empty || revision == Revision)
-            throw new DomainException("review.invalid_revision", "A new revision is required.");
+            throw new DomainException(
+                "review.invalid_revision",
+                "A new revision is required."
+            );
     }
 }

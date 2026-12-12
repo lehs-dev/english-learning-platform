@@ -4,35 +4,28 @@ import { api } from '../shared/api';
 import type { Actor } from '../shared/api';
 import { CourseReviewForm } from './CourseReviewForm';
 import type { CourseReviewInput } from './CourseReviewForm';
+import type { Own } from './types/CourseFeedbackPanel/Own';
+import type { Page } from './types/CourseFeedbackPanel/Page';
+import type { Rating } from './types/CourseFeedbackPanel/Rating';
+import type { Report } from './types/CourseFeedbackPanel/Report';
 
-type Rating = { count: number; average: number | null };
-type Own = { courseId: string; canReview: boolean; review: CourseReviewInput | null; rating: Rating };
-type Report = {
-  id: string;
-  kind: string;
-  courseId: string;
-  stage: string;
-  revision: string;
-  createdAt: string;
-  resolvedAt: string | null
-};
-type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
 const labels: Record<string, string> = {
   Open: 'Mới tiếp nhận',
   Assigned: 'Đang xử lý',
   Resolved: 'Đã giải quyết',
-  Dismissed: 'Đã bác bỏ'
+  Dismissed: 'Đã bác bỏ',
 };
-const message = (e: unknown) => e instanceof Error ? e.message : 'Không thực hiện được yêu cầu.';
+const message = (e: unknown) =>
+  e instanceof Error ? e.message : 'Không thực hiện được yêu cầu.';
 
 export function ReportForm({
   accountId,
   path,
-  dispute = false
+  dispute = false,
 }: {
   accountId: string;
   path: string;
-  dispute?: boolean
+  dispute?: boolean;
 }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -61,7 +54,7 @@ export function ReportForm({
       const result = await api<Report>(path, {
         expectedAccountId: accountId,
         requestKey: request.current.key,
-        reason: normalized
+        reason: normalized,
       });
       const actor = await api<Actor>('/auth/me');
       if (alive.current && actor.id === accountId) {
@@ -76,28 +69,43 @@ export function ReportForm({
       if (alive.current) setBusy(false);
     }
   }
-  return <form onSubmit={e => void submit(e)}>
-    <label>
-      {dispute ? 'Nội dung tranh chấp (riêng tư)' : 'Lý do báo cáo (riêng tư)'}
-      <textarea
-        value={reason}
-        onChange={e => setReason(e.target.value)}
-        required
-        maxLength={2000}
-        disabled={busy}
-      />
-    </label>
-    <button disabled={busy || !reason.trim()}>{dispute ? 'Gửi tranh chấp' : 'Gửi báo cáo'}</button>
-    {notice &&
-      <p role="status" className="breakable">
-        {notice}
-      </p>
-    }
-    {error && <p role="alert">{error}</p>}
-  </form>;
+  return (
+    <form onSubmit={e => void submit(e)}>
+      <label>
+        {dispute
+          ? 'Nội dung tranh chấp (riêng tư)'
+          : 'Lý do báo cáo (riêng tư)'}
+        <textarea
+          value={reason}
+          onChange={e => setReason(e.target.value)}
+          required
+          maxLength={2000}
+          disabled={busy}
+        />
+      </label>
+      <button disabled={busy || !reason.trim()}>
+        {dispute ? 'Gửi tranh chấp' : 'Gửi báo cáo'}
+      </button>
+      {notice && (
+        <p
+          role="status"
+          className="breakable"
+        >
+          {notice}
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </form>
+  );
 }
 
-export function CourseFeedbackPanel({ versionId, accountId }: { versionId: string; accountId?: string }) {
+export function CourseFeedbackPanel({
+  versionId,
+  accountId,
+}: {
+  versionId: string;
+  accountId?: string;
+}) {
   const [rating, setRating] = useState<Rating | null>(null);
   const [own, setOwn] = useState<Own | null>(null);
   const [error, setError] = useState('');
@@ -161,13 +169,16 @@ export function CourseFeedbackPanel({ versionId, accountId }: { versionId: strin
       expectedAccountId: accountId,
       expectedRevision: input.revision,
       rating: input.rating,
-      body: input.body
+      body: input.body,
     };
     const fingerprint = JSON.stringify(payload);
     if (request.current?.fingerprint !== fingerprint)
       request.current = { fingerprint, key: crypto.randomUUID() };
     try {
-      await api(path + '/review', { ...payload, requestKey: request.current.key });
+      await api(path + '/review', {
+        ...payload,
+        requestKey: request.current.key,
+      });
       if (alive.current) {
         request.current = null;
         setOwn(null);
@@ -183,45 +194,68 @@ export function CourseFeedbackPanel({ versionId, accountId }: { versionId: strin
       if (alive.current) setBusy(false);
     }
   }
-  return <section className="panel" aria-label="Đánh giá và báo cáo khóa học">
-    <h4>Đánh giá và báo cáo</h4>
-    {rating &&
-      <p>
-        {rating.count === 0
-          ? 'Chưa có đánh giá'
-          : (rating.average?.toLocaleString('vi-VN') ?? '—') + '/5 · ' + rating.count + ' đánh giá'}
-      </p>
-    }
-    {error && <p role="alert">{error}</p>}
-    <button className="secondary" disabled={busy} onClick={() => setReload(x => x + 1)}>
-      Tải lại đánh giá
-    </button>
-    {own && accountId &&
-      <>
-        {own.canReview ?
-          <CourseReviewForm
-            key={own.review?.revision ?? 'new'}
-            review={own.review}
-            busy={busy}
-            onSubmit={input => void save(input)}
+  return (
+    <section
+      className="panel"
+      aria-label="Đánh giá và báo cáo khóa học"
+    >
+      <h4>Đánh giá và báo cáo</h4>
+      {rating && (
+        <p>
+          {rating.count === 0
+            ? 'Chưa có đánh giá'
+            : (rating.average?.toLocaleString('vi-VN') ?? '—') +
+              '/5 · ' +
+              rating.count +
+              ' đánh giá'}
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <button
+        className="secondary"
+        disabled={busy}
+        onClick={() => setReload(x => x + 1)}
+      >
+        Tải lại đánh giá
+      </button>
+      {own && accountId && (
+        <>
+          {own.canReview ? (
+            <CourseReviewForm
+              key={own.review?.revision ?? 'new'}
+              review={own.review}
+              busy={busy}
+              onSubmit={input => void save(input)}
+            />
+          ) : (
+            <>
+              <p>Cần ghi danh đang hoạt động hoặc đã hoàn thành để đánh giá.</p>
+              {own.review && (
+                <p>
+                  Đánh giá trước đây của bạn: {own.review.rating}/5 ·{' '}
+                  {own.review.body}
+                </p>
+              )}
+            </>
+          )}
+          <ReportForm
+            key={accountId + ':' + versionId}
+            accountId={accountId}
+            path={path + '/report'}
           />
-         :
-          <>
-            <p>Cần ghi danh đang hoạt động hoặc đã hoàn thành để đánh giá.</p>
-            {own.review &&
-              <p>
-                Đánh giá trước đây của bạn: {own.review.rating}/5 · {own.review.body}
-              </p>
-            }
-          </>
-        }
-        <ReportForm key={accountId + ':' + versionId} accountId={accountId} path={path + '/report'} />
-      </>
-    }
-  </section>;
+        </>
+      )}
+    </section>
+  );
 }
 
-export function OwnReportsPanel({ accountId, teacher }: { accountId: string; teacher: boolean }) {
+export function OwnReportsPanel({
+  accountId,
+  teacher,
+}: {
+  accountId: string;
+  teacher: boolean;
+}) {
   const [data, setData] = useState<Page<Report> | null>(null);
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
@@ -233,7 +267,9 @@ export function OwnReportsPanel({ accountId, teacher }: { accountId: string; tea
     async function load() {
       try {
         const rows = await api<Page<Report>>(
-          (teacher ? '/teacher/feedback/reports' : '/feedback/reports') + '?page=' + page,
+          (teacher ? '/teacher/feedback/reports' : '/feedback/reports') +
+            '?page=' +
+            page,
           undefined,
           abort.signal
         );
@@ -254,29 +290,48 @@ export function OwnReportsPanel({ accountId, teacher }: { accountId: string; tea
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, []);
-  return <section className="panel" aria-label="Báo cáo của tôi">
-    <h2>Báo cáo của tôi</h2>
-    <button className="secondary" onClick={() => setReload(x => x + 1)}>
-      Tải lại báo cáo
-    </button>
-    {error && <p role="alert">{error}</p>}
-    {data &&
-      <>
-        <p>{data.total} báo cáo</p>
-        <ul>
-          {data.items.map(x =>
-            <li key={x.id} className="breakable">
-              {x.kind === 'Course' ? 'Khóa học' : 'Tranh chấp'} · {labels[x.stage]} · {new Date(x.createdAt).toLocaleString('vi-VN')} · {x.id}
-            </li>
-          )}
-        </ul>
-        <button disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
-          Trang trước
-        </button>
-        <button disabled={page * data.pageSize >= data.total} onClick={() => setPage(p => p + 1)}>
-          Trang sau
-        </button>
-      </>
-    }
-  </section>;
+  return (
+    <section
+      className="panel"
+      aria-label="Báo cáo của tôi"
+    >
+      <h2>Báo cáo của tôi</h2>
+      <button
+        className="secondary"
+        onClick={() => setReload(x => x + 1)}
+      >
+        Tải lại báo cáo
+      </button>
+      {error && <p role="alert">{error}</p>}
+      {data && (
+        <>
+          <p>{data.total} báo cáo</p>
+          <ul>
+            {data.items.map(x => (
+              <li
+                key={x.id}
+                className="breakable"
+              >
+                {x.kind === 'Course' ? 'Khóa học' : 'Tranh chấp'} ·{' '}
+                {labels[x.stage]} ·{' '}
+                {new Date(x.createdAt).toLocaleString('vi-VN')} · {x.id}
+              </li>
+            ))}
+          </ul>
+          <button
+            disabled={page <= 1}
+            onClick={() => setPage(p => p - 1)}
+          >
+            Trang trước
+          </button>
+          <button
+            disabled={page * data.pageSize >= data.total}
+            onClick={() => setPage(p => p + 1)}
+          >
+            Trang sau
+          </button>
+        </>
+      )}
+    </section>
+  );
 }

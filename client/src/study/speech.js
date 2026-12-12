@@ -3,12 +3,20 @@ import { api } from '../shared/api';
 
 let current;
 
-export function speak(text, accent, rate = 1, onError = () => {}, onEnd = () => {}) {
+export function speak(
+  text,
+  accent,
+  rate = 1,
+  onError = () => {},
+  onEnd = () => {}
+) {
   current?.();
   const source = window.speechSynthesis;
   const language = accent === 'Anh-Anh' ? 'en-GB' : 'en-US';
   const phrase = text?.trim();
-  const clip = Object.hasOwn(clips, phrase) ? '/media/speech/' + clips[phrase] + '.wav' : null;
+  const clip = Object.hasOwn(clips, phrase)
+    ? '/media/speech/' + clips[phrase] + '.wav'
+    : null;
   let cleanup = () => {};
   let done = false;
 
@@ -39,7 +47,7 @@ export function speak(text, accent, rate = 1, onError = () => {}, onEnd = () => 
       }
     }
 
-    if (language === 'en-GB' && await playClip()) {
+    if (language === 'en-GB' && (await playClip())) {
       finish();
       return;
     }
@@ -62,7 +70,7 @@ export function speak(text, accent, rate = 1, onError = () => {}, onEnd = () => 
       }
       finish();
     } catch {
-      if (language === 'en-US' && await playClip()) {
+      if (language === 'en-US' && (await playClip())) {
         finish();
         return;
       }
@@ -79,7 +87,10 @@ export function speak(text, accent, rate = 1, onError = () => {}, onEnd = () => 
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.rate = rate;
-    const timer = window.setTimeout(fallback, Math.max(7000, 3000 + text.length * 170 / rate));
+    const timer = window.setTimeout(
+      fallback,
+      Math.max(7000, 3000 + (text.length * 170) / rate)
+    );
     cleanup = () => {
       window.clearTimeout(timer);
       utterance.onend = utterance.onerror = null;
@@ -107,8 +118,14 @@ export function speak(text, accent, rate = 1, onError = () => {}, onEnd = () => 
 
   function findVoice(allowFallback) {
     const voices = source.getVoices();
-    return voices.find(voice => voice.lang.toLowerCase() === language.toLowerCase()) ??
-      (allowFallback ? voices.find(voice => /^en(?:[-_]|$)/i.test(voice.lang)) : undefined);
+    return (
+      voices.find(
+        voice => voice.lang.toLowerCase() === language.toLowerCase()
+      ) ??
+      (allowFallback
+        ? voices.find(voice => /^en(?:[-_]|$)/i.test(voice.lang))
+        : undefined)
+    );
   }
   function ready() {
     const voice = findVoice(false);

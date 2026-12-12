@@ -76,7 +76,7 @@
 
 .settings-file[aria-disabled] {
   cursor: default;
-  opacity: .6;
+  opacity: 0.6;
 }
 
 .settings-file:focus-within {
@@ -135,7 +135,7 @@
 
 .settings-facts dt {
   color: var(--skill-muted);
-  font-size: .8rem;
+  font-size: 0.8rem;
 }
 
 .settings-facts dd {
@@ -152,7 +152,7 @@
   border-radius: 6px;
   background: var(--skill-wash);
   color: var(--skill-ink);
-  font-size: .77rem;
+  font-size: 0.77rem;
 }
 
 .settings-learning-facts {
@@ -226,18 +226,18 @@
   border: 1px solid var(--skill-hairline);
   border-radius: 20px;
   background: var(--skill-edge);
-  transition: background .18s ease;
+  transition: background 0.18s ease;
   pointer-events: none;
 }
 
 .settings-toggle::before {
-  content: "";
+  content: '';
   width: 18px;
   height: 18px;
   border-radius: 50%;
   background: #fffefa;
   box-shadow: 0 1px 3px #20313344;
-  transition: transform .18s ease;
+  transition: transform 0.18s ease;
 }
 
 .settings-theme input:checked + .settings-toggle {

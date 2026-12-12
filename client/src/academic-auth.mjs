@@ -16,8 +16,13 @@ export function registrationErrors({ name, email, password, confirmation }) {
   const errors = {};
   const displayName = name.trim();
   const address = email.trim();
-  if (displayName.length < 2 || displayName.length > 40 || /\p{Cc}/u.test(displayName)) {
-    errors.name = 'Tên hiển thị phải có từ 2 đến 40 ký tự và không chứa ký tự điều khiển.';
+  if (
+    displayName.length < 2 ||
+    displayName.length > 40 ||
+    /\p{Cc}/u.test(displayName)
+  ) {
+    errors.name =
+      'Tên hiển thị phải có từ 2 đến 40 ký tự và không chứa ký tự điều khiển.';
   }
   const emailFormat =
     /^[^\s@]+@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
@@ -26,6 +31,7 @@ export function registrationErrors({ name, email, password, confirmation }) {
   }
   const invalidPassword = passwordError(password);
   if (invalidPassword) errors.password = invalidPassword;
-  if (!confirmation || confirmation !== password) errors.confirmation = 'Mật khẩu xác nhận chưa khớp.';
+  if (!confirmation || confirmation !== password)
+    errors.confirmation = 'Mật khẩu xác nhận chưa khớp.';
   return errors;
 }

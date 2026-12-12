@@ -39,7 +39,7 @@
 
 .staff-workspace .v6-main .btn:disabled {
   cursor: not-allowed;
-  opacity: .65;
+  opacity: 0.65;
 }
 
 .staff-workspace .v6-main :is(.ws-table, .v6-pagination) .btn {
@@ -52,8 +52,27 @@
   gap: 10px 12px;
 }
 
-.staff-workspace :is(.v6-toolbar, .v6-form, .academic-form, .teacher-course-fields, .teacher-media-form, .material-editor)
-  label:has(> :is(input:not([type=checkbox], [type=radio], [type=range], [type=hidden]), select, textarea)) {
+.staff-workspace
+  :is(
+    .v6-toolbar,
+    .v6-form,
+    .academic-form,
+    .teacher-course-fields,
+    .teacher-media-form,
+    .material-editor
+  )
+  label:has(
+    > :is(
+      input:not(
+        [type='checkbox'],
+        [type='radio'],
+        [type='range'],
+        [type='hidden']
+      ),
+      select,
+      textarea
+    )
+  ) {
   display: grid;
   align-content: start;
   gap: 6px;
@@ -64,7 +83,9 @@
   line-height: 1.35;
 }
 
-.staff-workspace .v6-toolbar > label:has(> :is(input:not([type=checkbox], [type=radio]), select)) {
+.staff-workspace
+  .v6-toolbar
+  > label:has(> :is(input:not([type='checkbox'], [type='radio']), select)) {
   flex: 0 1 clamp(9rem, 13vw, 12rem);
 }
 
@@ -86,8 +107,25 @@
   white-space: normal;
 }
 
-.staff-workspace :is(.v6-toolbar > label, .v6-form, .academic-form, .teacher-course-fields, .teacher-media-form, .material-editor)
-  :is(input:not([type=checkbox], [type=radio], [type=range], [type=hidden]), select, textarea) {
+.staff-workspace
+  :is(
+    .v6-toolbar > label,
+    .v6-form,
+    .academic-form,
+    .teacher-course-fields,
+    .teacher-media-form,
+    .material-editor
+  )
+  :is(
+    input:not(
+      [type='checkbox'],
+      [type='radio'],
+      [type='range'],
+      [type='hidden']
+    ),
+    select,
+    textarea
+  ) {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -124,15 +162,32 @@
   color: #60766c;
 }
 
-.staff-workspace :is(.v6-toolbar > label, .v6-form, .academic-form, .teacher-course-fields, .material-editor) select:not([multiple], [size]) {
+.staff-workspace
+  :is(
+    .v6-toolbar > label,
+    .v6-form,
+    .academic-form,
+    .teacher-course-fields,
+    .material-editor
+  )
+  select:not([multiple], [size]) {
   appearance: none;
   padding-inline-end: 34px;
-  background: linear-gradient(45deg, transparent 50%, var(--staff-label) 50%) right 16px center / 5px 5px no-repeat,
-    linear-gradient(135deg, var(--staff-label) 50%, transparent 50%) right 11px center / 5px 5px no-repeat,
+  background:
+    linear-gradient(45deg, transparent 50%, var(--staff-label) 50%) right 16px
+      center / 5px 5px no-repeat,
+    linear-gradient(135deg, var(--staff-label) 50%, transparent 50%) right 11px
+      center / 5px 5px no-repeat,
     var(--staff-field-fill);
 }
 
-.staff-workspace .v6-toolbar :is(.v61-filter select, label > input:not([type=checkbox], [type=radio]), label > select) {
+.staff-workspace
+  .v6-toolbar
+  :is(
+    .v61-filter select,
+    label > input:not([type='checkbox'], [type='radio']),
+    label > select
+  ) {
   height: var(--staff-control-height);
   max-width: 100%;
 }
@@ -156,14 +211,14 @@
   background: #fff;
 }
 
-.staff-workspace .v6-toolbar > label:has(input[type=checkbox]) {
+.staff-workspace .v6-toolbar > label:has(input[type='checkbox']) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: var(--staff-control-height);
 }
 
-.staff-workspace .v6-main input:is([type=checkbox], [type=radio]) {
+.staff-workspace .v6-main input:is([type='checkbox'], [type='radio']) {
   appearance: none;
   display: inline-grid;
   place-items: center;
@@ -177,24 +232,26 @@
   border-radius: 5px;
   background: #fff;
   color: #fff;
-  vertical-align: -.2em;
+  vertical-align: -0.2em;
   cursor: pointer;
 }
 
-.staff-workspace .v6-main input[type=radio] {
+.staff-workspace .v6-main input[type='radio'] {
   border-radius: 50%;
 }
 
-.staff-workspace .v6-main input:is([type=checkbox], [type=radio]):enabled:hover {
+.staff-workspace
+  .v6-main
+  input:is([type='checkbox'], [type='radio']):enabled:hover {
   border-color: var(--staff-focus);
 }
 
-.staff-workspace .v6-main input[type=checkbox]:is(:checked, :indeterminate) {
+.staff-workspace .v6-main input[type='checkbox']:is(:checked, :indeterminate) {
   border-color: var(--staff-focus);
   background: var(--staff-focus);
 }
 
-.staff-workspace .v6-main input[type=checkbox]:checked::after {
+.staff-workspace .v6-main input[type='checkbox']:checked::after {
   content: '';
   inline-size: 5px;
   block-size: 9px;
@@ -203,7 +260,7 @@
   transform: translateY(-1px) rotate(45deg);
 }
 
-.staff-workspace .v6-main input[type=checkbox]:indeterminate::after {
+.staff-workspace .v6-main input[type='checkbox']:indeterminate::after {
   content: '';
   inline-size: 9px;
   block-size: 2px;
@@ -213,12 +270,12 @@
   transform: none;
 }
 
-.staff-workspace .v6-main input[type=radio]:checked {
+.staff-workspace .v6-main input[type='radio']:checked {
   border-color: var(--staff-focus);
   color: var(--staff-focus);
 }
 
-.staff-workspace .v6-main input[type=radio]:checked::after {
+.staff-workspace .v6-main input[type='radio']:checked::after {
   content: '';
   inline-size: 8px;
   block-size: 8px;
@@ -226,14 +283,14 @@
   background: currentColor;
 }
 
-.staff-workspace .v6-main input:is([type=checkbox], [type=radio]):disabled {
+.staff-workspace .v6-main input:is([type='checkbox'], [type='radio']):disabled {
   border-color: #acbab3;
   background: #eaf0ec;
   color: #586d63;
   cursor: not-allowed;
 }
 
-.staff-workspace .material-option label:has(> input[type=radio]) {
+.staff-workspace .material-option label:has(> input[type='radio']) {
   gap: 9px;
   min-height: var(--staff-control-height);
   padding: 6px 11px;
@@ -245,13 +302,13 @@
   cursor: pointer;
 }
 
-.staff-workspace .material-option label:has(> input[type=radio]:checked) {
+.staff-workspace .material-option label:has(> input[type='radio']:checked) {
   border-color: #70a38a;
   background: #dcefe5;
   color: #174f3d;
 }
 
-.staff-workspace .material-option label:has(> input[type=radio]:disabled) {
+.staff-workspace .material-option label:has(> input[type='radio']:disabled) {
   border-color: #d4ded8;
   background: #f3f6f3;
   color: #607269;
@@ -264,7 +321,8 @@
   color: var(--staff-control-text);
 }
 
-.staff-workspace .v6-modal:has(> .academic-form):not(:has(> .academic-review-content)) {
+.staff-workspace
+  .v6-modal:has(> .academic-form):not(:has(> .academic-review-content)) {
   width: min(100%, 660px);
   padding: clamp(17px, 3vw, 28px);
   border-radius: 20px;
@@ -285,25 +343,36 @@
   border-top: 1px solid #e0e9e2;
 }
 
-.staff-workspace :is(button, a, input, select, textarea, summary):focus-visible {
+.staff-workspace
+  :is(button, a, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--staff-focus);
   outline-offset: 2px;
 }
 
 @media (forced-colors: active) {
-  .staff-workspace .v6-main input:is([type=checkbox], [type=radio]),
-  .staff-workspace :is(.v6-toolbar > label, .v6-form, .academic-form, .teacher-course-fields, .material-editor) select:not([multiple], [size]) {
+  .staff-workspace .v6-main input:is([type='checkbox'], [type='radio']),
+  .staff-workspace
+    :is(
+      .v6-toolbar > label,
+      .v6-form,
+      .academic-form,
+      .teacher-course-fields,
+      .material-editor
+    )
+    select:not([multiple], [size]) {
     appearance: auto;
     background-image: none;
   }
 
-  .staff-workspace .v6-main input:is([type=checkbox], [type=radio])::after {
+  .staff-workspace .v6-main input:is([type='checkbox'], [type='radio'])::after {
     display: none;
   }
 }
 
 @media (max-width: 600px) {
-  .staff-workspace .v6-toolbar > label:has(> :is(input:not([type=checkbox], [type=radio]), select)) {
+  .staff-workspace
+    .v6-toolbar
+    > label:has(> :is(input:not([type='checkbox'], [type='radio']), select)) {
     flex: 1 1 min(100%, 9.5rem);
   }
 

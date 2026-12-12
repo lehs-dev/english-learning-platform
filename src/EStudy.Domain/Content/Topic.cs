@@ -9,6 +9,7 @@ namespace EStudy.Domain.Content;
 public sealed class Topic
 {
     private Topic() { }
+
     private Topic(Guid id, string slug, string name)
     {
         Id = id;
@@ -22,16 +23,52 @@ public sealed class Topic
 
     public const int MaxPerCourse = 3;
 
-    private static readonly (Guid Id, string Slug, string Name)[] CatalogueEntries =
+    private static readonly (
+        Guid Id,
+        string Slug,
+        string Name
+    )[] CatalogueEntries =
     [
-        (Guid.Parse("574b9de6-8705-45dc-960b-5a1dc37002e2"), "grammar", "Grammar"),
-        (Guid.Parse("d175a7d4-748d-4498-bdbe-32062fbd1cd1"), "vocabulary", "Vocabulary"),
-        (Guid.Parse("318281e2-b1f3-464d-ba12-be2528166eeb"), "speaking", "Speaking"),
-        (Guid.Parse("54c48f70-02ba-49c2-b91d-5c09c2fbcecb"), "listening", "Listening"),
-        (Guid.Parse("24b888f2-9264-4885-87f5-d62b65d8d211"), "reading", "Reading"),
-        (Guid.Parse("fa8a39c3-8913-49f2-bf79-40e33befb347"), "writing", "Writing"),
-        (Guid.Parse("aec8acef-eafd-4dc4-a43a-b2f9057db846"), "pronunciation", "Pronunciation"),
-        (Guid.Parse("48bbe108-0f19-400d-81e6-db22a313c637"), "travel", "Travel"),
+        (
+            Guid.Parse("574b9de6-8705-45dc-960b-5a1dc37002e2"),
+            "grammar",
+            "Grammar"
+        ),
+        (
+            Guid.Parse("d175a7d4-748d-4498-bdbe-32062fbd1cd1"),
+            "vocabulary",
+            "Vocabulary"
+        ),
+        (
+            Guid.Parse("318281e2-b1f3-464d-ba12-be2528166eeb"),
+            "speaking",
+            "Speaking"
+        ),
+        (
+            Guid.Parse("54c48f70-02ba-49c2-b91d-5c09c2fbcecb"),
+            "listening",
+            "Listening"
+        ),
+        (
+            Guid.Parse("24b888f2-9264-4885-87f5-d62b65d8d211"),
+            "reading",
+            "Reading"
+        ),
+        (
+            Guid.Parse("fa8a39c3-8913-49f2-bf79-40e33befb347"),
+            "writing",
+            "Writing"
+        ),
+        (
+            Guid.Parse("aec8acef-eafd-4dc4-a43a-b2f9057db846"),
+            "pronunciation",
+            "Pronunciation"
+        ),
+        (
+            Guid.Parse("48bbe108-0f19-400d-81e6-db22a313c637"),
+            "travel",
+            "Travel"
+        ),
     ];
 
     public static IReadOnlyList<Topic> Catalogue { get; } =
@@ -53,7 +90,10 @@ public sealed class Topic
     public static Topic FromSlug(string slug)
     {
         if (!TryFromSlug(slug, out var topic))
-            throw new DomainException("content.invalid_topic", $"Unknown topic: {slug?.Trim()}.");
+            throw new DomainException(
+                "content.invalid_topic",
+                $"Unknown topic: {slug?.Trim()}."
+            );
         return topic;
     }
 

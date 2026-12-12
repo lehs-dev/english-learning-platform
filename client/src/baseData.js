@@ -7,7 +7,7 @@ export const modules = [
     icon: '⌨️',
     color: 'blue',
     count: 'Ngân hàng câu mẫu',
-    desc: 'Gõ lại câu mẫu, sửa lỗi và nhớ lâu.'
+    desc: 'Gõ lại câu mẫu, sửa lỗi và nhớ lâu.',
   },
   {
     id: 'tu-vung',
@@ -15,7 +15,7 @@ export const modules = [
     icon: '📒',
     color: 'purple',
     count: 'Kho từ mẫu',
-    desc: 'Học từ mới, ôn lại mỗi ngày.'
+    desc: 'Học từ mới, ôn lại mỗi ngày.',
   },
   {
     id: 'ngu-phap',
@@ -23,7 +23,7 @@ export const modules = [
     icon: '📝',
     color: 'peach',
     count: 'Chủ điểm theo cấp độ',
-    desc: 'Hiểu từng bước, đi từ cơ bản.'
+    desc: 'Hiểu từng bước, đi từ cơ bản.',
   },
   {
     id: 'tu-dien',
@@ -31,7 +31,7 @@ export const modules = [
     icon: '📖',
     color: 'yellow',
     count: 'Từ điển nội bộ',
-    desc: 'Nghĩa, cách đọc và ví dụ.'
+    desc: 'Nghĩa, cách đọc và ví dụ.',
   },
   {
     id: 'phat-am',
@@ -39,7 +39,7 @@ export const modules = [
     icon: '🎙️',
     color: 'teal',
     count: '44 âm & 2 nhóm âm cuối',
-    desc: 'Luyện phát âm chuẩn mỗi ngày.'
+    desc: 'Luyện phát âm chuẩn mỗi ngày.',
   },
   {
     id: 'luyen-dich-thuat',
@@ -47,7 +47,7 @@ export const modules = [
     icon: '📰',
     color: 'mint',
     count: 'Bài đọc theo cấp độ',
-    desc: 'Bản song ngữ, đọc hiểu và dịch đối chiếu.'
+    desc: 'Bản song ngữ, đọc hiểu và dịch đối chiếu.',
   },
   {
     id: 'video',
@@ -56,7 +56,7 @@ export const modules = [
     icon: '🎬',
     color: 'pink',
     count: 'Video có bài tập',
-    desc: 'Nghe, nhại, dịch và luyện tập.'
+    desc: 'Nghe, nhại, dịch và luyện tập.',
   },
   {
     id: 'lo-trinh',
@@ -65,7 +65,7 @@ export const modules = [
     icon: '🗺️',
     color: 'blue',
     count: 'Bài theo trình độ',
-    desc: 'A1 đến C2, theo từng chương.'
+    desc: 'A1 đến C2, theo từng chương.',
   },
   {
     id: 'giao-vien',
@@ -73,8 +73,8 @@ export const modules = [
     icon: '👩‍🏫',
     color: 'yellow',
     count: 'Khóa học EStudy',
-    desc: 'Khám phá khóa học và học cùng giáo viên.'
-  }
+    desc: 'Khám phá khóa học và học cùng giáo viên.',
+  },
 ];
 export const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 export const chapters = [
@@ -89,7 +89,7 @@ export const chapters = [
   'So sánh',
   'Tương lai',
   'Động từ khuyết thiếu',
-  'Ôn tập tổng hợp'
+  'Ôn tập tổng hợp',
 ];
 export const grammar = [
   'Động từ to be',
@@ -103,7 +103,7 @@ export const grammar = [
   'Hiện tại đơn',
   'Câu hỏi Wh',
   'Trạng từ tần suất',
-  'Have got'
+  'Have got',
 ];
 export const life = [
   'Du lịch',
@@ -117,7 +117,7 @@ export const life = [
   'Sở thích',
   'Đi lại',
   'Trường học',
-  'Thời tiết'
+  'Thời tiết',
 ];
 export const work = [
   'Văn phòng',
@@ -127,7 +127,7 @@ export const work = [
   'Kinh doanh',
   'Thuyết trình',
   'Dịch vụ khách hàng',
-  'Công nghệ'
+  'Công nghệ',
 ];
 export const topics = [
   'Travel',
@@ -137,7 +137,7 @@ export const topics = [
   'Education',
   'Work',
   'Health',
-  'Nature'
+  'Nature',
 ];
 export const topicVi = [
   'Du lịch',
@@ -147,16 +147,46 @@ export const topicVi = [
   'Giáo dục',
   'Công việc',
   'Sức khỏe',
-  'Thiên nhiên'
+  'Thiên nhiên',
 ];
 export const plan = [
   ['Ngữ pháp', 'Động từ to be • Bài hướng dẫn', 'ngu-phap/a1-to-be', 4],
-  ['Gõ câu', 'To be, mạo từ và số nhiều • Bài 1', 'go-cau/lo-trinh-a1/bai-1', 15],
-  ['Ngữ pháp', 'Mạo từ (a, an, the) • Bài hướng dẫn', 'ngu-phap/a1-articles', 4],
-  ['Gõ câu', 'To be, mạo từ và số nhiều • Bài 2', 'go-cau/lo-trinh-a1/bai-2', 15],
-  ['Gõ câu', 'To be, mạo từ và số nhiều • Bài 3', 'go-cau/lo-trinh-a1/bai-3', 15],
-  ['Từ vựng', 'Từ căn bản • Kho EStudy', 'tu-vung/oxford-3000/vset-demo/hoc', 10],
-  ['Ngữ pháp', 'Danh từ số nhiều • Bài hướng dẫn', 'ngu-phap/a1-plural-nouns', 4]
+  [
+    'Gõ câu',
+    'To be, mạo từ và số nhiều • Bài 1',
+    'go-cau/lo-trinh-a1/bai-1',
+    15,
+  ],
+  [
+    'Ngữ pháp',
+    'Mạo từ (a, an, the) • Bài hướng dẫn',
+    'ngu-phap/a1-articles',
+    4,
+  ],
+  [
+    'Gõ câu',
+    'To be, mạo từ và số nhiều • Bài 2',
+    'go-cau/lo-trinh-a1/bai-2',
+    15,
+  ],
+  [
+    'Gõ câu',
+    'To be, mạo từ và số nhiều • Bài 3',
+    'go-cau/lo-trinh-a1/bai-3',
+    15,
+  ],
+  [
+    'Từ vựng',
+    'Từ căn bản • Kho EStudy',
+    'tu-vung/oxford-3000/vset-demo/hoc',
+    10,
+  ],
+  [
+    'Ngữ pháp',
+    'Danh từ số nhiều • Bài hướng dẫn',
+    'ngu-phap/a1-plural-nouns',
+    4,
+  ],
 ];
 export const people = [
   ['Ngọc Hà', '🦉', 1774],
@@ -166,12 +196,12 @@ export const people = [
   ['Việt Châu Trương', '🐳', 1475],
   ['Alice Ho', '🌷', 1422],
   ['Trúc Thanh', '🐸', 1407],
-  ['Hoàng Minh', '🐻', 1388]
+  ['Hoàng Minh', '🐻', 1388],
 ];
 export const teachers = [
   ['Ms. Linh', '👩🏻‍🏫', 'IELTS 8.0', 'Giao tiếp • IELTS', 'Thứ 2 – Thứ 6'],
   ['Mr. David', '👨🏼‍🏫', 'TESOL', 'Phát âm • Giao tiếp', 'Thứ 3 – Chủ nhật'],
-  ['Ms. Mai', '👩🏻‍💻', 'TOEIC 980', 'Ngữ pháp • TOEIC', 'Thứ 2 – Thứ 7']
+  ['Ms. Mai', '👩🏻‍💻', 'TOEIC 980', 'Ngữ pháp • TOEIC', 'Thứ 2 – Thứ 7'],
 ];
 const originalWords = [
   {
@@ -180,7 +210,7 @@ const originalWords = [
     ipa: '/həˈləʊ/',
     type: 'interjection',
     example: 'Hello, how are you?',
-    trans: 'Xin chào, bạn khỏe không?'
+    trans: 'Xin chào, bạn khỏe không?',
   },
   {
     en: 'shoe',
@@ -188,7 +218,7 @@ const originalWords = [
     ipa: '/ʃuː/',
     type: 'noun',
     example: 'These shoes are new.',
-    trans: 'Những đôi giày này còn mới.'
+    trans: 'Những đôi giày này còn mới.',
   },
   {
     en: 'commitment',
@@ -196,7 +226,7 @@ const originalWords = [
     ipa: '/kəˈmɪtmənt/',
     type: 'noun',
     example: 'Learning requires commitment.',
-    trans: 'Việc học đòi hỏi sự cam kết.'
+    trans: 'Việc học đòi hỏi sự cam kết.',
   },
   {
     en: 'apple',
@@ -204,7 +234,7 @@ const originalWords = [
     ipa: '/ˈæpəl/',
     type: 'noun',
     example: 'I eat an apple every day.',
-    trans: 'Tôi ăn một quả táo mỗi ngày.'
+    trans: 'Tôi ăn một quả táo mỗi ngày.',
   },
   {
     en: 'travel',
@@ -212,7 +242,7 @@ const originalWords = [
     ipa: '/ˈtrævəl/',
     type: 'verb',
     example: 'I love to travel.',
-    trans: 'Tôi thích đi du lịch.'
+    trans: 'Tôi thích đi du lịch.',
   },
   {
     en: 'beautiful',
@@ -220,7 +250,7 @@ const originalWords = [
     ipa: '/ˈbjuːtɪfəl/',
     type: 'adjective',
     example: 'It is a beautiful day.',
-    trans: 'Hôm nay là một ngày đẹp trời.'
+    trans: 'Hôm nay là một ngày đẹp trời.',
   },
   {
     en: 'book',
@@ -228,7 +258,7 @@ const originalWords = [
     ipa: '/bʊk/',
     type: 'noun',
     example: 'This is my book.',
-    trans: 'Đây là sách của tôi.'
+    trans: 'Đây là sách của tôi.',
   },
   {
     en: 'learn',
@@ -236,7 +266,7 @@ const originalWords = [
     ipa: '/lɜːn/',
     type: 'verb',
     example: 'We learn English together.',
-    trans: 'Chúng tôi học tiếng Anh cùng nhau.'
+    trans: 'Chúng tôi học tiếng Anh cùng nhau.',
   },
   {
     en: 'friend',
@@ -244,8 +274,8 @@ const originalWords = [
     ipa: '/frend/',
     type: 'noun',
     example: 'She is my best friend.',
-    trans: 'Cô ấy là bạn thân nhất của tôi.'
-  }
+    trans: 'Cô ấy là bạn thân nhất của tôi.',
+  },
 ];
 export const words = enrichWords([...originalWords, ...addedWords]);
 export const sentences = [
@@ -253,14 +283,14 @@ export const sentences = [
   ['She is my friend.', 'Cô ấy là bạn của tôi.'],
   ['They are at school.', 'Họ đang ở trường.'],
   ['This is an apple.', 'Đây là một quả táo.'],
-  ['We learn English every day.', 'Chúng tôi học tiếng Anh mỗi ngày.']
+  ['We learn English every day.', 'Chúng tôi học tiếng Anh mỗi ngày.'],
 ];
 export const questions = [
   ['I ___ a student.', ['am', 'is', 'are'], 'am'],
   ['She ___ happy.', ['am', 'is', 'are'], 'is'],
   ['They ___ friends.', ['am', 'is', 'are'], 'are'],
   ['It is ___ apple.', ['a', 'an', 'the'], 'an'],
-  ['Two ___.', ['book', 'books', 'bookes'], 'books']
+  ['Two ___.', ['book', 'books', 'bookes'], 'books'],
 ];
 export const videos = [
   ['English greetings · EStudy', 'EStudy · học liệu tự tạo', '👋', '0:15'],
@@ -269,7 +299,7 @@ export const videos = [
   ['Why do we sleep?', 'TED-Ed', '🌙', '5:10'],
   ['English Conversation Practice', 'BBC Learning English', '💬', '8:20'],
   ['The power of habits', 'TED', '🌱', '6:45'],
-  ['A day in London', 'Easy English', '🇬🇧', '7:18']
+  ['A day in London', 'Easy English', '🇬🇧', '7:18'],
 ];
 export const slug = s =>
   s

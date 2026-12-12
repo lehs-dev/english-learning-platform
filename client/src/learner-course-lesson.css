@@ -11,7 +11,12 @@
   --lesson-on-accent: #fffefa;
   --lesson-focus: #538e74;
   --lesson-hero: linear-gradient(113deg, #fff9ec 0%, #f8f4e6 52%, #e5efdf 100%);
-  --lesson-session-hero: linear-gradient(113deg, #fff9ec 3%, #f9f2eb 66%, #eee5f4 100%);
+  --lesson-session-hero: linear-gradient(
+    113deg,
+    #fff9ec 3%,
+    #f9f2eb 66%,
+    #eee5f4 100%
+  );
   --lesson-rings: #94774514;
   --lesson-shadow: 0 2px 0 #89764b12, 0 9px 28px #5949250b;
   display: grid;
@@ -22,7 +27,7 @@
   color: var(--lesson-ink);
 }
 
-html[data-dark=yes] .teacher-course-view {
+html[data-dark='yes'] .teacher-course-view {
   --lesson-ink: #edf1e9;
   --lesson-muted: #bacabd;
   --lesson-border: #475b4e;
@@ -41,7 +46,8 @@ html[data-dark=yes] .teacher-course-view {
   color-scheme: dark;
 }
 
-.teacher-course-view :is(a, button, summary, input, textarea, select):focus-visible {
+.teacher-course-view
+  :is(a, button, summary, input, textarea, select):focus-visible {
   outline: 2px solid var(--lesson-focus);
   outline-offset: 3px;
 }
@@ -85,7 +91,9 @@ html[data-dark=yes] .teacher-course-view {
   inset: auto -30px -56% auto;
   border: 1px solid var(--lesson-rings);
   border-radius: 50%;
-  box-shadow: 0 0 0 24px var(--lesson-rings), 0 0 0 50px var(--lesson-rings);
+  box-shadow:
+    0 0 0 24px var(--lesson-rings),
+    0 0 0 50px var(--lesson-rings);
   content: '';
   pointer-events: none;
 }
@@ -96,7 +104,7 @@ html[data-dark=yes] .teacher-course-view {
   color: var(--lesson-ink);
   font-size: clamp(1.85rem, 3.7vw, 3.55rem);
   font-weight: 790;
-  letter-spacing: -.04em;
+  letter-spacing: -0.04em;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
@@ -126,7 +134,7 @@ html[data-dark=yes] .teacher-course-view {
   border-radius: 999px;
   background: var(--lesson-surface);
   color: var(--lesson-muted);
-  font-size: .83rem;
+  font-size: 0.83rem;
   font-weight: 700;
 }
 
@@ -134,7 +142,7 @@ html[data-dark=yes] .teacher-course-view {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: .25rem .55rem;
+  gap: 0.25rem 0.55rem;
   margin-top: 16px;
   color: var(--lesson-muted);
 }
@@ -142,7 +150,7 @@ html[data-dark=yes] .teacher-course-view {
 .teacher-lesson-byline a {
   color: var(--lesson-accent);
   font-weight: 750;
-  text-underline-offset: .2em;
+  text-underline-offset: 0.2em;
   overflow-wrap: anywhere;
 }
 
@@ -191,11 +199,11 @@ html[data-dark=yes] .teacher-course-view {
 .teacher-lesson-surface h2 {
   margin: 0;
   font-size: 1.28rem;
-  letter-spacing: -.025em;
+  letter-spacing: -0.025em;
 }
 
 .teacher-lesson-objective {
-  margin: .65rem 0 0;
+  margin: 0.65rem 0 0;
   color: var(--lesson-muted);
   line-height: 1.65;
   white-space: pre-wrap;
@@ -207,17 +215,18 @@ html[data-dark=yes] .teacher-course-view {
   align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
-  margin-bottom: .85rem;
+  margin-bottom: 0.85rem;
 }
 
 .teacher-lesson-outline-heading span {
   color: var(--lesson-muted);
-  font-size: .88rem;
+  font-size: 0.88rem;
 }
 
-.teacher-course-totals, .teacher-lesson-counts {
+.teacher-course-totals,
+.teacher-lesson-counts {
   color: var(--lesson-muted);
-  font-size: .88rem;
+  font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.45;
 }
@@ -227,7 +236,7 @@ html[data-dark=yes] .teacher-course-view {
 }
 
 .teacher-lesson-selected-counts {
-  margin-top: .65rem;
+  margin-top: 0.65rem;
 }
 
 .teacher-lesson-outline {
@@ -243,7 +252,7 @@ html[data-dark=yes] .teacher-course-view {
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   grid-template-areas: 'index title done arrow';
   align-items: center;
-  gap: .6rem;
+  gap: 0.6rem;
   min-height: 56px;
   padding: 9px 12px;
   border: 1px solid var(--lesson-border);
@@ -254,7 +263,7 @@ html[data-dark=yes] .teacher-course-view {
 }
 
 .teacher-lesson-outline li > a:hover,
-.teacher-lesson-outline li > a[aria-current=page] {
+.teacher-lesson-outline li > a[aria-current='page'] {
   border-color: var(--lesson-focus);
   background: var(--lesson-selected);
 }
@@ -269,17 +278,18 @@ html[data-dark=yes] .teacher-course-view {
   border-radius: 10px;
   background: var(--lesson-surface);
   color: var(--lesson-accent);
-  font-size: .88rem;
+  font-size: 0.88rem;
   font-weight: 750;
 }
 
-.teacher-lesson-outline-title, .teacher-lesson-outline li > div > strong {
+.teacher-lesson-outline-title,
+.teacher-lesson-outline li > div > strong {
   grid-area: title;
 }
 
 .teacher-lesson-outline-title {
   display: grid;
-  gap: .16rem;
+  gap: 0.16rem;
   min-width: 0;
 }
 
@@ -291,13 +301,13 @@ html[data-dark=yes] .teacher-course-view {
 .teacher-lesson-done {
   grid-area: done;
   color: var(--lesson-accent);
-  font-size: .82rem;
+  font-size: 0.82rem;
   font-weight: 700;
 }
 
 .teacher-lesson-enrollment {
   display: grid;
-  gap: .8rem;
+  gap: 0.8rem;
 }
 
 .teacher-lesson-enrollment p {
@@ -308,7 +318,7 @@ html[data-dark=yes] .teacher-course-view {
 
 .teacher-lesson-action-stack {
   display: grid;
-  gap: .5rem;
+  gap: 0.5rem;
 }
 
 .teacher-lesson-enrollment progress {
@@ -336,7 +346,13 @@ html[data-dark=yes] .teacher-course-view {
   border-radius: 99px;
 }
 
-.teacher-course-view :is(.teacher-lesson-enrollment, .teacher-session-actions, .teacher-session-paused) .btn {
+.teacher-course-view
+  :is(
+    .teacher-lesson-enrollment,
+    .teacher-session-actions,
+    .teacher-session-paused
+  )
+  .btn {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -352,24 +368,42 @@ html[data-dark=yes] .teacher-course-view {
   text-decoration: none;
 }
 
-.teacher-course-view :is(.teacher-lesson-enrollment, .teacher-session-actions, .teacher-session-paused) .btn.dark {
+.teacher-course-view
+  :is(
+    .teacher-lesson-enrollment,
+    .teacher-session-actions,
+    .teacher-session-paused
+  )
+  .btn.dark {
   border-color: var(--lesson-accent);
   background: var(--lesson-accent);
   color: var(--lesson-on-accent);
 }
 
-.teacher-course-view :is(.teacher-lesson-enrollment, .teacher-session-actions, .teacher-session-paused) .btn:hover:not(:disabled) {
+.teacher-course-view
+  :is(
+    .teacher-lesson-enrollment,
+    .teacher-session-actions,
+    .teacher-session-paused
+  )
+  .btn:hover:not(:disabled) {
   border-color: var(--lesson-focus);
 }
 
-.teacher-course-view :is(.teacher-lesson-enrollment, .teacher-session-actions, .teacher-session-paused) .btn.dark:hover:not(:disabled) {
+.teacher-course-view
+  :is(
+    .teacher-lesson-enrollment,
+    .teacher-session-actions,
+    .teacher-session-paused
+  )
+  .btn.dark:hover:not(:disabled) {
   background: var(--lesson-accent-hover);
   border-color: var(--lesson-accent-hover);
 }
 
 .teacher-lesson-notice {
   margin: 0;
-  padding: .75rem 1rem;
+  padding: 0.75rem 1rem;
   border: 1px solid var(--lesson-border);
   border-radius: 12px;
   background: var(--lesson-selected);
@@ -455,9 +489,9 @@ html[data-dark=yes] .teacher-course-view {
 }
 
 .teacher-course-view .learning-activities > section > .muted:first-child {
-  margin: 0 0 .9rem;
+  margin: 0 0 0.9rem;
   color: var(--lesson-muted);
-  font-size: .83rem;
+  font-size: 0.83rem;
   font-weight: 720;
 }
 
@@ -490,7 +524,7 @@ html[data-dark=yes] .teacher-course-view {
 .teacher-course-view .lesson-quiz-question label {
   display: flex;
   align-items: center;
-  gap: .6rem;
+  gap: 0.6rem;
   min-height: 44px;
   margin-bottom: 5px;
   padding: 8px 10px;
@@ -513,7 +547,7 @@ html[data-dark=yes] .teacher-course-view {
   background: var(--lesson-selected);
 }
 
-.teacher-course-view .lesson-quiz-question input[type=radio] {
+.teacher-course-view .lesson-quiz-question input[type='radio'] {
   margin: 0;
   width: 16px;
   height: 16px;
@@ -521,7 +555,7 @@ html[data-dark=yes] .teacher-course-view {
 }
 
 .teacher-course-view .quiz-answer-explanation {
-  padding: .5rem .75rem;
+  padding: 0.5rem 0.75rem;
   border-inline-start: 2px solid var(--lesson-border);
   border-radius: 7px;
   background: var(--lesson-note);
@@ -552,7 +586,7 @@ html[data-dark=yes] .teacher-course-view {
   font-weight: 700;
 }
 
-.teacher-course-view .learning-activities form > button:not([type=button]) {
+.teacher-course-view .learning-activities form > button:not([type='button']) {
   padding-inline: 1rem;
   border-color: var(--lesson-accent);
   background: var(--lesson-accent);
@@ -560,7 +594,7 @@ html[data-dark=yes] .teacher-course-view {
 }
 
 .teacher-course-view .learning-activities button:disabled {
-  opacity: .58;
+  opacity: 0.58;
   cursor: default;
 }
 
@@ -580,8 +614,8 @@ html[data-dark=yes] .teacher-course-view {
   background: var(--lesson-wash);
 }
 
-.teacher-course-view .learning-activities form > [role=status] {
-  margin: .8rem 0;
+.teacher-course-view .learning-activities form > [role='status'] {
+  margin: 0.8rem 0;
   padding: 1rem;
   border: 1px solid var(--lesson-border);
   border-inline-start: 3px solid var(--lesson-focus);
@@ -590,16 +624,16 @@ html[data-dark=yes] .teacher-course-view {
   color: var(--lesson-ink);
 }
 
-.teacher-course-view .learning-activities form > [role=status] ol,
+.teacher-course-view .learning-activities form > [role='status'] ol,
 .teacher-session-result ol {
   padding-inline-start: 1.25rem;
   overflow-wrap: anywhere;
 }
 
-.teacher-course-view .learning-activities form > [role=status] li + li,
+.teacher-course-view .learning-activities form > [role='status'] li + li,
 .teacher-session-result ol li + li {
-  margin-top: .8rem;
-  padding-top: .8rem;
+  margin-top: 0.8rem;
+  padding-top: 0.8rem;
   border-top: 1px solid var(--lesson-border);
 }
 
@@ -617,11 +651,11 @@ html[data-dark=yes] .teacher-course-view {
   margin: 0;
   color: inherit;
   font-size: clamp(1.3rem, 2.5vw, 1.95rem);
-  letter-spacing: -.025em;
+  letter-spacing: -0.025em;
 }
 
 .teacher-session-result > section > article.panel p {
-  margin: .45rem 0 0;
+  margin: 0.45rem 0 0;
   color: var(--lesson-ink);
 }
 
@@ -666,7 +700,9 @@ html[data-dark=yes] .teacher-course-view {
 }
 
 @media (max-width: 560px) {
-  .teacher-course-view, .teacher-lesson-layout, .teacher-lesson-main {
+  .teacher-course-view,
+  .teacher-lesson-layout,
+  .teacher-lesson-main {
     gap: 12px;
   }
   .teacher-lesson-hero {
@@ -675,7 +711,7 @@ html[data-dark=yes] .teacher-course-view {
   .teacher-lesson-outline li > :is(a, div) {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: 'index title arrow' 'index done arrow';
-    column-gap: .6rem;
+    column-gap: 0.6rem;
     row-gap: 0;
   }
   .teacher-lesson-neighbors {

@@ -4,14 +4,23 @@ import {
   grammarLessons,
   readingLessons,
   videoLessons,
-  pronunciationDetails
+  pronunciationDetails,
 } from './catalog.js';
 import { textItem, choiceItem, searchKey } from './model.js';
 export const slug = s =>
   searchKey(s)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-const activity = (module, id, title, level, mode, items, completionKey = id, version = 1) => ({
+const activity = (
+  module,
+  id,
+  title,
+  level,
+  mode,
+  items,
+  completionKey = id,
+  version = 1
+) => ({
   module,
   id,
   title,
@@ -19,21 +28,27 @@ const activity = (module, id, title, level, mode, items, completionKey = id, ver
   mode,
   items,
   completionKey,
-  version
+  version,
 });
 const pairItems = (pairs, mode) =>
   pairs.map(p =>
     textItem(
       p.id,
-      mode === 'listen' ? 'Nghe rồi viết lại câu tiếng Anh' : mode === 'copy' ? p.en : p.vi,
-      mode === 'translate' && p.alternates?.length ? [p.en, ...p.alternates] : p.en,
+      mode === 'listen'
+        ? 'Nghe rồi viết lại câu tiếng Anh'
+        : mode === 'copy'
+          ? p.en
+          : p.vi,
+      mode === 'translate' && p.alternates?.length
+        ? [p.en, ...p.alternates]
+        : p.en,
       {
         audio: p.en,
         reference: p.en,
         translation: p.vi,
         explanation:
           'Đối chiếu câu tham chiếu. Dấu câu cuối, chữ hoa/thường và khoảng trắng được chuẩn hóa.',
-        visible: mode === 'copy'
+        visible: mode === 'copy',
       }
     )
   );
@@ -52,9 +67,20 @@ export function grammarActivity(topic, mode) {
     mode === 'fill'
       ? topic.items
           .filter(item => (item.prompt.match(/_{3,}/g) || []).length === 1)
-          .map(item => textItem(item.id, item.prompt, item.correct, { explanation: item.explanation }))
+          .map(item =>
+            textItem(item.id, item.prompt, item.correct, {
+              explanation: item.explanation,
+            })
+          )
       : topic.items;
-  return activity('Grammar', 'ngu-phap/' + topic.id, topic.title, topic.level, mode, items);
+  return activity(
+    'Grammar',
+    'ngu-phap/' + topic.id,
+    topic.title,
+    topic.level,
+    mode,
+    items
+  );
 }
 export function grammarCatalog(content) {
   const names = content.grammar || [];
@@ -71,10 +97,13 @@ export function grammarCatalog(content) {
           examples: [],
           errors: [],
           items: [],
-          version: 1
-        }
+          version: 1,
+        };
   });
-  return [...result, ...grammarLessons.filter(g => g.level !== 'A1' && !names.includes(g.title))]
+  return [
+    ...result,
+    ...grammarLessons.filter(g => g.level !== 'A1' && !names.includes(g.title)),
+  ];
 }
 export function readingCatalog(content) {
   return (content.articles || []).map(a => {
@@ -94,9 +123,9 @@ export function readingCatalog(content) {
           topic: curated?.topic || 'Khác',
           paragraphs: en.map((p, i) => [p, vi[i] || '']),
           words: [],
-          questions: []
-        }
-  })
+          questions: [],
+        };
+  });
 }
 export function readingActivity(a, mode) {
   const id = 'luyen-dich-thuat/bai-doc/' + a.id;
@@ -107,20 +136,40 @@ export function readingActivity(a, mode) {
     a.level,
     mode,
     mode === 'comprehension'
-      ? a.questions.map(([p, o, c, e], i) => choiceItem(a.id + '-q' + i, p, o, c, { explanation: e }))
+      ? a.questions.map(([p, o, c, e], i) =>
+          choiceItem(a.id + '-q' + i, p, o, c, { explanation: e })
+        )
       : mode === 'read'
-        ? [{ id: a.id + '-read', type: 'confirm', prompt: 'Tôi đã đọc và đối chiếu bản song ngữ.' }]
+        ? [
+            {
+              id: a.id + '-read',
+              type: 'confirm',
+              prompt: 'Tôi đã đọc và đối chiếu bản song ngữ.',
+            },
+          ]
         : pairItems(
             a.paragraphs
               .filter(p => p[0] && p[1])
-              .map(([en, vi], i) => ({ id: a.id + '-p' + i, en, vi, alternates: a.alternates?.[i] })),
+              .map(([en, vi], i) => ({
+                id: a.id + '-p' + i,
+                en,
+                vi,
+                alternates: a.alternates?.[i],
+              })),
             mode
           ),
     mode === 'read' ? id : id + '/' + mode
   );
 }
 export function translationActivity(pairs, id, mode = 'translate') {
-  return activity('Reading', id, 'Luyện dịch từng câu', null, mode, pairItems(pairs, mode));
+  return activity(
+    'Reading',
+    id,
+    'Luyện dịch từng câu',
+    null,
+    mode,
+    pairItems(pairs, mode)
+  );
 }
 export const vocabTopics = [
   'Travel',
@@ -130,7 +179,7 @@ export const vocabTopics = [
   'Education',
   'Work',
   'Health',
-  'Nature'
+  'Nature',
 ];
 export function vocabActivity(words, all, id, title, mode) {
   const items = words.map((w, i) => {
@@ -139,7 +188,7 @@ export function vocabActivity(words, all, id, title, mode) {
       word: w.en,
       reference: w.en + ' — ' + w.vi,
       translation: w.example,
-      explanation: w.trans || w.vi
+      explanation: w.trans || w.vi,
     };
     if (mode === 'flash' || mode === 'review')
       return {
@@ -148,24 +197,33 @@ export function vocabActivity(words, all, id, title, mode) {
         prompt: w.en,
         back: w.vi,
         ipa: w.ipa,
-        ...extra
+        ...extra,
       };
     if (mode === 'spell') return textItem(w.id, w.vi, w.en, extra);
     const other = [
       ...new Set(
-        [...all.filter(x => x.en !== w.en && x.topic === w.topic), ...all.filter(x => x.en !== w.en)].map(
-          x => x.vi
-        )
-      )
+        [
+          ...all.filter(x => x.en !== w.en && x.topic === w.topic),
+          ...all.filter(x => x.en !== w.en),
+        ].map(x => x.vi)
+      ),
     ]
       .filter(v => v && v !== w.vi)
       .slice(0, 3);
     if (other.length < 1) return textItem(w.id, w.vi, w.en, extra);
     const opts = [...other];
     opts.splice(i % (opts.length + 1), 0, w.vi);
-    return choiceItem(w.id, w.en, opts, w.vi, extra)
+    return choiceItem(w.id, w.en, opts, w.vi, extra);
   });
-  return activity('Vocabulary', id, title, null, mode, items, id + (mode === 'review' ? '/review' : ''));
+  return activity(
+    'Vocabulary',
+    id,
+    title,
+    null,
+    mode,
+    items,
+    id + (mode === 'review' ? '/review' : '')
+  );
 }
 const guidance = {
   e: 'Lưỡi ở phía trước, độ mở vừa, môi không tròn.',
@@ -197,7 +255,9 @@ const guidance = {
   n: 'Đầu lưỡi chạm lợi, hơi qua mũi.',
   ŋ: 'Phần sau lưỡi nâng lên, hơi qua mũi; không thêm /g/ nếu từ không có âm đó.',
   w: 'Môi tròn, lưỡi cao phía sau rồi chuyển nhanh sang nguyên âm.',
-  j: 'Lưỡi cao phía trước rồi chuyển nhanh sang nguyên âm (như yes).','tʃ': 'Bắt đầu như /t/, giải phóng thành /ʃ/ không rung.','dʒ': 'Bắt đầu như /d/, giải phóng thành /ʒ/ có rung.'
+  j: 'Lưỡi cao phía trước rồi chuyển nhanh sang nguyên âm (như yes).',
+  tʃ: 'Bắt đầu như /t/, giải phóng thành /ʃ/ không rung.',
+  dʒ: 'Bắt đầu như /d/, giải phóng thành /ʒ/ có rung.',
 };
 export function soundInfo(row) {
   const [symbol, example, group, note] = row;
@@ -208,11 +268,12 @@ export function soundInfo(row) {
     group,
     note: detail?.[0] || guidance[symbol] || note,
     targets: detail ? detail[1].split(',').map(s => s.trim()) : [example],
-    contrasts: detail?.[2] ? detail[2].split(',').map(s => s.trim()) : []
-  }
+    contrasts: detail?.[2] ? detail[2].split(',').map(s => s.trim()) : [],
+  };
 }
 // A short subject disambiguates the verb live from live (adjective) in system voices.
-const soundSample = word => word === 'live' || word === 'leave' ? 'I ' + word + '.' : word;
+const soundSample = word =>
+  word === 'live' || word === 'leave' ? 'I ' + word + '.' : word;
 export function soundActivity(info, id, mode) {
   let items;
   if (mode === 'contrast') {
@@ -232,11 +293,14 @@ export function soundActivity(info, id, mode) {
               'Nghe và chọn từ bạn nghe được',
               i % 2 ? [other, word] : [word, other],
               other,
-              { audio: soundSample(other), explanation: 'Từ đối chiếu: ' + other }
-            )
+              {
+                audio: soundSample(other),
+                explanation: 'Từ đối chiếu: ' + other,
+              }
+            ),
           ]
-        : []
-    })
+        : [];
+    });
   } else
     items = info.targets.map((w, i) => ({
       id: id + '-say-' + i,
@@ -245,7 +309,7 @@ export function soundActivity(info, id, mode) {
       audio: soundSample(w),
       reference: w,
       explanation: info.note,
-      record: true
+      record: true,
     }));
   return activity(
     'Pronunciation',
@@ -259,14 +323,20 @@ export function soundActivity(info, id, mode) {
 }
 export function videoActivity(v, mode) {
   let items = v.cues.map((c, i) => {
-    const extra = { cue: i, audio: c.en, reference: c.en, translation: c.vi, explanation: c.vi };
+    const extra = {
+      cue: i,
+      audio: c.en,
+      reference: c.en,
+      translation: c.vi,
+      explanation: c.vi,
+    };
     if (mode === 'shadowing')
       return {
         id: v.id + '-cue-' + i,
         type: 'confirm',
         prompt: 'Nghe và nhại lại đoạn ' + (i + 1),
         record: true,
-        ...extra
+        ...extra,
       };
     if (mode === 'quiz') {
       const o = v.cues
@@ -274,16 +344,30 @@ export function videoActivity(v, mode) {
         .map(x => x.vi)
         .slice(0, 3);
       o.splice(i % (o.length + 1), 0, c.vi);
-      return choiceItem(v.id + '-cue-' + i, 'Chọn nghĩa của câu vừa nghe', o, c.vi, extra)
+      return choiceItem(
+        v.id + '-cue-' + i,
+        'Chọn nghĩa của câu vừa nghe',
+        o,
+        c.vi,
+        extra
+      );
     }
     return textItem(
       v.id + '-cue-' + i,
       mode === 'translate' ? c.vi : 'Nghe và chép lại đoạn ' + (i + 1),
       c.en,
       extra
-    )
+    );
   });
-  return activity('Video', 'video/' + v.id, v.title, v.level, mode, items, 'video/' + v.id + '/' + mode);
+  return activity(
+    'Video',
+    'video/' + v.id,
+    v.title,
+    v.level,
+    mode,
+    items,
+    'video/' + v.id + '/' + mode
+  );
 }
 export function legacyTyping(content, group, lesson) {
   const id = 'legacy-' + group + '-' + lesson;

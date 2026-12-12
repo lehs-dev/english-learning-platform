@@ -1,6 +1,13 @@
 export const STUDY_KEY = 'estudy-selfstudy-v62';
 export const SCHEMA = 1;
-export const MODULES = ['Typing', 'Vocabulary', 'Grammar', 'Pronunciation', 'Reading', 'Video'];
+export const MODULES = [
+  'Typing',
+  'Vocabulary',
+  'Grammar',
+  'Pronunciation',
+  'Reading',
+  'Video',
+];
 export const ITEM_TYPES = ['choice', 'text', 'confirm', 'rating'];
 export const normalize = s =>
   String(s ?? '')
@@ -28,12 +35,18 @@ export function rankWords(words, query, language) {
       if (term === key) return 0;
       if (word.forms?.some(form => searchKey(form) === key)) return 1;
       if (term.startsWith(key)) return 2;
-      if (term.includes(key) || searchKey(word.collocation).includes(key)) return 4;
+      if (term.includes(key) || searchKey(word.collocation).includes(key))
+        return 4;
     }
     if (language === 'en') return Infinity;
     const meaning = searchKey(word.vi);
-    if (meaning === key || word.senses?.some(sense => searchKey(sense.vi) === key)) return 3;
-    return meaning.includes(key) || word.senses?.some(sense => searchKey(sense.vi).includes(key))
+    if (
+      meaning === key ||
+      word.senses?.some(sense => searchKey(sense.vi) === key)
+    )
+      return 3;
+    return meaning.includes(key) ||
+      word.senses?.some(sense => searchKey(sense.vi).includes(key))
       ? 4
       : Infinity;
   }
@@ -52,33 +65,47 @@ export function nearWords(words, q) {
     for (let i = 1; i <= a.length; i++) {
       let next = [i];
       for (let j = 1; j <= b.length; j++)
-        next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-      row = next
+        next[j] = Math.min(
+          row[j] + 1,
+          next[j - 1] + 1,
+          row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+        );
+      row = next;
     }
-    return row[b.length]
+    return row[b.length];
   }
   return words
     .map(w => [w, dist(q, searchKey(w.en))])
     .filter(x => x[1] <= Math.min(2, Math.floor(q.length / 3)))
     .sort((a, b) => a[1] - b[1])
     .slice(0, 5)
-    .map(x => x[0])
+    .map(x => x[0]);
 }
 const clone = x => JSON.parse(JSON.stringify(x));
 const check = (ok, msg) => {
-  if (!ok) throw Error(msg)
+  if (!ok) throw Error(msg);
 };
 export function validateActivity(a) {
   check(
-    a && MODULES.includes(a.module) && a.id && a.title && a.completionKey && a.mode,
+    a &&
+      MODULES.includes(a.module) &&
+      a.id &&
+      a.title &&
+      a.completionKey &&
+      a.mode,
     'Hoạt động không hợp lệ.'
   );
   check(
-    Array.isArray(a.items) && a.items.length && new Set(a.items.map(i => i.id)).size === a.items.length,
+    Array.isArray(a.items) &&
+      a.items.length &&
+      new Set(a.items.map(i => i.id)).size === a.items.length,
     'Cần ít nhất một câu có ID riêng.'
   );
   for (const i of a.items) {
-    check(i.id && ITEM_TYPES.includes(i.type) && i.prompt, 'Câu hỏi không hợp lệ.');
+    check(
+      i.id && ITEM_TYPES.includes(i.type) && i.prompt,
+      'Câu hỏi không hợp lệ.'
+    );
     if (i.type === 'choice')
       check(
         Array.isArray(i.options) &&
@@ -89,19 +116,28 @@ export function validateActivity(a) {
       );
     if (i.type === 'text')
       check(
-        Array.isArray(i.accepted) && i.accepted.length && i.accepted.every(x => normalize(x)),
+        Array.isArray(i.accepted) &&
+          i.accepted.length &&
+          i.accepted.every(x => normalize(x)),
         'Thiếu đáp án tham chiếu.'
-      )
+      );
   }
-  return true
+  return true;
 }
-export function startSession(list, a, { id, studentId, now = Date.now(), resume = true } = {}) {
+export function startSession(
+  list,
+  a,
+  { id, studentId, now = Date.now(), resume = true } = {}
+) {
   check(studentId && id, 'Thiếu định danh phiên hoặc học viên.');
   const previous =
     resume &&
     list.find(
       s =>
-        s.studentId === studentId && s.activityId === a.id && s.mode === a.mode && s.status === 'InProgress'
+        s.studentId === studentId &&
+        s.activityId === a.id &&
+        s.mode === a.mode &&
+        s.status === 'InProgress'
     );
   if (previous) return { list, session: previous };
   validateActivity(a);
@@ -124,20 +160,24 @@ export function startSession(list, a, { id, studentId, now = Date.now(), resume 
     index: 0,
     status: 'InProgress',
     startedAt: new Date(now).toISOString(),
-    updatedAt: new Date(now).toISOString()
+    updatedAt: new Date(now).toISOString(),
   };
-  return { list: [s, ...list], session: s }
+  return { list: [s, ...list], session: s };
 }
 function itemOf(s, id) {
   check(s.status === 'InProgress', 'Phiên đã kết thúc.');
   const i = s.items.find(x => x.id === id);
   check(i, 'Không tìm thấy câu.');
-  return i
+  return i;
 }
 export function markHint(s, id, now = Date.now()) {
   const i = itemOf(s, id);
   check(!s.answers[id], 'Câu đã kiểm tra.');
-  return { ...s, hints: { ...s.hints, [id]: true }, updatedAt: new Date(now).toISOString() }
+  return {
+    ...s,
+    hints: { ...s.hints, [id]: true },
+    updatedAt: new Date(now).toISOString(),
+  };
 }
 export function draftAnswer(s, id, value, now = Date.now()) {
   itemOf(s, id);
@@ -145,28 +185,45 @@ export function draftAnswer(s, id, value, now = Date.now()) {
   return {
     ...s,
     drafts: { ...s.drafts, [id]: String(value).slice(0, 2000) },
-    updatedAt: new Date(now).toISOString()
-  }
+    updatedAt: new Date(now).toISOString(),
+  };
 }
 export function evaluateAnswer(i, value, assisted = false) {
   if (i.type === 'confirm') {
     check(value === 'confirmed', 'Cần tự xác nhận.');
-    return { correct: null, earned: null, assisted: false }
+    return { correct: null, earned: null, assisted: false };
   }
   if (i.type === 'rating') {
-    check(['Again', 'Hard', 'Good', 'Easy'].includes(value), 'Mức nhớ không hợp lệ.');
-    return { correct: null, earned: null, assisted: false, rating: value }
+    check(
+      ['Again', 'Hard', 'Good', 'Easy'].includes(value),
+      'Mức nhớ không hợp lệ.'
+    );
+    return { correct: null, earned: null, assisted: false, rating: value };
   }
-  check(typeof value === 'string' && value.trim() && value.length <= 2000, 'Hãy nhập đáp án.');
-  if (i.type === 'choice') check(i.options.includes(value), 'Lựa chọn không hợp lệ.');
+  check(
+    typeof value === 'string' && value.trim() && value.length <= 2000,
+    'Hãy nhập đáp án.'
+  );
+  if (i.type === 'choice')
+    check(i.options.includes(value), 'Lựa chọn không hợp lệ.');
   const correct =
-    i.type === 'choice' ? value === i.correct : i.accepted.some(x => normalize(x) === normalize(value));
-  return { correct, earned: correct && !assisted ? 1 : 0, assisted }
+    i.type === 'choice'
+      ? value === i.correct
+      : i.accepted.some(x => normalize(x) === normalize(value));
+  return { correct, earned: correct && !assisted ? 1 : 0, assisted };
 }
-export function submitAnswer(s, id, value, { now = Date.now(), skip = false } = {}) {
+export function submitAnswer(
+  s,
+  id,
+  value,
+  { now = Date.now(), skip = false } = {}
+) {
   const i = itemOf(s, id);
   if (s.answers[id]) return s;
-  check(!skip || ['text', 'choice'].includes(i.type), 'Không thể bỏ qua bước tự xác nhận.');
+  check(
+    !skip || ['text', 'choice'].includes(i.type),
+    'Không thể bỏ qua bước tự xác nhận.'
+  );
   const r = skip
     ? { correct: false, earned: 0, assisted: false, skipped: true }
     : evaluateAnswer(i, value, Boolean(s.hints[id]));
@@ -177,10 +234,14 @@ export function submitAnswer(s, id, value, { now = Date.now(), skip = false } = 
     drafts,
     answers: {
       ...s.answers,
-      [id]: { value: skip ? '' : value, ...r, answeredAt: new Date(now).toISOString() }
+      [id]: {
+        value: skip ? '' : value,
+        ...r,
+        answeredAt: new Date(now).toISOString(),
+      },
     },
-    updatedAt: new Date(now).toISOString()
-  }
+    updatedAt: new Date(now).toISOString(),
+  };
 }
 export function sessionResult(s) {
   const graded = s.items.filter(i => ['choice', 'text'].includes(i.type));
@@ -190,10 +251,10 @@ export function sessionResult(s) {
     totalItems: s.items.length,
     earned: graded.length ? earned : null,
     total: graded.length || null,
-    percent: graded.length ? Math.round(earned / graded.length * 100) : null,
+    percent: graded.length ? Math.round((earned / graded.length) * 100) : null,
     assisted: graded.filter(i => s.answers[i.id]?.assisted).length,
-    missedIds: graded.filter(i => s.answers[i.id]?.earned !== 1).map(i => i.id)
-  }
+    missedIds: graded.filter(i => s.answers[i.id]?.earned !== 1).map(i => i.id),
+  };
 }
 export function finishSession(s, now = Date.now()) {
   if (s.status === 'Completed') return s;
@@ -206,29 +267,38 @@ export function finishSession(s, now = Date.now()) {
     result,
     completedAt: new Date(now).toISOString(),
     updatedAt: new Date(now).toISOString(),
-    durationSeconds: Math.max(0, Math.floor((now - Date.parse(s.startedAt)) / 1000))
-  }
+    durationSeconds: Math.max(
+      0,
+      Math.floor((now - Date.parse(s.startedAt)) / 1000)
+    ),
+  };
 }
 export function moveSession(s, index) {
   check(
-    s.status === 'InProgress' && Number.isInteger(index) && index >= 0 && index < s.items.length,
+    s.status === 'InProgress' &&
+      Number.isInteger(index) &&
+      index >= 0 &&
+      index < s.items.length,
     'Vị trí không hợp lệ.'
   );
-  return { ...s, index }
+  return { ...s, index };
 }
 export function abandonSession(s, now = Date.now()) {
   check(s.status === 'InProgress', 'Phiên đã kết thúc.');
-  return { ...s, status: 'Abandoned', updatedAt: new Date(now).toISOString() }
+  return { ...s, status: 'Abandoned', updatedAt: new Date(now).toISOString() };
 }
 export const vnDay = (d = new Date()) =>
   new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Ho_Chi_Minh',
     year: 'numeric',
     month: '2-digit',
-    day: '2-digit'
+    day: '2-digit',
   }).format(d);
 export function reviewWord(previous = {}, rating, now = Date.now()) {
-  check(['Again', 'Hard', 'Good', 'Easy'].includes(rating), 'Mức nhớ không hợp lệ.');
+  check(
+    ['Again', 'Hard', 'Good', 'Easy'].includes(rating),
+    'Mức nhớ không hợp lệ.'
+  );
   const stage = Math.max(0, Math.min(6, Number(previous.stage) || 0));
   const next =
     rating === 'Again'
@@ -236,7 +306,12 @@ export function reviewWord(previous = {}, rating, now = Date.now()) {
       : rating === 'Hard'
         ? Math.max(1, stage)
         : Math.min(6, stage + (rating === 'Easy' ? 2 : 1));
-  const days = rating === 'Again' ? 0 : rating === 'Hard' ? 1 : [0, 1, 3, 7, 14, 30, 60][next];
+  const days =
+    rating === 'Again'
+      ? 0
+      : rating === 'Hard'
+        ? 1
+        : [0, 1, 3, 7, 14, 30, 60][next];
   const day = new Date(vnDay(new Date(now)) + 'T00:00:00+07:00');
   day.setUTCDate(day.getUTCDate() + days);
   return {
@@ -244,27 +319,40 @@ export function reviewWord(previous = {}, rating, now = Date.now()) {
     due: vnDay(day),
     lastReviewedAt: new Date(now).toISOString(),
     lastRating: rating,
-    reviews: (Number(previous.reviews) || 0) + 1
-  }
+    reviews: (Number(previous.reviews) || 0) + 1,
+  };
 }
 export function dueWords(words, saved, srs = {}, today = vnDay()) {
   return words
-    .filter(w => saved.includes(w.en) && (!srs[w.en]?.due || srs[w.en].due <= today))
-    .sort((a, b) => (srs[a.en]?.due || '').localeCompare(srs[b.en]?.due || ''))
+    .filter(
+      w => saved.includes(w.en) && (!srs[w.en]?.due || srs[w.en].due <= today)
+    )
+    .sort((a, b) => (srs[a.en]?.due || '').localeCompare(srs[b.en]?.due || ''));
 }
 export function textItem(id, prompt, accepted, extra = {}) {
-  return { id, type: 'text', prompt, accepted: Array.isArray(accepted) ? accepted : [accepted], ...extra }
+  return {
+    id,
+    type: 'text',
+    prompt,
+    accepted: Array.isArray(accepted) ? accepted : [accepted],
+    ...extra,
+  };
 }
 export function choiceItem(id, prompt, options, correct, extra = {}) {
-  return { id, type: 'choice', prompt, options, correct, ...extra }
+  return { id, type: 'choice', prompt, options, correct, ...extra };
 }
 export function answerDiff(actual, expected, prepare = normalize) {
   const a = prepare(actual).split(' ').filter(Boolean),
     b = prepare(expected).split(' ').filter(Boolean);
-  const dp = Array.from({ length: a.length + 1 }, () => Array(b.length + 1).fill(0));
+  const dp = Array.from({ length: a.length + 1 }, () =>
+    Array(b.length + 1).fill(0)
+  );
   for (let i = a.length - 1; i >= 0; i--)
     for (let j = b.length - 1; j >= 0; j--)
-      dp[i][j] = a[i] === b[j] ? 1 + dp[i + 1][j + 1] : Math.max(dp[i + 1][j], dp[i][j + 1]);
+      dp[i][j] =
+        a[i] === b[j]
+          ? 1 + dp[i + 1][j + 1]
+          : Math.max(dp[i + 1][j], dp[i][j + 1]);
   let i = 0,
     j = 0,
     out = [];
@@ -272,10 +360,13 @@ export function answerDiff(actual, expected, prepare = normalize) {
     if (i < a.length && j < b.length && a[i] === b[j]) {
       out.push({ kind: 'same', text: a[i] });
       i++;
-      j++
-    } else if (j < b.length && (i === a.length || dp[i][j + 1] >= dp[i + 1][j])) {
-      out.push({ kind: 'missing', text: b[j++] })
-    } else out.push({ kind: 'extra', text: a[i++] })
+      j++;
+    } else if (
+      j < b.length &&
+      (i === a.length || dp[i][j + 1] >= dp[i + 1][j])
+    ) {
+      out.push({ kind: 'missing', text: b[j++] });
+    } else out.push({ kind: 'extra', text: a[i++] });
   }
-  return out
+  return out;
 }

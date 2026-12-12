@@ -13,7 +13,7 @@ export const wordRows = [
     'I need a train ticket.',
     'Tôi cần một vé tàu.',
     'buy a ticket',
-    'tickets'
+    'tickets',
   ],
   [
     'station',
@@ -26,7 +26,7 @@ export const wordRows = [
     'The station is near the hotel.',
     'Nhà ga ở gần khách sạn.',
     'train station',
-    'stations'
+    'stations',
   ],
   [
     'luggage',
@@ -39,7 +39,7 @@ export const wordRows = [
     'Where can I leave my luggage?',
     'Tôi có thể để hành lý ở đâu?',
     'carry luggage',
-    ''
+    '',
   ],
   [
     'departure',
@@ -52,7 +52,7 @@ export const wordRows = [
     'Check the departure time.',
     'Hãy kiểm tra giờ khởi hành.',
     'departure time',
-    'departures'
+    'departures',
   ],
   [
     'destination',
@@ -65,7 +65,7 @@ export const wordRows = [
     'What is your destination?',
     'Điểm đến của bạn là đâu?',
     'final destination',
-    'destinations'
+    'destinations',
   ],
   [
     'routine',
@@ -78,7 +78,7 @@ export const wordRows = [
     'Exercise is part of my routine.',
     'Tập thể dục là một phần thói quen của tôi.',
     'daily routine',
-    'routines'
+    'routines',
   ],
   [
     'wake',
@@ -91,7 +91,7 @@ export const wordRows = [
     'I wake up at six.',
     'Tôi thức dậy lúc sáu giờ.',
     'wake up',
-    'wakes,woke,woken,waking'
+    'wakes,woke,woken,waking',
   ],
   [
     'habit',
@@ -104,7 +104,7 @@ export const wordRows = [
     'Reading is a good habit.',
     'Đọc sách là một thói quen tốt.',
     'form a habit',
-    'habits'
+    'habits',
   ],
   [
     'schedule',
@@ -117,7 +117,7 @@ export const wordRows = [
     'My schedule is busy today.',
     'Lịch trình của tôi hôm nay bận rộn.',
     'weekly schedule',
-    'schedules'
+    'schedules',
   ],
   [
     'usually',
@@ -130,7 +130,7 @@ export const wordRows = [
     'I usually walk to work.',
     'Tôi thường đi bộ đến chỗ làm.',
     'usually go',
-    ''
+    '',
   ],
   [
     'menu',
@@ -143,7 +143,7 @@ export const wordRows = [
     'Can I see the menu?',
     'Tôi có thể xem thực đơn không?',
     'look at the menu',
-    'menus'
+    'menus',
   ],
   [
     'meal',
@@ -156,7 +156,7 @@ export const wordRows = [
     'We share a meal at home.',
     'Chúng tôi ăn một bữa cùng nhau ở nhà.',
     'healthy meal',
-    'meals'
+    'meals',
   ],
   [
     'ingredient',
@@ -169,7 +169,7 @@ export const wordRows = [
     'This recipe has five ingredients.',
     'Công thức này có năm nguyên liệu.',
     'fresh ingredient',
-    'ingredients'
+    'ingredients',
   ],
   [
     'order',
@@ -182,7 +182,7 @@ export const wordRows = [
     'I would like to order soup.',
     'Tôi muốn gọi súp.',
     'order food',
-    'orders,ordered,ordering'
+    'orders,ordered,ordering',
   ],
   [
     'delicious',
@@ -195,7 +195,7 @@ export const wordRows = [
     'The soup is delicious.',
     'Món súp rất ngon.',
     'delicious food',
-    ''
+    '',
   ],
   [
     'neighbor',
@@ -208,7 +208,7 @@ export const wordRows = [
     'Our neighbor is very kind.',
     'Hàng xóm của chúng tôi rất tốt bụng.',
     'next-door neighbor',
-    'neighbors,neighbour,neighbours'
+    'neighbors,neighbour,neighbours',
   ],
   [
     'friendly',
@@ -221,7 +221,7 @@ export const wordRows = [
     'She is friendly to everyone.',
     'Cô ấy thân thiện với mọi người.',
     'friendly smile',
-    'friendlier,friendliest'
+    'friendlier,friendliest',
   ],
   [
     'colleague',
@@ -234,7 +234,7 @@ export const wordRows = [
     'My colleague helped me.',
     'Đồng nghiệp đã giúp tôi.',
     'work colleague',
-    'colleagues'
+    'colleagues',
   ],
   [
     'introduce',
@@ -247,7 +247,7 @@ export const wordRows = [
     'Let me introduce myself.',
     'Để tôi tự giới thiệu.',
     'introduce yourself',
-    'introduces,introduced,introducing'
+    'introduces,introduced,introducing',
   ],
   [
     'patient',
@@ -260,7 +260,7 @@ export const wordRows = [
     'Be patient with yourself.',
     'Hãy kiên nhẫn với chính mình.',
     'patient with',
-    ''
+    '',
   ],
   [
     'classroom',
@@ -273,7 +273,7 @@ export const wordRows = [
     'The classroom is quiet.',
     'Phòng học yên tĩnh.',
     'in the classroom',
-    'classrooms'
+    'classrooms',
   ],
   [
     'practice',
@@ -286,7 +286,7 @@ export const wordRows = [
     'Regular practice helps.',
     'Luyện tập thường xuyên rất có ích.',
     'daily practice',
-    'practices,practise,practised,practicing'
+    'practices,practise,practised,practicing',
   ],
   [
     'improve',
@@ -299,7 +299,7 @@ export const wordRows = [
     'I want to improve my English.',
     'Tôi muốn cải thiện tiếng Anh của mình.',
     'improve a skill',
-    'improves,improved,improving'
+    'improves,improved,improving',
   ],
   [
     'feedback',
@@ -312,7 +312,7 @@ export const wordRows = [
     'The teacher gave useful feedback.',
     'Giáo viên đưa ra phản hồi hữu ích.',
     'give feedback',
-    ''
+    '',
   ],
   [
     'achieve',
@@ -325,7 +325,7 @@ export const wordRows = [
     'We can achieve our goal.',
     'Chúng ta có thể đạt mục tiêu.',
     'achieve a goal',
-    'achieves,achieved,achieving'
+    'achieves,achieved,achieving',
   ],
   [
     'meeting',
@@ -338,7 +338,7 @@ export const wordRows = [
     'The meeting starts at nine.',
     'Cuộc họp bắt đầu lúc chín giờ.',
     'attend a meeting',
-    'meetings'
+    'meetings',
   ],
   [
     'deadline',
@@ -351,7 +351,7 @@ export const wordRows = [
     'We must meet the deadline.',
     'Chúng ta phải hoàn thành đúng hạn.',
     'meet a deadline',
-    'deadlines'
+    'deadlines',
   ],
   [
     'report',
@@ -364,7 +364,7 @@ export const wordRows = [
     'Please read the report.',
     'Vui lòng đọc báo cáo.',
     'write a report',
-    'reports'
+    'reports',
   ],
   [
     'confirm',
@@ -377,7 +377,7 @@ export const wordRows = [
     'Please confirm the time.',
     'Vui lòng xác nhận thời gian.',
     'confirm a booking',
-    'confirms,confirmed,confirming'
+    'confirms,confirmed,confirming',
   ],
   [
     'efficient',
@@ -390,7 +390,7 @@ export const wordRows = [
     'This is an efficient process.',
     'Đây là một quy trình hiệu quả.',
     'efficient process',
-    ''
+    '',
   ],
   [
     'appointment',
@@ -403,7 +403,7 @@ export const wordRows = [
     'I have a doctor’s appointment.',
     'Tôi có một cuộc hẹn với bác sĩ.',
     'make an appointment',
-    'appointments'
+    'appointments',
   ],
   [
     'headache',
@@ -416,7 +416,7 @@ export const wordRows = [
     'I have a headache.',
     'Tôi bị đau đầu.',
     'have a headache',
-    'headaches'
+    'headaches',
   ],
   [
     'rest',
@@ -429,7 +429,7 @@ export const wordRows = [
     'You should rest today.',
     'Bạn nên nghỉ ngơi hôm nay.',
     'get some rest',
-    'rests,rested,resting'
+    'rests,rested,resting',
   ],
   [
     'healthy',
@@ -442,7 +442,7 @@ export const wordRows = [
     'Walking keeps me healthy.',
     'Đi bộ giúp tôi khỏe mạnh.',
     'healthy lifestyle',
-    'healthier,healthiest'
+    'healthier,healthiest',
   ],
   [
     'recover',
@@ -455,7 +455,7 @@ export const wordRows = [
     'She needs time to recover.',
     'Cô ấy cần thời gian để hồi phục.',
     'recover from illness',
-    'recovers,recovered,recovering'
+    'recovers,recovered,recovering',
   ],
   [
     'forest',
@@ -468,7 +468,7 @@ export const wordRows = [
     'We walked through the forest.',
     'Chúng tôi đi bộ qua khu rừng.',
     'dense forest',
-    'forests'
+    'forests',
   ],
   [
     'river',
@@ -481,7 +481,7 @@ export const wordRows = [
     'The river is wide.',
     'Con sông rộng.',
     'cross a river',
-    'rivers'
+    'rivers',
   ],
   [
     'environment',
@@ -494,7 +494,7 @@ export const wordRows = [
     'We must protect the environment.',
     'Chúng ta phải bảo vệ môi trường.',
     'protect the environment',
-    'environments'
+    'environments',
   ],
   [
     'recycle',
@@ -507,7 +507,7 @@ export const wordRows = [
     'We recycle paper and glass.',
     'Chúng tôi tái chế giấy và thủy tinh.',
     'recycle waste',
-    'recycles,recycled,recycling'
+    'recycles,recycled,recycling',
   ],
   [
     'sustainable',
@@ -520,7 +520,7 @@ export const wordRows = [
     'We need sustainable solutions.',
     'Chúng ta cần các giải pháp bền vững.',
     'sustainable development',
-    ''
+    '',
   ],
   [
     'refund',
@@ -533,7 +533,7 @@ export const wordRows = [
     'You can request a refund if the train is cancelled.',
     'Bạn có thể yêu cầu hoàn tiền nếu chuyến tàu bị hủy.',
     'request a refund',
-    'refunds'
+    'refunds',
   ],
   [
     'rehearse',
@@ -546,7 +546,7 @@ export const wordRows = [
     'We need to rehearse the presentation before class.',
     'Chúng ta cần tập dượt bài thuyết trình trước buổi học.',
     'rehearse a presentation',
-    'rehearses,rehearsed,rehearsing'
+    'rehearses,rehearsed,rehearsing',
   ],
   [
     'resilience',
@@ -559,7 +559,7 @@ export const wordRows = [
     'A regular sleep routine can build resilience.',
     'Thói quen ngủ đều đặn có thể giúp tăng khả năng phục hồi.',
     'build resilience',
-    ''
+    '',
   ],
   [
     'mitigate',
@@ -572,7 +572,7 @@ export const wordRows = [
     'Trees help mitigate the effects of extreme heat.',
     'Cây xanh giúp giảm nhẹ tác động của nắng nóng cực đoan.',
     'mitigate the effects',
-    'mitigates,mitigated,mitigating'
+    'mitigates,mitigated,mitigating',
   ],
   [
     'prerequisite',
@@ -585,7 +585,7 @@ export const wordRows = [
     'Reading the report is a prerequisite for the seminar.',
     'Đọc báo cáo là điều kiện tiên quyết để tham gia hội thảo.',
     'a prerequisite for',
-    'prerequisites'
+    'prerequisites',
   ],
   [
     'allocate',
@@ -598,7 +598,7 @@ export const wordRows = [
     'We need to allocate more time to training.',
     'Chúng ta cần dành thêm thời gian cho việc đào tạo.',
     'allocate resources',
-    'allocates,allocated,allocating'
+    'allocates,allocated,allocating',
   ],
   [
     'nuance',
@@ -611,7 +611,7 @@ export const wordRows = [
     'The translation preserves the nuance of the original.',
     'Bản dịch giữ được sắc thái của bản gốc.',
     'preserve the nuance',
-    'nuances'
+    'nuances',
   ],
   [
     'exacerbate',
@@ -624,7 +624,7 @@ export const wordRows = [
     'Persistent stress may exacerbate sleep problems.',
     'Căng thẳng kéo dài có thể làm trầm trọng thêm vấn đề về giấc ngủ.',
     'exacerbate a problem',
-    'exacerbates,exacerbated,exacerbating'
+    'exacerbates,exacerbated,exacerbating',
   ],
   [
     'ubiquitous',
@@ -637,7 +637,7 @@ export const wordRows = [
     'Wireless connections are ubiquitous in the city.',
     'Kết nối không dây có mặt khắp nơi trong thành phố.',
     'become ubiquitous',
-    ''
+    '',
   ],
   [
     'reconcile',
@@ -650,7 +650,7 @@ export const wordRows = [
     'The team tried to reconcile two competing priorities.',
     'Nhóm cố gắng dung hòa hai ưu tiên mâu thuẫn.',
     'reconcile differences',
-    'reconciles,reconciled,reconciling'
+    'reconciles,reconciled,reconciling',
   ],
   [
     'tenuous',
@@ -663,7 +663,7 @@ export const wordRows = [
     'The link between the two findings is tenuous.',
     'Mối liên hệ giữa hai phát hiện thiếu vững chắc.',
     'a tenuous link',
-    ''
+    '',
   ],
   [
     'inadvertent',
@@ -676,7 +676,7 @@ export const wordRows = [
     'An inadvertent edit changed the meaning of the sentence.',
     'Một chỉnh sửa vô tình đã làm thay đổi nghĩa của câu.',
     'an inadvertent error',
-    ''
+    '',
   ],
   // Examples and Vietnamese glosses written for the EStudy Academic catalogue.
   [
@@ -690,7 +690,7 @@ export const wordRows = [
     'Put the clean towel next to the sink.',
     'Hãy đặt khăn sạch cạnh bồn rửa.',
     'a clean towel',
-    'towels'
+    'towels',
   ],
   [
     'bench',
@@ -703,7 +703,7 @@ export const wordRows = [
     'They are sitting on a bench by the pond.',
     'Họ đang ngồi trên ghế dài cạnh ao.',
     'sit on a bench',
-    'benches'
+    'benches',
   ],
   [
     'onion',
@@ -716,7 +716,7 @@ export const wordRows = [
     'Please cut one onion for the soup.',
     'Hãy cắt một củ hành tây để nấu súp.',
     'cut an onion',
-    'onions'
+    'onions',
   ],
   [
     'umbrella',
@@ -729,7 +729,7 @@ export const wordRows = [
     'Take an umbrella when you go out.',
     'Hãy mang ô khi ra ngoài.',
     'take an umbrella',
-    'umbrellas'
+    'umbrellas',
   ],
   [
     'bottle',
@@ -742,7 +742,7 @@ export const wordRows = [
     'I have a bottle of water in my bag.',
     'Tôi có một chai nước trong túi.',
     'a bottle of water',
-    'bottles'
+    'bottles',
   ],
   [
     'market',
@@ -755,7 +755,7 @@ export const wordRows = [
     'The market opens at six.',
     'Chợ mở cửa lúc sáu giờ.',
     'go to the market',
-    'markets'
+    'markets',
   ],
   [
     'receipt',
@@ -768,7 +768,7 @@ export const wordRows = [
     'Keep the receipt if you want to return the shirt.',
     'Hãy giữ biên lai nếu bạn muốn trả lại chiếc áo.',
     'keep the receipt',
-    'receipts'
+    'receipts',
   ],
   [
     'entrance',
@@ -781,7 +781,7 @@ export const wordRows = [
     'Meet me at the main entrance.',
     'Hãy gặp tôi ở lối vào chính.',
     'the main entrance',
-    'entrances'
+    'entrances',
   ],
   [
     'borrow',
@@ -794,7 +794,7 @@ export const wordRows = [
     'Can I borrow your ruler for a minute?',
     'Tôi có thể mượn thước của bạn một lát không?',
     'borrow a ruler',
-    'borrows,borrowed,borrowing'
+    'borrows,borrowed,borrowing',
   ],
   [
     'waiting room',
@@ -807,7 +807,7 @@ export const wordRows = [
     'There are three people in the waiting room.',
     'Có ba người trong phòng chờ.',
     'sit in the waiting room',
-    'waiting rooms'
+    'waiting rooms',
   ],
   [
     'journey',
@@ -820,7 +820,7 @@ export const wordRows = [
     'The journey by train takes about two hours.',
     'Hành trình bằng tàu mất khoảng hai giờ.',
     'a train journey',
-    'journeys'
+    'journeys',
   ],
   [
     'freezer',
@@ -833,7 +833,7 @@ export const wordRows = [
     'Put the leftover soup in the freezer.',
     'Hãy cất súp còn lại vào ngăn đông.',
     'put something in the freezer',
-    'freezers'
+    'freezers',
   ],
   [
     'workload',
@@ -846,7 +846,7 @@ export const wordRows = [
     'We divided the workload so that everyone could finish on time.',
     'Chúng tôi chia khối lượng công việc để mọi người có thể hoàn thành đúng hạn.',
     'divide the workload',
-    'workloads'
+    'workloads',
   ],
   [
     'commute',
@@ -859,7 +859,7 @@ export const wordRows = [
     'I commute by bus when the weather is bad.',
     'Tôi đi làm bằng xe buýt khi thời tiết xấu.',
     'commute by bus',
-    'commutes,commuted,commuting'
+    'commutes,commuted,commuting',
   ],
   [
     'estimate',
@@ -872,7 +872,7 @@ export const wordRows = [
     'Can you estimate how much paint we will need?',
     'Bạn có thể ước tính lượng sơn cần dùng không?',
     'estimate the cost',
-    'estimates,estimated,estimating'
+    'estimates,estimated,estimating',
   ],
   [
     'donate',
@@ -885,7 +885,7 @@ export const wordRows = [
     'The club donated coats to a local shelter.',
     'Câu lạc bộ đã quyên góp áo khoác cho một nơi tạm trú địa phương.',
     'donate clothes',
-    'donates,donated,donating'
+    'donates,donated,donating',
   ],
   [
     'survey',
@@ -898,7 +898,7 @@ export const wordRows = [
     'Our class used a short survey to ask students how they travel to school.',
     'Lớp chúng tôi dùng một khảo sát ngắn để hỏi học sinh đi học bằng cách nào.',
     'conduct a survey',
-    'surveys'
+    'surveys',
   ],
   [
     'stretch',
@@ -911,7 +911,7 @@ export const wordRows = [
     'Stretch gently after you finish your run.',
     'Hãy giãn cơ nhẹ nhàng sau khi chạy xong.',
     'stretch gently',
-    'stretches,stretched,stretching'
+    'stretches,stretched,stretching',
   ],
   [
     'trade-off',
@@ -924,7 +924,7 @@ export const wordRows = [
     'There is a trade-off between faster delivery and lower cost.',
     'Có sự đánh đổi giữa giao hàng nhanh hơn và chi phí thấp hơn.',
     'a trade-off between',
-    'trade-offs'
+    'trade-offs',
   ],
   [
     'feasible',
@@ -937,7 +937,7 @@ export const wordRows = [
     'The repair is feasible if we can reuse the existing parts.',
     'Việc sửa chữa khả thi nếu chúng ta có thể dùng lại các linh kiện hiện có.',
     'a feasible solution',
-    ''
+    '',
   ],
   [
     'subtle',
@@ -950,7 +950,7 @@ export const wordRows = [
     'There is a subtle difference between the two translations.',
     'Có một khác biệt tinh tế giữa hai bản dịch.',
     'a subtle difference',
-    ''
+    '',
   ],
   [
     'disruption',
@@ -963,7 +963,7 @@ export const wordRows = [
     'The flooding caused a brief disruption to ferry services.',
     'Lũ lụt làm dịch vụ phà gián đoạn trong thời gian ngắn.',
     'cause disruption',
-    'disruptions'
+    'disruptions',
   ],
   [
     'conservation',
@@ -976,7 +976,7 @@ export const wordRows = [
     'The volunteers explained why wetland conservation matters.',
     'Các tình nguyện viên giải thích vì sao bảo tồn đất ngập nước lại quan trọng.',
     'wetland conservation',
-    ''
+    '',
   ],
   [
     'proportion',
@@ -989,7 +989,7 @@ export const wordRows = [
     'A larger proportion of respondents chose the second option.',
     'Một tỷ lệ lớn hơn người trả lời đã chọn phương án thứ hai.',
     'a large proportion of',
-    'proportions'
+    'proportions',
   ],
   [
     'corroborate',
@@ -1002,7 +1002,7 @@ export const wordRows = [
     'The second interview helped corroborate the witness account.',
     'Cuộc phỏng vấn thứ hai giúp xác nhận lời kể của nhân chứng.',
     'corroborate an account',
-    'corroborates,corroborated,corroborating'
+    'corroborates,corroborated,corroborating',
   ],
   [
     'discrepancy',
@@ -1015,7 +1015,7 @@ export const wordRows = [
     'The discrepancy between the invoices was caused by a duplicated entry.',
     'Sai khác giữa hai hóa đơn là do một mục bị nhập trùng.',
     'resolve a discrepancy',
-    'discrepancies'
+    'discrepancies',
   ],
   [
     'scrutiny',
@@ -1028,7 +1028,7 @@ export const wordRows = [
     'The claim did not withstand scrutiny once the full results were published.',
     'Khẳng định đó không đứng vững khi toàn bộ kết quả được công bố và xem xét kỹ.',
     'withstand scrutiny',
-    ''
+    '',
   ],
   [
     'contingent',
@@ -1041,7 +1041,7 @@ export const wordRows = [
     'The final timetable is contingent on the venue being available.',
     'Lịch cuối cùng phụ thuộc vào việc địa điểm có còn trống hay không.',
     'contingent on',
-    ''
+    '',
   ],
   [
     'salient',
@@ -1054,7 +1054,7 @@ export const wordRows = [
     'The report highlights the salient differences between the proposals.',
     'Báo cáo nêu bật những khác biệt quan trọng nhất giữa các đề xuất.',
     'salient differences',
-    ''
+    '',
   ],
   [
     'precautionary',
@@ -1067,7 +1067,7 @@ export const wordRows = [
     'The clinic introduced a precautionary check before group visits.',
     'Phòng khám bổ sung một bước kiểm tra phòng ngừa trước các buổi khám theo nhóm.',
     'a precautionary measure',
-    ''
+    '',
   ],
   [
     'obfuscate',
@@ -1080,7 +1080,7 @@ export const wordRows = [
     'Dense wording can obfuscate an otherwise simple policy.',
     'Câu chữ rườm rà có thể làm một chính sách vốn đơn giản trở nên khó hiểu.',
     'obfuscate the issue',
-    'obfuscates,obfuscated,obfuscating'
+    'obfuscates,obfuscated,obfuscating',
   ],
   [
     'intractable',
@@ -1093,7 +1093,7 @@ export const wordRows = [
     'The water dispute seemed intractable until both towns agreed to share the data.',
     'Tranh chấp nguồn nước có vẻ rất khó giải quyết cho tới khi hai thị trấn đồng ý chia sẻ dữ liệu.',
     'an intractable dispute',
-    ''
+    '',
   ],
   [
     'equivocal',
@@ -1106,7 +1106,7 @@ export const wordRows = [
     'The researcher gave an equivocal answer because the trials pointed in different directions.',
     'Nhà nghiên cứu trả lời không dứt khoát vì các thử nghiệm cho kết quả khác nhau.',
     'an equivocal answer',
-    ''
+    '',
   ],
   [
     'quintessential',
@@ -1119,7 +1119,7 @@ export const wordRows = [
     'To her, the rice dish was a quintessential example of home cooking.',
     'Với cô ấy, món cơm đó là ví dụ tiêu biểu nhất của món ăn gia đình.',
     'a quintessential example',
-    ''
+    '',
   ],
   [
     'repudiate',
@@ -1132,7 +1132,7 @@ export const wordRows = [
     'The committee repudiated the claim that it had endorsed the proposal.',
     'Ủy ban bác bỏ dứt khoát tuyên bố rằng họ đã tán thành đề xuất.',
     'repudiate a claim',
-    'repudiates,repudiated,repudiating'
+    'repudiates,repudiated,repudiating',
   ],
   [
     'circumscribe',
@@ -1145,7 +1145,7 @@ export const wordRows = [
     'The agreement circumscribes the agency’s power to share personal information.',
     'Thỏa thuận giới hạn quyền chia sẻ thông tin cá nhân của cơ quan.',
     'circumscribe the scope',
-    'circumscribes,circumscribed,circumscribing'
+    'circumscribes,circumscribed,circumscribing',
   ],
 ];
 const extra = {
@@ -1154,34 +1154,66 @@ const extra = {
     level: 'B2',
     collocation: 'make a commitment',
     forms: ['commitments'],
-    synonyms: ['dedication']
+    synonyms: ['dedication'],
   },
   hello: { topic: 'People', level: 'A1', collocation: 'say hello' },
-  shoe: { topic: 'Daily life', level: 'A1', forms: ['shoes'], collocation: 'a pair of shoes' },
-  apple: { topic: 'Food and drink', level: 'A1', forms: ['apples'], collocation: 'eat an apple' },
+  shoe: {
+    topic: 'Daily life',
+    level: 'A1',
+    forms: ['shoes'],
+    collocation: 'a pair of shoes',
+  },
+  apple: {
+    topic: 'Food and drink',
+    level: 'A1',
+    forms: ['apples'],
+    collocation: 'eat an apple',
+  },
   travel: {
     topic: 'Travel',
     level: 'A1',
     forms: ['travels', 'travelled', 'traveled', 'travelling', 'traveling'],
-    collocation: 'travel abroad'
+    collocation: 'travel abroad',
   },
-  beautiful: { topic: 'Nature', level: 'A1', synonyms: ['lovely'], collocation: 'beautiful scenery' },
+  beautiful: {
+    topic: 'Nature',
+    level: 'A1',
+    synonyms: ['lovely'],
+    collocation: 'beautiful scenery',
+  },
   book: {
     topic: 'Education',
     level: 'A1',
     forms: ['books', 'booked', 'booking'],
-    collocation: 'read a book'
+    collocation: 'read a book',
   },
   learn: {
     topic: 'Education',
     level: 'A1',
     forms: ['learns', 'learned', 'learnt', 'learning'],
-    collocation: 'learn a language'
+    collocation: 'learn a language',
   },
-  friend: { topic: 'People', level: 'A1', forms: ['friends'], collocation: 'best friend' }
+  friend: {
+    topic: 'People',
+    level: 'A1',
+    forms: ['friends'],
+    collocation: 'best friend',
+  },
 };
 export const addedWords = wordRows.map(
-  ([en, vi, type, ipa, ipaUS, topic, level, example, trans, collocation, forms]) => ({
+  ([
+    en,
+    vi,
+    type,
+    ipa,
+    ipaUS,
+    topic,
+    level,
+    example,
+    trans,
+    collocation,
+    forms,
+  ]) => ({
     id: 'word-' + en,
     version: 1,
     en,
@@ -1194,51 +1226,66 @@ export const addedWords = wordRows.map(
     example,
     trans,
     collocation,
-    forms: forms ? forms.split(',') : []
+    forms: forms ? forms.split(',') : [],
   })
 );
 const senses = {
   book: [
-    { type: 'noun', vi: 'quyển sách', example: 'This is my book.', trans: 'Đây là sách của tôi.' },
-    { type: 'verb', vi: 'đặt trước', example: 'We booked a room.', trans: 'Chúng tôi đã đặt một phòng.' }
+    {
+      type: 'noun',
+      vi: 'quyển sách',
+      example: 'This is my book.',
+      trans: 'Đây là sách của tôi.',
+    },
+    {
+      type: 'verb',
+      vi: 'đặt trước',
+      example: 'We booked a room.',
+      trans: 'Chúng tôi đã đặt một phòng.',
+    },
   ],
   order: [
     {
       type: 'verb',
       vi: 'gọi món / đặt hàng',
       example: 'I would like to order soup.',
-      trans: 'Tôi muốn gọi súp.'
+      trans: 'Tôi muốn gọi súp.',
     },
     {
       type: 'noun',
       vi: 'đơn hàng',
       example: 'Your order is ready.',
-      trans: 'Đơn hàng của bạn đã sẵn sàng.'
-    }
+      trans: 'Đơn hàng của bạn đã sẵn sàng.',
+    },
   ],
   report: [
-    { type: 'noun', vi: 'báo cáo', example: 'Please read the report.', trans: 'Vui lòng đọc báo cáo.' },
+    {
+      type: 'noun',
+      vi: 'báo cáo',
+      example: 'Please read the report.',
+      trans: 'Vui lòng đọc báo cáo.',
+    },
     {
       type: 'verb',
       vi: 'báo cáo / thông báo',
       example: 'Please report the problem.',
-      trans: 'Vui lòng báo cáo sự cố.'
-    }
+      trans: 'Vui lòng báo cáo sự cố.',
+    },
   ],
   practice: [
     {
       type: 'noun',
       vi: 'sự luyện tập',
       example: 'Regular practice helps.',
-      trans: 'Luyện tập thường xuyên rất có ích.'
+      trans: 'Luyện tập thường xuyên rất có ích.',
     },
     {
       type: 'verb',
       vi: 'luyện tập (Anh-Mỹ; Anh-Anh: practise)',
       example: 'I practice English every day.',
-      trans: 'Tôi luyện tiếng Anh mỗi ngày.'
-    }
-  ]
+      trans: 'Tôi luyện tiếng Anh mỗi ngày.',
+    },
+  ],
 };
 export const enrichWords = rows =>
   rows.map(w => ({
@@ -1246,8 +1293,12 @@ export const enrichWords = rows =>
     ...w,
     id: w.id || 'word-' + w.en.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     version: w.version || 1,
-    forms: Array.isArray(w.forms) ? w.forms : extra[w.en.toLowerCase()]?.forms || [],
-    senses: Array.isArray(w.senses) ? w.senses : senses[w.en.toLowerCase()] || []
+    forms: Array.isArray(w.forms)
+      ? w.forms
+      : extra[w.en.toLowerCase()]?.forms || [],
+    senses: Array.isArray(w.senses)
+      ? w.senses
+      : senses[w.en.toLowerCase()] || [],
   }));
 export const packs = [];
 function pack(id, title, level, pairs) {
@@ -1256,7 +1307,7 @@ function pack(id, title, level, pairs) {
     title,
     level,
     version: 1,
-    pairs: pairs.map(([en, vi], i) => ({ id: id + '-' + (i + 1), en, vi }))
+    pairs: pairs.map(([en, vi], i) => ({ id: id + '-' + (i + 1), en, vi })),
   });
 }
 pack('lo-trinh-a1', 'Câu đơn và to be', 'A1', [
@@ -1268,65 +1319,98 @@ pack('lo-trinh-a1', 'Câu đơn và to be', 'A1', [
   ['I have two books.', 'Tôi có hai quyển sách.'],
   ['He is not tired.', 'Anh ấy không mệt.'],
   ['Are you ready?', 'Bạn đã sẵn sàng chưa?'],
-  ['There is a chair by the door.', 'Có một chiếc ghế cạnh cửa.']
+  ['There is a chair by the door.', 'Có một chiếc ghế cạnh cửa.'],
 ]);
 pack('lo-trinh-a2', 'Thói quen, quá khứ và kế hoạch', 'A2', [
   ['I usually walk to work.', 'Tôi thường đi bộ đến chỗ làm.'],
   ['She is cooking dinner now.', 'Cô ấy đang nấu bữa tối.'],
   ['We visited our friends yesterday.', 'Hôm qua chúng tôi thăm bạn bè.'],
-  ['I bought a new phone last week.', 'Tuần trước tôi mua một chiếc điện thoại mới.'],
+  [
+    'I bought a new phone last week.',
+    'Tuần trước tôi mua một chiếc điện thoại mới.',
+  ],
   ['How often do you exercise?', 'Bạn tập thể dục bao lâu một lần?'],
   ['This bag is cheaper than that one.', 'Chiếc túi này rẻ hơn chiếc kia.'],
   ['I am going to study tonight.', 'Tối nay tôi định học.'],
   ['Could you open the window?', 'Bạn có thể mở cửa sổ không?'],
-  ['You should get some rest.', 'Bạn nên nghỉ ngơi.']
+  ['You should get some rest.', 'Bạn nên nghỉ ngơi.'],
 ]);
 pack('lo-trinh-b1', 'Trải nghiệm và ý kiến', 'B1', [
   ['I have lived here for three years.', 'Tôi đã sống ở đây được ba năm.'],
   ['If it rains, we will stay at home.', 'Nếu trời mưa, chúng tôi sẽ ở nhà.'],
   ['The book was written in 1990.', 'Cuốn sách được viết vào năm 1990.'],
   ['I enjoy learning new skills.', 'Tôi thích học các kỹ năng mới.'],
-  ['Although I was tired, I finished the report.', 'Dù mệt, tôi vẫn hoàn thành báo cáo.'],
-  ['She asked me where I lived.', 'Cô ấy hỏi tôi sống ở đâu.']
+  [
+    'Although I was tired, I finished the report.',
+    'Dù mệt, tôi vẫn hoàn thành báo cáo.',
+  ],
+  ['She asked me where I lived.', 'Cô ấy hỏi tôi sống ở đâu.'],
 ]);
 pack('lo-trinh-b2', 'Lập luận và giả định', 'B2', [
   [
     'If I had more time, I would learn another language.',
-    'Nếu có thêm thời gian, tôi sẽ học một ngôn ngữ khác.'
+    'Nếu có thêm thời gian, tôi sẽ học một ngôn ngữ khác.',
   ],
-  ['The proposal should have been reviewed earlier.', 'Đề xuất lẽ ra nên được xem xét sớm hơn.'],
-  ['Despite the delay, we reached an agreement.', 'Mặc dù bị chậm trễ, chúng tôi đã đạt được thỏa thuận.'],
-  ['The issue is more complex than it appears.', 'Vấn đề phức tạp hơn vẻ bề ngoài.'],
-  ['I would rather work with a smaller team.', 'Tôi thích làm việc với một nhóm nhỏ hơn.'],
-  ['The findings suggest that practice matters.', 'Các phát hiện cho thấy việc luyện tập rất quan trọng.']
+  [
+    'The proposal should have been reviewed earlier.',
+    'Đề xuất lẽ ra nên được xem xét sớm hơn.',
+  ],
+  [
+    'Despite the delay, we reached an agreement.',
+    'Mặc dù bị chậm trễ, chúng tôi đã đạt được thỏa thuận.',
+  ],
+  [
+    'The issue is more complex than it appears.',
+    'Vấn đề phức tạp hơn vẻ bề ngoài.',
+  ],
+  [
+    'I would rather work with a smaller team.',
+    'Tôi thích làm việc với một nhóm nhỏ hơn.',
+  ],
+  [
+    'The findings suggest that practice matters.',
+    'Các phát hiện cho thấy việc luyện tập rất quan trọng.',
+  ],
 ]);
 pack('lo-trinh-c1', 'Diễn đạt nâng cao', 'C1', [
   [
     'Had we known earlier, we would have acted differently.',
-    'Nếu biết sớm hơn, chúng tôi đã hành động khác đi.'
+    'Nếu biết sớm hơn, chúng tôi đã hành động khác đi.',
   ],
-  ['Rarely do we encounter such a clear example.', 'Hiếm khi chúng ta gặp một ví dụ rõ ràng như vậy.'],
+  [
+    'Rarely do we encounter such a clear example.',
+    'Hiếm khi chúng ta gặp một ví dụ rõ ràng như vậy.',
+  ],
   [
     'What matters most is consistency rather than speed.',
-    'Điều quan trọng nhất là tính đều đặn chứ không phải tốc độ.'
+    'Điều quan trọng nhất là tính đều đặn chứ không phải tốc độ.',
   ],
-  ['The decision was made in light of new evidence.', 'Quyết định được đưa ra dựa trên bằng chứng mới.'],
+  [
+    'The decision was made in light of new evidence.',
+    'Quyết định được đưa ra dựa trên bằng chứng mới.',
+  ],
   [
     'It is essential that every claim be supported by evidence.',
-    'Điều thiết yếu là mọi nhận định đều được hỗ trợ bởi bằng chứng.'
+    'Điều thiết yếu là mọi nhận định đều được hỗ trợ bởi bằng chứng.',
   ],
-  ['Not until later did I understand the implications.', 'Mãi về sau tôi mới hiểu được hệ quả.']
+  [
+    'Not until later did I understand the implications.',
+    'Mãi về sau tôi mới hiểu được hệ quả.',
+  ],
 ]);
 pack('lo-trinh-c2', 'Sắc thái và diễn đạt chính xác', 'C2', [
-  ['The distinction is subtle but far from trivial.', 'Sự khác biệt tinh tế nhưng không hề tầm thường.'],
+  [
+    'The distinction is subtle but far from trivial.',
+    'Sự khác biệt tinh tế nhưng không hề tầm thường.',
+  ],
   [
     'His remarks were open to several interpretations.',
-    'Nhận xét của anh ấy có thể được hiểu theo nhiều cách.'
+    'Nhận xét của anh ấy có thể được hiểu theo nhiều cách.',
   ],
   [
     'The apparent contradiction warrants closer scrutiny.',
-    'Mâu thuẫn có vẻ tồn tại đó cần được xem xét kỹ hơn.'
-  ]
+    'Mâu thuẫn có vẻ tồn tại đó cần được xem xét kỹ hơn.',
+  ],
 ]);
 const situations = [
   [
@@ -1335,7 +1419,7 @@ const situations = [
     'A2',
     'Where is the train station?|Nhà ga ở đâu?',
     'I would like a return ticket.|Tôi muốn một vé khứ hồi.',
-    'Is breakfast included?|Bữa sáng có được bao gồm không?'
+    'Is breakfast included?|Bữa sáng có được bao gồm không?',
   ],
   [
     'gia-dinh',
@@ -1343,7 +1427,7 @@ const situations = [
     'A1',
     'I live with my parents.|Tôi sống với bố mẹ.',
     'My sister is ten years old.|Em gái tôi mười tuổi.',
-    'We have dinner together.|Chúng tôi ăn tối cùng nhau.'
+    'We have dinner together.|Chúng tôi ăn tối cùng nhau.',
   ],
   [
     'mua-sam',
@@ -1351,7 +1435,7 @@ const situations = [
     'A1',
     'How much is this shirt?|Chiếc áo này giá bao nhiêu?',
     'Do you have a smaller size?|Bạn có cỡ nhỏ hơn không?',
-    'I will pay by card.|Tôi sẽ thanh toán bằng thẻ.'
+    'I will pay by card.|Tôi sẽ thanh toán bằng thẻ.',
   ],
   [
     'an-uong',
@@ -1359,7 +1443,7 @@ const situations = [
     'A1',
     'Can I see the menu?|Tôi có thể xem thực đơn không?',
     'I would like some water.|Tôi muốn một ít nước.',
-    'The soup is delicious.|Món súp rất ngon.'
+    'The soup is delicious.|Món súp rất ngon.',
   ],
   [
     'giao-tiep-hang-ngay',
@@ -1367,7 +1451,7 @@ const situations = [
     'A1',
     'Nice to meet you.|Rất vui được gặp bạn.',
     'How was your day?|Hôm nay của bạn thế nào?',
-    'See you tomorrow.|Hẹn gặp bạn ngày mai.'
+    'See you tomorrow.|Hẹn gặp bạn ngày mai.',
   ],
   [
     'suc-khoe',
@@ -1375,7 +1459,7 @@ const situations = [
     'A2',
     'I have a headache.|Tôi bị đau đầu.',
     'I need to make an appointment.|Tôi cần đặt một cuộc hẹn.',
-    'You should drink some water.|Bạn nên uống một ít nước.'
+    'You should drink some water.|Bạn nên uống một ít nước.',
   ],
   [
     'ban-be',
@@ -1383,7 +1467,7 @@ const situations = [
     'A2',
     'Would you like to join us?|Bạn có muốn tham gia cùng chúng tôi không?',
     'Thank you for your help.|Cảm ơn bạn đã giúp đỡ.',
-    'Let us meet on Saturday.|Hãy gặp nhau vào thứ Bảy.'
+    'Let us meet on Saturday.|Hãy gặp nhau vào thứ Bảy.',
   ],
   [
     'nha-cua',
@@ -1391,7 +1475,7 @@ const situations = [
     'A1',
     'The kitchen is small.|Nhà bếp nhỏ.',
     'There are two bedrooms.|Có hai phòng ngủ.',
-    'Please close the door.|Vui lòng đóng cửa.'
+    'Please close the door.|Vui lòng đóng cửa.',
   ],
   [
     'so-thich',
@@ -1399,7 +1483,7 @@ const situations = [
     'A2',
     'I enjoy reading novels.|Tôi thích đọc tiểu thuyết.',
     'She plays the guitar.|Cô ấy chơi đàn ghi-ta.',
-    'We go swimming on Sundays.|Chúng tôi đi bơi vào Chủ nhật.'
+    'We go swimming on Sundays.|Chúng tôi đi bơi vào Chủ nhật.',
   ],
   [
     'di-lai',
@@ -1407,7 +1491,7 @@ const situations = [
     'A2',
     'Which bus goes to the city center?|Xe buýt nào đi đến trung tâm thành phố?',
     'Get off at the next stop.|Hãy xuống ở trạm tiếp theo.',
-    'The journey takes twenty minutes.|Chuyến đi mất hai mươi phút.'
+    'The journey takes twenty minutes.|Chuyến đi mất hai mươi phút.',
   ],
   [
     'truong-hoc',
@@ -1415,7 +1499,7 @@ const situations = [
     'A1',
     'Open your book, please.|Vui lòng mở sách.',
     'I have a test tomorrow.|Ngày mai tôi có bài kiểm tra.',
-    'May I ask a question?|Em có thể hỏi một câu không?'
+    'May I ask a question?|Em có thể hỏi một câu không?',
   ],
   [
     'thoi-tiet',
@@ -1423,7 +1507,7 @@ const situations = [
     'A1',
     'It is sunny today.|Hôm nay trời nắng.',
     'Take an umbrella with you.|Hãy mang theo ô.',
-    'It might rain later.|Lát nữa trời có thể mưa.'
+    'It might rain later.|Lát nữa trời có thể mưa.',
   ],
   [
     'van-phong',
@@ -1431,7 +1515,7 @@ const situations = [
     'A2',
     'I work in an office.|Tôi làm việc ở văn phòng.',
     'Please send me the report.|Vui lòng gửi báo cáo cho tôi.',
-    'The meeting starts at nine.|Cuộc họp bắt đầu lúc chín giờ.'
+    'The meeting starts at nine.|Cuộc họp bắt đầu lúc chín giờ.',
   ],
   [
     'email-cong-viec',
@@ -1439,7 +1523,7 @@ const situations = [
     'B1',
     'Thank you for your email.|Cảm ơn bạn đã gửi email.',
     'Please find the document attached.|Vui lòng xem tài liệu đính kèm.',
-    'I look forward to hearing from you.|Tôi mong nhận được phản hồi từ bạn.'
+    'I look forward to hearing from you.|Tôi mong nhận được phản hồi từ bạn.',
   ],
   [
     'phong-van',
@@ -1447,7 +1531,7 @@ const situations = [
     'B1',
     'I have experience in customer service.|Tôi có kinh nghiệm chăm sóc khách hàng.',
     'What are the main responsibilities?|Các trách nhiệm chính là gì?',
-    'I am eager to learn.|Tôi rất muốn học hỏi.'
+    'I am eager to learn.|Tôi rất muốn học hỏi.',
   ],
   [
     'hop-hanh',
@@ -1455,7 +1539,7 @@ const situations = [
     'B1',
     'Could we discuss the next steps?|Chúng ta có thể thảo luận các bước tiếp theo không?',
     'I agree with your suggestion.|Tôi đồng ý với đề xuất của bạn.',
-    'Let us confirm the deadline.|Hãy xác nhận hạn chót.'
+    'Let us confirm the deadline.|Hãy xác nhận hạn chót.',
   ],
   [
     'kinh-doanh',
@@ -1463,7 +1547,7 @@ const situations = [
     'B1',
     'Sales increased last month.|Doanh số tăng vào tháng trước.',
     'We need to reduce costs.|Chúng ta cần giảm chi phí.',
-    'The client accepted our offer.|Khách hàng đã chấp nhận đề nghị của chúng tôi.'
+    'The client accepted our offer.|Khách hàng đã chấp nhận đề nghị của chúng tôi.',
   ],
   [
     'thuyet-trinh',
@@ -1471,7 +1555,7 @@ const situations = [
     'B1',
     'Today I will present our findings.|Hôm nay tôi sẽ trình bày các phát hiện của chúng tôi.',
     'Let me give you an example.|Để tôi đưa ra một ví dụ.',
-    'Are there any questions?|Có câu hỏi nào không?'
+    'Are there any questions?|Có câu hỏi nào không?',
   ],
   [
     'dich-vu-khach-hang',
@@ -1479,7 +1563,7 @@ const situations = [
     'B1',
     'How can I help you today?|Hôm nay tôi có thể giúp gì cho bạn?',
     'I am sorry for the inconvenience.|Tôi xin lỗi vì sự bất tiện.',
-    'We will look into the issue.|Chúng tôi sẽ xem xét vấn đề.'
+    'We will look into the issue.|Chúng tôi sẽ xem xét vấn đề.',
   ],
   [
     'cong-nghe',
@@ -1487,8 +1571,8 @@ const situations = [
     'B1',
     'Please restart your computer.|Vui lòng khởi động lại máy tính.',
     'The application needs an update.|Ứng dụng cần cập nhật.',
-    'We should back up our files.|Chúng ta nên sao lưu các tệp.'
-  ]
+    'We should back up our files.|Chúng ta nên sao lưu các tệp.',
+  ],
 ];
 for (const [id, title, level, ...lines] of situations)
   pack(
@@ -1501,7 +1585,7 @@ export function typingLessons(pack) {
   return Array.from({ length: Math.ceil(pack.pairs.length / 3) }, (_, i) => ({
     id: 'bai-' + (i + 1),
     title: pack.title + ' · Bài ' + (i + 1),
-    items: pack.pairs.slice(i * 3, i * 3 + 3)
+    items: pack.pairs.slice(i * 3, i * 3 + 3),
   }));
 }
 export const grammarLessons = [];
@@ -1520,8 +1604,8 @@ function grammar(id, title, level, rule, examples, errors, qs) {
       prompt,
       options,
       correct,
-      explanation
-    }))
+      explanation,
+    })),
   });
 }
 grammar(
@@ -1533,8 +1617,13 @@ grammar(
   ['She are happy. → She is happy.'],
   [
     ['I ___ a student.', ['am', 'is', 'are'], 'am', 'I đi với am.'],
-    ['___ they ready?', ['Am', 'Is', 'Are'], 'Are', 'They đi với are; đảo động từ khi hỏi.'],
-    ['He ___ not here.', ['am', 'is', 'are'], 'is', 'He đi với is.']
+    [
+      '___ they ready?',
+      ['Am', 'Is', 'Are'],
+      'Are',
+      'They đi với are; đảo động từ khi hỏi.',
+    ],
+    ['He ___ not here.', ['am', 'is', 'are'], 'is', 'He đi với is.'],
   ]
 );
 grammar(
@@ -1545,9 +1634,24 @@ grammar(
   ['a university', 'an hour', 'the sun'],
   ['an university → a university (/j/ là phụ âm).'],
   [
-    ['It is ___ apple.', ['a', 'an', 'the'], 'an', 'Apple bắt đầu bằng nguyên âm.'],
-    ['She is ___ university student.', ['a', 'an', 'some'], 'a', 'University bắt đầu bằng âm /j/.'],
-    ['I saw a dog. ___ dog was black.', ['A', 'An', 'The'], 'The', 'Con chó đã được nhắc đến.']
+    [
+      'It is ___ apple.',
+      ['a', 'an', 'the'],
+      'an',
+      'Apple bắt đầu bằng nguyên âm.',
+    ],
+    [
+      'She is ___ university student.',
+      ['a', 'an', 'some'],
+      'a',
+      'University bắt đầu bằng âm /j/.',
+    ],
+    [
+      'I saw a dog. ___ dog was black.',
+      ['A', 'An', 'The'],
+      'The',
+      'Con chó đã được nhắc đến.',
+    ],
   ]
 );
 grammar(
@@ -1559,8 +1663,18 @@ grammar(
   ['two childs → two children'],
   [
     ['Two ___.', ['book', 'books', 'bookes'], 'books', 'Thêm -s.'],
-    ['Three ___.', ['citys', 'cities', 'city'], 'cities', 'Phụ âm + y đổi thành -ies.'],
-    ['Five ___.', ['childs', 'children', 'childes'], 'children', 'Số nhiều bất quy tắc.']
+    [
+      'Three ___.',
+      ['citys', 'cities', 'city'],
+      'cities',
+      'Phụ âm + y đổi thành -ies.',
+    ],
+    [
+      'Five ___.',
+      ['childs', 'children', 'childes'],
+      'children',
+      'Số nhiều bất quy tắc.',
+    ],
   ]
 );
 grammar(
@@ -1573,7 +1687,7 @@ grammar(
   [
     ['___ am ready.', ['Me', 'I', 'Him'], 'I', 'I là chủ ngữ.'],
     ['I know ___.', ['she', 'her', 'hers'], 'her', 'Her là tân ngữ.'],
-    ['Please help ___.', ['we', 'our', 'us'], 'us', 'Us là tân ngữ.']
+    ['Please help ___.', ['we', 'our', 'us'], 'us', 'Us là tân ngữ.'],
   ]
 );
 grammar(
@@ -1584,9 +1698,24 @@ grammar(
   ['my book', 'their house'],
   ['She book → her book'],
   [
-    ['She has a book. It is ___ book.', ['her', 'she', 'hers'], 'her', 'Her đứng trước danh từ.'],
-    ['We like ___ school.', ['our', 'us', 'we'], 'our', 'Our chỉ sở hữu của we.'],
-    ['They have ___ bags.', ['them', 'their', 'theirs'], 'their', 'Their đứng trước bags.']
+    [
+      'She has a book. It is ___ book.',
+      ['her', 'she', 'hers'],
+      'her',
+      'Her đứng trước danh từ.',
+    ],
+    [
+      'We like ___ school.',
+      ['our', 'us', 'we'],
+      'our',
+      'Our chỉ sở hữu của we.',
+    ],
+    [
+      'They have ___ bags.',
+      ['them', 'their', 'theirs'],
+      'their',
+      'Their đứng trước bags.',
+    ],
   ]
 );
 grammar(
@@ -1597,9 +1726,24 @@ grammar(
   ['This is my pen.', 'Those are birds.'],
   ['These is a book. → This is a book.'],
   [
-    ['___ books here are mine.', ['This', 'These', 'That'], 'These', 'Gần và số nhiều.'],
-    ['___ house over there is old.', ['That', 'These', 'Those'], 'That', 'Xa và số ít.'],
-    ['___ are my shoes over there.', ['This', 'Those', 'That'], 'Those', 'Xa và số nhiều.']
+    [
+      '___ books here are mine.',
+      ['This', 'These', 'That'],
+      'These',
+      'Gần và số nhiều.',
+    ],
+    [
+      '___ house over there is old.',
+      ['That', 'These', 'Those'],
+      'That',
+      'Xa và số ít.',
+    ],
+    [
+      '___ are my shoes over there.',
+      ['This', 'Those', 'That'],
+      'Those',
+      'Xa và số nhiều.',
+    ],
   ]
 );
 grammar(
@@ -1612,7 +1756,7 @@ grammar(
   [
     ['There ___ two rooms.', ['is', 'are', 'am'], 'are', 'Rooms số nhiều.'],
     ['There ___ a cat.', ['is', 'are', 'am'], 'is', 'A cat số ít.'],
-    ['There ___ some milk.', ['are', 'is', 'am'], 'is', 'Milk không đếm được.']
+    ['There ___ some milk.', ['are', 'is', 'am'], 'is', 'Milk không đếm được.'],
   ]
 );
 grammar(
@@ -1623,14 +1767,24 @@ grammar(
   ['The cup is on the table.', 'The cat is under the chair.'],
   ['in the table (trên mặt bàn) → on the table'],
   [
-    ['The keys are ___ the bag. (bên trong)', ['on', 'in', 'under'], 'in', 'In = bên trong.'],
-    ['The lamp is ___ the desk. (trên)', ['on', 'in', 'between'], 'on', 'On = trên bề mặt.'],
+    [
+      'The keys are ___ the bag. (bên trong)',
+      ['on', 'in', 'under'],
+      'in',
+      'In = bên trong.',
+    ],
+    [
+      'The lamp is ___ the desk. (trên)',
+      ['on', 'in', 'between'],
+      'on',
+      'On = trên bề mặt.',
+    ],
     [
       'The bank is ___ the cafe and the park.',
       ['under', 'between', 'in'],
       'between',
-      'Between = giữa hai nơi.'
-    ]
+      'Between = giữa hai nơi.',
+    ],
   ]
 );
 grammar(
@@ -1641,9 +1795,19 @@ grammar(
   ['She works every day.', 'Does he play tennis?'],
   ['Does she works? → Does she work?'],
   [
-    ['She ___ to school every day.', ['go', 'goes', 'going'], 'goes', 'She cần -es.'],
+    [
+      'She ___ to school every day.',
+      ['go', 'goes', 'going'],
+      'goes',
+      'She cần -es.',
+    ],
     ['___ you like tea?', ['Do', 'Does', 'Are'], 'Do', 'You dùng do.'],
-    ['He does not ___ here.', ['works', 'work', 'working'], 'work', 'Sau does not dùng nguyên mẫu.']
+    [
+      'He does not ___ here.',
+      ['works', 'work', 'working'],
+      'work',
+      'Sau does not dùng nguyên mẫu.',
+    ],
   ]
 );
 grammar(
@@ -1655,8 +1819,13 @@ grammar(
   ['Where you live? → Where do you live?'],
   [
     ['___ do you live?', ['Where', 'When', 'Who'], 'Where', 'Hỏi nơi chốn.'],
-    ['___ is your birthday?', ['Where', 'When', 'Why'], 'When', 'Hỏi thời gian.'],
-    ['___ are you late?', ['Why', 'Who', 'Where'], 'Why', 'Hỏi lý do.']
+    [
+      '___ is your birthday?',
+      ['Where', 'When', 'Why'],
+      'When',
+      'Hỏi thời gian.',
+    ],
+    ['___ are you late?', ['Why', 'Who', 'Where'], 'Why', 'Hỏi lý do.'],
   ]
 );
 grammar(
@@ -1667,14 +1836,24 @@ grammar(
   ['I often read.', 'She is always kind.'],
   ['He never is late. → He is never late.'],
   [
-    ['She ___ walks to work.', ['usually', 'usual', 'is usually'], 'usually', 'Trạng từ đứng trước walks.'],
-    ['He is ___ late.', ['never', 'not never', 'never is'], 'never', 'Đặt sau be.'],
+    [
+      'She ___ walks to work.',
+      ['usually', 'usual', 'is usually'],
+      'usually',
+      'Trạng từ đứng trước walks.',
+    ],
+    [
+      'He is ___ late.',
+      ['never', 'not never', 'never is'],
+      'never',
+      'Đặt sau be.',
+    ],
     [
       'Which is correct?',
       ['I often read.', 'I read often am.', 'I often am read.'],
       'I often read.',
-      'Often trước động từ thường.'
-    ]
+      'Often trước động từ thường.',
+    ],
   ]
 );
 grammar(
@@ -1687,7 +1866,7 @@ grammar(
   [
     ['He ___ got a car.', ['have', 'has', 'is'], 'has', 'He dùng has.'],
     ['___ you got a pen?', ['Has', 'Have', 'Do'], 'Have', 'Đảo have để hỏi.'],
-    ['She has not ___ a phone.', ['get', 'got', 'gets'], 'got', 'Has not got.']
+    ['She has not ___ a phone.', ['get', 'got', 'gets'], 'got', 'Has not got.'],
   ]
 );
 grammar(
@@ -1699,8 +1878,18 @@ grammar(
   ['Did you went? → Did you go?'],
   [
     ['We ___ yesterday.', ['meet', 'met', 'meeting'], 'met', 'Meet → met.'],
-    ['Did you ___ the film?', ['see', 'saw', 'seen'], 'see', 'Sau did dùng nguyên mẫu.'],
-    ['She ___ not call.', ['do', 'did', 'was'], 'did', 'Phủ định quá khứ dùng did.']
+    [
+      'Did you ___ the film?',
+      ['see', 'saw', 'seen'],
+      'see',
+      'Sau did dùng nguyên mẫu.',
+    ],
+    [
+      'She ___ not call.',
+      ['do', 'did', 'was'],
+      'did',
+      'Phủ định quá khứ dùng did.',
+    ],
   ]
 );
 grammar(
@@ -1713,7 +1902,7 @@ grammar(
   [
     ['I ___ reading now.', ['am', 'is', 'do'], 'am', 'I + am.'],
     ['They are ___.', ['wait', 'waiting', 'waits'], 'waiting', 'Be + V-ing.'],
-    ['___ he working?', ['Does', 'Is', 'Are'], 'Is', 'Đảo is để hỏi.']
+    ['___ he working?', ['Does', 'Is', 'Are'], 'Is', 'Đảo is để hỏi.'],
   ]
 );
 grammar(
@@ -1724,9 +1913,24 @@ grammar(
   ['I have lived here for years.', 'She has just arrived.'],
   ['I have saw it. → I have seen it.'],
   [
-    ['She has ___ her work.', ['finish', 'finished', 'finishing'], 'finished', 'Dùng quá khứ phân từ.'],
-    ['I have lived here ___ 2020.', ['for', 'since', 'during'], 'since', 'Since + mốc.'],
-    ['We have known him ___ ten years.', ['since', 'for', 'at'], 'for', 'For + khoảng thời gian.']
+    [
+      'She has ___ her work.',
+      ['finish', 'finished', 'finishing'],
+      'finished',
+      'Dùng quá khứ phân từ.',
+    ],
+    [
+      'I have lived here ___ 2020.',
+      ['for', 'since', 'during'],
+      'since',
+      'Since + mốc.',
+    ],
+    [
+      'We have known him ___ ten years.',
+      ['since', 'for', 'at'],
+      'for',
+      'For + khoảng thời gian.',
+    ],
   ]
 );
 grammar(
@@ -1737,9 +1941,24 @@ grammar(
   ['If I had time, I would travel.'],
   ['If I would have time → If I had time'],
   [
-    ['If I ___ rich, I would travel.', ['am', 'were', 'will be'], 'were', 'Were dùng trong giả định.'],
-    ['If she knew, she ___ tell us.', ['will', 'would', 'has'], 'would', 'Mệnh đề kết quả dùng would.'],
-    ['I would ___ more if I could.', ['read', 'reads', 'reading'], 'read', 'Would + nguyên mẫu.']
+    [
+      'If I ___ rich, I would travel.',
+      ['am', 'were', 'will be'],
+      'were',
+      'Were dùng trong giả định.',
+    ],
+    [
+      'If she knew, she ___ tell us.',
+      ['will', 'would', 'has'],
+      'would',
+      'Mệnh đề kết quả dùng would.',
+    ],
+    [
+      'I would ___ more if I could.',
+      ['read', 'reads', 'reading'],
+      'read',
+      'Would + nguyên mẫu.',
+    ],
   ]
 );
 export const readingLessons = [
@@ -1749,12 +1968,15 @@ export const readingLessons = [
     level: 'A2',
     topic: 'Education',
     paragraphs: [
-      ['Learning English opens new opportunities.', 'Học tiếng Anh mở ra những cơ hội mới.'],
+      [
+        'Learning English opens new opportunities.',
+        'Học tiếng Anh mở ra những cơ hội mới.',
+      ],
       ['Practice a little every day.', 'Luyện tập một chút mỗi ngày.'],
       [
         'A daily routine helps you remember new words and feel more confident.',
-        'Thói quen hằng ngày giúp bạn nhớ từ mới và tự tin hơn.'
-      ]
+        'Thói quen hằng ngày giúp bạn nhớ từ mới và tự tin hơn.',
+      ],
     ],
     words: ['practice', 'routine', 'improve'],
     questions: [
@@ -1762,15 +1984,15 @@ export const readingLessons = [
         'What helps you remember new words?',
         ['A daily routine', 'A long holiday', 'A new phone'],
         'A daily routine',
-        'Thông tin nằm ở câu cuối.'
+        'Thông tin nằm ở câu cuối.',
       ],
       [
         'What does the text recommend?',
         ['Practice every day', 'Study only once a month', 'Avoid new words'],
         'Practice every day',
-        'Đoạn văn khuyên luyện tập hằng ngày.'
-      ]
-    ]
+        'Đoạn văn khuyên luyện tập hằng ngày.',
+      ],
+    ],
   },
   {
     id: 'a-day-in-the-city',
@@ -1780,7 +2002,10 @@ export const readingLessons = [
     paragraphs: [
       ['I walk to the park.', 'Tôi đi bộ đến công viên.'],
       ['The city is busy today.', 'Thành phố hôm nay rất nhộn nhịp.'],
-      ['After lunch, I take a bus to the station.', 'Sau bữa trưa, tôi đi xe buýt đến nhà ga.']
+      [
+        'After lunch, I take a bus to the station.',
+        'Sau bữa trưa, tôi đi xe buýt đến nhà ga.',
+      ],
     ],
     words: ['station', 'travel'],
     questions: [
@@ -1788,15 +2013,15 @@ export const readingLessons = [
         'Where does the narrator walk?',
         ['The park', 'The station', 'The classroom'],
         'The park',
-        'Câu đầu nêu công viên.'
+        'Câu đầu nêu công viên.',
       ],
       [
         'How does the narrator go to the station?',
         ['By bus', 'By train', 'On foot'],
         'By bus',
-        'Câu cuối: take a bus.'
-      ]
-    ]
+        'Câu cuối: take a bus.',
+      ],
+    ],
   },
   {
     id: 'a-change-at-work',
@@ -1806,20 +2031,20 @@ export const readingLessons = [
     paragraphs: [
       [
         'Our team used to have long meetings every Monday.',
-        'Nhóm chúng tôi từng có các cuộc họp dài vào mỗi thứ Hai.'
+        'Nhóm chúng tôi từng có các cuộc họp dài vào mỗi thứ Hai.',
       ],
       [
         'Last month, we introduced a short written report before each meeting.',
-        'Tháng trước, chúng tôi đưa vào sử dụng một báo cáo ngắn bằng văn bản trước mỗi cuộc họp.'
+        'Tháng trước, chúng tôi đưa vào sử dụng một báo cáo ngắn bằng văn bản trước mỗi cuộc họp.',
       ],
       [
         'Now everyone can focus on the most important decisions.',
-        'Giờ đây mọi người có thể tập trung vào những quyết định quan trọng nhất.'
+        'Giờ đây mọi người có thể tập trung vào những quyết định quan trọng nhất.',
       ],
       [
         'The change has made our schedule more efficient.',
-        'Sự thay đổi đã khiến lịch trình của chúng tôi hiệu quả hơn.'
-      ]
+        'Sự thay đổi đã khiến lịch trình của chúng tôi hiệu quả hơn.',
+      ],
     ],
     words: ['meeting', 'report', 'schedule', 'efficient'],
     questions: [
@@ -1827,15 +2052,15 @@ export const readingLessons = [
         'What changed last month?',
         ['Reports before meetings', 'No meetings at all', 'A new office'],
         'Reports before meetings',
-        'Câu thứ hai.'
+        'Câu thứ hai.',
       ],
       [
         'What is the result?',
         ['More efficient schedule', 'Longer meetings', 'Less communication'],
         'More efficient schedule',
-        'Câu cuối mô tả kết quả.'
-      ]
-    ]
+        'Câu cuối mô tả kết quả.',
+      ],
+    ],
   },
   {
     id: 'small-actions',
@@ -1845,16 +2070,16 @@ export const readingLessons = [
     paragraphs: [
       [
         'Protecting the environment does not always require expensive technology.',
-        'Bảo vệ môi trường không phải lúc nào cũng cần công nghệ đắt tiền.'
+        'Bảo vệ môi trường không phải lúc nào cũng cần công nghệ đắt tiền.',
       ],
       [
         'People can reduce waste by repairing objects and reusing materials.',
-        'Mọi người có thể giảm rác thải bằng cách sửa đồ vật và tái sử dụng vật liệu.'
+        'Mọi người có thể giảm rác thải bằng cách sửa đồ vật và tái sử dụng vật liệu.',
       ],
       [
         'When these habits become widespread, individual efforts can support sustainable development.',
-        'Khi những thói quen này trở nên phổ biến, nỗ lực cá nhân có thể hỗ trợ phát triển bền vững.'
-      ]
+        'Khi những thói quen này trở nên phổ biến, nỗ lực cá nhân có thể hỗ trợ phát triển bền vững.',
+      ],
     ],
     words: ['environment', 'recycle', 'sustainable', 'habit'],
     questions: [
@@ -1862,16 +2087,16 @@ export const readingLessons = [
         'Which idea is supported?',
         ['Repair and reuse', 'Replace everything', 'Ignore waste'],
         'Repair and reuse',
-        'Đoạn hai mô tả sửa chữa và tái sử dụng.'
+        'Đoạn hai mô tả sửa chữa và tái sử dụng.',
       ],
       [
         'What makes individual efforts more useful?',
         ['Widespread habits', 'Expensive phones', 'Less participation'],
         'Widespread habits',
-        'Đoạn ba nói tới thói quen phổ biến.'
-      ]
-    ]
-  }
+        'Đoạn ba nói tới thói quen phổ biến.',
+      ],
+    ],
+  },
 ];
 readingLessons.push(
   {
@@ -1882,11 +2107,11 @@ readingLessons.push(
     paragraphs: [
       [
         'Before extending the repair café programme, the library asked volunteers to record which objects were repaired, which were replaced and which had to be taken elsewhere. It kept these outcomes separate because each implied a different kind of benefit.',
-        'Trước khi mở rộng chương trình sửa đồ tại thư viện, thư viện yêu cầu tình nguyện viên ghi rõ đồ nào được sửa, đồ nào được thay và đồ nào phải mang đi nơi khác. Các kết quả được ghi riêng vì mỗi loại mang lại một lợi ích khác nhau.'
+        'Trước khi mở rộng chương trình sửa đồ tại thư viện, thư viện yêu cầu tình nguyện viên ghi rõ đồ nào được sửa, đồ nào được thay và đồ nào phải mang đi nơi khác. Các kết quả được ghi riêng vì mỗi loại mang lại một lợi ích khác nhau.',
       ],
       [
         'Although attendance rose sharply during the pilot, the organisers cautioned that visibility was easier to measure than waste prevented. They recommended a second trial that would track whether repaired objects were still in use after three months.',
-        'Dù số người tham dự tăng mạnh trong đợt thí điểm, ban tổ chức lưu ý rằng mức độ được biết đến dễ đo hơn lượng rác tránh được. Họ đề xuất một đợt thử nghiệm nữa để theo dõi đồ được sửa có còn được sử dụng sau ba tháng hay không.'
+        'Dù số người tham dự tăng mạnh trong đợt thí điểm, ban tổ chức lưu ý rằng mức độ được biết đến dễ đo hơn lượng rác tránh được. Họ đề xuất một đợt thử nghiệm nữa để theo dõi đồ được sửa có còn được sử dụng sau ba tháng hay không.',
       ],
     ],
     words: ['scrutiny', 'conservation', 'discrepancy'],
@@ -1896,20 +2121,20 @@ readingLessons.push(
         [
           'Whether repairs lasted',
           'Whether the library was busier',
-          'Whether replacement items were cheaper'
+          'Whether replacement items were cheaper',
         ],
         'Whether repairs lasted',
-        'Ba tháng sau khi sửa mới đo được món đồ có còn được sử dụng.'
+        'Ba tháng sau khi sửa mới đo được món đồ có còn được sử dụng.',
       ],
       [
         'Why did the library distinguish between outcomes?',
         [
           'They suggested different benefits',
           'Some objects were recorded twice',
-          'Volunteers used different forms'
+          'Volunteers used different forms',
         ],
         'They suggested different benefits',
-        'Các kết quả khác nhau mang lại lợi ích khác nhau.'
+        'Các kết quả khác nhau mang lại lợi ích khác nhau.',
       ],
     ],
   },
@@ -1921,17 +2146,17 @@ readingLessons.push(
     paragraphs: [
       [
         'The panel did not repudiate the pilot’s conclusions outright. It objected to the summary, which presented a modest improvement as if it were uniform across participants. An average can be accurate and yet obfuscate whose situation changed.',
-        'Hội đồng không bác bỏ hoàn toàn kết luận của đợt thí điểm. Họ phản đối bản tóm tắt vì trình bày một mức cải thiện khiêm tốn như thể mọi người tham gia đều cải thiện như nhau. Số trung bình có thể chính xác nhưng vẫn che khuất việc tình hình của ai đã thay đổi.'
+        'Hội đồng không bác bỏ hoàn toàn kết luận của đợt thí điểm. Họ phản đối bản tóm tắt vì trình bày một mức cải thiện khiêm tốn như thể mọi người tham gia đều cải thiện như nhau. Số trung bình có thể chính xác nhưng vẫn che khuất việc tình hình của ai đã thay đổi.',
       ],
       [
         'To circumscribe the claim, the revised report separated participants who attended regularly from those who left early. The resulting comparison was less convenient to quote, but it made the uncertainty visible and allowed the panel to endorse a narrower conclusion.',
-        'Để giới hạn phạm vi khẳng định, bản báo cáo sửa đổi tách người tham dự thường xuyên khỏi người rời chương trình sớm. So sánh mới khó trích dẫn ngắn gọn hơn, nhưng thể hiện sự bất định và cho phép hội đồng chấp nhận một kết luận hẹp hơn.'
+        'Để giới hạn phạm vi khẳng định, bản báo cáo sửa đổi tách người tham dự thường xuyên khỏi người rời chương trình sớm. So sánh mới khó trích dẫn ngắn gọn hơn, nhưng thể hiện sự bất định và cho phép hội đồng chấp nhận một kết luận hẹp hơn.',
       ],
     ],
     alternates: [
       [
-        'The panel did not completely reject the conclusions of the pilot. It took issue with the summary because it made a modest improvement look as though it applied equally to everyone who took part. An average may be accurate while still hiding whose circumstances changed.'
-      ]
+        'The panel did not completely reject the conclusions of the pilot. It took issue with the summary because it made a modest improvement look as though it applied equally to everyone who took part. An average may be accurate while still hiding whose circumstances changed.',
+      ],
     ],
     words: ['repudiate', 'obfuscate', 'circumscribe'],
     questions: [
@@ -1940,40 +2165,87 @@ readingLessons.push(
         [
           'A correct average can hide unequal outcomes',
           'An early departure always invalidates the result',
-          'A shorter report necessarily uses poorer evidence'
+          'A shorter report necessarily uses poorer evidence',
         ],
         'A correct average can hide unequal outcomes',
-        'Vấn đề nằm ở suy diễn từ trung bình sang từng người, dù số trung bình có thể đúng.'
+        'Vấn đề nằm ở suy diễn từ trung bình sang từng người, dù số trung bình có thể đúng.',
       ],
       [
         'Why was the revised conclusion narrower?',
         [
           'It accounted for differences in attendance',
           'It omitted most of the participants',
-          'It used a different definition of improvement'
+          'It used a different definition of improvement',
         ],
         'It accounted for differences in attendance',
-        'Báo cáo phân nhóm theo mức tham dự nên giới hạn điều có thể khẳng định.'
+        'Báo cáo phân nhóm theo mức tham dự nên giới hạn điều có thể khẳng định.',
       ],
     ],
-  },
+  }
 );
 export const pronunciationDetails = {
-'iː': ['Lưỡi cao và hướng về trước; môi hơi kéo ngang. Giữ âm dài.', 'sheep,seat,leave', 'ship,sit,live'], 'ɪ': ['Lưỡi hơi thấp hơn /iː/, âm ngắn và thư giãn.', 'ship,sit,live', 'sheep,seat,leave'], 'æ': ['Mở hàm rộng, lưỡi trước và thấp.', 'cat,bat,man', 'cut,but,men'], 'ʌ': ['Lưỡi ở giữa, môi thả lỏng, âm ngắn.', 'cut,but, luck', 'cat,bat,lock'], 'θ': ['Đặt đầu lưỡi nhẹ giữa răng, thổi hơi, không rung thanh quản.', 'think,thin,three', 'sink,sin,tree'], 'ð': ['Đặt đầu lưỡi nhẹ giữa răng, để thanh quản rung.', 'then,they,those', 'den,day,doze'], 'ʃ': ['Môi hơi tròn, lưỡi nâng gần vòm miệng, thổi hơi.', 'ship,she,shop', 'sip,see,sop'], 's': ['Lưỡi gần lợi trên, luồng hơi hẹp, không rung.', 'sip,see,sock', 'ship,she,shock'], 'v': ['Răng trên chạm nhẹ môi dưới, rung thanh quản.', 'van,vest,very', 'fan,fest,ferry'], 'f': ['Răng trên chạm nhẹ môi dưới, thổi hơi, không rung.', 'fan,fast,fine', 'van,vast,vine'], 'l': ['Đầu lưỡi chạm lợi trên, hơi thoát hai bên.', 'light,lead,load', 'right,read,road'], 'r': [
+  iː: [
+    'Lưỡi cao và hướng về trước; môi hơi kéo ngang. Giữ âm dài.',
+    'sheep,seat,leave',
+    'ship,sit,live',
+  ],
+  ɪ: [
+    'Lưỡi hơi thấp hơn /iː/, âm ngắn và thư giãn.',
+    'ship,sit,live',
+    'sheep,seat,leave',
+  ],
+  æ: ['Mở hàm rộng, lưỡi trước và thấp.', 'cat,bat,man', 'cut,but,men'],
+  ʌ: ['Lưỡi ở giữa, môi thả lỏng, âm ngắn.', 'cut,but, luck', 'cat,bat,lock'],
+  θ: [
+    'Đặt đầu lưỡi nhẹ giữa răng, thổi hơi, không rung thanh quản.',
+    'think,thin,three',
+    'sink,sin,tree',
+  ],
+  ð: [
+    'Đặt đầu lưỡi nhẹ giữa răng, để thanh quản rung.',
+    'then,they,those',
+    'den,day,doze',
+  ],
+  ʃ: [
+    'Môi hơi tròn, lưỡi nâng gần vòm miệng, thổi hơi.',
+    'ship,she,shop',
+    'sip,see,sop',
+  ],
+  s: [
+    'Lưỡi gần lợi trên, luồng hơi hẹp, không rung.',
+    'sip,see,sock',
+    'ship,she,shock',
+  ],
+  v: [
+    'Răng trên chạm nhẹ môi dưới, rung thanh quản.',
+    'van,vest,very',
+    'fan,fest,ferry',
+  ],
+  f: [
+    'Răng trên chạm nhẹ môi dưới, thổi hơi, không rung.',
+    'fan,fast,fine',
+    'van,vast,vine',
+  ],
+  l: [
+    'Đầu lưỡi chạm lợi trên, hơi thoát hai bên.',
+    'light,lead,load',
+    'right,read,road',
+  ],
+  r: [
     'Đầu lưỡi hướng lên nhưng không chạm lợi (giọng Anh-Mỹ thường phát âm r cuối).',
     'right,read,road',
-    'light,lead,load'
+    'light,lead,load',
   ],
   't/d': [
     'Đuôi -ed: /t/ sau âm vô thanh trừ /t/; /d/ sau âm hữu thanh trừ /d/; /ɪd/ sau /t,d/.',
     'worked,played,wanted',
-    ''
+    '',
   ],
   's/z': [
     'Đuôi -s: /s/ sau âm vô thanh không xuýt; /z/ sau âm hữu thanh không xuýt; /ɪz/ sau âm xuýt.',
     'cats,dogs,boxes',
-    ''
-  ]
+    '',
+  ],
 };
 export const videoLessons = [
   {
@@ -1984,11 +2256,26 @@ export const videoLessons = [
     media: '/media/greetings.mp4',
     duration: 15,
     cues: [
-      { start: 0, end: 5, en: 'Good morning! How are you?', vi: 'Chào buổi sáng! Bạn khỏe không?' },
-      { start: 5, end: 10, en: 'I am learning English every day.', vi: 'Tôi học tiếng Anh mỗi ngày.' },
-      { start: 10, end: 15, en: 'Nice to meet you.', vi: 'Rất vui được gặp bạn.' }
+      {
+        start: 0,
+        end: 5,
+        en: 'Good morning! How are you?',
+        vi: 'Chào buổi sáng! Bạn khỏe không?',
+      },
+      {
+        start: 5,
+        end: 10,
+        en: 'I am learning English every day.',
+        vi: 'Tôi học tiếng Anh mỗi ngày.',
+      },
+      {
+        start: 10,
+        end: 15,
+        en: 'Nice to meet you.',
+        vi: 'Rất vui được gặp bạn.',
+      },
     ],
-    tracks: true
+    tracks: true,
   },
   {
     id: 'at-the-cafe-estudy',
@@ -1998,12 +2285,27 @@ export const videoLessons = [
     media: '/media/cafe.mp4',
     duration: 24,
     cues: [
-      { start: 0, end: 6, en: 'Can I see the menu?', vi: 'Tôi có thể xem thực đơn không?' },
-      { start: 6, end: 12, en: 'I would like some tea.', vi: 'Tôi muốn một ít trà.' },
-      { start: 12, end: 18, en: 'Would you like anything else?', vi: 'Bạn có muốn thêm gì không?' },
-      { start: 18, end: 24, en: 'No, thank you.', vi: 'Không, cảm ơn bạn.' }
+      {
+        start: 0,
+        end: 6,
+        en: 'Can I see the menu?',
+        vi: 'Tôi có thể xem thực đơn không?',
+      },
+      {
+        start: 6,
+        end: 12,
+        en: 'I would like some tea.',
+        vi: 'Tôi muốn một ít trà.',
+      },
+      {
+        start: 12,
+        end: 18,
+        en: 'Would you like anything else?',
+        vi: 'Bạn có muốn thêm gì không?',
+      },
+      { start: 18, end: 24, en: 'No, thank you.', vi: 'Không, cảm ơn bạn.' },
     ],
-    tracks: true
+    tracks: true,
   },
   {
     id: 'at-work-estudy',
@@ -2013,21 +2315,31 @@ export const videoLessons = [
     media: '/media/work.mp4',
     duration: 24,
     cues: [
-      { start: 0, end: 6, en: 'The meeting starts at nine.', vi: 'Cuộc họp bắt đầu lúc chín giờ.' },
-      { start: 6, end: 12, en: 'Please send me the report.', vi: 'Vui lòng gửi báo cáo cho tôi.' },
+      {
+        start: 0,
+        end: 6,
+        en: 'The meeting starts at nine.',
+        vi: 'Cuộc họp bắt đầu lúc chín giờ.',
+      },
+      {
+        start: 6,
+        end: 12,
+        en: 'Please send me the report.',
+        vi: 'Vui lòng gửi báo cáo cho tôi.',
+      },
       {
         start: 12,
         end: 18,
         en: 'Can we confirm the deadline?',
-        vi: 'Chúng ta có thể xác nhận hạn chót không?'
+        vi: 'Chúng ta có thể xác nhận hạn chót không?',
       },
       {
         start: 18,
         end: 24,
         en: 'I will finish it by Friday.',
-        vi: 'Tôi sẽ hoàn thành trước hoặc vào thứ Sáu.'
-      }
+        vi: 'Tôi sẽ hoàn thành trước hoặc vào thứ Sáu.',
+      },
     ],
-    tracks: true
-  }
+    tracks: true,
+  },
 ];

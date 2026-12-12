@@ -21,7 +21,7 @@
 .teacher-overview-heading h1 {
   margin: 0;
   font-size: clamp(1.95rem, 3.7vw, 3.1rem);
-  letter-spacing: -.045em;
+  letter-spacing: -0.045em;
   line-height: 1.08;
 }
 
@@ -50,7 +50,7 @@
   margin: 0 0 14px;
   color: var(--teacher-ink);
   font-size: clamp(1.18rem, 2.1vw, 1.55rem);
-  letter-spacing: -.025em;
+  letter-spacing: -0.025em;
 }
 
 .teacher-course-flow ol {
@@ -88,9 +88,10 @@
   align-self: center;
 }
 
-.teacher-course-flow li span, .teacher-overview-shortcuts a div span {
+.teacher-course-flow li span,
+.teacher-overview-shortcuts a div span {
   color: var(--teacher-muted);
-  font-size: .85rem;
+  font-size: 0.85rem;
 }
 
 .teacher-course-flow > a.btn {
@@ -170,7 +171,9 @@
   line-height: 1.35;
 }
 
-.teacher-overview :is(.teacher-overview-shortcuts, .teacher-overview-metrics) a:hover {
+.teacher-overview
+  :is(.teacher-overview-shortcuts, .teacher-overview-metrics)
+  a:hover {
   border-color: #86aa99;
   background: var(--teacher-soft);
 }
@@ -211,7 +214,7 @@
 .teacher-course-context a {
   color: #22604e;
   font-weight: 700;
-  text-underline-offset: .15em;
+  text-underline-offset: 0.15em;
 }
 
 .teacher-course-state {
@@ -221,24 +224,24 @@
   border-radius: 8px;
   background: #edf1ee;
   color: #47564e;
-  font-size: .78rem;
+  font-size: 0.78rem;
   font-weight: 700;
   line-height: 1.25;
 }
 
-.teacher-course-state[data-state=Published],
-.teacher-course-state[data-state=Approved] {
+.teacher-course-state[data-state='Published'],
+.teacher-course-state[data-state='Approved'] {
   background: #dcefe2;
   color: #20573e;
 }
 
-.teacher-course-state[data-state=InReview] {
+.teacher-course-state[data-state='InReview'] {
   background: #e5edf9;
   color: #2d547c;
 }
 
-.teacher-course-state[data-state=ChangesRequested],
-.teacher-course-state[data-state=Draft] {
+.teacher-course-state[data-state='ChangesRequested'],
+.teacher-course-state[data-state='Draft'] {
   background: #f4e9cf;
   color: #6b4a15;
 }
@@ -248,7 +251,8 @@
   gap: 12px;
 }
 
-.teacher-lesson-card, .teacher-course-chapters {
+.teacher-lesson-card,
+.teacher-course-chapters {
   min-width: 0;
   padding: 14px;
   border: 1px solid #d4e2da;
@@ -275,7 +279,8 @@
   margin: 12px 0;
 }
 
-.teacher-lesson-card summary, .teacher-course-chapters summary {
+.teacher-lesson-card summary,
+.teacher-course-chapters summary {
   cursor: pointer;
   font-weight: 650;
   color: #325a4c;
@@ -322,7 +327,7 @@
   min-width: 0;
 }
 
-.teacher-media-form label:has(input[type=checkbox]) {
+.teacher-media-form label:has(input[type='checkbox']) {
   display: flex;
   align-items: start;
 }
@@ -374,7 +379,7 @@
 .v6-modal:has(.teacher-course-form) .v6-card-title h2 {
   color: #213b34;
   font-size: clamp(1.36rem, 3vw, 1.85rem);
-  letter-spacing: -.035em;
+  letter-spacing: -0.035em;
 }
 
 .teacher-course-form > p {
@@ -385,7 +390,7 @@
 
 .teacher-course-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(95px, .28fr);
+  grid-template-columns: minmax(0, 1fr) minmax(95px, 0.28fr);
   gap: 12px;
 }
 
@@ -438,7 +443,7 @@
 }
 
 .teacher-course-tags-heading span {
-  font-size: .85rem;
+  font-size: 0.85rem;
   color: #53675f;
 }
 
@@ -452,7 +457,7 @@
 .teacher-course-tags legend {
   margin-bottom: 4px;
   padding: 0;
-  font-size: .85rem;
+  font-size: 0.85rem;
   color: #53675f;
   font-weight: 680;
 }
@@ -518,7 +523,8 @@
 }
 
 @media (max-width: 680px) {
-  .teacher-overview-shortcuts, .teacher-course-flow ol {
+  .teacher-overview-shortcuts,
+  .teacher-course-flow ol {
     grid-template-columns: 1fr;
   }
   .teacher-overview-metrics {

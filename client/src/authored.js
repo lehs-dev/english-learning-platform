@@ -1,4 +1,9 @@
-import { grammarLessons, readingLessons, videoLessons, enrichWords } from './study/catalog.js';
+import {
+  grammarLessons,
+  readingLessons,
+  videoLessons,
+  enrichWords,
+} from './study/catalog.js';
 import * as seed from './baseData.js';
 export const siteDefault = {
   headline: 'Học tiếng Anh cùng EStudy',
@@ -9,14 +14,18 @@ export const siteDefault = {
   homeTitle: 'Hôm nay học gì?',
   announcement: '',
   footer: '© 2026 EStudy Demo',
-  legal: 'Đây là đồ án minh họa. Hồ sơ và kết quả học được lưu trên máy chủ demo cục bộ.',
+  legal:
+    'Đây là đồ án minh họa. Hồ sơ và kết quả học được lưu trên máy chủ demo cục bộ.',
   faq: [
-    ['Tôi nên bắt đầu từ đâu?', 'Chọn trình độ và mục tiêu để tạo lộ trình học.'],
+    [
+      'Tôi nên bắt đầu từ đâu?',
+      'Chọn trình độ và mục tiêu để tạo lộ trình học.',
+    ],
     [
       'Dữ liệu được lưu ở đâu?',
-      'Hồ sơ, kết quả học và từ đã lưu nằm trong SQL Server trên máy chủ demo cục bộ. Trình duyệt lưu nháp và tùy chọn giao diện.'
-    ]
-  ]
+      'Hồ sơ, kết quả học và từ đã lưu nằm trong SQL Server trên máy chủ demo cục bộ. Trình duyệt lưu nháp và tùy chọn giao diện.',
+    ],
+  ],
 };
 const soundSymbols = [
   'iː',
@@ -64,7 +73,7 @@ const soundSymbols = [
   'tʃ',
   'dʒ',
   't/d',
-  's/z'
+  's/z',
 ];
 const examples = [
   'sheep',
@@ -112,25 +121,27 @@ const examples = [
   'chair',
   'jam',
   'worked',
-  'cats'
+  'cats',
 ];
 export const contentDefault = {
   grammarNotes: seed.grammar.map((t, i) => [
     t,
     grammarLessons.find(g => g.title === t)?.rule ||
-      (i === 0 ? 'I am, you/we/they are, he/she/it is.' : 'Ôn tập quy tắc và làm bài trắc nghiệm mẫu.')
+      (i === 0
+        ? 'I am, you/we/they are, he/she/it is.'
+        : 'Ôn tập quy tắc và làm bài trắc nghiệm mẫu.'),
   ]),
   chapters: seed.chapters,
   sounds: soundSymbols.map((a, i) => [
     a,
     examples[i],
     i < 12 ? 'Nguyên âm đơn' : i < 20 ? 'Nguyên âm đôi' : 'Phụ âm & âm cuối',
-    'Nghe mẫu và nhại lại.'
+    'Nghe mẫu và nhại lại.',
   ]),
   articles: readingLessons.map(a => [
     a.title,
     a.paragraphs.map(p => p[0]).join('\n'),
-    a.paragraphs.map(p => p[1]).join('\n')
+    a.paragraphs.map(p => p[1]).join('\n'),
   ]),
   site: siteDefault,
   modules: seed.modules,
@@ -140,8 +151,10 @@ export const contentDefault = {
   questions: seed.questions,
   videos: [
     ...seed.videos,
-    ...videoLessons.slice(1).map(v => [v.title, 'EStudy · học liệu tự tạo', '🎬', '0:' + v.duration])
+    ...videoLessons
+      .slice(1)
+      .map(v => [v.title, 'EStudy · học liệu tự tạo', '🎬', '0:' + v.duration]),
   ],
   teachers: seed.teachers,
-  plan: seed.plan
+  plan: seed.plan,
 };

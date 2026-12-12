@@ -1,80 +1,46 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../shared/api';
-import type { Enrollment, SessionMode } from '../shared/api';
+import type { Enrollment } from '../shared/api';
 import { LearningLink } from './LearningLink';
 import type { NavigateLearning } from './LearningLink';
 import { vocabularyCollectionsPath } from './VocabularyCollectionPage';
+import type { CurriculumDetail } from './types/Curriculum/CurriculumDetail';
+import type { CurriculumItem } from './types/Curriculum/CurriculumItem';
+import type { CurriculumList } from './types/Curriculum/CurriculumList';
+import type { LaunchTarget } from './types/Curriculum/LaunchTarget';
+import type { LoadState } from './types/Curriculum/LoadState';
+import type { Operation } from './types/Curriculum/Operation';
+import type { PathSelection } from './types/Curriculum/PathSelection';
+import type { StartMode } from './types/Curriculum/StartMode';
+import { resourceLabels } from './types/Curriculum/ResourceKind';
 
 export const curriculumPath = '/learn/paths';
 const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const resourceLabels = {
-  SentenceLesson: 'Bài học câu',
-  GrammarLesson: 'Ngữ pháp',
-  VocabularyGroup: 'Bộ từ vựng',
-};
-type ResourceKind = keyof typeof resourceLabels;
-type PathVersion = { id: string; pathId: string; number: number; title: string; level: string };
-type PathSelection = { id: string; curriculumVersionId: string; selectedAt: string };
-type CurriculumList = {
-  accountId: string;
-  items: PathVersion[];
-  selection: PathSelection | null;
-  hasMore: boolean
-};
-type CurriculumItem = {
-  id: string;
-  title: string;
-  position: number;
-  kind: ResourceKind;
-  isAvailable: boolean;
-  isCompleted: boolean;
-  hasPassed: boolean;
-};
-type Chapter = { id: string; title: string; position: number; items: CurriculumItem[] };
-type CurriculumDetail = {
-  accountId: string;
-  version: PathVersion;
-  chapters: Chapter[];
-  nextItemId: string | null;
-  selection: PathSelection | null;
-  selectedChapterId: string | null;
-  canSelect: boolean;
-};
-type LaunchTarget = {
-  kind: ResourceKind;
-  courseVersionId: string | null;
-  lessonId: string | null;
-  vocabularyCollectionSlug: string | null;
-  vocabularyGroupId: string | null;
-  enrollmentId: string | null;
-};
-type StartMode = Extract<SessionMode, 'Study' | 'Practice'>;
-type Operation =
-  | { kind: 'selection' }
-  | {
-      kind: 'enrollment';
-      chapterId: string;
-      item: CurriculumItem;
-      mode: StartMode;
-      courseVersionId: string
-    };
-type LoadState =
-  | { kind: 'list'; value: CurriculumList } | { kind: 'detail'; value: CurriculumDetail };
 
 export function isCurriculumPath(path: string) {
-  return path === curriculumPath ||
+  return (
+    path === curriculumPath ||
     path.startsWith(curriculumPath + '/') ||
-    path.startsWith(curriculumPath + '?');
+    path.startsWith(curriculumPath + '?')
+  );
 }
 
-export function isCurriculumDetailLocation(location: unknown): location is string {
-  if (typeof location !== 'string' || !location.startsWith(curriculumPath + '/')) return false;
+export function isCurriculumDetailLocation(
+  location: unknown
+): location is string {
+  if (
+    typeof location !== 'string' ||
+    !location.startsWith(curriculumPath + '/')
+  )
+    return false;
   return guid.test(location.slice(curriculumPath.length + 1).split('?')[0]);
 }
 
 function browserPath(path: string, options: Record<string, string>) {
-  const query = new URLSearchParams(Object.entries(options).filter(([, value]) => value));
+  const query = new URLSearchParams(
+    Object.entries(options).filter(([, value]) => value)
+  );
   return query.size ? path + '?' + query : path;
 }
 
@@ -82,7 +48,7 @@ function versionPath(versionId: string, chapterId = '', level = '', page = '') {
   return browserPath(curriculumPath + '/' + encodeURIComponent(versionId), {
     chapter: chapterId,
     level,
-    page
+    page,
   });
 }
 
@@ -99,7 +65,8 @@ function curriculumError(error: unknown, fallback: string) {
           return 'Không tìm thấy phiên bản lộ trình hoặc học liệu.';
       }
     }
-    if (error.status === 429) return 'Bạn đã gửi nhiều yêu cầu. Hãy thử lại sau.';
+    if (error.status === 429)
+      return 'Bạn đã gửi nhiều yêu cầu. Hãy thử lại sau.';
   }
   return fallback;
 }
@@ -117,13 +84,22 @@ export function CurriculumPage({
   accountId: string;
   busy: boolean;
   onNavigate: NavigateLearning;
-  onEnrollCourse: (courseVersionId: string, signal: AbortSignal) => Promise<Enrollment>;
-  onStartLesson: (enrollmentId: string, lessonId: string, mode: StartMode) => void;
+  onEnrollCourse: (
+    courseVersionId: string,
+    signal: AbortSignal
+  ) => Promise<Enrollment>;
+  onStartLesson: (
+    enrollmentId: string,
+    lessonId: string,
+    mode: StartMode
+  ) => void;
   onUnauthorized: () => void;
 }) {
   const url = new URL(route, window.location.origin);
   const isList = url.pathname === curriculumPath;
-  const requestedVersion = isList ? '' : url.pathname.slice(curriculumPath.length + 1);
+  const requestedVersion = isList
+    ? ''
+    : url.pathname.slice(curriculumPath.length + 1);
   const requestedChapter = url.searchParams.get('chapter');
   const level = url.searchParams.get('level') ?? '';
   const page = url.searchParams.get('page') ?? '1';
@@ -143,7 +119,8 @@ export function CurriculumPage({
   unauthorized.current = onUnauthorized;
   const detail = loaded?.kind === 'detail' ? loaded.value : null;
   const title = detail?.version.title ?? 'Lộ trình học tập';
-  const currentVersion = detail?.selection?.curriculumVersionId === detail?.version.id && !!detail;
+  const currentVersion =
+    detail?.selection?.curriculumVersionId === detail?.version.id && !!detail;
 
   useEffect(() => {
     heading.current?.focus();
@@ -183,14 +160,21 @@ export function CurriculumPage({
           }
           setLoaded({ kind: 'list', value: data });
         } else {
-          if (!guid.test(requestedVersion) || requestedChapter !== null && !guid.test(requestedChapter)) {
+          if (
+            !guid.test(requestedVersion) ||
+            (requestedChapter !== null && !guid.test(requestedChapter))
+          ) {
             setReadError('Liên kết lộ trình hoặc chương không hợp lệ.');
             return;
           }
           const endpoint = browserPath('/curricula/' + requestedVersion, {
-            chapter: requestedChapter ?? ''
+            chapter: requestedChapter ?? '',
           });
-          const data = await api<CurriculumDetail>(endpoint, undefined, controller.signal);
+          const data = await api<CurriculumDetail>(
+            endpoint,
+            undefined,
+            controller.signal
+          );
           if (controller.signal.aborted) return;
           if (data.accountId !== accountId) {
             unauthorized.current();
@@ -198,7 +182,8 @@ export function CurriculumPage({
           }
           if (
             data.version.id.toLowerCase() !== requestedVersion.toLowerCase() ||
-            (data.selectedChapterId?.toLowerCase() ?? null) !== (requestedChapter?.toLowerCase() ?? null)
+            (data.selectedChapterId?.toLowerCase() ?? null) !==
+              (requestedChapter?.toLowerCase() ?? null)
           ) {
             throw new Error('Unexpected curriculum response.');
           }
@@ -206,15 +191,33 @@ export function CurriculumPage({
         }
       } catch (failure) {
         if (controller.signal.aborted) return;
-        if (failure instanceof ApiError && failure.status === 401) unauthorized.current();
-        else setReadError(curriculumError(failure, 'Không tải được lộ trình. Vui lòng thử lại.'));
+        if (failure instanceof ApiError && failure.status === 401)
+          unauthorized.current();
+        else
+          setReadError(
+            curriculumError(
+              failure,
+              'Không tải được lộ trình. Vui lòng thử lại.'
+            )
+          );
       }
     }
     void load();
     return () => controller.abort();
-  }, [accountId, isList, level, page, reload, requestedChapter, requestedVersion]);
+  }, [
+    accountId,
+    isList,
+    level,
+    page,
+    reload,
+    requestedChapter,
+    requestedVersion,
+  ]);
 
-  function perform(operation: (signal: AbortSignal) => Promise<void>, fallback: string) {
+  function perform(
+    operation: (signal: AbortSignal) => Promise<void>,
+    fallback: string
+  ) {
     if (activeAction.current || busy) return;
     const request = new AbortController();
     activeAction.current = request;
@@ -236,7 +239,9 @@ export function CurriculumPage({
           if (failure.code === 'curriculum.selection_changed') {
             setPending(null);
             setReload(value => value + 1);
-            setActionError('Lộ trình đang chọn đã thay đổi. Hãy xem lại trước khi xác nhận.');
+            setActionError(
+              'Lộ trình đang chọn đã thay đổi. Hãy xem lại trước khi xác nhận.'
+            );
             return;
           }
         }
@@ -259,7 +264,7 @@ export function CurriculumPage({
           versionId: detail.version.id,
           expectedAccountId: accountId,
           expectedSelectionId: detail.selection?.id ?? null,
-      },
+        },
         signal
       );
       if (signal.aborted) return;
@@ -275,10 +280,20 @@ export function CurriculumPage({
     }, 'Không lưu được lựa chọn lộ trình.');
   }
 
-  async function resolveItem(chapterId: string, item: CurriculumItem, signal: AbortSignal) {
+  async function resolveItem(
+    chapterId: string,
+    item: CurriculumItem,
+    signal: AbortSignal
+  ) {
     if (!detail) return;
     const result = await api<{ accountId: string; target: LaunchTarget }>(
-      '/curricula/' + detail.version.id + '/chapters/' + chapterId + '/items/' + item.id + '/launch',
+      '/curricula/' +
+        detail.version.id +
+        '/chapters/' +
+        chapterId +
+        '/items/' +
+        item.id +
+        '/launch',
       undefined,
       signal
     );
@@ -287,7 +302,8 @@ export function CurriculumPage({
       unauthorized.current();
       return;
     }
-    if (result.target.kind !== item.kind) throw new Error('Unexpected resource type.');
+    if (result.target.kind !== item.kind)
+      throw new Error('Unexpected resource type.');
     return result.target;
   }
 
@@ -307,22 +323,42 @@ export function CurriculumPage({
         );
         return;
       }
-      if (!target.courseVersionId || !target.lessonId) throw new Error('Missing lesson resource.');
-      if (target.enrollmentId) onStartLesson(target.enrollmentId, target.lessonId, mode);
+      if (!target.courseVersionId || !target.lessonId)
+        throw new Error('Missing lesson resource.');
+      if (target.enrollmentId)
+        onStartLesson(target.enrollmentId, target.lessonId, mode);
       else
-        setPending({ kind: 'enrollment', chapterId, item, mode, courseVersionId: target.courseVersionId });
+        setPending({
+          kind: 'enrollment',
+          chapterId,
+          item,
+          mode,
+          courseVersionId: target.courseVersionId,
+        });
     }, 'Không mở được hoạt động trong lộ trình.');
   }
 
   function enrollCourse(operation: Extract<Operation, { kind: 'enrollment' }>) {
     perform(async signal => {
-      const target = await resolveItem(operation.chapterId, operation.item, signal);
+      const target = await resolveItem(
+        operation.chapterId,
+        operation.item,
+        signal
+      );
       if (!target || signal.aborted) return;
-      if (target.courseVersionId !== operation.courseVersionId || !target.lessonId)
+      if (
+        target.courseVersionId !== operation.courseVersionId ||
+        !target.lessonId
+      )
         throw new Error('Unexpected lesson resource.');
-      if (!target.enrollmentId) await onEnrollCourse(operation.courseVersionId, signal);
+      if (!target.enrollmentId)
+        await onEnrollCourse(operation.courseVersionId, signal);
       if (signal.aborted) return;
-      const enrolled = await resolveItem(operation.chapterId, operation.item, signal);
+      const enrolled = await resolveItem(
+        operation.chapterId,
+        operation.item,
+        signal
+      );
       if (!enrolled || signal.aborted) return;
       if (
         !enrolled.enrollmentId ||
@@ -336,269 +372,361 @@ export function CurriculumPage({
     }, 'Không đăng ký hoặc mở được bài học.');
   }
 
-  const chapter = detail?.chapters.find(ch => ch.id === detail.selectedChapterId) ?? detail?.chapters[0];
-  const nextChapter = detail?.chapters.find(ch => ch.items.some(item => item.id === detail.nextItemId));
-  const nextItem = nextChapter?.items.find(item => item.id === detail?.nextItemId);
+  const chapter =
+    detail?.chapters.find(ch => ch.id === detail.selectedChapterId) ??
+    detail?.chapters[0];
+  const nextChapter = detail?.chapters.find(ch =>
+    ch.items.some(item => item.id === detail.nextItemId)
+  );
+  const nextItem = nextChapter?.items.find(
+    item => item.id === detail?.nextItemId
+  );
   const actionsDisabled = busy || working || pending !== null;
-  return <section className="curriculum" aria-labelledby="curriculum-title">
-    {!isList &&
-      <LearningLink href={listPath} onNavigate={onNavigate}>
-        Danh sách lộ trình
-      </LearningLink>
-    }
-    <h2 id="curriculum-title" tabIndex={-1} ref={heading}>
-      {title}
-    </h2>
-    {isList &&
-      <label className="curriculum-level">
-        Trình độ
-        <select
-          value={level.toUpperCase()}
-          onChange={event => onNavigate(browserPath(curriculumPath, { level: event.target.value }))}
+  return (
+    <section
+      className="curriculum"
+      aria-labelledby="curriculum-title"
+    >
+      {!isList && (
+        <LearningLink
+          href={listPath}
+          onNavigate={onNavigate}
         >
-          <option value="">Tất cả trình độ</option>
-          {levels.map(value =>
-            <option key={value}>{value}</option>
-          )}
-        </select>
-      </label>
-    }
-    {readError &&
-      <div className="error">
-        <p role="alert">{readError}</p>
-        <button type="button" className="secondary" onClick={() => setReload(value => value + 1)}>
-          Thử lại
-        </button>
-      </div>
-    }
-    {!loaded && !readError && <p role="status">Đang tải lộ trình…</p>}
-    {actionError &&
-      <p role="alert" className="error">
-        {actionError}
-      </p>
-    }
-    {notice &&
-      <p role="status" className="notice">
-        {notice}
-      </p>
-    }
-    {loaded?.kind === 'list' &&
-      <>
-        {loaded.value.selection &&
-          <div className="panel">
-            <LearningLink
-              href={versionPath(loaded.value.selection.curriculumVersionId, '', level, fromListPage)}
-              onNavigate={onNavigate}
-            >
-              Lộ trình đang học
-            </LearningLink>
-          </div>
-        }
-        {loaded.value.items.length === 0 && <p className="empty">Không có lộ trình phù hợp.</p>}
-        <div className="grid">
-          {loaded.value.items.map(version =>
-            <article className="panel curriculum-card" key={version.id}>
-              <span className="tag">{version.level}</span>
-              <h3>
-                <LearningLink
-                  href={versionPath(version.id, '', level, fromListPage)}
-                  onNavigate={onNavigate}
-                >
-                  {version.title}
-                </LearningLink>
-              </h3>
-              <p>
-                Phiên bản {version.number}
-                {loaded.value.selection?.curriculumVersionId === version.id && <> · Đã chọn</>}
-              </p>
-            </article>
-          )}
-        </div>
-        {(Number(page) > 1 || loaded.value.hasMore) &&
-          <nav className="actions" aria-label="Phân trang lộ trình">
-            <button
-              type="button"
-              className="secondary"
-              disabled={Number(page) <= 1}
-              onClick={() =>
-                onNavigate(browserPath(curriculumPath, { level, page: String(Number(page) - 1) }))
-              }
-            >
-              Trang trước
-            </button>
-            <span>Trang {page}</span>
-            <button
-              type="button"
-              className="secondary"
-              disabled={!loaded.value.hasMore}
-              onClick={() =>
-                onNavigate(browserPath(curriculumPath, { level, page: String(Number(page) + 1) }))
-              }
-            >
-              Trang sau
-            </button>
-          </nav>
-        }
-      </>
-    }
-    {detail &&
-      <>
-        <div className="panel curriculum-overview">
-          <div className="actions">
-            <span className="tag">{detail.version.level}</span>
-            <span>Phiên bản {detail.version.number}</span>
-            {currentVersion && <strong>Đã chọn</strong>}
-            {!currentVersion && detail.canSelect &&
-              <button
-                type="button"
-                disabled={actionsDisabled}
-                onClick={() => setPending({ kind: 'selection' })}
-              >
-                {detail.selection ? 'Đổi lộ trình' : 'Chọn lộ trình'}
-              </button>
+          Danh sách lộ trình
+        </LearningLink>
+      )}
+      <h2
+        id="curriculum-title"
+        tabIndex={-1}
+        ref={heading}
+      >
+        {title}
+      </h2>
+      {isList && (
+        <label className="curriculum-level">
+          Trình độ
+          <select
+            value={level.toUpperCase()}
+            onChange={event =>
+              onNavigate(
+                browserPath(curriculumPath, { level: event.target.value })
+              )
             }
-            {!currentVersion && !detail.canSelect && <span>Lịch sử lộ trình</span>}
-          </div>
-          {currentVersion && nextItem && nextChapter &&
-            <p>Bài tiếp theo · <LearningLink
-                href={
-                  versionPath(detail.version.id, nextChapter.id, level, fromListPage) +
-                  '#curriculum-item-' +
-                  nextItem.id
-                }
+          >
+            <option value="">Tất cả trình độ</option>
+            {levels.map(value => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {readError && (
+        <div className="error">
+          <p role="alert">{readError}</p>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setReload(value => value + 1)}
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
+      {!loaded && !readError && <p role="status">Đang tải lộ trình…</p>}
+      {actionError && (
+        <p
+          role="alert"
+          className="error"
+        >
+          {actionError}
+        </p>
+      )}
+      {notice && (
+        <p
+          role="status"
+          className="notice"
+        >
+          {notice}
+        </p>
+      )}
+      {loaded?.kind === 'list' && (
+        <>
+          {loaded.value.selection && (
+            <div className="panel">
+              <LearningLink
+                href={versionPath(
+                  loaded.value.selection.curriculumVersionId,
+                  '',
+                  level,
+                  fromListPage
+                )}
                 onNavigate={onNavigate}
               >
-                {nextItem.title}
+                Lộ trình đang học
               </LearningLink>
-            </p>
-          }
-          {currentVersion && !nextItem && <p>Hiện không có hoạt động tiếp theo.</p>}
-        </div>
-        {pending &&
-          <div className="panel" role="group" aria-label="Xác nhận thao tác lộ trình">
-            <p>
-              {pending.kind === 'selection'
-                ? detail.selection
-                  ? 'Chuyển sang lộ trình này và giữ lịch sử học của bạn?'
-                  : 'Chọn phiên bản này làm lộ trình đang học?'
-                : 'Bạn cần đăng ký khóa học chứa bài này để bắt đầu.'}
-            </p>
-            <div className="actions">
-              <button
-                ref={confirmation}
-                type="button"
-                disabled={working || busy}
-                onClick={() => pending.kind === 'selection' ? selectVersion() : enrollCourse(pending)}
+            </div>
+          )}
+          {loaded.value.items.length === 0 && (
+            <p className="empty">Không có lộ trình phù hợp.</p>
+          )}
+          <div className="grid">
+            {loaded.value.items.map(version => (
+              <article
+                className="panel curriculum-card"
+                key={version.id}
               >
-                {pending.kind === 'selection'
-                  ? detail.selection
-                    ? 'Xác nhận đổi lộ trình'
-                    : 'Xác nhận chọn lộ trình'
-                  : 'Đăng ký và mở bài học'}
-              </button>
+                <span className="tag">{version.level}</span>
+                <h3>
+                  <LearningLink
+                    href={versionPath(version.id, '', level, fromListPage)}
+                    onNavigate={onNavigate}
+                  >
+                    {version.title}
+                  </LearningLink>
+                </h3>
+                <p>
+                  Phiên bản {version.number}
+                  {loaded.value.selection?.curriculumVersionId ===
+                    version.id && <> · Đã chọn</>}
+                </p>
+              </article>
+            ))}
+          </div>
+          {(Number(page) > 1 || loaded.value.hasMore) && (
+            <nav
+              className="actions"
+              aria-label="Phân trang lộ trình"
+            >
               <button
                 type="button"
                 className="secondary"
-                disabled={working}
-                onClick={() => setPending(null)}
+                disabled={Number(page) <= 1}
+                onClick={() =>
+                  onNavigate(
+                    browserPath(curriculumPath, {
+                      level,
+                      page: String(Number(page) - 1),
+                    })
+                  )
+                }
               >
-                Hủy
+                Trang trước
               </button>
-            </div>
-          </div>
-        }
-        {chapter ?
-          <div className="curriculum-layout">
-            <nav className="panel curriculum-outline" aria-label="Các chương trong lộ trình">
-              <h3>Mục lục</h3>
-              <ol>
-                {detail.chapters.map(item =>
-                  <li key={item.id}>
-                    <LearningLink
-                      href={versionPath(detail.version.id, item.id, level, fromListPage)}
-                      current={chapter.id === item.id}
-                      onNavigate={onNavigate}
-                    >
-                      {item.title}
-                    </LearningLink>
-                  </li>
-                )}
-              </ol>
+              <span>Trang {page}</span>
+              <button
+                type="button"
+                className="secondary"
+                disabled={!loaded.value.hasMore}
+                onClick={() =>
+                  onNavigate(
+                    browserPath(curriculumPath, {
+                      level,
+                      page: String(Number(page) + 1),
+                    })
+                  )
+                }
+              >
+                Trang sau
+              </button>
             </nav>
-            <section aria-labelledby="curriculum-chapter-title">
-              <h3 id="curriculum-chapter-title">{chapter.title}</h3>
-              {chapter.items.length === 0 && <p className="empty">Chương này chưa có hoạt động.</p>}
-              {chapter.items.map(item =>
-                <article
-                  className="panel curriculum-item"
-                  tabIndex={-1}
-                  id={'curriculum-item-' + item.id}
-                  key={item.id}
+          )}
+        </>
+      )}
+      {detail && (
+        <>
+          <div className="panel curriculum-overview">
+            <div className="actions">
+              <span className="tag">{detail.version.level}</span>
+              <span>Phiên bản {detail.version.number}</span>
+              {currentVersion && <strong>Đã chọn</strong>}
+              {!currentVersion && detail.canSelect && (
+                <button
+                  type="button"
+                  disabled={actionsDisabled}
+                  onClick={() => setPending({ kind: 'selection' })}
                 >
-                  <span className="muted">{resourceLabels[item.kind]}</span>
-                  <h4>{item.title}</h4>
-                  <div className="actions">
-                    <span className="tag">
-                      {item.hasPassed
-                        ? 'Đã đạt'
-                        : item.isCompleted
-                          ? 'Đã hoàn thành'
-                          : item.isAvailable
-                            ? 'Có thể học'
-                            : 'Không khả dụng'}
-                    </span>
-                    {!item.isAvailable && (item.isCompleted || item.hasPassed) &&
-                      <span className="tag">Không khả dụng</span>
-                    }
-                    {currentVersion && detail.nextItemId === item.id &&
-                      <span className="tag curriculum-next">Bài tiếp theo</span>
-                    }
-                  </div>
-                  {currentVersion && item.isAvailable &&
-                    <div
-                      className="actions curriculum-launch"
-                      role="group"
-                      aria-label={'Mở hoạt động ' + item.title}
-                    >
-                      {item.kind === 'VocabularyGroup' ?
-                        <button
-                          type="button"
-                          className="secondary"
-                          disabled={actionsDisabled}
-                          onClick={() => openItem(chapter.id, item, 'Study')}
-                        >
-                          Mở nhóm từ vựng
-                        </button>
-                       :
-                        <>
+                  {detail.selection ? 'Đổi lộ trình' : 'Chọn lộ trình'}
+                </button>
+              )}
+              {!currentVersion && !detail.canSelect && (
+                <span>Lịch sử lộ trình</span>
+              )}
+            </div>
+            {currentVersion && nextItem && nextChapter && (
+              <p>
+                Bài tiếp theo ·{' '}
+                <LearningLink
+                  href={
+                    versionPath(
+                      detail.version.id,
+                      nextChapter.id,
+                      level,
+                      fromListPage
+                    ) +
+                    '#curriculum-item-' +
+                    nextItem.id
+                  }
+                  onNavigate={onNavigate}
+                >
+                  {nextItem.title}
+                </LearningLink>
+              </p>
+            )}
+            {currentVersion && !nextItem && (
+              <p>Hiện không có hoạt động tiếp theo.</p>
+            )}
+          </div>
+          {pending && (
+            <div
+              className="panel"
+              role="group"
+              aria-label="Xác nhận thao tác lộ trình"
+            >
+              <p>
+                {pending.kind === 'selection'
+                  ? detail.selection
+                    ? 'Chuyển sang lộ trình này và giữ lịch sử học của bạn?'
+                    : 'Chọn phiên bản này làm lộ trình đang học?'
+                  : 'Bạn cần đăng ký khóa học chứa bài này để bắt đầu.'}
+              </p>
+              <div className="actions">
+                <button
+                  ref={confirmation}
+                  type="button"
+                  disabled={working || busy}
+                  onClick={() =>
+                    pending.kind === 'selection'
+                      ? selectVersion()
+                      : enrollCourse(pending)
+                  }
+                >
+                  {pending.kind === 'selection'
+                    ? detail.selection
+                      ? 'Xác nhận đổi lộ trình'
+                      : 'Xác nhận chọn lộ trình'
+                    : 'Đăng ký và mở bài học'}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={working}
+                  onClick={() => setPending(null)}
+                >
+                  Hủy
+                </button>
+              </div>
+            </div>
+          )}
+          {chapter ? (
+            <div className="curriculum-layout">
+              <nav
+                className="panel curriculum-outline"
+                aria-label="Các chương trong lộ trình"
+              >
+                <h3>Mục lục</h3>
+                <ol>
+                  {detail.chapters.map(item => (
+                    <li key={item.id}>
+                      <LearningLink
+                        href={versionPath(
+                          detail.version.id,
+                          item.id,
+                          level,
+                          fromListPage
+                        )}
+                        current={chapter.id === item.id}
+                        onNavigate={onNavigate}
+                      >
+                        {item.title}
+                      </LearningLink>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+              <section aria-labelledby="curriculum-chapter-title">
+                <h3 id="curriculum-chapter-title">{chapter.title}</h3>
+                {chapter.items.length === 0 && (
+                  <p className="empty">Chương này chưa có hoạt động.</p>
+                )}
+                {chapter.items.map(item => (
+                  <article
+                    className="panel curriculum-item"
+                    tabIndex={-1}
+                    id={'curriculum-item-' + item.id}
+                    key={item.id}
+                  >
+                    <span className="muted">{resourceLabels[item.kind]}</span>
+                    <h4>{item.title}</h4>
+                    <div className="actions">
+                      <span className="tag">
+                        {item.hasPassed
+                          ? 'Đã đạt'
+                          : item.isCompleted
+                            ? 'Đã hoàn thành'
+                            : item.isAvailable
+                              ? 'Có thể học'
+                              : 'Không khả dụng'}
+                      </span>
+                      {!item.isAvailable &&
+                        (item.isCompleted || item.hasPassed) && (
+                          <span className="tag">Không khả dụng</span>
+                        )}
+                      {currentVersion && detail.nextItemId === item.id && (
+                        <span className="tag curriculum-next">
+                          Bài tiếp theo
+                        </span>
+                      )}
+                    </div>
+                    {currentVersion && item.isAvailable && (
+                      <div
+                        className="actions curriculum-launch"
+                        role="group"
+                        aria-label={'Mở hoạt động ' + item.title}
+                      >
+                        {item.kind === 'VocabularyGroup' ? (
                           <button
                             type="button"
                             className="secondary"
                             disabled={actionsDisabled}
                             onClick={() => openItem(chapter.id, item, 'Study')}
                           >
-                            Học
+                            Mở nhóm từ vựng
                           </button>
-                          <button
-                            type="button"
-                            className="secondary"
-                            disabled={actionsDisabled}
-                            onClick={() => openItem(chapter.id, item, 'Practice')}
-                          >
-                            Luyện tập
-                          </button>
-                        </>
-                      }
-                    </div>
-                  }
-                </article>
-              )}
-            </section>
-          </div>
-         :
-          <p className="empty">Lộ trình này chưa có chương.</p>
-        }
-      </>
-    }
-  </section>;
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={actionsDisabled}
+                              onClick={() =>
+                                openItem(chapter.id, item, 'Study')
+                              }
+                            >
+                              Học
+                            </button>
+                            <button
+                              type="button"
+                              className="secondary"
+                              disabled={actionsDisabled}
+                              onClick={() =>
+                                openItem(chapter.id, item, 'Practice')
+                              }
+                            >
+                              Luyện tập
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </section>
+            </div>
+          ) : (
+            <p className="empty">Lộ trình này chưa có chương.</p>
+          )}
+        </>
+      )}
+    </section>
+  );
 }

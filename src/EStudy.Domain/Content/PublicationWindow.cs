@@ -2,17 +2,27 @@ using EStudy.Domain.Common;
 
 namespace EStudy.Domain.Content;
 
-public enum PublicationProvenance { Tracked, LegacyStatus }
-
 public sealed class PublicationWindow
 {
     private PublicationWindow() { }
 
-    public static PublicationWindow Open(Guid id, CourseVersion version, Guid publisher, DateTimeOffset now)
+    public static PublicationWindow Open(
+        Guid id,
+        CourseVersion version,
+        Guid publisher,
+        DateTimeOffset now
+    )
     {
-        if (id == Guid.Empty || publisher == Guid.Empty
-            || version.Status != PublicationStatus.Published || version.PublishedAt != now)
-            throw new DomainException("content.invalid_publication", "Publication requires a published version and its publisher.");
+        if (
+            id == Guid.Empty
+            || publisher == Guid.Empty
+            || version.Status != PublicationStatus.Published
+            || version.PublishedAt != now
+        )
+            throw new DomainException(
+                "content.invalid_publication",
+                "Publication requires a published version and its publisher."
+            );
 
         return new PublicationWindow
         {
@@ -21,7 +31,7 @@ public sealed class PublicationWindow
             CourseVersionId = version.Id,
             PublisherId = publisher,
             PublishedAt = now,
-            Provenance = PublicationProvenance.Tracked
+            Provenance = PublicationProvenance.Tracked,
         };
     }
 
@@ -35,8 +45,14 @@ public sealed class PublicationWindow
 
     public void End(DateTimeOffset now)
     {
-        if (EndedAt.HasValue || (PublishedAt is { } publishedAt && now < publishedAt))
-            throw new DomainException("content.invalid_publication", "Publication cannot end at this time.");
+        if (
+            EndedAt.HasValue
+            || (PublishedAt is { } publishedAt && now < publishedAt)
+        )
+            throw new DomainException(
+                "content.invalid_publication",
+                "Publication cannot end at this time."
+            );
         EndedAt = now;
     }
 }

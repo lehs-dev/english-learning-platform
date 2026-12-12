@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import './tour.css';
 
 // A separate, versioned completion flag for each demo account and workspace.
-const keyFor = (scope, account) => `aio-tour:v4:${scope}:${String(account || 'guest').toLowerCase()}`;
+const keyFor = (scope, account) =>
+  `aio-tour:v4:${scope}:${String(account || 'guest').toLowerCase()}`;
 export function useGuidedTour(scope, account, ready) {
   const key = keyFor(scope, account);
   const [request, setRequest] = useState(null);
@@ -11,24 +12,32 @@ export function useGuidedTour(scope, account, ready) {
   useEffect(() => {
     let done = false;
     try {
-      done = localStorage.getItem(key) === 'done'
+      done = localStorage.getItem(key) === 'done';
     } catch {}
     setSeen({ key, done });
   }, [key]);
-  const active = Boolean(ready && (request === key || (seen?.key === key && !seen.done)));
+  const active = Boolean(
+    ready && (request === key || (seen?.key === key && !seen.done))
+  );
   return {
     active,
     start: () => setRequest(key),
     finish: () => {
       try {
-        localStorage.setItem(key, 'done')
+        localStorage.setItem(key, 'done');
       } catch {}
       setSeen({ key, done: true });
       setRequest(null);
-    }
+    },
   };
 }
-const step = (target, title, body, icon = '✦', fallback) => ({ target, title, body, icon, fallback });
+const step = (target, title, body, icon = '✦', fallback) => ({
+  target,
+  title,
+  body,
+  icon,
+  fallback,
+});
 export const learnerSteps = [
   step(
     null,
@@ -156,7 +165,12 @@ export const adminSteps = [
     'Theo dõi các lần xuất bản, kiểm duyệt và thay đổi tài khoản.',
     '◷'
   ),
-  step('[data-tour="admin-help"]', 'Xem lại hướng dẫn', 'Mở lại tour từ menu này bất cứ khi nào cần.', '✨'),
+  step(
+    '[data-tour="admin-help"]',
+    'Xem lại hướng dẫn',
+    'Mở lại tour từ menu này bất cứ khi nào cần.',
+    '✨'
+  ),
 ];
 export const typingSteps = [
   step(
@@ -197,18 +211,28 @@ export const typingSteps = [
   ),
 ];
 
-const viewport = () => ({ w: document.documentElement.clientWidth, h: window.innerHeight });
+const viewport = () => ({
+  w: document.documentElement.clientWidth,
+  h: window.innerHeight,
+});
 const findTarget = s =>
   [s?.target, s?.fallback]
     .filter(Boolean)
     .map(x => document.querySelector(x))
-    .find(el => el && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+    .find(
+      el =>
+        el &&
+        el.getClientRects().length &&
+        getComputedStyle(el).visibility !== 'hidden'
+    );
 const clamp = (n, min, max) => Math.max(min, Math.min(n, Math.max(min, max)));
 export default function GuidedTour({ steps, onClose, scope = 'learner' }) {
   const [index, setIndex] = useState(0),
     [rect, setRect] = useState(null),
     [position, setPosition] = useState(null),
-    [host, setHost] = useState(() => document.fullscreenElement || document.body);
+    [host, setHost] = useState(
+      () => document.fullscreenElement || document.body
+    );
   const card = useRef(null),
     nextButton = useRef(null),
     root = useRef(null),
@@ -219,7 +243,7 @@ export default function GuidedTour({ steps, onClose, scope = 'learner' }) {
   useEffect(() => {
     const sync = () => setHost(document.fullscreenElement || document.body);
     document.addEventListener('fullscreenchange', sync);
-    return () => document.removeEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync);
   }, []);
   useLayoutEffect(() => {
     const previous = document.activeElement;
@@ -229,42 +253,52 @@ export default function GuidedTour({ steps, onClose, scope = 'learner' }) {
         e.preventDefault();
         e.stopImmediatePropagation();
         closeRef.current();
-        return
+        return;
       }
       if (e.key === 'Tab') {
-        const items = [...card.current?.querySelectorAll('button:not([disabled])') || []];
+        const items = [
+          ...(card.current?.querySelectorAll('button:not([disabled])') || []),
+        ];
         if (!items.length) return;
         if (
           e.shiftKey &&
-          (document.activeElement === items[0] || !card.current.contains(document.activeElement))
+          (document.activeElement === items[0] ||
+            !card.current.contains(document.activeElement))
         ) {
           e.preventDefault();
-          items.at(-1).focus()
+          items.at(-1).focus();
         } else if (
           !e.shiftKey &&
-          (document.activeElement === items.at(-1) || !card.current.contains(document.activeElement))
+          (document.activeElement === items.at(-1) ||
+            !card.current.contains(document.activeElement))
         ) {
           e.preventDefault();
-          items[0].focus()
+          items[0].focus();
         }
       }
     };
     const focusGuard = e => {
       if (card.current && !card.current.contains(e.target))
-        nextButton.current?.focus({ preventScroll: true })
+        nextButton.current?.focus({ preventScroll: true });
     };
     document.addEventListener('keydown', keyboard, true);
     document.addEventListener('focusin', focusGuard);
     return () => {
       document.removeEventListener('keydown', keyboard, true);
       document.removeEventListener('focusin', focusGuard);
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true })
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus({ preventScroll: true });
     };
   }, []);
   useLayoutEffect(() => {
     setPosition(null);
     const el = findTarget(current);
-    if (el) el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    if (el)
+      el.scrollIntoView({
+        block: 'center',
+        inline: 'nearest',
+        behavior: 'instant',
+      });
     const measure = () => {
       const { w, h } = viewport();
       const target = findTarget(current);
@@ -275,7 +309,7 @@ export default function GuidedTour({ steps, onClose, scope = 'learner' }) {
           y = clamp(b.top - 6, 6, h - 6),
           right = clamp(b.right + 6, 6, w - 6),
           bottom = clamp(b.bottom + 6, 6, h - 6);
-        if (right > x && bottom > y) r = { x, y, w: right - x, h: bottom - y }
+        if (right > x && bottom > y) r = { x, y, w: right - x, h: bottom - y };
       }
       setRect(r);
       const cw = card.current?.offsetWidth || 340,
@@ -286,51 +320,82 @@ export default function GuidedTour({ steps, onClose, scope = 'learner' }) {
         y = (h - ch) / 2;
       if (r) {
         const choices = [
-          { x: r.x + r.w + gap, y: r.y + (r.h - ch) / 2, fit: w - r.x - r.w >= cw + gap + pad },
-          { x: r.x - gap - cw, y: r.y + (r.h - ch) / 2, fit: r.x >= cw + gap + pad },
-          { x: r.x + (r.w - cw) / 2, y: r.y + r.h + gap, fit: h - r.y - r.h >= ch + gap + pad },
-          { x: r.x + (r.w - cw) / 2, y: r.y - ch - gap, fit: r.y >= ch + gap + pad }
+          {
+            x: r.x + r.w + gap,
+            y: r.y + (r.h - ch) / 2,
+            fit: w - r.x - r.w >= cw + gap + pad,
+          },
+          {
+            x: r.x - gap - cw,
+            y: r.y + (r.h - ch) / 2,
+            fit: r.x >= cw + gap + pad,
+          },
+          {
+            x: r.x + (r.w - cw) / 2,
+            y: r.y + r.h + gap,
+            fit: h - r.y - r.h >= ch + gap + pad,
+          },
+          {
+            x: r.x + (r.w - cw) / 2,
+            y: r.y - ch - gap,
+            fit: r.y >= ch + gap + pad,
+          },
         ];
         const best = choices.find(c => c.fit);
         if (best) {
           x = best.x;
-          y = best.y
+          y = best.y;
         } else {
           x = (w - cw) / 2;
-          y = r.y + r.h / 2 < h / 2 ? h - ch - pad : pad
+          y = r.y + r.h / 2 < h / 2 ? h - ch - pad : pad;
         }
       }
-      setPosition({ left: clamp(x, pad, w - cw - pad), top: clamp(y, pad, h - ch - pad) });
+      setPosition({
+        left: clamp(x, pad, w - cw - pad),
+        top: clamp(y, pad, h - ch - pad),
+      });
     };
     measure();
     const frame = requestAnimationFrame(measure);
     window.addEventListener('resize', measure);
     window.addEventListener('scroll', measure, true);
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(measure)
+        : null;
     if (card.current) observer?.observe(card.current);
     if (el) observer?.observe(el);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', measure);
       window.removeEventListener('scroll', measure, true);
-      observer?.disconnect()
+      observer?.disconnect();
     };
   }, [current, host]);
-  const advance = () => last ? onClose() : setIndex(i => i + 1);
+  const advance = () => (last ? onClose() : setIndex(i => i + 1));
   return createPortal(
-    <div className={'aio-tour aio-tour-' + scope} ref={root} onKeyDown={e => e.stopPropagation()}>
-      <svg className="aio-tour-shade" width="100%" height="100%" aria-hidden="true">
+    <div
+      className={'aio-tour aio-tour-' + scope}
+      ref={root}
+      onKeyDown={e => e.stopPropagation()}
+    >
+      <svg
+        className="aio-tour-shade"
+        width="100%"
+        height="100%"
+        aria-hidden="true"
+      >
         <path
           fillRule="evenodd"
           d={`M0 0H${viewport().w}V${viewport().h}H0Z${rect ? ` M${rect.x} ${rect.y}h${rect.w}v${rect.h}h${-rect.w}Z` : ''}`}
         />
       </svg>
-      {rect &&
+      {rect && (
         <div
           className="aio-tour-spot"
           style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
         />
-      }
+      )}
       <section
         ref={card}
         className="aio-tour-card"
@@ -342,7 +407,12 @@ export default function GuidedTour({ steps, onClose, scope = 'learner' }) {
       >
         <div className="aio-tour-top">
           <span className="aio-tour-kicker">✦ KHÁM PHÁ GIAO DIỆN</span>
-          <button type="button" className="aio-tour-close" onClick={onClose} aria-label="Đóng hướng dẫn">
+          <button
+            type="button"
+            className="aio-tour-close"
+            onClick={onClose}
+            aria-label="Đóng hướng dẫn"
+          >
             ×
           </button>
         </div>
@@ -354,12 +424,21 @@ export default function GuidedTour({ steps, onClose, scope = 'learner' }) {
           aria-valuemax={steps.length}
           aria-valuenow={index + 1}
         >
-          {steps.map((_, i) =>
-            <span key={i} className={i <= index ? 'filled' : ''} />
-          )}
+          {steps.map((_, i) => (
+            <span
+              key={i}
+              className={i <= index ? 'filled' : ''}
+            />
+          ))}
         </div>
-        <div className="aio-tour-content" key={index}>
-          <div className="aio-tour-icon" aria-hidden="true">
+        <div
+          className="aio-tour-content"
+          key={index}
+        >
+          <div
+            className="aio-tour-icon"
+            aria-hidden="true"
+          >
             {current.icon}
           </div>
           <small>
@@ -369,7 +448,11 @@ export default function GuidedTour({ steps, onClose, scope = 'learner' }) {
           <p id="aio-tour-desc">{current.body}</p>
         </div>
         <div className="aio-tour-actions">
-          <button type="button" className="aio-tour-skip" onClick={onClose}>
+          <button
+            type="button"
+            className="aio-tour-skip"
+            onClick={onClose}
+          >
             Bỏ qua
           </button>
           <div>
@@ -382,7 +465,12 @@ export default function GuidedTour({ steps, onClose, scope = 'learner' }) {
             >
               ←
             </button>
-            <button type="button" className="aio-tour-next" ref={nextButton} onClick={advance}>
+            <button
+              type="button"
+              className="aio-tour-next"
+              ref={nextButton}
+              onClick={advance}
+            >
               {last ? 'Bắt đầu! ✓' : 'Tiếp theo →'}
             </button>
           </div>

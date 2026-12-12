@@ -1,14 +1,20 @@
 namespace EStudy.Domain.Learning;
 
-public enum AssistanceKind { Hint, Reveal }
-
 // One accepted use of each kind per snapshotted exercise. Retry returns this receipt.
 public sealed class SessionAssistance
 {
     private SessionAssistance() { }
 
-    internal SessionAssistance(Guid sessionId, Guid exerciseId, Guid blockId, AssistanceKind kind, string requestKey,
-        Guid expectedRevision, Guid resultRevision, DateTimeOffset occurredAt)
+    internal SessionAssistance(
+        Guid sessionId,
+        Guid exerciseId,
+        Guid blockId,
+        AssistanceKind kind,
+        string requestKey,
+        Guid expectedRevision,
+        Guid resultRevision,
+        DateTimeOffset occurredAt
+    )
     {
         SessionId = sessionId;
         ExerciseId = exerciseId;

@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react';
 import { api } from '../shared/api';
 import { VideoPlayback, type VideoPlaybackDto } from '../shared/VideoPlayback';
 
-export function SessionVideo({ sessionId, blockId }: { sessionId: string; blockId: string }) {
+export function SessionVideo({
+  sessionId,
+  blockId,
+}: {
+  sessionId: string;
+  blockId: string;
+}) {
   const [media, setMedia] = useState<VideoPlaybackDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -14,7 +20,11 @@ export function SessionVideo({ sessionId, blockId }: { sessionId: string; blockI
       controller = request;
       setMedia(null);
       setLoading(true);
-      void api<VideoPlaybackDto>('/sessions/' + sessionId + '/video/' + blockId, undefined, request.signal)
+      void api<VideoPlaybackDto>(
+        '/sessions/' + sessionId + '/video/' + blockId,
+        undefined,
+        request.signal
+      )
         .then(value => {
           if (
             !request.signal.aborted &&
@@ -44,14 +54,19 @@ export function SessionVideo({ sessionId, blockId }: { sessionId: string; blockI
       : media?.kind === 'video'
         ? 'Tải lại video'
         : 'Thử tải lại';
-  return <>
-    {media ?
-      <VideoPlayback media={media} />
-     :
-      <p role="status">Nội dung nghe nhìn hiện không khả dụng.</p>
-    }
-    <button type="button" onClick={() => setAttempt(value => value + 1)}>
-      {retryLabel}
-    </button>
-  </>;
+  return (
+    <>
+      {media ? (
+        <VideoPlayback media={media} />
+      ) : (
+        <p role="status">Nội dung nghe nhìn hiện không khả dụng.</p>
+      )}
+      <button
+        type="button"
+        onClick={() => setAttempt(value => value + 1)}
+      >
+        {retryLabel}
+      </button>
+    </>
+  );
 }

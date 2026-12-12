@@ -8,7 +8,13 @@ export async function academic(path, body, accountId, signal) {
 }
 
 export function useRemote(path, accountId) {
-  const [state, setState] = useState({ path, accountId, value: null, error: '', loading: Boolean(path) });
+  const [state, setState] = useState({
+    path,
+    accountId,
+    value: null,
+    error: '',
+    loading: Boolean(path),
+  });
   const generation = useRef(0);
   const reload = useCallback(async () => {
     const request = ++generation.current;
@@ -21,15 +27,25 @@ export function useRemote(path, accountId) {
       accountId,
       error: '',
       loading: true,
-      value: current.path === path && current.accountId === accountId ? current.value : null
+      value:
+        current.path === path && current.accountId === accountId
+          ? current.value
+          : null,
     }));
     try {
       const value = await academic(path, undefined, accountId);
-      if (request === generation.current) setState({ path, accountId, value, error: '', loading: false });
+      if (request === generation.current)
+        setState({ path, accountId, value, error: '', loading: false });
       return value;
     } catch (error) {
       if (request === generation.current)
-        setState({ path, accountId, value: null, error: error.message, loading: false });
+        setState({
+          path,
+          accountId,
+          value: null,
+          error: error.message,
+          loading: false,
+        });
       throw error;
     }
   }, [path, accountId]);

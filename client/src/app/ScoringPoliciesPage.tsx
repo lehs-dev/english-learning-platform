@@ -1,59 +1,58 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError, type Actor } from '../shared/api';
+import type { Page } from './types/ScoringPolicies/Page';
+import type { Policy } from './types/ScoringPolicies/Policy';
 
-type Policy = {
-  id: string;
-  versionNumber: number;
-  policyType: string;
-  schemaVersion: number;
-  config: { passThreshold: number };
-  status: 'Draft' | 'Approved' | 'Active' | 'Retired';
-  revision: string;
-  createdAt: string;
-  approvedAt: string | null;
-  effectiveAt: string | null;
-  retiredAt: string | null
-};
-type Page = { active: Policy; items: Policy[]; page: number; hasMore: boolean };
 const root = '/admin/scoring-policies';
 
 export function ScoringOverrideForm({
   label,
   value,
   busy,
-  onSave
+  onSave,
 }: {
   label: string;
   value?: number | null;
   busy: boolean;
-  onSave: (v: number | null) => void
+  onSave: (v: number | null) => void;
 }) {
-  const [threshold, setThreshold] = useState(value == null ? '' : String(value));
-  return <form
-    onSubmit={e => {
-      e.preventDefault();
-      onSave(threshold === '' ? null : Number(threshold));
-    }}
-  >
-    <label>
-      {label}
-      <input
-        type="number"
-        min="0"
-        max="100"
-        step="0.000001"
-        value={threshold}
-        onChange={e => setThreshold(e.target.value)}
-      />
-    </label>
-    <p className="muted">
-      Để trống để kế thừa. Chỉ ảnh hưởng phiên học mới trên phiên bản được xuất bản.
-    </p>
-    <button disabled={busy}>Lưu ngưỡng đạt</button>
-  </form>;
+  const [threshold, setThreshold] = useState(
+    value == null ? '' : String(value)
+  );
+  return (
+    <form
+      onSubmit={e => {
+        e.preventDefault();
+        onSave(threshold === '' ? null : Number(threshold));
+      }}
+    >
+      <label>
+        {label}
+        <input
+          type="number"
+          min="0"
+          max="100"
+          step="0.000001"
+          value={threshold}
+          onChange={e => setThreshold(e.target.value)}
+        />
+      </label>
+      <p className="muted">
+        Để trống để kế thừa. Chỉ ảnh hưởng phiên học mới trên phiên bản được
+        xuất bản.
+      </p>
+      <button disabled={busy}>Lưu ngưỡng đạt</button>
+    </form>
+  );
 }
 
-export function ScoringPoliciesPage({ actor, onDenied }: { actor: Actor; onDenied: () => void }) {
+export function ScoringPoliciesPage({
+  actor,
+  onDenied,
+}: {
+  actor: Actor;
+  onDenied: () => void;
+}) {
   const [data, setData] = useState<Page | null>(null),
     [page, setPage] = useState(1);
   const [threshold, setThreshold] = useState('80'),
@@ -86,7 +85,8 @@ export function ScoringPoliciesPage({ actor, onDenied }: { actor: Actor; onDenie
     } catch (e) {
       if (g === generation.current) {
         setError(e instanceof Error ? e.message : 'Không thể tải chính sách.');
-        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) onDenied();
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403))
+          onDenied();
       }
     } finally {
       if (g === generation.current) setBusy(false);
@@ -99,7 +99,7 @@ export function ScoringPoliciesPage({ actor, onDenied }: { actor: Actor; onDenie
     };
   }, [actor.id, actor.permissions.join('|')]);
   async function submit(operation: 'create' | 'edit' | 'approve' | 'activate') {
-    if (!data || !reason.trim() || operation !== 'create' && !chosen) return;
+    if (!data || !reason.trim() || (operation !== 'create' && !chosen)) return;
     const g = ++generation.current;
     setBusy(true);
     setError('');
@@ -107,7 +107,7 @@ export function ScoringPoliciesPage({ actor, onDenied }: { actor: Actor; onDenie
     const config = {
       policyType: 'GlobalScoringThreshold',
       schemaVersion: 1,
-      config: { passThreshold: Number(threshold) }
+      config: { passThreshold: Number(threshold) },
     };
     const body =
       operation === 'create'
@@ -120,11 +120,13 @@ export function ScoringPoliciesPage({ actor, onDenied }: { actor: Actor; onDenie
                 ...common,
                 revision: chosen!.revision,
                 expectedActiveId: data.active.id,
-                expectedActiveRevision: data.active.revision
+                expectedActiveRevision: data.active.revision,
               };
     try {
       await api<Policy>(
-        operation === 'create' ? root + '/drafts' : root + '/' + chosen!.id + '/' + operation,
+        operation === 'create'
+          ? root + '/drafts'
+          : root + '/' + chosen!.id + '/' + operation,
         body
       );
       if (g === generation.current) {
@@ -148,92 +150,125 @@ export function ScoringPoliciesPage({ actor, onDenied }: { actor: Actor; onDenie
     Number.isFinite(Number(threshold)) &&
     Number(threshold) >= 0 &&
     Number(threshold) <= 100;
-  return <section className="panel" aria-label="Chính sách điểm đạt">
-    <h2>Chính sách điểm đạt</h2>
-    <p>
-      Phiên bản đang hoạt động chỉ áp dụng cho phiên học mới. Phiên cũ giữ ngưỡng đã ghim. Thay đổi yêu
-      cầu MFA và xác minh gần đây.
-    </p>
-    <button disabled={busy} onClick={() => void load(page)}>
-      Làm mới chính sách
-    </button>
-    {error && <p role="alert">{error}</p>}
-    {data &&
-      <>
-        <p role="status">
-          Đang hoạt động: v{data.active.versionNumber} · {data.active.config.passThreshold}%
-        </p>
-        <label>
-          Phiên bản chính sách
-          <select
-            value={selected}
-            disabled={busy}
-            onChange={e => {
-              setSelected(e.target.value);
-              const row = data.items.find(x => x.id === e.target.value);
-              if (row) setThreshold(String(row.config.passThreshold));
-            }}
-          >
-            <option value="">Tạo bản nháp mới</option>
-            {data.items.map(row =>
-              <option key={row.id} value={row.id}>
-                v{row.versionNumber} · {row.status} · {row.config.passThreshold}%
-              </option>
-            )}
-          </select>
-        </label>
-        <div className="actions">
-          <button disabled={busy || page === 1} onClick={() => void load(page - 1)}>
-            Trang trước
-          </button>
-          <button disabled={busy || !data.hasMore} onClick={() => void load(page + 1)}>
-            Trang tiếp
-          </button>
-        </div>
-        <label>
-          Ngưỡng toàn hệ thống (%)
-          <input
-            type="number"
-            min="0"
-            max="100"
-            step="0.000001"
-            disabled={busy || !!chosen && chosen.status !== 'Draft'}
-            value={threshold}
-            onChange={e => setThreshold(e.target.value)}
-          />
-        </label>
-        <label>
-          Lý do thay đổi
-          <textarea maxLength={500} value={reason} onChange={e => setReason(e.target.value)} />
-        </label>
-        <div className="actions">
-          {!chosen &&
-            <button disabled={busy || !valid || !reason.trim()} onClick={() => void submit('create')}>
-              Tạo bản nháp
-            </button>
-          }
-          {chosen?.status === 'Draft' &&
-            <>
-              <button disabled={busy || !valid || !reason.trim()} onClick={() => void submit('edit')}>
-                Lưu bản nháp
-              </button>
-              <button disabled={busy || !reason.trim()} onClick={() => void submit('approve')}>
-                Phê duyệt phiên bản đã lưu
-              </button>
-            </>
-          }
-          {chosen?.status === 'Approved' &&
-            <button
-              disabled={busy || !reason.trim()}
-              onClick={() => {
-                if (window.confirm('Kích hoạt ngay phiên bản này?')) void submit('activate');
+  return (
+    <section
+      className="panel"
+      aria-label="Chính sách điểm đạt"
+    >
+      <h2>Chính sách điểm đạt</h2>
+      <p>
+        Phiên bản đang hoạt động chỉ áp dụng cho phiên học mới. Phiên cũ giữ
+        ngưỡng đã ghim. Thay đổi yêu cầu MFA và xác minh gần đây.
+      </p>
+      <button
+        disabled={busy}
+        onClick={() => void load(page)}
+      >
+        Làm mới chính sách
+      </button>
+      {error && <p role="alert">{error}</p>}
+      {data && (
+        <>
+          <p role="status">
+            Đang hoạt động: v{data.active.versionNumber} ·{' '}
+            {data.active.config.passThreshold}%
+          </p>
+          <label>
+            Phiên bản chính sách
+            <select
+              value={selected}
+              disabled={busy}
+              onChange={e => {
+                setSelected(e.target.value);
+                const row = data.items.find(x => x.id === e.target.value);
+                if (row) setThreshold(String(row.config.passThreshold));
               }}
             >
-              Kích hoạt chính sách
+              <option value="">Tạo bản nháp mới</option>
+              {data.items.map(row => (
+                <option
+                  key={row.id}
+                  value={row.id}
+                >
+                  v{row.versionNumber} · {row.status} ·{' '}
+                  {row.config.passThreshold}%
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="actions">
+            <button
+              disabled={busy || page === 1}
+              onClick={() => void load(page - 1)}
+            >
+              Trang trước
             </button>
-          }
-        </div>
-      </>
-    }
-  </section>;
+            <button
+              disabled={busy || !data.hasMore}
+              onClick={() => void load(page + 1)}
+            >
+              Trang tiếp
+            </button>
+          </div>
+          <label>
+            Ngưỡng toàn hệ thống (%)
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="0.000001"
+              disabled={busy || (!!chosen && chosen.status !== 'Draft')}
+              value={threshold}
+              onChange={e => setThreshold(e.target.value)}
+            />
+          </label>
+          <label>
+            Lý do thay đổi
+            <textarea
+              maxLength={500}
+              value={reason}
+              onChange={e => setReason(e.target.value)}
+            />
+          </label>
+          <div className="actions">
+            {!chosen && (
+              <button
+                disabled={busy || !valid || !reason.trim()}
+                onClick={() => void submit('create')}
+              >
+                Tạo bản nháp
+              </button>
+            )}
+            {chosen?.status === 'Draft' && (
+              <>
+                <button
+                  disabled={busy || !valid || !reason.trim()}
+                  onClick={() => void submit('edit')}
+                >
+                  Lưu bản nháp
+                </button>
+                <button
+                  disabled={busy || !reason.trim()}
+                  onClick={() => void submit('approve')}
+                >
+                  Phê duyệt phiên bản đã lưu
+                </button>
+              </>
+            )}
+            {chosen?.status === 'Approved' && (
+              <button
+                disabled={busy || !reason.trim()}
+                onClick={() => {
+                  if (window.confirm('Kích hoạt ngay phiên bản này?'))
+                    void submit('activate');
+                }}
+              >
+                Kích hoạt chính sách
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </section>
+  );
 }

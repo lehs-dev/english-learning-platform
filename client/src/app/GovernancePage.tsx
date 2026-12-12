@@ -2,37 +2,21 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, ApiError } from '../shared/api';
 import type { Actor } from '../shared/api';
+import type { Account } from './types/Governance/Account';
+import type { Audit } from './types/Governance/Audit';
+import type { Page } from './types/Governance/Page';
+import type { Roles } from './types/Governance/Roles';
+import type { Role } from './types/Governance/Role';
 
-type Role = {
-  id: string;
-  name: string;
-  revision: string;
-  archived: boolean;
-  editable: boolean;
-  permissions: string[]
-};
-type Account = {
-  id: string;
-  kind: string;
-  activation: string;
-  suspended: boolean;
-  revision: string;
-  epoch: number;
-  roleIds: string[]
-};
-type Audit = {
-  id: string;
-  action: string;
-  targetType: string;
-  targetId: string | null;
-  occurredAt: string;
-  outcome: string
-};
-type Page<T> = { items: T[]; page: number; hasMore: boolean };
-type Roles = { roles: Page<Role>; grantable: string[] };
 const root = '/admin/governance';
 
-export function GovernancePage({ actor, onDenied }: { actor: Actor; onDenied: () => void }) {
+export function GovernancePage({
+  actor,
+  onDenied,
+}: {
+  actor: Actor;
+  onDenied: () => void;
+}) {
   const [tab, setTab] = useState<'roles' | 'accounts' | 'audit'>('roles');
   const [page, setPage] = useState(1);
   const [reload, setReload] = useState(0);
@@ -56,7 +40,8 @@ export function GovernancePage({ actor, onDenied }: { actor: Actor; onDenied: ()
     can('users.reinstate') ||
     can('teachers.activation.reissue');
   const canAudit = can('audit.read');
-  const currentTab = tab === 'roles' && !canRoles ? (canAccounts ? 'accounts' : 'audit') : tab;
+  const currentTab =
+    tab === 'roles' && !canRoles ? (canAccounts ? 'accounts' : 'audit') : tab;
   function clear() {
     setRoles(null);
     setAccounts(null);
@@ -89,11 +74,16 @@ export function GovernancePage({ actor, onDenied }: { actor: Actor; onDenied: ()
           const value = await api<Roles>(root + '/roles?page=' + page);
           if (active) setRoles(value);
         } else if (currentTab === 'accounts') {
-          const value = await api<Page<Account>>(root + '/accounts?page=' + page);
+          const value = await api<Page<Account>>(
+            root + '/accounts?page=' + page
+          );
           if (active) setAccounts(value);
           if (canRoles && can('roles.assign')) {
             const choices = await api<Roles>(root + '/roles?page=1');
-            if (active) setRoleChoices(choices.roles.items.filter(x => x.editable && !x.archived));
+            if (active)
+              setRoleChoices(
+                choices.roles.items.filter(x => x.editable && !x.archived)
+              );
           }
         } else {
           const value = await api<Page<Audit>>(root + '/audit?page=' + page);
@@ -138,10 +128,14 @@ export function GovernancePage({ actor, onDenied }: { actor: Actor; onDenied: ()
     e.preventDefault();
     setTarget(null);
     setError('');
-    const id = String(new FormData(e.currentTarget).get('account') ?? '').trim();
+    const id = String(
+      new FormData(e.currentTarget).get('account') ?? ''
+    ).trim();
     setBusy(true);
     try {
-      setTarget(await api<Account>(root + '/accounts/' + encodeURIComponent(id)));
+      setTarget(
+        await api<Account>(root + '/accounts/' + encodeURIComponent(id))
+      );
     } catch (error) {
       fail(error);
     } finally {
@@ -159,231 +153,302 @@ export function GovernancePage({ actor, onDenied }: { actor: Actor; onDenied: ()
       : currentTab === 'accounts'
         ? accounts?.hasMore
         : audit?.hasMore;
-  return <section className="panel">
-    <h2>Quản trị hệ thống</h2>
-    <p>
-      Yêu cầu MFA hiện hành; thao tác nhạy cảm yêu cầu step-up trong 5 phút. Chỉ quyền được phép cấp mới
-      xuất hiện.
-    </p>
-    <div className="actions">
-      {canRoles && <button onClick={() => switchTab('roles')}>Quản lý role</button>}
-      {canAccounts && <button onClick={() => switchTab('accounts')}>Quản lý tài khoản</button>}
-      {canAudit && <button onClick={() => switchTab('audit')}>Nhật ký audit</button>}
-      <button className="secondary" onClick={() => setReload(v => v + 1)}>
-        Tải lại dữ liệu quản trị
-      </button>
-    </div>
-    {notice && <p role="status">{notice}</p>}
-    {error && <p role="alert">{error}</p>}
-    {currentTab === 'roles' && roles &&
-      <>
-        <h3>Role hiện hành</h3>
-        <ul>
-          {roles.roles.items.map(role =>
-            <li key={role.id}>
-              <strong>{role.name}</strong> · {role.archived ? 'Đã lưu trữ' : 'Active'}
-              <p className="breakable">{role.permissions.join(' · ') || 'Không có quyền'}</p>
-              {role.editable &&
-                <button disabled={busy} onClick={() => edit(role)}>
-                  Sửa {role.name}
-                </button>
-              }
-            </li>
-          )}
-        </ul>
-        <form
-          onSubmit={e => {
-            e.preventDefault();
-            void mutate(selected ? '/roles/' + selected.id + '/update' : '/roles', {
-              name,
-              permissions: codes,
-              revision: selected?.revision
-            });
-          }}
+  return (
+    <section className="panel">
+      <h2>Quản trị hệ thống</h2>
+      <p>
+        Yêu cầu MFA hiện hành; thao tác nhạy cảm yêu cầu step-up trong 5 phút.
+        Chỉ quyền được phép cấp mới xuất hiện.
+      </p>
+      <div className="actions">
+        {canRoles && (
+          <button onClick={() => switchTab('roles')}>Quản lý role</button>
+        )}
+        {canAccounts && (
+          <button onClick={() => switchTab('accounts')}>
+            Quản lý tài khoản
+          </button>
+        )}
+        {canAudit && (
+          <button onClick={() => switchTab('audit')}>Nhật ký audit</button>
+        )}
+        <button
+          className="secondary"
+          onClick={() => setReload(v => v + 1)}
         >
-          <h3>{selected ? 'Cập nhật role' : 'Tạo role'}</h3>
-          <label>
-            Tên role
-            <input value={name} onChange={e => setName(e.target.value)} maxLength={256} required />
-          </label>
-          <fieldset>
-            <legend>Quyền được phép cấp</legend>
-            {roles.grantable.map(code =>
-              <label key={code}>
-                <input
-                  type="checkbox"
-                  checked={codes.includes(code)}
-                  onChange={e =>
-                    setCodes(old => e.target.checked ? [...old, code] : old.filter(x => x !== code))
-                  }
-                />
-                {code}
-              </label>
-            )}
-          </fieldset>
-          <button disabled={busy}>{selected ? 'Lưu role' : 'Tạo role'}</button>
-          {selected &&
-            <>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => {
-                  setSelected(null);
-                  setName('');
-                  setCodes([]);
-                }}
-              >
-                Hủy sửa
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  void mutate('/roles/' + selected.id + '/archive', { revision: selected.revision })
+          Tải lại dữ liệu quản trị
+        </button>
+      </div>
+      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+      {currentTab === 'roles' && roles && (
+        <>
+          <h3>Role hiện hành</h3>
+          <ul>
+            {roles.roles.items.map(role => (
+              <li key={role.id}>
+                <strong>{role.name}</strong> ·{' '}
+                {role.archived ? 'Đã lưu trữ' : 'Active'}
+                <p className="breakable">
+                  {role.permissions.join(' · ') || 'Không có quyền'}
+                </p>
+                {role.editable && (
+                  <button
+                    disabled={busy}
+                    onClick={() => edit(role)}
+                  >
+                    Sửa {role.name}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <form
+            onSubmit={e => {
+              e.preventDefault();
+              void mutate(
+                selected ? '/roles/' + selected.id + '/update' : '/roles',
+                {
+                  name,
+                  permissions: codes,
+                  revision: selected?.revision,
                 }
-              >
-                Lưu trữ role
-              </button>
-            </>
-          }
-        </form>
-      </>
-    }
-    {currentTab === 'accounts' && accounts &&
-      <>
-        <h3>Tài khoản trong scope</h3>
-        <form onSubmit={lookup}>
-          <label>
-            ID tài khoản
-            <input name="account" required />
-          </label>
-          <button disabled={busy}>Tìm tài khoản</button>
-        </form>
-        <ul>
-          {accounts.items.map(account =>
-            <li key={account.id}>
-              <span className="breakable">{account.id}</span> · {account.kind}
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setTarget(account);
-                  setRoleId('');
-                }}
-              >
-                Chọn {account.id.slice(0, 8)}
-              </button>
-            </li>
-          )}
-        </ul>
-        {target &&
-          <section>
-            <h3>Chi tiết tài khoản</h3>
-            <p className="breakable">
-              {target.id} · {target.kind} · {target.activation} · {target.suspended ? 'Suspended' : 'Active'} · Epoch {target.epoch}
-            </p>
-            {target.kind === 'Teacher' &&
-              target.activation === 'PendingActivation' &&
-              can('teachers.activation.reissue') &&
+              );
+            }}
+          >
+            <h3>{selected ? 'Cập nhật role' : 'Tạo role'}</h3>
+            <label>
+              Tên role
+              <input
+                value={name}
+                onChange={e => setName(e.target.value)}
+                maxLength={256}
+                required
+              />
+            </label>
+            <fieldset>
+              <legend>Quyền được phép cấp</legend>
+              {roles.grantable.map(code => (
+                <label key={code}>
+                  <input
+                    type="checkbox"
+                    checked={codes.includes(code)}
+                    onChange={e =>
+                      setCodes(old =>
+                        e.target.checked
+                          ? [...old, code]
+                          : old.filter(x => x !== code)
+                      )
+                    }
+                  />
+                  {code}
+                </label>
+              ))}
+            </fieldset>
+            <button disabled={busy}>
+              {selected ? 'Lưu role' : 'Tạo role'}
+            </button>
+            {selected && (
+              <>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setSelected(null);
+                    setName('');
+                    setCodes([]);
+                  }}
+                >
+                  Hủy sửa
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void mutate('/roles/' + selected.id + '/archive', {
+                      revision: selected.revision,
+                    })
+                  }
+                >
+                  Lưu trữ role
+                </button>
+              </>
+            )}
+          </form>
+        </>
+      )}
+      {currentTab === 'accounts' && accounts && (
+        <>
+          <h3>Tài khoản trong scope</h3>
+          <form onSubmit={lookup}>
+            <label>
+              ID tài khoản
+              <input
+                name="account"
+                required
+              />
+            </label>
+            <button disabled={busy}>Tìm tài khoản</button>
+          </form>
+          <ul>
+            {accounts.items.map(account => (
+              <li key={account.id}>
+                <span className="breakable">{account.id}</span> · {account.kind}
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    setTarget(account);
+                    setRoleId('');
+                  }}
+                >
+                  Chọn {account.id.slice(0, 8)}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {target && (
+            <section>
+              <h3>Chi tiết tài khoản</h3>
+              <p className="breakable">
+                {target.id} · {target.kind} · {target.activation} ·{' '}
+                {target.suspended ? 'Suspended' : 'Active'} · Epoch{' '}
+                {target.epoch}
+              </p>
+              {target.kind === 'Teacher' &&
+                target.activation === 'PendingActivation' &&
+                can('teachers.activation.reissue') && (
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      const reason = String(
+                        new FormData(e.currentTarget).get('reason') ?? ''
+                      );
+                      void mutate(
+                        '/accounts/' +
+                          target.id +
+                          '/teacher-activation/reissue',
+                        {
+                          expectedRevision: target.revision,
+                          requestId: crypto.randomUUID(),
+                          reason,
+                        }
+                      );
+                    }}
+                  >
+                    <label>
+                      Lý do cấp lại kích hoạt
+                      <textarea
+                        name="reason"
+                        required
+                        maxLength={1000}
+                      />
+                    </label>
+                    <button disabled={busy}>Cấp lại kích hoạt</button>
+                  </form>
+                )}
+              {can('roles.assign') && target.id !== actor.id && (
                 <form
                   onSubmit={e => {
                     e.preventDefault();
-                    const reason = String(new FormData(e.currentTarget).get('reason') ?? '');
-                    void mutate('/accounts/' + target.id + '/teacher-activation/reissue', {
-                      expectedRevision: target.revision,
-                      requestId: crypto.randomUUID(),
-                      reason
-                    });
+                    const role = roleChoices.find(x => x.id === roleId);
+                    if (role)
+                      void mutate('/accounts/' + target.id + '/membership', {
+                        roleId: role.id,
+                        roleRevision: role.revision,
+                        expectedEpoch: target.epoch,
+                        assign: !target.roleIds.includes(role.id),
+                      });
                   }}
                 >
                   <label>
-                    Lý do cấp lại kích hoạt
-                    <textarea name="reason" required maxLength={1000} />
+                    Role
+                    <select
+                      aria-label="Role"
+                      value={roleId}
+                      onChange={e => setRoleId(e.target.value)}
+                      required
+                    >
+                      <option value="">Chọn role</option>
+                      {roleChoices.map(role => (
+                        <option
+                          value={role.id}
+                          key={role.id}
+                        >
+                          {role.name}
+                        </option>
+                      ))}
+                    </select>
                   </label>
-                  <button disabled={busy}>Cấp lại kích hoạt</button>
+                  <button disabled={busy || !roleId}>
+                    {target.roleIds.includes(roleId)
+                      ? 'Thu hồi role'
+                      : 'Gán role'}
+                  </button>
                 </form>
-              }
-            {can('roles.assign') && target.id !== actor.id &&
-              <form
-                onSubmit={e => {
-                  e.preventDefault();
-                  const role = roleChoices.find(x => x.id === roleId);
-                  if (role)
-                    void mutate('/accounts/' + target.id + '/membership', {
-                      roleId: role.id,
-                      roleRevision: role.revision,
-                      expectedEpoch: target.epoch,
-                      assign: !target.roleIds.includes(role.id)
-                    });
-                }}
-              >
-                <label>
-                  Role
-                  <select
-                    aria-label="Role"
-                    value={roleId}
-                    onChange={e => setRoleId(e.target.value)}
-                    required
+              )}
+              {target.id !== actor.id &&
+                can(target.suspended ? 'users.reinstate' : 'users.suspend') && (
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      const reason = String(
+                        new FormData(e.currentTarget).get('reason') ?? ''
+                      );
+                      void mutate('/accounts/' + target.id + '/suspension', {
+                        revision: target.revision,
+                        suspend: !target.suspended,
+                        reason,
+                      });
+                    }}
                   >
-                    <option value="">Chọn role</option>
-                    {roleChoices.map(role =>
-                      <option value={role.id} key={role.id}>
-                        {role.name}
-                      </option>
-                    )}
-                  </select>
-                </label>
-                <button disabled={busy || !roleId}>
-                  {target.roleIds.includes(roleId) ? 'Thu hồi role' : 'Gán role'}
-                </button>
-              </form>
-            }
-            {target.id !== actor.id && can(target.suspended ? 'users.reinstate' : 'users.suspend') &&
-              <form
-                onSubmit={e => {
-                  e.preventDefault();
-                  const reason = String(new FormData(e.currentTarget).get('reason') ?? '');
-                  void mutate('/accounts/' + target.id + '/suspension', {
-                    revision: target.revision,
-                    suspend: !target.suspended,
-                    reason
-                  });
-                }}
-              >
-                <label>
-                  Lý do
-                  <textarea name="reason" maxLength={1000} required />
-                </label>
-                <button disabled={busy}>
-                  {target.suspended ? 'Khôi phục tài khoản' : 'Đình chỉ tài khoản'}
-                </button>
-              </form>
-            }
-          </section>
-        }
-      </>
-    }
-    {currentTab === 'audit' && audit &&
-      <>
-        <h3>Audit trong scope</h3>
-        <ul>
-          {audit.items.map(item =>
-            <li key={item.id}>
-              <strong>{item.action}</strong> · {item.outcome}
-              <p className="breakable">
-                {item.targetType} · {item.targetId} · {item.occurredAt}
-              </p>
-            </li>
+                    <label>
+                      Lý do
+                      <textarea
+                        name="reason"
+                        maxLength={1000}
+                        required
+                      />
+                    </label>
+                    <button disabled={busy}>
+                      {target.suspended
+                        ? 'Khôi phục tài khoản'
+                        : 'Đình chỉ tài khoản'}
+                    </button>
+                  </form>
+                )}
+            </section>
           )}
-        </ul>
-      </>
-    }
-    <div className="actions">
-      <button disabled={page <= 1 || busy} onClick={() => setPage(p => p - 1)}>
-        Trang trước
-      </button>
-      <button disabled={!more || busy} onClick={() => setPage(p => p + 1)}>
-        Trang sau
-      </button>
-    </div>
-  </section>;
+        </>
+      )}
+      {currentTab === 'audit' && audit && (
+        <>
+          <h3>Audit trong scope</h3>
+          <ul>
+            {audit.items.map(item => (
+              <li key={item.id}>
+                <strong>{item.action}</strong> · {item.outcome}
+                <p className="breakable">
+                  {item.targetType} · {item.targetId} · {item.occurredAt}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <div className="actions">
+        <button
+          disabled={page <= 1 || busy}
+          onClick={() => setPage(p => p - 1)}
+        >
+          Trang trước
+        </button>
+        <button
+          disabled={!more || busy}
+          onClick={() => setPage(p => p + 1)}
+        >
+          Trang sau
+        </button>
+      </div>
+    </section>
+  );
 }

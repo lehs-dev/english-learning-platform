@@ -2,49 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../shared/api';
 import { LearningLink } from './LearningLink';
 import type { NavigateLearning } from './LearningLink';
+import type { Launch } from './types/DailyPlanPanel/Launch';
+import type { Rating } from './types/DailyPlanPanel/Rating';
+import type { View } from './types/DailyPlanPanel/View';
 
-type Target = {
-  kind: 'Resume' | 'Assignment' | 'DueReview' | 'CurriculumLesson' | 'EnrollmentLesson' | 'NewVocabulary';
-  title: string;
-  seconds: number;
-  targetId: string;
-  enrollmentId: string | null;
-  lessonId: string | null;
-  courseVersionId: string | null;
-  cycleRevision: string | null
-};
-type Task = {
-  id: string;
-  target: Target;
-  status: 'Pending' | 'InProgress' | 'Completed' | 'Unavailable';
-  reason: string | null
-};
-type Plan = {
-  id: string;
-  revision: string;
-  goalMinutes: number;
-  timeZoneId: string;
-  state: 'Empty' | 'Partial' | 'Full';
-  estimatedSeconds: number;
-  tasks: Task[];
-  skipped: { scope: string; reason: string }[]
-};
-type View = { accountId: string; date: string; plan: Plan | null };
-type Launch = {
-  accountId: string;
-  planId: string;
-  taskId: string;
-  target: Target;
-  openSessionId: string | null;
-  meaning: string | null
-};
-type Rating = 'Again' | 'Hard' | 'Good' | 'Easy';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const statusLabels = {
   Pending: 'Chưa học',
   InProgress: 'Đang học',
   Completed: 'Hoàn thành',
-  Unavailable: 'Không khả dụng'
+  Unavailable: 'Không khả dụng',
 };
 const kinds = {
   Resume: 'Tiếp tục phiên',
@@ -52,13 +19,13 @@ const kinds = {
   DueReview: 'Ôn từ đến hạn',
   CurriculumLesson: 'Lộ trình',
   EnrollmentLesson: 'Bài đã ghi danh',
-  NewVocabulary: 'Từ mới'
+  NewVocabulary: 'Từ mới',
 };
 const reasonLabels: Record<string, string> = {
   missing_estimate: 'Thiếu ước tính hợp lệ',
   budget: 'Vượt ngân sách thời gian',
   resource_unavailable: 'Học liệu không còn khả dụng',
-  not_selected: 'Không thuộc kế hoạch mới'
+  not_selected: 'Không thuộc kế hoạch mới',
 };
 
 export function DailyPlanPanel({
@@ -69,7 +36,7 @@ export function DailyPlanPanel({
   onStartLesson,
   onEnrollCourse,
   onUnauthorized,
-  onChanged
+  onChanged,
 }: {
   accountId: string;
   route: string;
@@ -96,7 +63,10 @@ export function DailyPlanPanel({
   const planId = params.get('plan');
   const taskId = params.get('task');
   function fail(error: unknown) {
-    if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+    if (
+      error instanceof ApiError &&
+      (error.status === 401 || error.status === 403)
+    ) {
       unauthorized.current();
       return;
     }
@@ -119,7 +89,11 @@ export function DailyPlanPanel({
     lock.current = false;
     async function load() {
       try {
-        const value = await api<View>('/daily-plan', undefined, controller.signal);
+        const value = await api<View>(
+          '/daily-plan',
+          undefined,
+          controller.signal
+        );
         if (controller.signal.aborted) return;
         if (value.accountId !== accountId) {
           unauthorized.current();
@@ -127,7 +101,13 @@ export function DailyPlanPanel({
         }
         setView(value);
         if (planId || taskId) {
-          if (!planId || !taskId || !uuid.test(planId) || !uuid.test(taskId) || value.plan?.id !== planId) {
+          if (
+            !planId ||
+            !taskId ||
+            !uuid.test(planId) ||
+            !uuid.test(taskId) ||
+            value.plan?.id !== planId
+          ) {
             setError('Hoạt động không còn khả dụng.');
             return;
           }
@@ -137,7 +117,11 @@ export function DailyPlanPanel({
             controller.signal
           );
           if (controller.signal.aborted) return;
-          if (target.accountId !== accountId || target.planId !== planId || target.taskId !== taskId) {
+          if (
+            target.accountId !== accountId ||
+            target.planId !== planId ||
+            target.taskId !== taskId
+          ) {
             unauthorized.current();
             return;
           }
@@ -173,7 +157,7 @@ export function DailyPlanPanel({
     const body = {
       expectedAccountId: accountId,
       expectedDate: view.date,
-      expectedRevision: regenerate ? view.plan?.revision : null
+      expectedRevision: regenerate ? view.plan?.revision : null,
     };
     const fingerprint = JSON.stringify(body);
     if (command.current?.fingerprint !== fingerprint)
@@ -204,12 +188,18 @@ export function DailyPlanPanel({
         undefined,
         signal
       );
-      if (signal.aborted || current.accountId !== accountId || current.taskId !== launch.taskId) return;
+      if (
+        signal.aborted ||
+        current.accountId !== accountId ||
+        current.taskId !== launch.taskId
+      )
+        return;
       if (current.openSessionId) {
         onNavigate('/learn/session/' + current.openSessionId);
         return;
       }
-      if (!current.target.lessonId || !current.target.courseVersionId) throw new Error('Invalid lesson');
+      if (!current.target.lessonId || !current.target.courseVersionId)
+        throw new Error('Invalid lesson');
       if (!current.target.enrollmentId) {
         await onEnrollCourse(current.target.courseVersionId, signal);
         if (signal.aborted) return;
@@ -230,13 +220,22 @@ export function DailyPlanPanel({
     });
   }
   function review(rating: Rating) {
-    if (!launch?.target.cycleRevision || (ratingKey.current && ratingKey.current.rating !== rating)) return;
-    if (!ratingKey.current) ratingKey.current = { rating, id: crypto.randomUUID() };
+    if (
+      !launch?.target.cycleRevision ||
+      (ratingKey.current && ratingKey.current.rating !== rating)
+    )
+      return;
+    if (!ratingKey.current)
+      ratingKey.current = { rating, id: crypto.randomUUID() };
     const key = ratingKey.current.id;
     void perform(async signal => {
       await api(
         '/vocabulary/' + launch.target.targetId + '/review',
-        { rating, requestKey: key, expectedRevision: launch.target.cycleRevision },
+        {
+          rating,
+          requestKey: key,
+          expectedRevision: launch.target.cycleRevision,
+        },
         signal
       );
       if (signal.aborted) return;
@@ -248,7 +247,11 @@ export function DailyPlanPanel({
   function add() {
     if (!launch) return;
     void perform(async signal => {
-      await api('/vocabulary/' + launch.target.targetId + '/add', { expectedAccountId: accountId }, signal);
+      await api(
+        '/vocabulary/' + launch.target.targetId + '/add',
+        { expectedAccountId: accountId },
+        signal
+      );
       if (!signal.aborted) {
         onNavigate('/learn/home');
         onChanged();
@@ -256,122 +259,164 @@ export function DailyPlanPanel({
     });
   }
   const plan = view?.plan;
-  return <section className="panel" aria-label="Kế hoạch hôm nay">
-    <h2>Kế hoạch hôm nay</h2>
-    <p>Thời lượng dự kiến không phải thời gian học đã ghi nhận.</p>
-    {error && <p role="alert">{error}</p>}
-    <button
-      type="button"
-      disabled={busy}
-      onClick={() => {
-        command.current = null;
-        setReload(n => n + 1);
-      }}
+  return (
+    <section
+      className="panel"
+      aria-label="Kế hoạch hôm nay"
     >
-      Tải lại kế hoạch
-    </button>
-    {!view && !error && <p role="status">Đang tải kế hoạch…</p>}
-    {view && !plan &&
-      <>
-        <p>Chưa tạo kế hoạch cho ngày {view.date}.</p>
-        <button disabled={busy} onClick={() => change(false)}>
-          Tạo kế hoạch
-        </button>
-      </>
-    }
-    {plan &&
-      <>
-        <p>
-          {view?.date} · {plan.timeZoneId} · {Math.floor(plan.estimatedSeconds / 60)} phút {plan.estimatedSeconds % 60} giây dự kiến / {plan.goalMinutes} phút
-        </p>
-        <button disabled={busy} onClick={() => change(true)}>
-          Cập nhật kế hoạch
-        </button>
-        {plan.state !== 'Full' &&
-          <>
-            <p>
-              {plan.state === 'Empty'
-                ? 'Chưa có hoạt động phù hợp.'
-                : 'Kế hoạch chưa lấp đầy thời lượng mục tiêu.'}
-            </p>
-            <LearningLink href="/" onNavigate={onNavigate}>
-              Khám phá học liệu
-            </LearningLink>
-          </>
-        }
-        {plan.skipped.length > 0 &&
-          <p>
-            {plan.skipped.filter(s => s.reason === 'missing_estimate').length} hoạt động thiếu ước tính; {plan.skipped.filter(s => s.reason === 'budget').length} hoạt động vượt ngân sách.
-          </p>
-        }
-        <ol>
-          {plan.tasks.map(task =>
-            <li key={task.id}>
-              <strong className="breakable">{task.target.title}</strong> · {kinds[task.target.kind]} · {task.target.seconds} giây · <span>{statusLabels[task.status]}</span>
-              {task.reason && <p>{reasonLabels[task.reason] ?? task.reason}</p>}
-              {(task.status === 'Pending' || task.status === 'InProgress') &&
-                <p>
-                  <LearningLink
-                    href={'/learn/home?plan=' + plan.id + '&task=' + task.id}
-                    onNavigate={onNavigate}
-                  >
-                    Mở hoạt động {task.target.title}
-                  </LearningLink>
-                </p>
-              }
-            </li>
-          )}
-        </ol>
-      </>
-    }
-    {taskId &&
-      <LearningLink href="/learn/home" onNavigate={onNavigate}>
-        Về kế hoạch
-      </LearningLink>
-    }
-    {launch &&
-      <article aria-label="Hoạt động kế hoạch">
-        <h3>{launch.target.title}</h3>
-        {launch.target.kind === 'DueReview' ?
-          <>
-            {!revealed ?
-              <button disabled={busy} onClick={() => setRevealed(true)}>
-                Hiện nghĩa
-              </button>
-             :
-              <>
-                <p>{launch.meaning}</p>
-                <div className="actions">
-                  {(['Again', 'Hard', 'Good', 'Easy'] as Rating[]).map(rating =>
-                    <button
-                      key={rating}
-                      disabled={busy || (!!ratingKey.current && ratingKey.current.rating !== rating)}
-                      onClick={() => review(rating)}
-                    >
-                      {rating}
-                    </button>
-                  )}
-                </div>
-              </>
-            }
-          </>
-         : launch.target.kind === 'NewVocabulary' ?
-          <>
-            <p>{launch.meaning}</p>
-            <button disabled={busy} onClick={add}>
-              Thêm vào kho từ
-            </button>
-          </>
-         :
-          <button disabled={busy} onClick={openLesson}>
-            {launch.openSessionId
-              ? 'Mở phiên học'
-              : launch.target.enrollmentId
-                ? 'Bắt đầu bài học'
-                : 'Đăng ký khóa học và bắt đầu'}
+      <h2>Kế hoạch hôm nay</h2>
+      <p>Thời lượng dự kiến không phải thời gian học đã ghi nhận.</p>
+      {error && <p role="alert">{error}</p>}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => {
+          command.current = null;
+          setReload(n => n + 1);
+        }}
+      >
+        Tải lại kế hoạch
+      </button>
+      {!view && !error && <p role="status">Đang tải kế hoạch…</p>}
+      {view && !plan && (
+        <>
+          <p>Chưa tạo kế hoạch cho ngày {view.date}.</p>
+          <button
+            disabled={busy}
+            onClick={() => change(false)}
+          >
+            Tạo kế hoạch
           </button>
-        }
-      </article>
-    }
-  </section>;
+        </>
+      )}
+      {plan && (
+        <>
+          <p>
+            {view?.date} · {plan.timeZoneId} ·{' '}
+            {Math.floor(plan.estimatedSeconds / 60)} phút{' '}
+            {plan.estimatedSeconds % 60} giây dự kiến / {plan.goalMinutes} phút
+          </p>
+          <button
+            disabled={busy}
+            onClick={() => change(true)}
+          >
+            Cập nhật kế hoạch
+          </button>
+          {plan.state !== 'Full' && (
+            <>
+              <p>
+                {plan.state === 'Empty'
+                  ? 'Chưa có hoạt động phù hợp.'
+                  : 'Kế hoạch chưa lấp đầy thời lượng mục tiêu.'}
+              </p>
+              <LearningLink
+                href="/"
+                onNavigate={onNavigate}
+              >
+                Khám phá học liệu
+              </LearningLink>
+            </>
+          )}
+          {plan.skipped.length > 0 && (
+            <p>
+              {plan.skipped.filter(s => s.reason === 'missing_estimate').length}{' '}
+              hoạt động thiếu ước tính;{' '}
+              {plan.skipped.filter(s => s.reason === 'budget').length} hoạt động
+              vượt ngân sách.
+            </p>
+          )}
+          <ol>
+            {plan.tasks.map(task => (
+              <li key={task.id}>
+                <strong className="breakable">{task.target.title}</strong> ·{' '}
+                {kinds[task.target.kind]} · {task.target.seconds} giây ·{' '}
+                <span>{statusLabels[task.status]}</span>
+                {task.reason && (
+                  <p>{reasonLabels[task.reason] ?? task.reason}</p>
+                )}
+                {(task.status === 'Pending' ||
+                  task.status === 'InProgress') && (
+                  <p>
+                    <LearningLink
+                      href={'/learn/home?plan=' + plan.id + '&task=' + task.id}
+                      onNavigate={onNavigate}
+                    >
+                      Mở hoạt động {task.target.title}
+                    </LearningLink>
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+      {taskId && (
+        <LearningLink
+          href="/learn/home"
+          onNavigate={onNavigate}
+        >
+          Về kế hoạch
+        </LearningLink>
+      )}
+      {launch && (
+        <article aria-label="Hoạt động kế hoạch">
+          <h3>{launch.target.title}</h3>
+          {launch.target.kind === 'DueReview' ? (
+            <>
+              {!revealed ? (
+                <button
+                  disabled={busy}
+                  onClick={() => setRevealed(true)}
+                >
+                  Hiện nghĩa
+                </button>
+              ) : (
+                <>
+                  <p>{launch.meaning}</p>
+                  <div className="actions">
+                    {(['Again', 'Hard', 'Good', 'Easy'] as Rating[]).map(
+                      rating => (
+                        <button
+                          key={rating}
+                          disabled={
+                            busy ||
+                            (!!ratingKey.current &&
+                              ratingKey.current.rating !== rating)
+                          }
+                          onClick={() => review(rating)}
+                        >
+                          {rating}
+                        </button>
+                      )
+                    )}
+                  </div>
+                </>
+              )}
+            </>
+          ) : launch.target.kind === 'NewVocabulary' ? (
+            <>
+              <p>{launch.meaning}</p>
+              <button
+                disabled={busy}
+                onClick={add}
+              >
+                Thêm vào kho từ
+              </button>
+            </>
+          ) : (
+            <button
+              disabled={busy}
+              onClick={openLesson}
+            >
+              {launch.openSessionId
+                ? 'Mở phiên học'
+                : launch.target.enrollmentId
+                  ? 'Bắt đầu bài học'
+                  : 'Đăng ký khóa học và bắt đầu'}
+            </button>
+          )}
+        </article>
+      )}
+    </section>
+  );
 }

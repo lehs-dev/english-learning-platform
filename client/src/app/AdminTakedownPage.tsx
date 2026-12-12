@@ -1,16 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, ApiError } from '../shared/api';
-
-type PublishedVersion = { id: string; title: string; number: number; revision: string; isBlocked: boolean };
-type PublishedPage = { accountId: string; items: PublishedVersion[]; page: number; hasMore: boolean };
-
-type Selection = { version: PublishedVersion; requestKey: string };
+import type { PublishedPage } from './types/AdminTakedown/PublishedPage';
+import type { Selection } from './types/AdminTakedown/Selection';
 
 export function AdminTakedownPage({
   accountId,
   refreshKey,
-  onDenied
+  onDenied,
 }: {
   accountId: string;
   refreshKey: number;
@@ -30,7 +27,11 @@ export function AdminTakedownPage({
     setRows(null);
     setSelection(null);
     setError('');
-    void api<PublishedPage>(`/admin/courses/published?page=${page}`, undefined, request.signal)
+    void api<PublishedPage>(
+      `/admin/courses/published?page=${page}`,
+      undefined,
+      request.signal
+    )
       .then(result => {
         if (request.signal.aborted) return;
         if (result.accountId !== accountId) {
@@ -41,7 +42,11 @@ export function AdminTakedownPage({
       })
       .catch((failure: unknown) => {
         if (request.signal.aborted) return;
-        if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) onDenied();
+        if (
+          failure instanceof ApiError &&
+          (failure.status === 401 || failure.status === 403)
+        )
+          onDenied();
         setError('Không tải được phiên bản đã xuất bản.');
       });
     return () => request.abort();
@@ -52,7 +57,9 @@ export function AdminTakedownPage({
   async function takeDown(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selection || mutation.current) return;
-    const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim();
+    const reason = String(
+      new FormData(event.currentTarget).get('reason') ?? ''
+    ).trim();
     if (!reason) {
       setError('Nhập lý do gỡ phiên bản.');
       return;
@@ -66,7 +73,12 @@ export function AdminTakedownPage({
     try {
       await api(
         `/admin/courses/${version.id}/takedown`,
-        { expectedAccountId: accountId, revision: version.revision, reason, requestKey },
+        {
+          expectedAccountId: accountId,
+          revision: version.revision,
+          reason,
+          requestKey,
+        },
         request.signal
       );
       if (request.signal.aborted) return;
@@ -74,7 +86,10 @@ export function AdminTakedownPage({
       setReload(value => value + 1);
     } catch (failure) {
       if (request.signal.aborted) return;
-      if (failure instanceof ApiError && (failure.status === 401 || failure.status === 403)) {
+      if (
+        failure instanceof ApiError &&
+        (failure.status === 401 || failure.status === 403)
+      ) {
         setRows(null);
         setSelection(null);
         onDenied();
@@ -90,84 +105,111 @@ export function AdminTakedownPage({
     }
   }
 
-  return <section aria-labelledby="admin-takedown-title">
-    <h1 id="admin-takedown-title">Gỡ phiên bản đã xuất bản</h1>
-    {error &&
-      <p role="alert" className="error">
-        {error}
-      </p>
-    }
-    {notice && <p role="status">{notice}</p>}
-    {!rows && !error && <p role="status">Đang tải các phiên bản…</p>}
-    {!rows && error &&
-      <button className="secondary" onClick={() => setReload(value => value + 1)}>
-        Thử lại
-      </button>
-    }
-    {rows && rows.items.length === 0 && <p>Chưa có phiên bản nào ở trang này.</p>}
-    {rows?.items.map(version =>
-      <article className="panel" key={version.id}>
-        <h2>{version.title}</h2>
-        <p>
-          Phiên bản {version.number} · {version.isBlocked ? 'Đã chặn học' : 'Đã xuất bản'}
+  return (
+    <section aria-labelledby="admin-takedown-title">
+      <h1 id="admin-takedown-title">Gỡ phiên bản đã xuất bản</h1>
+      {error && (
+        <p
+          role="alert"
+          className="error"
+        >
+          {error}
         </p>
-        {!version.isBlocked && selection?.version.id !== version.id &&
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {!rows && !error && <p role="status">Đang tải các phiên bản…</p>}
+      {!rows && error && (
+        <button
+          className="secondary"
+          onClick={() => setReload(value => value + 1)}
+        >
+          Thử lại
+        </button>
+      )}
+      {rows && rows.items.length === 0 && (
+        <p>Chưa có phiên bản nào ở trang này.</p>
+      )}
+      {rows?.items.map(version => (
+        <article
+          className="panel"
+          key={version.id}
+        >
+          <h2>{version.title}</h2>
+          <p>
+            Phiên bản {version.number} ·{' '}
+            {version.isBlocked ? 'Đã chặn học' : 'Đã xuất bản'}
+          </p>
+          {!version.isBlocked && selection?.version.id !== version.id && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() => {
+                setSelection({ version, requestKey: crypto.randomUUID() });
+                setError('');
+                setNotice('');
+              }}
+            >
+              Gỡ phiên bản
+            </button>
+          )}
+          {selection?.version.id === version.id && (
+            <form onSubmit={event => void takeDown(event)}>
+              <p>
+                Learner sẽ mất quyền học trên phiên bản này. Kết quả và lịch sử
+                được giữ lại.
+              </p>
+              <label>
+                Lý do gỡ
+                <textarea
+                  name="reason"
+                  rows={3}
+                  maxLength={1000}
+                  autoFocus
+                  required
+                  disabled={busy}
+                />
+              </label>
+              <div className="actions">
+                <button disabled={busy}>Xác nhận gỡ phiên bản</button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setSelection(null);
+                    setError('');
+                  }}
+                >
+                  Hủy
+                </button>
+              </div>
+            </form>
+          )}
+        </article>
+      ))}
+      {rows && (page > 1 || rows.hasMore) && (
+        <nav
+          className="actions"
+          aria-label="Phân trang phiên bản"
+        >
           <button
-            type="button"
             className="secondary"
-            disabled={busy}
-            onClick={() => {
-              setSelection({ version, requestKey: crypto.randomUUID() });
-              setError('');
-              setNotice('');
-            }}
+            disabled={busy || page === 1}
+            onClick={() => setPage(value => value - 1)}
           >
-            Gỡ phiên bản
+            Trang trước
           </button>
-        }
-        {selection?.version.id === version.id &&
-          <form onSubmit={event => void takeDown(event)}>
-            <p>Learner sẽ mất quyền học trên phiên bản này. Kết quả và lịch sử được giữ lại.</p>
-            <label>
-              Lý do gỡ
-              <textarea name="reason" rows={3} maxLength={1000} autoFocus required disabled={busy} />
-            </label>
-            <div className="actions">
-              <button disabled={busy}>Xác nhận gỡ phiên bản</button>
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => {
-                  setSelection(null);
-                  setError('');
-                }}
-              >
-                Hủy
-              </button>
-            </div>
-          </form>
-        }
-      </article>
-    )}
-    {rows && (page > 1 || rows.hasMore) &&
-      <nav className="actions" aria-label="Phân trang phiên bản">
-        <button
-          className="secondary"
-          disabled={busy || page === 1}
-          onClick={() => setPage(value => value - 1)}
-        >
-          Trang trước
-        </button>
-        <span>Trang {rows.page}</span>
-        <button
-          className="secondary"
-          disabled={busy || !rows.hasMore}
-          onClick={() => setPage(value => value + 1)}
-        >
-          Trang sau
-        </button>
-      </nav>
-    }
-  </section>;
+          <span>Trang {rows.page}</span>
+          <button
+            className="secondary"
+            disabled={busy || !rows.hasMore}
+            onClick={() => setPage(value => value + 1)}
+          >
+            Trang sau
+          </button>
+        </nav>
+      )}
+    </section>
+  );
 }

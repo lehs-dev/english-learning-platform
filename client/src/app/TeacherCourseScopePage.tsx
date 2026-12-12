@@ -2,16 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, ApiError } from '../shared/api';
 import type { Actor } from '../shared/api';
+import type { Scope } from './types/TeacherCourseScope/Scope';
 
-type Scope = {
-  teacherId: string;
-  courseId: string;
-  anchorVersionId: string;
-  revision: string;
-  authoring: boolean;
-  guidance: boolean;
-  analytics: boolean
-};
 const root = '/admin/teacher-course-scopes';
 export function TeacherCourseScopePage({ actor }: { actor: Actor }) {
   const [teacherId, setTeacherId] = useState(''),
@@ -55,7 +47,7 @@ export function TeacherCourseScopePage({ actor }: { actor: Actor }) {
       )
         throw new Error('Quyền đã thay đổi.');
       if (g === generation.current) {
-        setScope('revision' in value ? value as Scope : null);
+        setScope('revision' in value ? (value as Scope) : null);
         setLoaded(true);
       }
     } catch (e) {
@@ -75,7 +67,11 @@ export function TeacherCourseScopePage({ actor }: { actor: Actor }) {
     e.preventDefault();
     void execute(() =>
       api<Scope>(
-        root + '?teacherId=' + encodeURIComponent(teacherId) + '&versionId=' + encodeURIComponent(versionId)
+        root +
+          '?teacherId=' +
+          encodeURIComponent(teacherId) +
+          '&versionId=' +
+          encodeURIComponent(versionId)
       )
     );
   }
@@ -83,7 +79,9 @@ export function TeacherCourseScopePage({ actor }: { actor: Actor }) {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
     if (
-      !window.confirm('Thay đổi scope sẽ thu hồi consent cũ và yêu cầu duyệt lại hồ sơ Teacher. Tiếp tục?')
+      !window.confirm(
+        'Thay đổi scope sẽ thu hồi consent cũ và yêu cầu duyệt lại hồ sơ Teacher. Tiếp tục?'
+      )
     )
       return;
     const body = {
@@ -94,62 +92,88 @@ export function TeacherCourseScopePage({ actor }: { actor: Actor }) {
       authoring: d.get('authoring') === 'on',
       guidance: d.get('guidance') === 'on',
       analytics: d.get('analytics') === 'on',
-      reason: d.get('reason')
+      reason: d.get('reason'),
     };
     void execute(() => api<Scope>(root, body));
   }
-  return <section className="panel" aria-label="Phân công Teacher theo khóa học">
-    <h2>Phân công Teacher theo khóa học</h2>
-    <p>
-      Nhập ID Teacher và ID phiên bản khóa học đã xác minh. Phân công không chuyển ownership, không cấp
-      quyền xem lịch sử riêng.
-    </p>
-    <form onSubmit={load}>
-      <label>
-        Teacher ID
-        <input
-          required
-          value={teacherId}
-          onChange={e => {
-            reset();
-            setTeacherId(e.target.value.trim());
-          }}
-          disabled={busy}
-        />
-      </label>
-      <label>
-        Course version ID
-        <input
-          required
-          value={versionId}
-          onChange={e => {
-            reset();
-            setVersionId(e.target.value.trim());
-          }}
-          disabled={busy}
-        />
-      </label>
-      <button disabled={busy}>Tải phân công</button>
-    </form>
-    {error && <p role="alert">{error}</p>}
-    {loaded &&
-      <form key={scope?.revision ?? 'new'} onSubmit={save}>
+  return (
+    <section
+      className="panel"
+      aria-label="Phân công Teacher theo khóa học"
+    >
+      <h2>Phân công Teacher theo khóa học</h2>
+      <p>
+        Nhập ID Teacher và ID phiên bản khóa học đã xác minh. Phân công không
+        chuyển ownership, không cấp quyền xem lịch sử riêng.
+      </p>
+      <form onSubmit={load}>
         <label>
-          <input type="checkbox" name="authoring" defaultChecked={scope?.authoring} /> Authoring
+          Teacher ID
+          <input
+            required
+            value={teacherId}
+            onChange={e => {
+              reset();
+              setTeacherId(e.target.value.trim());
+            }}
+            disabled={busy}
+          />
         </label>
         <label>
-          <input type="checkbox" name="guidance" defaultChecked={scope?.guidance} /> Guidance
+          Course version ID
+          <input
+            required
+            value={versionId}
+            onChange={e => {
+              reset();
+              setVersionId(e.target.value.trim());
+            }}
+            disabled={busy}
+          />
         </label>
-        <label>
-          <input type="checkbox" name="analytics" defaultChecked={scope?.analytics} /> Analytics (chỉ
-          scope, vẫn cần grant riêng)
-        </label>
-        <label>
-          Lý do phân công
-          <textarea name="reason" required maxLength={500} />
-        </label>
-        <button disabled={busy}>Lưu phân công</button>
+        <button disabled={busy}>Tải phân công</button>
       </form>
-    }
-  </section>;
+      {error && <p role="alert">{error}</p>}
+      {loaded && (
+        <form
+          key={scope?.revision ?? 'new'}
+          onSubmit={save}
+        >
+          <label>
+            <input
+              type="checkbox"
+              name="authoring"
+              defaultChecked={scope?.authoring}
+            />{' '}
+            Authoring
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              name="guidance"
+              defaultChecked={scope?.guidance}
+            />{' '}
+            Guidance
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              name="analytics"
+              defaultChecked={scope?.analytics}
+            />{' '}
+            Analytics (chỉ scope, vẫn cần grant riêng)
+          </label>
+          <label>
+            Lý do phân công
+            <textarea
+              name="reason"
+              required
+              maxLength={500}
+            />
+          </label>
+          <button disabled={busy}>Lưu phân công</button>
+        </form>
+      )}
+    </section>
+  );
 }

@@ -11,12 +11,14 @@
   height: auto;
 }
 
-.video-playback button, .video-playback summary {
+.video-playback button,
+.video-playback summary {
   min-height: 44px;
   cursor: pointer;
 }
 
-.video-playback button:focus-visible, .video-playback summary:focus-visible,
+.video-playback button:focus-visible,
+.video-playback summary:focus-visible,
 .video-playback video:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 3px;

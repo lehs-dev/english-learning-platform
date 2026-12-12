@@ -41,7 +41,7 @@
   min-width: 0;
 }
 
-.material-editor :is(input:not([type="radio"]), select, textarea) {
+.material-editor :is(input:not([type='radio']), select, textarea) {
   width: 100%;
 }
 

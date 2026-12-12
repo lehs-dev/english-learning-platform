@@ -2,27 +2,6 @@ using EStudy.Domain.Common;
 
 namespace EStudy.Domain.Learning;
 
-// Inputs are projections of one server-owned session snapshot and its submissions.
-// The session validates required instruction acknowledgments before scoring.
-public sealed record CompletionExercise(Guid ExerciseId, bool Required, decimal MaxPoints, bool IncludeWhenAttempted = false);
-public sealed record CompletionAttempt(Guid ExerciseId, int AttemptNumber, bool IsAcceptedFinal, decimal? EarnedPoints);
-
-public sealed class CompletionScore
-{
-    internal CompletionScore(decimal earnedPoints, decimal maxPoints, decimal? scorePercent, bool? passed)
-    {
-        EarnedPoints = earnedPoints;
-        MaxPoints = maxPoints;
-        ScorePercent = scorePercent;
-        Passed = passed;
-    }
-
-    public decimal EarnedPoints { get; }
-    public decimal MaxPoints { get; }
-    public decimal? ScorePercent { get; }
-    public bool? Passed { get; }
-}
-
 // Pure scoring policy (BR-022–026, P-01/P-03). The Session aggregate must
 // separately enforce ownership, lifecycle and atomic persistence.
 public static class CompletionScoring
@@ -31,16 +10,23 @@ public static class CompletionScoring
         IEnumerable<CompletionExercise> exercises,
         IEnumerable<CompletionAttempt> attempts,
         decimal effectivePassThreshold,
-        bool classifyPass = true)
+        bool classifyPass = true
+    )
     {
         if (effectivePassThreshold is < 0m or > 100m)
-            throw new DomainException("learning.invalid_threshold", "Pass threshold must be 0-100.");
+            throw new DomainException(
+                "learning.invalid_threshold",
+                "Pass threshold must be 0-100."
+            );
 
         var snapshot = new Dictionary<Guid, CompletionExercise>();
         foreach (var exercise in exercises)
         {
-            if (exercise.ExerciseId == Guid.Empty || exercise.MaxPoints < 0m
-                || !snapshot.TryAdd(exercise.ExerciseId, exercise))
+            if (
+                exercise.ExerciseId == Guid.Empty
+                || exercise.MaxPoints < 0m
+                || !snapshot.TryAdd(exercise.ExerciseId, exercise)
+            )
                 throw InvalidSnapshot();
         }
 
@@ -48,19 +34,27 @@ public static class CompletionScoring
         var seen = new HashSet<(Guid ExerciseId, int AttemptNumber)>();
         foreach (var attempt in attempts)
         {
-            if (!snapshot.TryGetValue(attempt.ExerciseId, out var exercise)
+            if (
+                !snapshot.TryGetValue(attempt.ExerciseId, out var exercise)
                 || attempt.AttemptNumber <= 0
-                || !seen.Add((attempt.ExerciseId, attempt.AttemptNumber)))
+                || !seen.Add((attempt.ExerciseId, attempt.AttemptNumber))
+            )
                 throw InvalidSnapshot();
 
             if (!attempt.IsAcceptedFinal)
                 continue;
 
-            if (attempt.EarnedPoints is not decimal earned || earned < 0m || earned > exercise.MaxPoints)
+            if (
+                attempt.EarnedPoints is not decimal earned
+                || earned < 0m
+                || earned > exercise.MaxPoints
+            )
                 throw InvalidSnapshot();
 
-            if (!latest.TryGetValue(attempt.ExerciseId, out var previous)
-                || attempt.AttemptNumber > previous.AttemptNumber)
+            if (
+                !latest.TryGetValue(attempt.ExerciseId, out var previous)
+                || attempt.AttemptNumber > previous.AttemptNumber
+            )
                 latest[attempt.ExerciseId] = attempt;
         }
 
@@ -73,7 +67,10 @@ public static class CompletionScoring
             if (!latest.TryGetValue(exercise.ExerciseId, out var attempt))
             {
                 if (exercise.Required)
-                    throw new DomainException("learning.required_activity_incomplete", "Required activity is incomplete.");
+                    throw new DomainException(
+                        "learning.required_activity_incomplete",
+                        "Required activity is incomplete."
+                    );
                 continue;
             }
 
@@ -85,11 +82,20 @@ public static class CompletionScoring
             return new CompletionScore(totalEarned, totalMax, null, null);
 
         // Compare exact products rather than the rounded display percentage.
-        bool? passed = classifyPass ? totalEarned * 100m >= totalMax * effectivePassThreshold : null;
-        var percent = decimal.Round(totalEarned / totalMax * 100m, 6, MidpointRounding.ToEven);
+        bool? passed = classifyPass
+            ? totalEarned * 100m >= totalMax * effectivePassThreshold
+            : null;
+        var percent = decimal.Round(
+            totalEarned / totalMax * 100m,
+            6,
+            MidpointRounding.ToEven
+        );
         return new CompletionScore(totalEarned, totalMax, percent, passed);
     }
 
     private static DomainException InvalidSnapshot() =>
-        new("learning.invalid_completion_snapshot", "Invalid exercise or attempt snapshot.");
+        new(
+            "learning.invalid_completion_snapshot",
+            "Invalid exercise or attempt snapshot."
+        );
 }

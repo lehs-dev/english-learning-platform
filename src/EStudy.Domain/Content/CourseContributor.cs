@@ -5,12 +5,18 @@ namespace EStudy.Domain.Content;
 public sealed class CourseContributor
 {
     private CourseContributor() { }
-    internal CourseContributor(Guid versionId, Guid userId, Guid originVersionId)
+
+    internal CourseContributor(
+        Guid versionId,
+        Guid userId,
+        Guid originVersionId
+    )
     {
         CourseVersionId = versionId;
         UserId = userId;
         OriginVersionId = originVersionId;
     }
+
     public Guid CourseVersionId { get; private set; }
     public Guid UserId { get; private set; }
     public Guid OriginVersionId { get; private set; }

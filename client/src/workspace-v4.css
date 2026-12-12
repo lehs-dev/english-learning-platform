@@ -1,26 +1,28 @@
 .ws-nav {
   overflow-y: auto;
-  max-height: 100vh
+  max-height: 100vh;
 }
 
 .ws-nav-group {
-  margin-top: 16px!important;
-  letter-spacing: .11em
+  margin-top: 16px !important;
+  letter-spacing: 0.11em;
 }
 
 .ws-metrics {
-  grid-template-columns: repeat(auto-fit,minmax(150px,1fr))
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
 
-.ws-card textarea,.cms textarea,.cms-dialog textarea {
+.ws-card textarea,
+.cms textarea,
+.cms-dialog textarea {
   font: inherit;
   resize: vertical;
   width: 100%;
   padding: 10px 12px;
   border: 1px solid #cdd8e1;
   border-radius: 8px;
-  background: var(--paper,#fff);
-  color: inherit
+  background: var(--paper, #fff);
+  color: inherit;
 }
 
 .cms-top {
@@ -28,15 +30,15 @@
   justify-content: space-between;
   gap: 20px;
   align-items: flex-start;
-  flex-wrap: wrap
+  flex-wrap: wrap;
 }
 
 .cms-top h2 {
-  margin: 10px 0
+  margin: 10px 0;
 }
 
 .cms-top p {
-  max-width: 600px
+  max-width: 600px;
 }
 
 .cms-status {
@@ -48,30 +50,31 @@
   border-radius: 10px;
   margin: 16px 0;
   background: #eaf3f8;
-  color: #305873
+  color: #305873;
 }
 
-.cms-tabs,.cms-toolbar {
+.cms-tabs,
+.cms-toolbar {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  margin: 0 0 16px
+  margin: 0 0 16px;
 }
 
 .cms-tabs button.active {
   background: #355e82;
-  color: white
+  color: white;
 }
 
 .cms-toolbar input {
   flex: 1;
-  min-width: 140px
+  min-width: 140px;
 }
 
 .cms-split {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 24px
+  gap: 24px;
 }
 
 .cms-preview {
@@ -81,53 +84,54 @@
   color: #34332d;
   align-self: start;
   position: sticky;
-  top: 18px
+  top: 18px;
 }
 
 .cms-preview h1 {
   font-size: 32px;
-  line-height: 1.1
+  line-height: 1.1;
 }
 
 .cms-preview .ws-primary {
   display: inline-block;
   padding: 12px;
-  border-radius: 8px
+  border-radius: 8px;
 }
 
 .cms-module-list {
   display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 14px
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
 }
 
-.cms-module,.cms-lesson {
+.cms-module,
+.cms-lesson {
   border: 1px solid #cbd8e0;
   padding: 14px;
   border-radius: 12px;
-  margin: 10px 0
+  margin: 10px 0;
 }
 
 .cms-module label {
   display: block;
   font-size: 12px;
-  margin: 8px 0
+  margin: 8px 0;
 }
 
-.cms-module input:not([type=checkbox]) {
+.cms-module input:not([type='checkbox']) {
   display: block;
-  width: 100%
+  width: 100%;
 }
 
 .cms-module-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px
+  gap: 8px;
 }
 
 .cms-module-head input {
-  width: auto
+  width: auto;
 }
 
 .cms-overlay {
@@ -139,36 +143,37 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  overflow: auto
+  overflow: auto;
 }
 
 .cms-dialog {
-  width: min(680px,100%);
+  width: min(680px, 100%);
   max-height: 90vh;
   overflow: auto;
   background: #fff;
   color: #263747;
   border-radius: 16px;
   padding: 22px;
-  box-shadow: 0 20px 70px #142b3950
+  box-shadow: 0 20px 70px #142b3950;
 }
 
 .course-editor {
-  width: min(880px,100%)
+  width: min(880px, 100%);
 }
 
 .cms-dialog button {
   border: 1px solid #cbd8e0;
   padding: 8px 12px;
-  border-radius: 8px
+  border-radius: 8px;
 }
 
-.cms-dialog input,.cms-dialog select {
+.cms-dialog input,
+.cms-dialog select {
   width: 100%;
   margin: 4px 0;
   padding: 10px;
   border: 1px solid #cbd8e0;
-  border-radius: 8px
+  border-radius: 8px;
 }
 
 .pair-row {
@@ -176,26 +181,26 @@
   grid-template-columns: 1fr 1fr auto;
   gap: 8px;
   align-items: center;
-  margin: 8px 0
+  margin: 8px 0;
 }
 
 .cms-link {
   padding: 9px 12px;
   border: 1px solid #cbd8e0;
   border-radius: 8px;
-  text-decoration: none
+  text-decoration: none;
 }
 
 .cms-empty {
   padding: 16px;
-  color: #65798b
+  color: #65798b;
 }
 
 .cms-quick {
   display: grid;
-  grid-template-columns: repeat(3,1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 14px;
-  margin: 20px 0
+  margin: 20px 0;
 }
 
 .cms-quick button {
@@ -208,26 +213,27 @@
   border: 1px solid #d3e0e8;
   border-radius: 14px;
   background: #eaf2f7;
-  color: #305675
+  color: #305675;
 }
 
 .cms-quick button span {
-  font-size: 26px
+  font-size: 26px;
 }
 
 .state-2 {
-  background: #d9efdf!important;
-  color: #276342!important
+  background: #d9efdf !important;
+  color: #276342 !important;
 }
 
 .state-1 {
-  background: #fff0c8!important;
-  color: #865f0a!important
+  background: #fff0c8 !important;
+  color: #865f0a !important;
 }
 
-.state-3,.state-4 {
-  background: #f9dedb!important;
-  color: #a03c37!important
+.state-3,
+.state-4 {
+  background: #f9dedb !important;
+  color: #a03c37 !important;
 }
 
 .site-announcement {
@@ -236,92 +242,94 @@
   margin: 12px 0;
   background: #dcecf8;
   color: #325a7b;
-  font-weight: 600
+  font-weight: 600;
 }
 
 .landing .site-announcement {
-  margin: 12px 5%
+  margin: 12px 5%;
 }
 
 .course-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(230px,1fr));
-  gap: 14px
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
 }
 
 .course-card {
   padding: 18px;
   border-radius: 14px;
-  background: var(--paper,#fff);
+  background: var(--paper, #fff);
   border: 1px solid #cfdae2;
   display: flex;
   flex-direction: column;
-  gap: 10px
+  gap: 10px;
 }
 
 .course-card h3 {
-  margin: 0
+  margin: 0;
 }
 
 .course-card p {
-  flex: 1
+  flex: 1;
 }
 
 .course-card .btn {
-  align-self: start
+  align-self: start;
 }
 
 .assignment-detail {
   padding: 12px 0;
-  border-bottom: 1px solid #d7e1e8
+  border-bottom: 1px solid #d7e1e8;
 }
 
 .assignment-detail p {
-  margin: 6px 0
+  margin: 6px 0;
 }
 
 .cms-dialog .ws-form {
   display: grid;
-  gap: 8px
+  gap: 8px;
 }
 
 .ws-actions {
-  flex-wrap: wrap
+  flex-wrap: wrap;
 }
 
 .ws-main {
-  min-width: 0
+  min-width: 0;
 }
 
 .ws-table td {
-  overflow-wrap: anywhere
+  overflow-wrap: anywhere;
 }
 
 .ws-table .ws-actions {
-  min-width: 140px
+  min-width: 140px;
 }
 
 .cms .ws-card {
-  min-width: 0
+  min-width: 0;
 }
 
-@media(max-width:800px) {
-  .cms-split,.cms-module-list,.cms-quick {
-    grid-template-columns: 1fr
+@media (max-width: 800px) {
+  .cms-split,
+  .cms-module-list,
+  .cms-quick {
+    grid-template-columns: 1fr;
   }
   .cms-preview {
-    position: static
+    position: static;
   }
   .pair-row {
-    grid-template-columns: 1fr auto
+    grid-template-columns: 1fr auto;
   }
   .pair-row input:first-child {
-    grid-column: 1/-1
+    grid-column: 1/-1;
   }
   .ws-nav {
-    max-height: none
+    max-height: none;
   }
   .cms-dialog {
-    padding: 14px
+    padding: 14px;
   }
 }

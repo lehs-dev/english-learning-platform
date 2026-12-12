@@ -8,7 +8,12 @@ internal sealed class ReviewLog
 {
     private ReviewLog() { }
 
-    internal ReviewLog(ReviewResult result, string requestKey, string payloadHash, Guid previousRevision)
+    internal ReviewLog(
+        ReviewResult result,
+        string requestKey,
+        string payloadHash,
+        Guid previousRevision
+    )
     {
         Id = result.Id;
         LearnerVocabularyId = result.LearnerVocabularyId;
@@ -39,10 +44,23 @@ internal sealed class ReviewLog
     public DateTimeOffset NextDueAt { get; private set; }
     public DateTimeOffset ReviewedAt { get; private set; }
     public Guid Revision { get; private set; }
+
     // Unknown for legacy reviews; never infer provenance from timestamps.
     public Guid? PreviousRevision { get; private set; }
 
-    public ReviewResult ToResult() => new(Id, LearnerVocabularyId, Rating, WasDue, PolicyVersion,
-        PreviousStage, PreviousDueAt, NextStage, NextDueAt, ReviewedAt,
-        WasDue && Rating is "Hard" or "Good" or "Easy", Revision);
+    public ReviewResult ToResult() =>
+        new(
+            Id,
+            LearnerVocabularyId,
+            Rating,
+            WasDue,
+            PolicyVersion,
+            PreviousStage,
+            PreviousDueAt,
+            NextStage,
+            NextDueAt,
+            ReviewedAt,
+            WasDue && Rating is "Hard" or "Good" or "Easy",
+            Revision
+        );
 }

@@ -12,6 +12,7 @@ namespace EStudy.Domain.Learning;
 public sealed class SessionStartRequest
 {
     private SessionStartRequest() { }
+
     public Guid Id { get; private set; }
     public Guid EnrollmentId { get; private set; }
     public string RequestKey { get; private set; } = null!;
@@ -20,14 +21,36 @@ public sealed class SessionStartRequest
     public DateTimeOffset CreatedAt { get; private set; }
 
     public static SessionStartRequest Create(
-        Guid id, Guid enrollmentId, string requestKey, Guid sessionId, string payloadHash, DateTimeOffset now)
+        Guid id,
+        Guid enrollmentId,
+        string requestKey,
+        Guid sessionId,
+        string payloadHash,
+        DateTimeOffset now
+    )
     {
-        if (id == Guid.Empty || enrollmentId == Guid.Empty || sessionId == Guid.Empty)
-            throw new DomainException("learning.invalid_id", "Identifiers are required.");
-        if (string.IsNullOrWhiteSpace(requestKey) || requestKey.Trim().Length > 64)
-            throw new DomainException("learning.invalid_request_key", "A request key is required.");
+        if (
+            id == Guid.Empty
+            || enrollmentId == Guid.Empty
+            || sessionId == Guid.Empty
+        )
+            throw new DomainException(
+                "learning.invalid_id",
+                "Identifiers are required."
+            );
+        if (
+            string.IsNullOrWhiteSpace(requestKey)
+            || requestKey.Trim().Length > 64
+        )
+            throw new DomainException(
+                "learning.invalid_request_key",
+                "A request key is required."
+            );
         if (string.IsNullOrWhiteSpace(payloadHash) || payloadHash.Length > 64)
-            throw new DomainException("learning.invalid_request", "A payload hash is required.");
+            throw new DomainException(
+                "learning.invalid_request",
+                "A payload hash is required."
+            );
         return new SessionStartRequest
         {
             Id = id,
@@ -35,7 +58,7 @@ public sealed class SessionStartRequest
             RequestKey = requestKey.Trim(),
             SessionId = sessionId,
             PayloadHash = payloadHash,
-            CreatedAt = now
+            CreatedAt = now,
         };
     }
 }

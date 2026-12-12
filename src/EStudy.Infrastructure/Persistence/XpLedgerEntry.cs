@@ -6,7 +6,12 @@ internal sealed class XpLedgerEntry
 {
     private XpLedgerEntry() { }
 
-    public XpLedgerEntry(Guid learnerId, XpGrant grant, Guid sourceId, DateTimeOffset at)
+    public XpLedgerEntry(
+        Guid learnerId,
+        XpGrant grant,
+        Guid sourceId,
+        DateTimeOffset at
+    )
     {
         Id = Guid.NewGuid();
         LearnerId = learnerId;
@@ -25,7 +30,9 @@ internal sealed class XpLedgerEntry
             case XpGrantKind.DailyGoal:
                 StudyDayId = sourceId;
                 break;
-            case XpGrantKind.LessonCompleted or XpGrantKind.LessonPerfect or XpGrantKind.SectionCompleted:
+            case XpGrantKind.LessonCompleted
+            or XpGrantKind.LessonPerfect
+            or XpGrantKind.SectionCompleted:
                 SessionId = sourceId;
                 break;
             default:
@@ -33,11 +40,26 @@ internal sealed class XpLedgerEntry
         }
     }
 
-    internal static XpLedgerEntry Reverse(XpLedgerEntry original, Guid actorId, Guid requestId, string reason, DateTimeOffset at)
+    internal static XpLedgerEntry Reverse(
+        XpLedgerEntry original,
+        Guid actorId,
+        Guid requestId,
+        string reason,
+        DateTimeOffset at
+    )
     {
-        var reversal = XpReversal.Create(original.Id, original.Kind, original.Delta, actorId, requestId, reason);
+        var reversal = XpReversal.Create(
+            original.Id,
+            original.Kind,
+            original.Delta,
+            actorId,
+            requestId,
+            reason
+        );
         if (at < original.OccurredAt)
-            throw new InvalidOperationException("Reversal cannot precede the grant.");
+            throw new InvalidOperationException(
+                "Reversal cannot precede the grant."
+            );
         return new XpLedgerEntry
         {
             Id = Guid.NewGuid(),
@@ -51,7 +73,7 @@ internal sealed class XpLedgerEntry
             ModeratedBy = reversal.ActorId,
             ModerationRequestId = reversal.RequestId,
             ModerationReason = reversal.Reason,
-            RecordedAt = at.ToUniversalTime()
+            RecordedAt = at.ToUniversalTime(),
         };
     }
 

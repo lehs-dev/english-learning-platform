@@ -17,17 +17,27 @@ memory_check() {
 }
 
 action="${1:-}"
-compose_app=(docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml)
+compose_app=(
+  docker compose
+  -f compose.yaml
+  -f compose.demo.yaml
+  -f compose.app.yaml
+)
+
 case "$action" in
   up|sql|seed|reset|api) ;;
   down) exec "${compose_app[@]}" down ;;
-  *) echo "Dùng: bash scripts/academic-demo.sh {up|down|sql|seed|reset|api}" >&2; exit 2 ;;
+  *)
+    echo "Dùng: bash scripts/academic-demo.sh {up|down|sql|seed|reset|api}" >&2
+    exit 2
+    ;;
 esac
 
 if ! memory_check; then
   echo "Máy đang thiếu RAM cho phiên demo. Thử lại khi tài nguyên khả dụng." >&2
   exit 1
 fi
+
 if [[ "$action" == up ]]; then
   "${compose_app[@]}" config --quiet
   "${compose_app[@]}" build backend
@@ -42,11 +52,16 @@ if [[ "$action" == up ]]; then
 
   sql_id=$("${compose_app[@]}" ps -a -q sqlserver 2>/dev/null) || sql_id=""
   if [[ -n "$sql_id" ]]; then
-    sql_health=$(docker inspect --format '{{if .State.Health}}{{range .State.Health.Log}}{{.Output}}{{end}}{{end}}' "$sql_id" 2>/dev/null) || sql_health=""
+    sql_health=$(
+      docker inspect \
+        --format '{{if .State.Health}}{{range .State.Health.Log}}{{.Output}}{{end}}{{end}}' \
+        "$sql_id" 2>/dev/null
+    ) || sql_health=""
     if [[ "$sql_health" == *"Login failed for user 'sa'"* ]]; then
       echo "SQL Server từ chối đăng nhập sa. Nếu đang dùng volume cũ, hãy đặt MSSQL_SA_PASSWORD trong .env về mật khẩu sa đã lưu trong volume." >&2
       echo "Có thể chạy demo với volume mới bằng COMPOSE_PROJECT_NAME. Xem mục xử lý lỗi đăng nhập SQL trong runbook." >&2
-    elif [[ $(docker logs --tail 100 "$sql_id" 2>&1) == *"Unable to set system administrator password: Password validation failed"* ]]; then
+    elif [[ $(docker logs --tail 100 "$sql_id" 2>&1) == \
+      *"Unable to set system administrator password: Password validation failed"* ]]; then
       echo "MSSQL_SA_PASSWORD không đạt chính sách SQL Server. Đặt mật khẩu 8–128 ký tự, gồm ít nhất ba nhóm: chữ hoa, chữ thường, chữ số và ký tự đặc biệt." >&2
     else
       echo "Xem trạng thái và log bằng docker compose -f compose.yaml -f compose.demo.yaml -f compose.app.yaml ps hoặc logs." >&2
@@ -57,13 +72,20 @@ fi
 
 : "${MSSQL_SA_PASSWORD:?Export MSSQL_SA_PASSWORD cho SQL Server local}"
 export MSSQL_PORT="${MSSQL_PORT:-1433}"
-if [[ ! "$MSSQL_PORT" =~ ^[0-9]{1,5}$ ]] || (( 10#$MSSQL_PORT < 1 || 10#$MSSQL_PORT > 65535 )); then
+if [[ ! "$MSSQL_PORT" =~ ^[0-9]{1,5}$ ]] ||
+  (( 10#$MSSQL_PORT < 1 || 10#$MSSQL_PORT > 65535 )); then
   echo "MSSQL_PORT phải là cổng trong dải 1–65535." >&2
   exit 2
 fi
 
 if [[ "$action" == sql ]]; then
-  compose=(docker compose -p estudy-v62-academic -f compose.yaml -f compose.demo.yaml)
+  compose=(
+    docker compose
+    -p estudy-v62-academic
+    -f compose.yaml
+    -f compose.demo.yaml
+  )
+
   "${compose[@]}" config --quiet
   "${compose[@]}" up -d sqlserver
   for (( attempt = 1; attempt <= 30; attempt++ )); do
@@ -85,7 +107,14 @@ unset quoted_password
 export ASPNETCORE_ENVIRONMENT=Development DOTNET_ENVIRONMENT=Development
 export DevelopmentMedia__Enabled="${DevelopmentMedia__Enabled:-true}"
 export DevelopmentMedia__AllowTeacherUploads="${DevelopmentMedia__AllowTeacherUploads:-true}"
-api=(env 'Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning' dotnet run --project src/EStudy.Api -c Release --no-build --launch-profile http)
+api=(
+  env 'Logging__LogLevel__Microsoft.EntityFrameworkCore=Warning'
+  dotnet run
+  --project src/EStudy.Api
+  -c Release
+  --no-build
+  --launch-profile http
+)
 
 case "$action" in
   seed) exec "${api[@]}" -- --seed-demo ;;

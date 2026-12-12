@@ -1,0 +1,27 @@
+import { useEffect, useState } from 'react';
+import { academic } from '../../academic';
+import { useExclusiveAction } from '../../shared/useExclusiveAction';
+
+export function useStaffAction(accountId, tab) {
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const { busy, perform } = useExclusiveAction();
+
+  useEffect(() => {
+    setNotice('');
+    setError('');
+  }, [tab]);
+
+  function run(path, body, after, message = 'Đã lưu thay đổi.') {
+    return perform(async () => {
+      setError('');
+      setNotice('');
+      const value = await academic(path, body, accountId);
+      await after?.(value);
+      setNotice(message);
+      return value;
+    }, setError);
+  }
+
+  return { busy, run, error, notice };
+}

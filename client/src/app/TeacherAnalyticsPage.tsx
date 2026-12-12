@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../shared/api';
-import { AnalyticsSummary, type AnalyticsSummaryDto } from '../features/analytics/AnalyticsSummary';
+import {
+  AnalyticsSummary,
+  type AnalyticsSummaryDto,
+} from '../features/analytics/AnalyticsSummary';
+import type { VersionPage } from './types/TeacherAnalytics/VersionPage';
 
-type Version = { id: string; title: string; number: number };
-type VersionPage = { items: Version[]; page: number; hasMore: boolean };
 function closedMonths() {
   const now = new Date();
   return Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i - 1, 1));
+    const d = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i - 1, 1)
+    );
     return d.toISOString().slice(0, 7);
   });
 }
@@ -31,7 +35,11 @@ export function TeacherAnalyticsPage({ accountId }: { accountId: string }) {
     setResult(null);
     setError('');
     setBusy(false);
-    api<VersionPage>('/teacher/analytics/versions?page=' + page, undefined, c.signal)
+    api<VersionPage>(
+      '/teacher/analytics/versions?page=' + page,
+      undefined,
+      c.signal
+    )
       .then(x => {
         if (!c.signal.aborted) setVersions(x);
       })
@@ -51,9 +59,15 @@ export function TeacherAnalyticsPage({ accountId }: { accountId: string }) {
     const [year, m] = month.split('-');
     try {
       const x = await api<AnalyticsSummaryDto>(
-        '/teacher/analytics/versions/' + encodeURIComponent(versionId) + '?year=' + year + '&month=' + m
+        '/teacher/analytics/versions/' +
+          encodeURIComponent(versionId) +
+          '?year=' +
+          year +
+          '&month=' +
+          m
       );
-      if (g === generation.current && x.courseVersionId === versionId) setResult(x);
+      if (g === generation.current && x.courseVersionId === versionId)
+        setResult(x);
     } catch (e) {
       if (g === generation.current) setError(displayError(e));
     } finally {
@@ -66,66 +80,79 @@ export function TeacherAnalyticsPage({ accountId }: { accountId: string }) {
     setBusy(false);
     setError('');
   }
-  return <section className="panel" aria-label="Teacher analytics">
-    <h2>Thống kê khóa học</h2>
-    <p>Chỉ kỳ UTC đã đóng và được chốt; không hiển thị dữ liệu từng học viên.</p>
-    {error && <p role="alert">{error}</p>}
-    <label>
-      Chọn phiên bản khóa học
-      <select
-        value={versionId}
-        onChange={e => {
-          reset();
-          setVersionId(e.target.value);
-        }}
-      >
-        <option value="">Chọn phiên bản</option>
-        {versions?.items.map(v =>
-          <option key={v.id} value={v.id}>
-            {v.title} · v{v.number}
-          </option>
-        )}
-      </select>
-    </label>
-    <div className="actions">
+  return (
+    <section
+      className="panel"
+      aria-label="Teacher analytics"
+    >
+      <h2>Thống kê khóa học</h2>
+      <p>
+        Chỉ kỳ UTC đã đóng và được chốt; không hiển thị dữ liệu từng học viên.
+      </p>
+      {error && <p role="alert">{error}</p>}
+      <label>
+        Chọn phiên bản khóa học
+        <select
+          value={versionId}
+          onChange={e => {
+            reset();
+            setVersionId(e.target.value);
+          }}
+        >
+          <option value="">Chọn phiên bản</option>
+          {versions?.items.map(v => (
+            <option
+              key={v.id}
+              value={v.id}
+            >
+              {v.title} · v{v.number}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="actions">
+        <button
+          disabled={page === 1}
+          onClick={() => {
+            reset();
+            setPage(page - 1);
+          }}
+        >
+          Trang trước
+        </button>
+        <button
+          disabled={!versions?.hasMore}
+          onClick={() => {
+            reset();
+            setPage(page + 1);
+          }}
+        >
+          Trang sau
+        </button>
+      </div>
+      <label>
+        Tháng UTC
+        <select
+          value={month}
+          onChange={e => {
+            reset();
+            setMonth(e.target.value);
+          }}
+        >
+          {closedMonths().map(m => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
+      </label>
       <button
-        disabled={page === 1}
-        onClick={() => {
-          reset();
-          setPage(page - 1);
-        }}
+        disabled={!versionId || busy}
+        onClick={() => void load()}
       >
-        Trang trước
+        Xem thống kê
       </button>
-      <button
-        disabled={!versions?.hasMore}
-        onClick={() => {
-          reset();
-          setPage(page + 1);
-        }}
-      >
-        Trang sau
-      </button>
-    </div>
-    <label>
-      Tháng UTC
-      <select
-        value={month}
-        onChange={e => {
-          reset();
-          setMonth(e.target.value);
-        }}
-      >
-        {closedMonths().map(m =>
-          <option key={m}>{m}</option>
-        )}
-      </select>
-    </label>
-    <button disabled={!versionId || busy} onClick={() => void load()}>
-      Xem thống kê
-    </button>
-    {result && <AnalyticsSummary result={result} />}
-  </section>;
+      {result && <AnalyticsSummary result={result} />}
+    </section>
+  );
 }
 export function TeacherAnalyticsSealPage({ accountId }: { accountId: string }) {
   const [id, setId] = useState(''),
@@ -135,7 +162,11 @@ export function TeacherAnalyticsSealPage({ accountId }: { accountId: string }) {
     [error, setError] = useState(''),
     [result, setResult] = useState<AnalyticsSummaryDto | null>(null);
   async function seal() {
-    if (!window.confirm('Chốt kỳ cố định, không thể tính lại kể cả khi bị ẩn vì cohort nhỏ. Tiếp tục?'))
+    if (
+      !window.confirm(
+        'Chốt kỳ cố định, không thể tính lại kể cả khi bị ẩn vì cohort nhỏ. Tiếp tục?'
+      )
+    )
       return;
     setBusy(true);
     setError('');
@@ -148,7 +179,7 @@ export function TeacherAnalyticsSealPage({ accountId }: { accountId: string }) {
           courseVersionId: id,
           year,
           month: m,
-          reason
+          reason,
         })
       );
     } catch (e) {
@@ -157,41 +188,56 @@ export function TeacherAnalyticsSealPage({ accountId }: { accountId: string }) {
       setBusy(false);
     }
   }
-  return <section className="panel" aria-label="Chốt kỳ Teacher analytics">
-    <h2>Chốt kỳ Teacher analytics</h2>
-    <p>Chỉ phiên bản đã xuất bản và tháng UTC đã đóng; chốt một lần duy nhất, yêu cầu MFA hiện hành.</p>
-    <label>
-      Course version ID
-      <input
-        value={id}
-        onChange={e => {
-          setResult(null);
-          setId(e.target.value);
-        }}
-      />
-    </label>
-    <label>
-      Tháng UTC
-      <select
-        value={month}
-        onChange={e => {
-          setResult(null);
-          setMonth(e.target.value);
-        }}
+  return (
+    <section
+      className="panel"
+      aria-label="Chốt kỳ Teacher analytics"
+    >
+      <h2>Chốt kỳ Teacher analytics</h2>
+      <p>
+        Chỉ phiên bản đã xuất bản và tháng UTC đã đóng; chốt một lần duy nhất,
+        yêu cầu MFA hiện hành.
+      </p>
+      <label>
+        Course version ID
+        <input
+          value={id}
+          onChange={e => {
+            setResult(null);
+            setId(e.target.value);
+          }}
+        />
+      </label>
+      <label>
+        Tháng UTC
+        <select
+          value={month}
+          onChange={e => {
+            setResult(null);
+            setMonth(e.target.value);
+          }}
+        >
+          {closedMonths().map(m => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Lý do chốt kỳ
+        <input
+          value={reason}
+          maxLength={500}
+          onChange={e => setReason(e.target.value)}
+        />
+      </label>
+      <button
+        disabled={busy || !id || !reason.trim()}
+        onClick={() => void seal()}
       >
-        {closedMonths().map(m =>
-          <option key={m}>{m}</option>
-        )}
-      </select>
-    </label>
-    <label>
-      Lý do chốt kỳ
-      <input value={reason} maxLength={500} onChange={e => setReason(e.target.value)} />
-    </label>
-    <button disabled={busy || !id || !reason.trim()} onClick={() => void seal()}>
-      Chốt kỳ
-    </button>
-    {error && <p role="alert">{error}</p>}
-    {result && <AnalyticsSummary result={result} />}
-  </section>;
+        Chốt kỳ
+      </button>
+      {error && <p role="alert">{error}</p>}
+      {result && <AnalyticsSummary result={result} />}
+    </section>
+  );
 }

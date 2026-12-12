@@ -22,7 +22,7 @@ export function FlashCardRound({
   onContinue,
   onDefer,
   onPause,
-  error
+  error,
 }) {
   const [direction, setDirection] = useState('en');
   const [revealed, setRevealed] = useState(null);
@@ -49,7 +49,8 @@ export function FlashCardRound({
     const to = flipped ? frontButton : backButton;
     const moveFocus = document.activeElement === from.current;
     setRevealed(flipped ? null : item.id);
-    if (moveFocus) requestAnimationFrame(() => to.current?.focus({ preventScroll: true }));
+    if (moveFocus)
+      requestAnimationFrame(() => to.current?.focus({ preventScroll: true }));
   }
 
   useEffect(() => {
@@ -79,154 +80,209 @@ export function FlashCardRound({
     return () => document.removeEventListener('keydown', handleKey);
   });
 
-  return <section className="vocab-round" aria-label="Phiên flashcard">
-    <header className="vocab-round-header">
-      <button className="btn vocab-round-exit" type="button" disabled={busy} onClick={onPause}>
-        ← Tạm dừng
-      </button>
-      <div className="vocab-round-title">
-        <h1>{title}</h1>
-        <small>{label}</small>
-      </div>
-      <div className="vocab-round-progress">
-        <span>
-          <b>
-            {progress.answered}/{progress.totalItems}
-          </b> {review ? 'thẻ đã ôn' : 'thẻ đã học'}
-        </span>
-        <progress value={progress.answered} max={progress.totalItems} aria-label="Tiến độ flashcard" />
-      </div>
-    </header>
-    <div className="vocab-round-tools">
-      <label htmlFor={frontId + '-direction'}>Chiều lật thẻ</label>
-      <select
-        id={frontId + '-direction'}
-        value={direction}
-        onChange={event => {
-          setDirection(event.target.value);
-          setRevealed(null);
-        }}
-      >
-        <option value="en">Anh → Việt</option>
-        <option value="vi">Việt → Anh</option>
-      </select>
-      <button type="button" className="btn" disabled={saved || busy} onClick={onSave}>
-        {saved ? '✓ Đã lưu' : '☆ Lưu từ'}
-      </button>
-    </div>
-    <div className="vocab-flip-stage" key={item.id}>
-      <div
-        className={'vocab-flip' + (flipped ? ' is-flipped' : '')}
-        onClick={event => {
-          if (event.target instanceof Element && !event.target.closest('button')) flip();
-        }}
-      >
-        <span className="vocab-flip-inner">
-          <span
-            className="vocab-flip-face vocab-flip-front"
-            aria-hidden={flipped}
-            inert={flipped ? '' : undefined}
-          >
-            <span className="vocab-card-step">
-              Thẻ {session.index + 1} / {progress.totalItems}
-            </span>
-            <span className="vocab-card-word">
-              <strong id={frontId} lang={reverse ? 'vi' : 'en'}>
-                {first}
-              </strong>
-              {!reverse && audio}
-            </span>
-            {!reverse && ipa && <span className="vocab-card-ipa">{ipa}</span>}
-            <button
-              type="button"
-              className="vocab-flip-hint"
-              aria-label="Hiện đáp án"
-              aria-describedby={frontId}
-              ref={frontButton}
-              disabled={flipped}
-              onClick={flip}
-            >
-              Hiện đáp án <kbd>Space</kbd>
-            </button>
-          </span>
-          <span
-            className="vocab-flip-face vocab-flip-back"
-            aria-hidden={!flipped}
-            inert={flipped ? undefined : ''}
-          >
-            <span className="vocab-card-word">
-              <span className="vocab-card-step" lang={reverse ? 'vi' : 'en'}>
-                {first}
-              </span>
-              {!reverse && audio}
-            </span>
-            <span className="vocab-card-word">
-              <strong id={backId} lang={reverse ? 'en' : 'vi'}>
-                {second}
-              </strong>
-              {reverse && audio}
-            </span>
-            {(type || ipa) &&
-              <span className="vocab-card-ipa">{[type, ipa].filter(Boolean).join(' · ')}</span>
-            }
-            {word?.example &&
-              <span className="vocab-card-example" lang="en">
-                {word.example}
-                {word.trans && <small lang="vi">{word.trans}</small>}
-              </span>
-            }
-            <button
-              type="button"
-              className="vocab-flip-hint"
-              aria-label="Lật lại thẻ"
-              aria-describedby={backId}
-              ref={backButton}
-              disabled={!flipped}
-              onClick={flip}
-            >
-              Lật lại <kbd>Space</kbd>
-            </button>
-          </span>
-        </span>
-      </div>
-    </div>
-    <footer className="vocab-round-actions">
-      {graded ?
-        <button type="button" className="btn study-primary" disabled={busy} onClick={onContinue}>
-          Tiếp tục
+  return (
+    <section
+      className="vocab-round"
+      aria-label="Phiên flashcard"
+    >
+      <header className="vocab-round-header">
+        <button
+          className="btn vocab-round-exit"
+          type="button"
+          disabled={busy}
+          onClick={onPause}
+        >
+          ← Tạm dừng
         </button>
-       : flipped && review ?
-        <div className="vocab-ratings" role="group" aria-label="Mức độ nhớ">
-          {ratings.map(([value, text], index) =>
-            <button
-              type="button"
-              className="btn"
-              disabled={!flipped || busy}
-              key={value}
-              onClick={() => onMark(value)}
-            >
-              <kbd>{index + 1}</kbd> {text}
-            </button>
-          )}
+        <div className="vocab-round-title">
+          <h1>{title}</h1>
+          <small>{label}</small>
         </div>
-       :
-        <div className="vocab-round-choices">
+        <div className="vocab-round-progress">
+          <span>
+            <b>
+              {progress.answered}/{progress.totalItems}
+            </b>{' '}
+            {review ? 'thẻ đã ôn' : 'thẻ đã học'}
+          </span>
+          <progress
+            value={progress.answered}
+            max={progress.totalItems}
+            aria-label="Tiến độ flashcard"
+          />
+        </div>
+      </header>
+      <div className="vocab-round-tools">
+        <label htmlFor={frontId + '-direction'}>Chiều lật thẻ</label>
+        <select
+          id={frontId + '-direction'}
+          value={direction}
+          onChange={event => {
+            setDirection(event.target.value);
+            setRevealed(null);
+          }}
+        >
+          <option value="en">Anh → Việt</option>
+          <option value="vi">Việt → Anh</option>
+        </select>
+        <button
+          type="button"
+          className="btn"
+          disabled={saved || busy}
+          onClick={onSave}
+        >
+          {saved ? '✓ Đã lưu' : '☆ Lưu từ'}
+        </button>
+      </div>
+      <div
+        className="vocab-flip-stage"
+        key={item.id}
+      >
+        <div
+          className={'vocab-flip' + (flipped ? ' is-flipped' : '')}
+          onClick={event => {
+            if (
+              event.target instanceof Element &&
+              !event.target.closest('button')
+            )
+              flip();
+          }}
+        >
+          <span className="vocab-flip-inner">
+            <span
+              className="vocab-flip-face vocab-flip-front"
+              aria-hidden={flipped}
+              inert={flipped ? '' : undefined}
+            >
+              <span className="vocab-card-step">
+                Thẻ {session.index + 1} / {progress.totalItems}
+              </span>
+              <span className="vocab-card-word">
+                <strong
+                  id={frontId}
+                  lang={reverse ? 'vi' : 'en'}
+                >
+                  {first}
+                </strong>
+                {!reverse && audio}
+              </span>
+              {!reverse && ipa && <span className="vocab-card-ipa">{ipa}</span>}
+              <button
+                type="button"
+                className="vocab-flip-hint"
+                aria-label="Hiện đáp án"
+                aria-describedby={frontId}
+                ref={frontButton}
+                disabled={flipped}
+                onClick={flip}
+              >
+                Hiện đáp án <kbd>Space</kbd>
+              </button>
+            </span>
+            <span
+              className="vocab-flip-face vocab-flip-back"
+              aria-hidden={!flipped}
+              inert={flipped ? undefined : ''}
+            >
+              <span className="vocab-card-word">
+                <span
+                  className="vocab-card-step"
+                  lang={reverse ? 'vi' : 'en'}
+                >
+                  {first}
+                </span>
+                {!reverse && audio}
+              </span>
+              <span className="vocab-card-word">
+                <strong
+                  id={backId}
+                  lang={reverse ? 'en' : 'vi'}
+                >
+                  {second}
+                </strong>
+                {reverse && audio}
+              </span>
+              {(type || ipa) && (
+                <span className="vocab-card-ipa">
+                  {[type, ipa].filter(Boolean).join(' · ')}
+                </span>
+              )}
+              {word?.example && (
+                <span
+                  className="vocab-card-example"
+                  lang="en"
+                >
+                  {word.example}
+                  {word.trans && <small lang="vi">{word.trans}</small>}
+                </span>
+              )}
+              <button
+                type="button"
+                className="vocab-flip-hint"
+                aria-label="Lật lại thẻ"
+                aria-describedby={backId}
+                ref={backButton}
+                disabled={!flipped}
+                onClick={flip}
+              >
+                Lật lại <kbd>Space</kbd>
+              </button>
+            </span>
+          </span>
+        </div>
+      </div>
+      <footer className="vocab-round-actions">
+        {graded ? (
           <button
             type="button"
-            className={flipped ? 'btn study-primary' : 'btn'}
+            className="btn study-primary"
             disabled={busy}
-            onClick={() => onMark(review ? 'Easy' : 'confirmed')}
+            onClick={onContinue}
           >
-            {flipped ? '✓ Đã học từ này' : '✓ Biết rồi'}
+            Tiếp tục
           </button>
-          {canDefer &&
-            <button type="button" className="btn" disabled={busy} onClick={onDefer}>
-              Để thẻ này sau
+        ) : flipped && review ? (
+          <div
+            className="vocab-ratings"
+            role="group"
+            aria-label="Mức độ nhớ"
+          >
+            {ratings.map(([value, text], index) => (
+              <button
+                type="button"
+                className="btn"
+                disabled={!flipped || busy}
+                key={value}
+                onClick={() => onMark(value)}
+              >
+                <kbd>{index + 1}</kbd> {text}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="vocab-round-choices">
+            <button
+              type="button"
+              className={flipped ? 'btn study-primary' : 'btn'}
+              disabled={busy}
+              onClick={() => onMark(review ? 'Easy' : 'confirmed')}
+            >
+              {flipped ? '✓ Đã học từ này' : '✓ Biết rồi'}
             </button>
-          }
-        </div>
-      }
-      {error}
-    </footer>
-  </section>;
+            {canDefer && (
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={onDefer}
+              >
+                Để thẻ này sau
+              </button>
+            )}
+          </div>
+        )}
+        {error}
+      </footer>
+    </section>
+  );
 }
