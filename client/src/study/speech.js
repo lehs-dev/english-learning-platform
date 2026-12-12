@@ -1,52 +1,84 @@
 import clips from './speech-clips.json';
+import { api } from '../shared/api';
 
 let current;
 
-export function speak(text, accent, rate = 1, onError = () => {}, onStatus = () => {}, onEnd = () => {}) {
-  current?.(true);
+export function speak(
+  text,
+  accent,
+  rate = 1,
+  onError = () => {},
+  onEnd = () => {}
+) {
+  current?.();
   const source = window.speechSynthesis;
   const language = accent === 'Anh-Anh' ? 'en-GB' : 'en-US';
   const phrase = text?.trim();
-  const clip = Object.hasOwn(clips, phrase) ? clips[phrase] : null;
+  const clip = Object.hasOwn(clips, phrase)
+    ? '/media/speech/' + clips[phrase] + '.wav'
+    : null;
   let cleanup = () => {};
   let done = false;
 
-  function stop(interrupted = false) {
+  function stop() {
     if (done) return;
     done = true;
     cleanup();
     if (current === stop) current = undefined;
-    if (interrupted) onStatus('Đã dừng phát.');
   }
   function finish() {
     stop();
     onEnd();
   }
-  function fallback(reason) {
+  async function fallback() {
     if (done) return;
     cleanup();
-    if (!clip) {
-      stop();
-      onError(reason + ' Hãy thử lại hoặc chọn bài khác.');
+    const controller = new AbortController();
+    cleanup = () => controller.abort();
+    const { signal } = controller;
+
+    async function playClip() {
+      if (!clip || signal.aborted) return false;
+      try {
+        await playAudio(clip, rate, signal);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    if (language === 'en-GB' && (await playClip())) {
+      finish();
       return;
     }
-    const audio = new Audio('/media/speech/' + clip + '.wav');
-    audio.playbackRate = rate;
-    const timer = window.setTimeout(failed, 12000);
-    function failed() {
-      if (done) return;
-      stop();
-      onError(reason + ' Tệp âm thanh dự phòng cũng không phát được. Hãy thử lại.');
+    try {
+      for (const chunk of speechChunks(phrase)) {
+        signal.throwIfAborted();
+        const audio = await api(
+          '/demo/speech',
+          { text: chunk, accent: language },
+          signal,
+          undefined,
+          'blob'
+        );
+        const url = URL.createObjectURL(audio);
+        try {
+          await playAudio(url, rate, signal);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }
+      finish();
+    } catch {
+      if (language === 'en-US' && (await playClip())) {
+        finish();
+        return;
+      }
+      if (!done) {
+        stop();
+        onError('Chưa phát được mẫu âm thanh. Hãy thử lại.');
+      }
     }
-    cleanup = () => {
-      window.clearTimeout(timer);
-      audio.onended = audio.onerror = audio.onplaying = null;
-      audio.pause();
-    };
-    audio.onplaying = () => onStatus('Đang phát mẫu tổng hợp Anh-Anh có sẵn.');
-    audio.onended = finish;
-    audio.onerror = failed;
-    audio.play().catch(failed);
   }
 
   function play(voice) {
@@ -55,30 +87,45 @@ export function speak(text, accent, rate = 1, onError = () => {}, onStatus = () 
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.rate = rate;
-    const timer = window.setTimeout(() => fallback('Giọng hệ thống phản hồi quá lâu (timeout).'),
-      Math.max(7000, 3000 + text.length * 170 / rate));
+    const timer = window.setTimeout(
+      fallback,
+      Math.max(7000, 3000 + (text.length * 170) / rate)
+    );
     cleanup = () => {
       window.clearTimeout(timer);
-      utterance.onstart = utterance.onend = utterance.onerror = null;
+      utterance.onend = utterance.onerror = null;
       source.cancel();
     };
-    utterance.onstart = () => onStatus('Đang phát giọng hệ thống ' + (voice.name || voice.lang) + ' (' + voice.lang + ').');
-    utterance.onerror = event => fallback('Giọng hệ thống gặp lỗi (' + (event.error || 'unknown') + ').');
+    utterance.onerror = fallback;
     utterance.onend = finish;
-    try { source.speak(utterance); }
-    catch { fallback('Trình duyệt không khởi động được giọng hệ thống.'); }
+    try {
+      source.speak(utterance);
+    } catch {
+      fallback();
+    }
   }
 
   current = stop;
+  if (!phrase) {
+    stop();
+    onError('Mục này chưa có nội dung để đọc.');
+    return stop;
+  }
   if (!source || !window.SpeechSynthesisUtterance) {
-    fallback('Thiết bị chưa hỗ trợ giọng đọc.');
+    fallback();
     return stop;
   }
 
   function findVoice(allowFallback) {
     const voices = source.getVoices();
-    return voices.find(voice => voice.lang.toLowerCase() === language.toLowerCase()) ??
-      (allowFallback ? voices.find(voice => /^en(?:[-_]|$)/i.test(voice.lang)) : undefined);
+    return (
+      voices.find(
+        voice => voice.lang.toLowerCase() === language.toLowerCase()
+      ) ??
+      (allowFallback
+        ? voices.find(voice => /^en(?:[-_]|$)/i.test(voice.lang))
+        : undefined)
+    );
   }
   function ready() {
     const voice = findVoice(false);
@@ -88,11 +135,10 @@ export function speak(text, accent, rate = 1, onError = () => {}, onStatus = () 
   if (preferred) {
     play(preferred);
   } else {
-    onStatus('Đang đợi giọng tiếng Anh…');
     function chooseFallback() {
       const voice = findVoice(true);
       if (voice) play(voice);
-      else fallback('Thiết bị chưa có giọng tiếng Anh phù hợp.');
+      else fallback();
     }
     const timer = window.setTimeout(chooseFallback, 1500);
     cleanup = () => {
@@ -103,4 +149,47 @@ export function speak(text, accent, rate = 1, onError = () => {}, onStatus = () 
     ready();
   }
   return stop;
+}
+
+function* speechChunks(phrase) {
+  const limit = 2000;
+  while (phrase.length > limit) {
+    const space = phrase.lastIndexOf(' ', limit);
+    const end = space > limit / 2 ? space : limit;
+    yield phrase.slice(0, end);
+    phrase = phrase.slice(end).trimStart();
+  }
+  if (phrase) yield phrase;
+}
+
+function playAudio(url, rate, signal) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const audio = new Audio();
+    audio.playbackRate = rate;
+    const timer = window.setTimeout(fail, 12000);
+
+    function release() {
+      window.clearTimeout(timer);
+      signal.removeEventListener('abort', fail);
+      audio.onended = audio.onerror = audio.onplaying = null;
+      audio.pause();
+      audio.removeAttribute('src');
+    }
+
+    function fail() {
+      release();
+      reject(new Error('Không phát được âm thanh.'));
+    }
+
+    signal.addEventListener('abort', fail, { once: true });
+    audio.onended = () => {
+      release();
+      resolve();
+    };
+    audio.onerror = fail;
+    audio.onplaying = () => window.clearTimeout(timer);
+    audio.src = url;
+    audio.play().catch(fail);
+  });
 }

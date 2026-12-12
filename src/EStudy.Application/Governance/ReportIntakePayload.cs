@@ -9,7 +9,12 @@ namespace EStudy.Application.Governance;
 // this factory. User targets and persisted status remain behind the contract gate.
 public sealed class ReportIntakePayload
 {
-    private ReportIntakePayload(Guid courseId, Guid requestKey, string reason, string payloadHash)
+    private ReportIntakePayload(
+        Guid courseId,
+        Guid requestKey,
+        string reason,
+        string payloadHash
+    )
     {
         CourseId = courseId;
         RequestKey = requestKey;
@@ -22,13 +27,25 @@ public sealed class ReportIntakePayload
     public string Reason { get; }
     public string PayloadHash { get; }
 
-    public static ReportIntakePayload CreateForCourse(Guid courseId, Guid requestKey, string? reason)
+    public static ReportIntakePayload CreateForCourse(
+        Guid courseId,
+        Guid requestKey,
+        string? reason
+    )
     {
         if (courseId == Guid.Empty || requestKey == Guid.Empty)
-            throw new UseCaseException(400, "reports.invalid_request", "Course and request key are required.");
+            throw new UseCaseException(
+                400,
+                "reports.invalid_request",
+                "Course and request key are required."
+            );
         var normalized = reason?.Trim();
         if (string.IsNullOrEmpty(normalized) || normalized.Length > 2000)
-            throw new UseCaseException(400, "reports.invalid_reason", "Reason must contain 1 to 2000 characters.");
+            throw new UseCaseException(
+                400,
+                "reports.invalid_reason",
+                "Reason must contain 1 to 2000 characters."
+            );
 
         // Target kind and fixed-width canonical GUID delimit the payload;
         // the remainder is the exact normalized reason. A request key is
@@ -36,13 +53,24 @@ public sealed class ReportIntakePayload
         byte[] bytes;
         try
         {
-            bytes = new UTF8Encoding(false, true).GetBytes($"course\n{courseId:D}\n{normalized}");
+            bytes = new UTF8Encoding(false, true).GetBytes(
+                $"course\n{courseId:D}\n{normalized}"
+            );
         }
         catch (EncoderFallbackException)
         {
-            throw new UseCaseException(400, "reports.invalid_reason", "Reason must contain valid Unicode text.");
+            throw new UseCaseException(
+                400,
+                "reports.invalid_reason",
+                "Reason must contain valid Unicode text."
+            );
         }
 
-        return new ReportIntakePayload(courseId, requestKey, normalized, Convert.ToHexString(SHA256.HashData(bytes)));
+        return new ReportIntakePayload(
+            courseId,
+            requestKey,
+            normalized,
+            Convert.ToHexString(SHA256.HashData(bytes))
+        );
     }
 }

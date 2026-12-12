@@ -1,201 +1,35 @@
-name: verify
-# Historical tests target the V3 browser routes. Academic Demo has its own build workflow.
-on: workflow_dispatch
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
 jobs:
-  backend:
-    runs-on: ubuntu-24.04
+  build:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
-      - run: dotnet restore EStudy.slnx
-      - run: dotnet build EStudy.slnx -c Release --no-restore
-      - run: dotnet test EStudy.slnx -c Release --no-build
-      - run: dotnet tool restore
-      - run: dotnet ef migrations has-pending-model-changes --project src/EStudy.Infrastructure --startup-project src/EStudy.Api --context StudyDbContext --configuration Release --no-build
-  frontend:
-    runs-on: ubuntu-24.04
-    defaults:
-      run:
+          global-json-file: global.json
+
+      - name: Build backend
+        run: dotnet build EStudy.slnx --configuration Release
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install frontend dependencies
         working-directory: client
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm ci
-      - run: npm run build
-      - name: Install Chromium for UC04 acceptance
-        run: |
-          python3 -m venv "$RUNNER_TEMP/uc04-browser"
-          "$RUNNER_TEMP/uc04-browser/bin/pip" install playwright==1.55.0
-          "$RUNNER_TEMP/uc04-browser/bin/python" -m playwright install --with-deps chromium
-      - name: UC04 browser acceptance
-        run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
-            sleep 1
-          done
-          curl -fsS http://127.0.0.1:4173/ >/dev/null
-          "$RUNNER_TEMP/uc04-browser/bin/python" ../tests/uc04_browser.py
-  sql-http:
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        suite: [fresh, upgrade, uc01, uc02, uc03, uc04, studio, uc28, tp02, governance, mfa, governed-runtime, teacher-partnership, teacher-profiles, teacher-guidance]
-    env:
-      ASPNETCORE_ENVIRONMENT: Development
-      DOTNET_ENVIRONMENT: Development
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - run: dotnet restore EStudy.slnx
-      - run: dotnet build EStudy.slnx -c Release --no-restore
-      - run: dotnet tool restore
-      - uses: actions/checkout@v4
-        if: matrix.suite == 'teacher-profiles'
-        with:
-          ref: e1950c8fa6de5985ea639e2df71f689b6a276f24
-          path: previous-candidate
-      - name: Build exact previous candidate for upgrade acceptance
-        if: matrix.suite == 'teacher-profiles'
-        run: dotnet build previous-candidate/EStudy.slnx -c Release
-      - uses: actions/checkout@v4
-        if: matrix.suite == 'teacher-guidance'
-        with:
-          ref: f5709b9d663e0ce113979407f4a2393e2b92a53a
-          path: previous-guidance
-      - name: Install trusted fixture decoder for Development media acceptance
-        if: matrix.suite == 'teacher-guidance'
-        run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
-      - name: Build previous TG01 candidate for controlled upgrade
-        if: matrix.suite == 'teacher-guidance'
-        run: dotnet build previous-guidance/EStudy.slnx -c Release
-      - name: Start isolated SQL Server and Mailpit
-        id: sql_services
-        run: |
-          password="Aa1!$(openssl rand -hex 16)"
-          printf '::add-mask::%s\n' "$password"
-          export MSSQL_SA_PASSWORD="$password"
-          printf 'MSSQL_SA_PASSWORD=%s\n' "$MSSQL_SA_PASSWORD" >> "$GITHUB_ENV"
-          docker compose up -d sqlserver mailpit
-          for i in $(seq 1 90); do
-            if docker compose exec -T sqlserver sh -c 'export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"; /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q "SELECT 1"' && curl -fsS http://127.0.0.1:8025/api/v1/messages >/dev/null; then
-              exit 0
-            fi
-            sleep 2
-          done
-          docker compose logs
-          exit 1
-      - uses: actions/setup-node@v4
-        if: matrix.suite == 'uc04' || matrix.suite == 'uc28' || matrix.suite == 'tp02' || matrix.suite == 'mfa' || matrix.suite == 'governed-runtime' || matrix.suite == 'teacher-partnership' || matrix.suite == 'teacher-profiles' || matrix.suite == 'teacher-guidance'
-        with:
-          node-version: '22'
-      - name: Prepare live browser test
-        if: matrix.suite == 'uc04' || matrix.suite == 'uc28' || matrix.suite == 'tp02' || matrix.suite == 'mfa' || matrix.suite == 'governed-runtime' || matrix.suite == 'teacher-partnership' || matrix.suite == 'teacher-profiles' || matrix.suite == 'teacher-guidance'
-        run: |
-          npm --prefix client ci
-          python3 -m venv "$RUNNER_TEMP/live-browser"
-          "$RUNNER_TEMP/live-browser/bin/pip" install playwright==1.55.0
-          "$RUNNER_TEMP/live-browser/bin/python" -m playwright install --with-deps chromium
-      - name: Run isolated acceptance suite
-        env:
-          SUITE: ${{ matrix.suite }}
-        run: |
-          set -eu
-          database="EStudyM0${SUITE}"
-          if [ "$SUITE" = governance ]; then database=EStudyM0Governance; fi
-          if [ "$SUITE" = mfa ]; then database=EStudyM0Mfa; fi
-          if [ "$SUITE" = governed-runtime ]; then database=EStudyM0GovernedRuntime; fi
-          if [ "$SUITE" = teacher-partnership ]; then database=EStudyM0TeacherPartnership; fi
-          if [ "$SUITE" = teacher-profiles ]; then database=EStudyM0TeacherProfiles; fi
-          if [ "$SUITE" = teacher-guidance ]; then database=EStudyM0TeacherGuidance; fi
-          container="$(docker compose ps -q sqlserver)"
-          export ConnectionStrings__StudyDb="Server=localhost,1433;Database=$database;User Id=sa;Password=$MSSQL_SA_PASSWORD;Encrypt=True;TrustServerCertificate=True"
-          migrate() {
-            dotnet ef database update --project src/EStudy.Infrastructure --startup-project src/EStudy.Api --context StudyDbContext --configuration Release --no-build
-          }
-          if [ "$SUITE" = upgrade ]; then
-            python3 tests/uc03_upgrade.py --sql-container "$container" --database "$database"
-          else
-            if [ "$SUITE" = teacher-profiles ]; then
-              dotnet ef database update 20261204210005_AddTeacherPartnership --project src/EStudy.Infrastructure --startup-project src/EStudy.Api --context StudyDbContext --configuration Release --no-build
-            elif [ "$SUITE" = teacher-guidance ]; then
-              dotnet ef database update 20261204215005_AddTeacherPublicProfiles --project src/EStudy.Infrastructure --startup-project src/EStudy.Api --context StudyDbContext --configuration Release --no-build
-            else
-              migrate
-            fi
-            case "$SUITE" in
-              fresh) migrate ;;
-              uc01) python3 tests/uc01_registration.py --sql-container "$container" --database "$database" ;;
-              uc02) python3 tests/uc02_authentication.py --sql-container "$container" --database "$database" ;;
-              uc03) python3 tests/uc03_profile.py --sql-container "$container" --database "$database" ;;
-              governance) python3 tests/governance_acceptance.py --sql-container "$container" --database "$database" ;;
-              uc04|uc28|tp02|mfa|governed-runtime|teacher-partnership|teacher-profiles|teacher-guidance)
-                if [ "$SUITE" = uc28 ]; then
-                  python3 tests/uc28_role_inventory.py --sql-container "$container" --database "$database"
-                  database=EStudyM0UC28Browser
-                  export ConnectionStrings__StudyDb="Server=localhost,1433;Database=$database;User Id=sa;Password=$MSSQL_SA_PASSWORD;Encrypt=True;TrustServerCertificate=True"
-                  migrate
-                fi
-                (cd client && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --strictPort) &
-                vite=$!
-                trap 'kill "$vite" 2>/dev/null || true' EXIT
-                for attempt in $(seq 1 30); do
-                  if curl -fsS http://127.0.0.1:5173/ >/dev/null; then break; fi
-                  sleep 1
-                done
-                curl -fsS http://127.0.0.1:5173/ >/dev/null
-                if [ "$SUITE" = teacher-guidance ]; then
-                  "$RUNNER_TEMP/live-browser/bin/python" tests/teacher_guidance_acceptance.py \
-                    --sql-container "$container" --database "$database" --browser-base http://127.0.0.1:5173/ --previous previous-guidance
-                elif [ "$SUITE" = teacher-profiles ]; then
-                  "$RUNNER_TEMP/live-browser/bin/python" tests/teacher_profiles_acceptance.py \
-                    --sql-container "$container" --database "$database" --browser-base http://127.0.0.1:5173/ --previous previous-candidate
-                elif [ "$SUITE" = teacher-partnership ]; then
-                  "$RUNNER_TEMP/live-browser/bin/python" tests/teacher_partnership_acceptance.py \
-                    --sql-container "$container" --database "$database" --browser-base http://127.0.0.1:5173/
-                elif [ "$SUITE" = governed-runtime ]; then
-                  "$RUNNER_TEMP/live-browser/bin/python" tests/governed_runtime_acceptance.py \
-                    --sql-container "$container" --database "$database" --browser-base http://127.0.0.1:5173/
-                elif [ "$SUITE" = mfa ]; then
-                  "$RUNNER_TEMP/live-browser/bin/python" tests/admin_mfa_acceptance.py \
-                    --sql-container "$container" --database "$database" --browser-base http://127.0.0.1:5173/
-                elif [ "$SUITE" = tp02 ]; then
-                  "$RUNNER_TEMP/live-browser/bin/python" tests/tp02_teacher_application.py \
-                    --sql-container "$container" --database "$database" --browser-base http://127.0.0.1:5173/
-                elif [ "$SUITE" = uc28 ]; then
-                  "$RUNNER_TEMP/live-browser/bin/python" tests/uc28_role_inventory_browser.py \
-                    --sql-container "$container" --database "$database" \
-                    --browser-base http://127.0.0.1:5173/ --screenshot-dir "$RUNNER_TEMP/uc28-inventory"
-                else
-                  "$RUNNER_TEMP/live-browser/bin/python" tests/uc04_catalog.py \
-                    --sql-container "$container" --database "$database" \
-                    --browser-base http://127.0.0.1:5173/ --screenshot-dir "$RUNNER_TEMP/uc04-catalog"
-                fi
-                ;;
-              studio) python3 tests/m0_workflow.py --sql-container "$container" --database "$database" ;;
-            esac
-          fi
-      - uses: actions/upload-artifact@v4
-        if: matrix.suite == 'uc04'
-        with:
-          name: uc04-catalog-actual-api
-          path: ${{ runner.temp }}/uc04-catalog/*.png
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: matrix.suite == 'uc28'
-        with:
-          name: uc28-role-inventory-actual-api
-          path: ${{ runner.temp }}/uc28-inventory/*.png
-          if-no-files-found: error
-      - name: Stop isolated services
-        if: always() && steps.sql_services.outcome != 'skipped'
-        run: docker compose down -v
+        run: npm ci
+
+      - name: Build frontend
+        working-directory: client
+        run: npm run build

@@ -7,12 +7,19 @@ COPY src/EStudy.Domain/EStudy.Domain.csproj src/EStudy.Domain/
 COPY src/EStudy.Infrastructure/EStudy.Infrastructure.csproj src/EStudy.Infrastructure/
 RUN dotnet restore src/EStudy.Api/EStudy.Api.csproj --disable-parallel
 COPY src/ src/
-RUN dotnet publish src/EStudy.Api/EStudy.Api.csproj -c Release --no-restore \
-    -m:1 -p:UseSharedCompilation=false -nr:false -o /publish
+RUN dotnet publish src/EStudy.Api/EStudy.Api.csproj \
+    -c Release \
+    --no-restore \
+    -m:1 \
+    -p:UseSharedCompilation=false \
+    -nr:false \
+    -o /publish
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg espeak-ng \
+    && rm -rf /var/lib/apt/lists/*
 RUN install -d -m 0700 -o "$APP_UID" /var/lib/estudy/keys
 COPY --from=build /publish/ ./
 USER $APP_UID

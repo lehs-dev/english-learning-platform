@@ -1,0 +1,23 @@
+{
+  "files.exclude": {
+    "**/.vs": true,
+    "**/artifacts": true,
+    "**/bin": true,
+    "**/coverage": true,
+    "**/dist": true,
+    "**/node_modules": true,
+    "**/obj": true,
+    "**/publish": true,
+    "**/TestResults": true
+  },
+  "search.exclude": {
+    "**/artifacts": true,
+    "**/bin": true,
+    "**/coverage": true,
+    "**/dist": true,
+    "**/node_modules": true,
+    "**/obj": true,
+    "**/publish": true,
+    "**/TestResults": true
+  }
+}

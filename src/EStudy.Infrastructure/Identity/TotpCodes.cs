@@ -13,7 +13,8 @@ internal static class TotpCodes
     internal static string EncodeBase32(ReadOnlySpan<byte> bytes)
     {
         var output = new StringBuilder((bytes.Length * 8 + 4) / 5);
-        int bits = 0, buffer = 0;
+        int bits = 0,
+            buffer = 0;
         foreach (var value in bytes)
         {
             buffer = (buffer << 8) | value;
@@ -24,7 +25,8 @@ internal static class TotpCodes
                 output.Append(Alphabet[(buffer >> bits) & 31]);
             }
         }
-        if (bits > 0) output.Append(Alphabet[(buffer << (5 - bits)) & 31]);
+        if (bits > 0)
+            output.Append(Alphabet[(buffer << (5 - bits)) & 31]);
         return output.ToString();
     }
 
@@ -34,24 +36,42 @@ internal static class TotpCodes
         BinaryPrimitives.WriteInt64BigEndian(counter, step);
         var digest = HMACSHA1.HashData(secret, counter);
         var offset = digest[^1] & 15;
-        var number = BinaryPrimitives.ReadUInt32BigEndian(digest.AsSpan(offset, 4)) & 0x7fffffff;
-        return (number % 1_000_000).ToString("D6", CultureInfo.InvariantCulture);
+        var number =
+            BinaryPrimitives.ReadUInt32BigEndian(digest.AsSpan(offset, 4))
+            & 0x7fffffff;
+        return (number % 1_000_000).ToString(
+            "D6",
+            CultureInfo.InvariantCulture
+        );
     }
 
-    internal static long? Match(ReadOnlySpan<byte> secret, string? code, DateTimeOffset now, long lastAccepted)
+    internal static long? Match(
+        ReadOnlySpan<byte> secret,
+        string? code,
+        DateTimeOffset now,
+        long lastAccepted
+    )
     {
-        if (code is not { Length: 6 } || code.Any(c => c is < '0' or > '9')) return null;
+        if (code is not { Length: 6 } || code.Any(c => c is < '0' or > '9'))
+            return null;
         var supplied = Encoding.ASCII.GetBytes(code);
         var step = now.ToUnixTimeSeconds() / 30;
         long? match = null;
         // Check all accepted steps; never accept a previously consumed or older step.
         for (var candidate = step - 1; candidate <= step + 1; candidate++)
-            if (CryptographicOperations.FixedTimeEquals(supplied, Encoding.ASCII.GetBytes(AtStep(secret, candidate))) &&
-                candidate > lastAccepted)
+            if (
+                CryptographicOperations.FixedTimeEquals(
+                    supplied,
+                    Encoding.ASCII.GetBytes(AtStep(secret, candidate))
+                )
+                && candidate > lastAccepted
+            )
                 match = candidate;
         return match;
     }
 
     internal static string RecoveryHash(string code) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.ASCII.GetBytes(code.ToUpperInvariant())));
+        Convert.ToHexString(
+            SHA256.HashData(Encoding.ASCII.GetBytes(code.ToUpperInvariant()))
+        );
 }

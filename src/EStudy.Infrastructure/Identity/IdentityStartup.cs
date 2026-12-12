@@ -10,6 +10,9 @@ public static class IdentityStartup
         // Resolve immutable settings before listening, rather than after account commit.
         _ = services.GetRequiredService<SmtpSettings>();
         // Force key ring initialization before accepting requests.
-        _ = services.GetRequiredService<IDataProtectionProvider>().CreateProtector("EStudy.Startup").Protect("startup");
+        _ = services
+            .GetRequiredService<IDataProtectionProvider>()
+            .CreateProtector("EStudy.Startup")
+            .Protect("startup");
     }
 }

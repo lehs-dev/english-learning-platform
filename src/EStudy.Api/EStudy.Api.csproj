@@ -2,6 +2,7 @@
   <PropertyGroup>
     <UserSecretsId>EStudyV3-Local-Api</UserSecretsId>
     <RuntimeFrameworkVersion>10.0.16</RuntimeFrameworkVersion>
+    <UseAppHost>false</UseAppHost>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../EStudy.Application/EStudy.Application.csproj" />

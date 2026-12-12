@@ -1,0 +1,533 @@
+.teacher-overview {
+  --teacher-ink: #213b34;
+  --teacher-muted: #53675f;
+  --teacher-line: #d4e2da;
+  --teacher-accent: #22604e;
+  --teacher-paper: #fffefa;
+  --teacher-soft: #eaf3ec;
+}
+
+.teacher-overview-heading {
+  padding: 8px 0 20px;
+  color: var(--teacher-ink);
+}
+
+.teacher-overview-heading p {
+  margin: 0 0 5px;
+  color: var(--teacher-muted);
+  font-weight: 650;
+}
+
+.teacher-overview-heading h1 {
+  margin: 0;
+  font-size: clamp(1.95rem, 3.7vw, 3.1rem);
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+}
+
+.teacher-overview-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+  margin-bottom: 24px;
+}
+
+.teacher-course-flow,
+.teacher-overview-shortcuts a,
+.teacher-overview-metrics > * {
+  min-width: 0;
+  border: 1px solid var(--teacher-line);
+  border-radius: 16px;
+}
+
+.teacher-course-flow {
+  padding: clamp(17px, 2.6vw, 30px);
+  background: linear-gradient(125deg, #f3f7ed, #dceee3);
+}
+
+.teacher-overview :is(.teacher-course-flow, .teacher-overview-summary) h2 {
+  margin: 0 0 14px;
+  color: var(--teacher-ink);
+  font-size: clamp(1.18rem, 2.1vw, 1.55rem);
+  letter-spacing: -0.025em;
+}
+
+.teacher-course-flow ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+  counter-reset: course-step;
+}
+
+.teacher-course-flow li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-content: start;
+  gap: 3px 7px;
+  color: var(--teacher-ink);
+  counter-increment: course-step;
+}
+
+.teacher-course-flow li::before {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border-radius: 50%;
+  background: #fffefa;
+  color: var(--teacher-accent);
+  font-weight: 750;
+  content: counter(course-step);
+}
+
+.teacher-course-flow li strong {
+  align-self: center;
+}
+
+.teacher-course-flow li span,
+.teacher-overview-shortcuts a div span {
+  color: var(--teacher-muted);
+  font-size: 0.85rem;
+}
+
+.teacher-course-flow > a.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  border-color: var(--teacher-accent);
+  background: var(--teacher-accent);
+  color: white;
+}
+
+.teacher-overview-shortcuts {
+  display: grid;
+  gap: 10px;
+}
+
+.teacher-overview-shortcuts a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 11px;
+  align-items: center;
+  padding: 14px;
+  background: var(--teacher-paper);
+  color: var(--teacher-ink);
+  text-decoration: none;
+}
+
+.teacher-overview-shortcuts a div {
+  display: grid;
+  gap: 3px;
+}
+
+.teacher-overview-shortcuts .v6-nav-icon {
+  background: var(--teacher-soft);
+  color: var(--teacher-accent);
+}
+
+.teacher-overview-shortcuts a > span:last-child {
+  color: var(--teacher-accent);
+  font-size: 1.17rem;
+}
+
+.teacher-overview-summary {
+  margin-bottom: 18px;
+}
+
+.teacher-overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.teacher-overview-metrics > * {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 15px;
+  background: var(--teacher-paper);
+  color: var(--teacher-ink);
+  text-decoration: none;
+}
+
+.teacher-overview-metrics > * > span {
+  font-weight: 690;
+}
+
+.teacher-overview-metrics strong {
+  color: var(--teacher-accent);
+  font-size: clamp(1.65rem, 3vw, 2.4rem);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.teacher-overview-metrics small {
+  color: var(--teacher-muted);
+  line-height: 1.35;
+}
+
+.teacher-overview
+  :is(.teacher-overview-shortcuts, .teacher-overview-metrics)
+  a:hover {
+  border-color: #86aa99;
+  background: var(--teacher-soft);
+}
+
+.teacher-overview a:focus-visible {
+  outline: 2px solid var(--teacher-accent);
+  outline-offset: 3px;
+}
+
+.teacher-studio-intro {
+  margin: 0 0 15px;
+  color: #53675f;
+  line-height: 1.5;
+}
+
+.teacher-studio-views {
+  margin-bottom: 10px;
+}
+
+.teacher-course-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid #d4e2da;
+  border-radius: 12px;
+  background: #f3f7f2;
+  color: #3f5950;
+}
+
+.teacher-course-context p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.teacher-course-context a {
+  color: #22604e;
+  font-weight: 700;
+  text-underline-offset: 0.15em;
+}
+
+.teacher-course-state {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #edf1ee;
+  color: #47564e;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.teacher-course-state[data-state='Published'],
+.teacher-course-state[data-state='Approved'] {
+  background: #dcefe2;
+  color: #20573e;
+}
+
+.teacher-course-state[data-state='InReview'] {
+  background: #e5edf9;
+  color: #2d547c;
+}
+
+.teacher-course-state[data-state='ChangesRequested'],
+.teacher-course-state[data-state='Draft'] {
+  background: #f4e9cf;
+  color: #6b4a15;
+}
+
+.teacher-lesson-list {
+  display: grid;
+  gap: 12px;
+}
+
+.teacher-lesson-card,
+.teacher-course-chapters {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #d4e2da;
+  border-radius: 12px;
+  background: #fafcf9;
+}
+
+.teacher-course-chapters {
+  margin-bottom: 14px;
+}
+
+.teacher-lesson-card h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.teacher-lesson-card header small {
+  display: block;
+  margin-top: 4px;
+  color: #53675f;
+}
+
+.teacher-lesson-actions {
+  margin: 12px 0;
+}
+
+.teacher-lesson-card summary,
+.teacher-course-chapters summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: #325a4c;
+}
+
+.teacher-lesson-card details {
+  margin-top: 10px;
+}
+
+.teacher-lesson-card details[open] > summary {
+  margin-bottom: 10px;
+}
+
+.teacher-lesson-card details .line {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.teacher-lesson-card details .line b {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.teacher-media-form {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  width: min(100%, 38rem);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #d4e2da;
+  border-radius: 12px;
+}
+
+.teacher-media-form label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.teacher-media-form input {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.teacher-media-form label:has(input[type='checkbox']) {
+  display: flex;
+  align-items: start;
+}
+
+.teacher-media-form :is(p, legend) {
+  margin: 0;
+}
+
+.teacher-quiz-auto {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #d4e2da;
+  border-radius: 10px;
+}
+
+.teacher-quiz-auto-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 115px), 1fr));
+  gap: 10px;
+}
+
+.teacher-quiz-auto-fields label {
+  min-width: 0;
+}
+
+.teacher-quiz-auto small {
+  display: block;
+  margin-top: 6px;
+}
+
+.teacher-quiz-auto .btn {
+  margin-top: 10px;
+}
+
+.teacher-quiz-level {
+  margin-left: 6px;
+  color: #325a4c;
+  font-weight: 650;
+}
+
+.v6-modal:has(.teacher-course-form) {
+  width: min(100%, 660px);
+  padding: clamp(17px, 3vw, 28px);
+  border-radius: 20px;
+  background: #fffefa;
+}
+
+.v6-modal:has(.teacher-course-form) .v6-card-title h2 {
+  color: #213b34;
+  font-size: clamp(1.36rem, 3vw, 1.85rem);
+  letter-spacing: -0.035em;
+}
+
+.teacher-course-form > p {
+  margin: 0 0 16px;
+  color: #53675f;
+  line-height: 1.5;
+}
+
+.teacher-course-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(95px, 0.28fr);
+  gap: 12px;
+}
+
+.teacher-course-fields label {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  font-weight: 680;
+}
+
+.teacher-course-wide {
+  grid-column: 1 / -1;
+}
+
+.teacher-course-fields :is(input, textarea, select) {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid #cbdad0;
+  border-radius: 9px;
+  background: #fff;
+  padding: 9px 11px;
+  color: #213b34;
+  font-weight: 450;
+}
+
+.teacher-course-fields textarea {
+  resize: vertical;
+  min-height: 58px;
+}
+
+.teacher-course-form :is(input, textarea, select, button):focus-visible {
+  outline: 2px solid #4b8972;
+  outline-offset: 2px;
+}
+
+.teacher-course-tags {
+  display: grid;
+  gap: 9px;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #edf4ed;
+}
+
+.teacher-course-tags-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.teacher-course-tags-heading span {
+  font-size: 0.85rem;
+  color: #53675f;
+}
+
+.teacher-course-tags fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.teacher-course-tags legend {
+  margin-bottom: 4px;
+  padding: 0;
+  font-size: 0.85rem;
+  color: #53675f;
+  font-weight: 680;
+}
+
+.teacher-course-tags fieldset div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.teacher-course-tags label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 11px;
+  border: 1px solid #cbdad0;
+  border-radius: 10px;
+  background: #fff;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.teacher-course-tags label:has(:enabled):hover {
+  border-color: #7ba48f;
+}
+
+.teacher-course-tags label:has(:checked) {
+  background: #dcefe5;
+  border-color: #70a38a;
+  color: #174f3d;
+}
+
+.teacher-course-tags label:has(:disabled) {
+  background: #f3f6f3;
+  border-color: #d4ded8;
+  color: #607269;
+  cursor: not-allowed;
+}
+
+.teacher-course-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #dce5df;
+}
+
+@media (min-width: 1150px) {
+  .teacher-overview .academic-staff-charts {
+    align-items: start;
+  }
+}
+
+@media (max-width: 1100px) {
+  .teacher-overview-actions {
+    grid-template-columns: 1fr;
+  }
+  .teacher-overview-shortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .teacher-overview-shortcuts,
+  .teacher-course-flow ol {
+    grid-template-columns: 1fr;
+  }
+  .teacher-overview-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

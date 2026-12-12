@@ -1,4 +1,176 @@
 {
+  "suc-khoe": {
+    "note": "Khi hỏi thăm, dùng “How are you feeling?”. Dùng “I have…” để gọi tên triệu chứng, “I feel…” để mô tả cảm giác. Nêu thời điểm bắt đầu với “It started…” và dùng “since” cho một mốc thời gian, “for” cho một khoảng thời gian.",
+    "examples": [
+      ["How are you feeling today?", "Hôm nay bạn thấy thế nào?"],
+      ["I have a sore throat.", "Tôi bị đau họng."],
+      ["I feel tired today.", "Hôm nay tôi thấy mệt."],
+      ["It started yesterday afternoon.", "Tình trạng bắt đầu từ chiều hôm qua."],
+      ["I’ve had a headache for two days.", "Tôi bị đau đầu hai ngày rồi."]
+    ],
+    "questions": [
+      {"prompt":"Bạn muốn hỏi thăm một người hôm nay thấy thế nào.","options":["How are you feeling today?","What time did you call?","When did you arrive?","Where are you going today?"],"correctIndex":0,"explanation":"How are you feeling? là cách hỏi trực tiếp về cảm giác hoặc sức khỏe."},
+      {"prompt":"Chọn câu có nghĩa “Tôi bị đau họng.”","options":["I feel cold.","I have a sore throat.","I have an appointment.","I feel better."],"correctIndex":1,"explanation":"A sore throat nghĩa là đau họng."},
+      {"prompt":"Chọn cách mô tả cảm giác mệt.","options":["I have a time.","I start tomorrow.","I feel tired.","I have a tired."],"correctIndex":2,"explanation":"Sau feel có thể dùng tính từ như tired."},
+      {"prompt":"Bạn muốn nói tình trạng bắt đầu từ chiều hôm qua.","options":["It starts every afternoon.","It will start tomorrow.","It started this morning.","It started yesterday afternoon."],"correctIndex":3,"explanation":"Dùng started để nói về thời điểm bắt đầu trong quá khứ."},
+      {"prompt":"Hoàn thành “I’ve had a headache ___ two days.”","options":["for","since","at","on"],"correctIndex":0,"explanation":"For đứng trước khoảng thời gian, ở đây là two days."},
+      {"prompt":"Hoàn thành “I’ve felt tired ___ Monday.”","options":["for","since","in","by"],"correctIndex":1,"explanation":"Since đứng trước mốc bắt đầu, ở đây là Monday."},
+      {"prompt":"Nhân viên hỏi “When did it start?”. Câu nào trả lời đúng ý hỏi?","options":["I have a sore throat.","My name is Mai.","It started on Tuesday.","I’m free at three."],"correctIndex":2,"explanation":"When did it start? hỏi thời điểm bắt đầu."},
+      {"prompt":"Bạn muốn nói “Hôm nay tôi đỡ hơn một chút.”","options":["I felt worse yesterday.","I need to change the time.","It started on Friday.","I feel a little better today."],"correctIndex":3,"explanation":"A little better nghĩa là đỡ hơn một chút."}
+    ]
+  },
+  "health-booking": {
+    "note": "Mở đầu cuộc gọi bằng “I’d like to make an appointment”. Hỏi giờ trống bằng “Do you have anything on…?”. Dùng “on” trước ngày và “at” trước giờ. Sau khi nghe các lựa chọn, dùng “That works for me” để nhận một giờ phù hợp.",
+    "examples": [
+      ["I’d like to make an appointment, please.", "Tôi muốn đặt một lịch hẹn."],
+      ["Do you have anything on Thursday?", "Thứ Năm có giờ nào còn trống không?"],
+      ["Is there a time after work?", "Có giờ nào sau giờ làm không?"],
+      ["Thursday at ten works for me.", "Thứ Năm lúc mười giờ phù hợp với tôi."]
+    ],
+    "questions": [
+      {"prompt":"Bạn gọi để đặt lịch. Hãy chọn lời mở đầu.","options":["I’d like to change my phone number.","I’d like to make an appointment, please.","I’ve already arrived.","I’m calling to cancel my appointment."],"correctIndex":1,"explanation":"Make an appointment nghĩa là đặt lịch hẹn."},
+      {"prompt":"Bạn muốn hỏi thứ Năm có giờ trống không.","options":["Is the clinic closed today?","Can I pay on Thursday?","Do you have anything on Thursday?","Was my appointment on Thursday?"],"correctIndex":2,"explanation":"Do you have anything on…? hỏi còn suất hẹn trong ngày đó hay không."},
+      {"prompt":"Hoàn thành “The appointment is ___ Thursday ___ ten.”","options":["at / on","in / on","on / in","on / at"],"correctIndex":3,"explanation":"Dùng on với ngày và at với giờ."},
+      {"prompt":"Lễ tân hỏi “Does 10 a.m. work for you?”. Bạn đồng ý.","options":["Yes, that works for me.","I don’t have your number.","No, I can’t make it.","Can I call back later?"],"correctIndex":0,"explanation":"That works for me xác nhận giờ phù hợp."},
+      {"prompt":"Bạn chỉ rảnh sau giờ làm. Câu nào hỏi đúng nhu cầu?","options":["Can you call me at work?","Is there a time after work?","Can I come before work?","What time do you open in the morning?"],"correctIndex":1,"explanation":"After work nghĩa là sau giờ làm."},
+      {"prompt":"Lễ tân hỏi “May I have your name?”. Bạn trả lời thế nào?","options":["On Thursday, please.","At ten in the morning.","Yes, it’s Mai Nguyen.","I’d like the first time available."],"correctIndex":2,"explanation":"May I have your name? là câu hỏi về tên."},
+      {"prompt":"Bạn không rảnh ngày mai và muốn chọn thứ Sáu.","options":["Tomorrow is fine for me.","I can come today at noon.","I’d like to keep tomorrow.","I can’t come tomorrow. Is Friday possible?"],"correctIndex":3,"explanation":"Can’t come tomorrow cho biết ngày mai vướng lịch, sau đó hỏi về thứ Sáu."},
+      {"prompt":"Bạn nghe “The earliest time is Monday at nine.”. Khi nào là giờ trống sớm nhất?","options":["Monday at nine.","Monday at eleven.","Tuesday at nine.","Today at nine."],"correctIndex":0,"explanation":"Earliest chỉ giờ sớm nhất trong các lựa chọn còn trống."}
+    ]
+  },
+  "health-confirmation": {
+    "note": "Dùng “Just to confirm…” để nhắc lại ngày và giờ. Hỏi địa chỉ bằng “Could you tell me the address?” và hỏi giờ cần đến bằng “What time should I arrive?”. Nếu nghe chưa rõ, yêu cầu người nói nhắc lại một chi tiết cụ thể.",
+    "examples": [
+      ["Just to confirm, it’s on Tuesday at three, right?", "Tôi xác nhận lại, lịch là thứ Ba lúc ba giờ đúng không?"],
+      ["What time should I arrive?", "Tôi nên đến lúc mấy giờ?"],
+      ["Could you repeat the address, please?", "Bạn có thể nhắc lại địa chỉ được không?"],
+      ["Do I need to bring anything?", "Tôi có cần mang theo gì không?"]
+    ],
+    "questions": [
+      {"prompt":"Bạn muốn xác nhận lại lịch thứ Ba lúc ba giờ.","options":["Is Tuesday a busy day?","Can I change it to Friday?","Just to confirm, it’s on Tuesday at three, right?","Is the office open every Tuesday?"],"correctIndex":2,"explanation":"Just to confirm báo hiệu bạn đang kiểm tra lại thông tin."},
+      {"prompt":"Bạn muốn biết nên có mặt lúc mấy giờ.","options":["How long have you been here?","What time will you call?","When did I book it?","What time should I arrive?"],"correctIndex":3,"explanation":"Arrive nghĩa là đến nơi."},
+      {"prompt":"Bạn nghe địa chỉ chưa rõ. Hãy yêu cầu nhắc lại.","options":["Could you repeat the address, please?","Could you move the appointment?","Could you write down my name?","Could you tell me your name?"],"correctIndex":0,"explanation":"Repeat the address là nhắc lại địa chỉ."},
+      {"prompt":"Câu nào hỏi bạn cần mang theo đồ gì?","options":["Can I bring a friend?","Do I need to bring anything?","Do you need my email address?","Could you send me the address?"],"correctIndex":1,"explanation":"Bring anything hỏi về những thứ cần mang theo."},
+      {"prompt":"Bạn nghe “Please arrive ten minutes early.”. Lịch hẹn là 10:00. Bạn đến lúc nào?","options":["10:10","10:00","9:50","9:30"],"correctIndex":2,"explanation":"Ten minutes early là đến sớm hơn giờ hẹn mười phút."},
+      {"prompt":"Bạn muốn hỏi phòng tiếp nhận ở tầng nào.","options":["Is there a pharmacy near the clinic?","Do you need my phone number?","Could I have your name?","Which floor is reception on?"],"correctIndex":3,"explanation":"Which floor hỏi về tầng trong tòa nhà."},
+      {"prompt":"Lễ tân nói “It’s at number twelve, not twenty.”. Địa chỉ là số mấy?","options":["12","20","22","21"],"correctIndex":0,"explanation":"Number twelve là số 12."},
+      {"prompt":"Bạn đã ghi lại đầy đủ thông tin và muốn kết thúc cuộc gọi lịch sự.","options":["I need to start over.","I’ve got it. Thank you for your help.","Could you change the address?","I don’t know when to arrive."],"correctIndex":1,"explanation":"I’ve got it cho biết bạn đã hiểu hoặc ghi nhận thông tin."}
+    ]
+  },
+  "health-reschedule": {
+    "note": "“Reschedule” nghĩa là đổi giờ hoặc ngày, còn “cancel” nghĩa là hủy. Nói rõ lịch đang có trước khi đề xuất giờ khác. Dùng “I can’t make it” khi không thể đến và “Could we move it to…?” để xin chuyển lịch.",
+    "examples": [
+      ["I’m calling about my appointment on Friday.", "Tôi gọi về lịch hẹn thứ Sáu."],
+      ["I’m afraid I can’t make it at nine.", "E là tôi không đến được lúc chín giờ."],
+      ["Could we move it to Monday afternoon?", "Chúng ta có thể chuyển sang chiều thứ Hai không?"],
+      ["I’d like to cancel my appointment.", "Tôi muốn hủy lịch hẹn."]
+    ],
+    "questions": [
+      {"prompt":"Bạn muốn báo không thể đến lúc chín giờ.","options":["I can make it at nine.","I arrived at nine.","I’ve got an appointment at nine.","I’m afraid I can’t make it at nine."],"correctIndex":3,"explanation":"Can’t make it nghĩa là không thể đến hoặc tham dự."},
+      {"prompt":"Chọn câu xin chuyển lịch sang chiều thứ Hai.","options":["Could we move it to Monday afternoon?","Is the clinic open on Monday?","Can I come on Friday morning?","I’d like to keep my original time."],"correctIndex":0,"explanation":"Move it to… dùng để đề xuất thời gian thay thế."},
+      {"prompt":"Từ nào nghĩa là đổi thời gian của một cuộc hẹn?","options":["confirm","reschedule","cancel","arrive"],"correctIndex":1,"explanation":"Reschedule là lên lịch lại."},
+      {"prompt":"Bạn muốn hủy lịch và chưa đặt lịch mới.","options":["I’d like to confirm my appointment.","Could I change it to Tuesday?","I’d like to cancel my appointment.","Could you send me a reminder?"],"correctIndex":2,"explanation":"Cancel là hủy lịch."},
+      {"prompt":"Bạn muốn nêu lịch cũ trước khi đề xuất giờ mới.","options":["Tuesday afternoon is a good time.","How do I get there?","Do you have anything next month?","My appointment is currently on Friday at two."],"correctIndex":3,"explanation":"Currently cho biết lịch đang được ghi nhận."},
+      {"prompt":"Lễ tân đề nghị thứ Hai 2 giờ. Bạn chỉ rảnh sau 4 giờ.","options":["Is there anything after four?","Two works for me.","Could I come earlier?","I can arrive at half past one."],"correctIndex":0,"explanation":"After four nghĩa là sau bốn giờ."},
+      {"prompt":"Chọn câu xin lỗi ngắn gọn khi báo đổi lịch.","options":["I’m looking forward to it.","I’m sorry for the short notice.","Thank you for being early.","It was easy to find the clinic."],"correctIndex":1,"explanation":"Short notice nói đến việc báo thay đổi sát giờ."},
+      {"prompt":"Bạn nghe “We’ve moved you to Wednesday at eleven.”. Hẹn mới là khi nào?","options":["Wednesday at nine.","Thursday at eleven.","Wednesday at eleven.","Friday at eleven."],"correctIndex":2,"explanation":"Moved you to báo lịch đã được chuyển sang thời điểm được nêu."}
+    ]
+  },
+  "thoi-tiet": {
+    "note": "Dùng “It’s + tính từ” để nói thời tiết hiện tại. “It’s raining” dùng khi trời đang mưa. Mở chuyện bằng một nhận xét ngắn như “Nice day, isn’t it?” rồi hỏi một câu đơn giản về thời tiết hoặc kế hoạch.",
+    "examples": [
+      ["It’s sunny today.", "Hôm nay trời nắng."],
+      ["It’s raining now.", "Bây giờ trời đang mưa."],
+      ["Nice day, isn’t it?", "Hôm nay đẹp trời nhỉ?"],
+      ["Is it usually this hot here?", "Ở đây thường nóng thế này à?"]
+    ],
+    "questions": [
+      {"prompt":"Câu nào có nghĩa “Hôm nay trời nắng”?","options":["It’s sunny today.","It’s windy today.","It’s cloudy today.","It’s cold today."],"correctIndex":0,"explanation":"Sunny là có nắng."},
+      {"prompt":"Bạn nhìn thấy trời đang mưa và muốn nói việc đó.","options":["It’s sunny now.","It’s raining now.","It rains in spring.","It’s hot now."],"correctIndex":1,"explanation":"Is raining diễn tả trời mưa ngay lúc nói."},
+      {"prompt":"Bạn muốn mở chuyện về một ngày đẹp trời.","options":["Where is the station?","What’s your phone number?","Nice day, isn’t it?","See you next week."],"correctIndex":2,"explanation":"Nice day, isn’t it? là lời nhận xét thân thiện để mở đầu."},
+      {"prompt":"Hoàn thành “It’s ___ outside. Take a warm coat.”","options":["hot","sunny","warm","cold"],"correctIndex":3,"explanation":"Warm coat là áo khoác ấm, hợp với trời lạnh."},
+      {"prompt":"Chọn câu hỏi có nghĩa “Hôm nay trời có gió không?”","options":["Is it windy today?","Is it hot here?","Is it raining now?","Was it sunny yesterday?"],"correctIndex":0,"explanation":"Windy là có gió."},
+      {"prompt":"Bạn muốn hỏi thời tiết ở nơi này có thường nóng như hôm nay không.","options":["Is it raining here today?","Is it usually this hot here?","Is it warm inside?","Was it hot last week?"],"correctIndex":1,"explanation":"Usually hỏi về điều thường xảy ra."},
+      {"prompt":"Bạn nghe “It’s cloudy, but it isn’t raining.”. Trời thế nào?","options":["Nắng và không mưa.","Nhiều mây và đang mưa.","Nhiều mây và không mưa.","Có gió và đang mưa."],"correctIndex":2,"explanation":"Cloudy là nhiều mây, isn’t raining là không mưa."},
+      {"prompt":"Bạn định đi bộ vì trời đẹp. Câu nào diễn đạt cả hai ý?","options":["It’s raining, so let’s stay in.","I went for a walk yesterday.","It’s cold, so let’s take a bus.","It’s nice out. Let’s go for a walk."],"correctIndex":3,"explanation":"Nice out là thời tiết bên ngoài dễ chịu, go for a walk là đi bộ."}
+    ]
+  },
+  "small-talk-close": {
+    "note": "Dùng “It was nice talking to you” trước khi kết thúc một cuộc trò chuyện. “I have to go now” báo bạn cần đi, còn “See you…” phù hợp khi sẽ gặp lại. “Have a nice day” là lời chúc khi chia tay.",
+    "examples": [
+      ["It was nice talking to you.", "Rất vui được trò chuyện với bạn."],
+      ["I have to go now.", "Bây giờ tôi phải đi rồi."],
+      ["See you on Monday.", "Hẹn gặp bạn thứ Hai."],
+      ["Have a nice day!", "Chúc bạn một ngày vui!"]
+    ],
+    "questions": [
+      {"prompt":"Câu nào phù hợp khi bạn muốn rời đi sau lúc trò chuyện?","options":["What’s your name?","It was nice talking to you.","Where are you from?","Can I sit here?"],"correctIndex":1,"explanation":"It was nice talking to you là lời kết thúc thân thiện."},
+      {"prompt":"Bạn muốn nói mình phải đi bây giờ.","options":["I can stay here.","I’m free now.","I have to go now.","I just got here."],"correctIndex":2,"explanation":"Have to go diễn đạt việc cần rời đi."},
+      {"prompt":"Bạn muốn chúc người đối diện một ngày vui.","options":["What day is it?","I work every day.","See you last Monday.","Have a nice day!"],"correctIndex":3,"explanation":"Have a nice day! là lời chúc khi chia tay."},
+      {"prompt":"Một người nói “See you tomorrow.”. Bạn đáp thế nào?","options":["See you tomorrow!","It was yesterday.","Yes, I’m new here.","What’s your name?"],"correctIndex":0,"explanation":"Có thể nhắc lại câu hẹn gặp trong lời đáp."},
+      {"prompt":"Bạn chắc chắn sẽ gặp lại bạn học vào thứ Hai.","options":["See you yesterday.","See you on Monday.","Good morning, Monday.","Have a nice weekend, Friday."],"correctIndex":1,"explanation":"Dùng on trước tên ngày trong tuần."},
+      {"prompt":"Câu nào báo cần đi và hẹn gặp lại?","options":["I’m here now. Can I sit down?","I’m free today. Let’s talk.","I have to go now. See you later.","Hello! How are you?"],"correctIndex":2,"explanation":"Hai câu lần lượt nêu việc rời đi và lời hẹn."},
+      {"prompt":"Bạn đáp lại “Have a nice day!” thế nào?","options":["No, not today.","It’s a busy street.","Yes, yesterday.","Thanks, you too!"],"correctIndex":3,"explanation":"You too gửi lại cùng lời chúc cho người nói."},
+      {"prompt":"Chọn câu kết thúc lịch sự sau lần gặp đầu tiên.","options":["Nice to meet you. Have a good evening!","Who are you again?","Where is your house?","Let’s start our conversation."],"correctIndex":0,"explanation":"Nice to meet you và Have a good evening đều phù hợp khi chia tay sau lần gặp đầu."}
+    ]
+  },
+  "advanced-hedging": {
+    "note": "Khi dữ liệu giới hạn, phân biệt quan sát với diễn giải. “Appears to”, “may” và “suggests that” biểu thị mức chắc chắn thấp hơn “demonstrates”. Dùng “on the available evidence” để giới hạn phạm vi kết luận. Khi phản biện, “I’m not convinced that…” tập trung vào luận điểm và giữ giọng điệu chuyên nghiệp.",
+    "examples": [
+      ["The pilot appears to have reduced waiting times.", "Chương trình thử nghiệm dường như đã giảm thời gian chờ."],
+      ["The data suggest a link, but do not establish causation.", "Dữ liệu gợi ý có liên hệ nhưng chưa xác lập quan hệ nhân quả."],
+      ["On the available evidence, neither explanation can be ruled out.", "Dựa trên bằng chứng hiện có, cả hai cách giải thích đều chưa thể bị loại trừ."],
+      ["I’m not convinced that the figures support that conclusion.", "Tôi chưa thấy các số liệu đủ để ủng hộ kết luận đó."]
+    ],
+    "questions": [
+      {"prompt":"Chọn câu phù hợp để báo cáo tín hiệu tích cực từ một mẫu nhỏ.","options":["The pilot established the effect beyond doubt.","The pilot cannot have had any effect.","The pilot appears to have improved attendance.","The pilot explains all changes in attendance."],"correctIndex":2,"explanation":"Appears to trình bày nhận định thận trọng khi quan sát còn giới hạn."},
+      {"prompt":"Viết lại “This proves the policy caused the change” khi số liệu mới thể hiện tương quan.","options":["This guarantees the policy worked.","This establishes the policy as the only cause.","This confirms that no other factors mattered.","This suggests a link between the policy and the change."],"correctIndex":3,"explanation":"Suggests a link diễn đạt mối liên hệ mà dữ liệu quan sát hỗ trợ."},
+      {"prompt":"Cụm nào nêu rõ kết luận chỉ dựa trên dữ liệu hiện có?","options":["On the available evidence","Without any reservation","For reasons beyond doubt","Irrespective of the findings"],"correctIndex":0,"explanation":"On the available evidence giới hạn cơ sở của kết luận."},
+      {"prompt":"Bạn bất đồng vì kết luận vượt quá số liệu. Hãy chọn cách phản biện vào luận điểm.","options":["Your figures are irrelevant, as usual.","I’m not convinced that the figures support that conclusion.","There’s no point debating this.","Only a careless reader would accept that."],"correctIndex":1,"explanation":"Câu này nói rõ nghi ngờ về mối liên hệ giữa số liệu và kết luận."},
+      {"prompt":"“We cannot rule out sampling bias” hàm ý gì?","options":["Sai lệch lấy mẫu đã được chứng minh.","Sai lệch lấy mẫu đã bị loại trừ.","Sai lệch lấy mẫu vẫn là một khả năng.","Mẫu chắc chắn có tính đại diện."],"correctIndex":2,"explanation":"Cannot rule out nghĩa là chưa thể loại trừ."},
+      {"prompt":"Chọn cách giới hạn khẳng định “People prefer the new format” theo đúng nhóm đã khảo sát.","options":["People invariably favour the new format.","The new format is clearly superior.","Everyone would probably prefer the new format.","Most respondents in our sample preferred the new format."],"correctIndex":3,"explanation":"In our sample giới hạn kết luận vào nhóm được hỏi."},
+      {"prompt":"Bạn nêu một khả năng chưa được xác minh. Chọn cách diễn đạt.","options":["The difference may reflect a change in reporting.","A change in reporting inevitably explains the difference.","Reporting necessarily caused the difference.","The difference conclusively proves that reporting changed."],"correctIndex":0,"explanation":"May reflect giới thiệu một cách giải thích có thể đúng."},
+      {"prompt":"Câu nào tách rõ quan sát khỏi nguyên nhân giả định?","options":["Clicks rose because readers approved of the redesign.","Clicks rose after the redesign, though the reason is unclear.","The redesign plainly made readers more interested.","More clicks demonstrate that the redesign was successful."],"correctIndex":1,"explanation":"After cho biết thứ tự thời gian, còn though the reason is unclear giữ nguyên sự bất định về nguyên nhân."}
+    ]
+  },
+  "advanced-register": {
+    "note": "Chọn mức trang trọng theo người nhận và mục đích. “Could you clarify…” phù hợp khi hỏi một đối tác; “Can you check…?” tự nhiên trong nhóm thân quen. Trong thông báo công khai, dùng từ cụ thể và chỉ rõ hành động, mốc thời gian. Giữ mức độ khẩn cấp khi chuyển cách nói sang văn phong lịch sự.",
+    "examples": [
+      ["Could you clarify which figures are provisional?", "Anh/chị có thể làm rõ số liệu nào là tạm thời không?"],
+      ["Can you check the latest numbers?", "Bạn kiểm tra các số liệu mới nhất được không?"],
+      ["Please send the signed form by noon tomorrow.", "Vui lòng gửi biểu mẫu đã ký trước trưa mai."],
+      ["I’m writing to confirm the revised schedule.", "Tôi viết thư để xác nhận lịch đã điều chỉnh."]
+    ],
+    "questions": [
+      {"prompt":"Bạn cần hỏi một đối tác mới số liệu nào chưa chốt. Chọn câu phù hợp.","options":["Any clue which numbers are dodgy?","Could you clarify which figures are provisional?","Tell me which figures you haven’t sorted out.","What’s up with those numbers?"],"correctIndex":1,"explanation":"Could you clarify… giữ yêu cầu cụ thể và giọng chuyên nghiệp."},
+      {"prompt":"Chuyển “Need this by noon tomorrow” thành yêu cầu lịch sự và giữ hạn chót.","options":["Please send it whenever it suits you.","Would you mind sending it next week?","Could you send it by noon tomorrow, please?","Could you look into it tomorrow afternoon?"],"correctIndex":2,"explanation":"By noon tomorrow giữ nguyên thời hạn."},
+      {"prompt":"Bạn nhắn một người cùng nhóm thân quen ngay trước họp. Chọn câu tự nhiên.","options":["I would be much obliged if you were to peruse the document.","Please be advised that the document warrants immediate perusal.","I formally request your due consideration of the document.","Can you check the final slide before the meeting?"],"correctIndex":3,"explanation":"Can you check… rõ việc, tự nhiên trong nhóm làm việc."},
+      {"prompt":"Chọn lời mở đầu email xác nhận lịch với khách hàng.","options":["I’m writing to confirm the revised schedule.","Just pinging you about that thing.","Here we go again with the schedule.","Hey, sorted it, yeah?"],"correctIndex":0,"explanation":"Cụm I’m writing to… nêu ngay mục đích của thư."},
+      {"prompt":"Câu nào rõ nhất cho thông báo công khai về thời gian ngừng phục vụ?","options":["Things might be down for a bit tonight.","The service will be unavailable from 9 to 10 p.m. on Friday.","A disruption of indeterminate duration may transpire.","We’ll be doing something later."],"correctIndex":1,"explanation":"Thông báo nêu chính xác ngày và khoảng thời gian."},
+      {"prompt":"Bạn đề nghị một người cấp trên xem tài liệu khi rảnh, không đặt hạn. Chọn câu phù hợp.","options":["Send your comments by five.","Check this immediately.","When you have a moment, could you review this draft?","Read this now, thanks."],"correctIndex":2,"explanation":"When you have a moment diễn đạt đúng yêu cầu linh hoạt."},
+      {"prompt":"Chọn câu phản hồi lịch sự khi bạn chưa thể cam kết thời gian bàn giao.","options":["No idea. Stop asking.","It’ll be done; don’t worry about it.","We’ll definitely deliver tomorrow.","I’ll confirm the delivery date once the supplier responds."],"correctIndex":3,"explanation":"Câu nêu rõ điều kiện để xác nhận ngày bàn giao."},
+      {"prompt":"Bạn cần viết lại “Get back to me” sao cho có việc cần trả lời cụ thể.","options":["Please let me know whether the revised date is convenient.","I would appreciate a speedy response in due course.","Be sure to respond appropriately.","Kindly take whatever action is necessary."],"correctIndex":0,"explanation":"Câu yêu cầu phản hồi về ngày mới, thay vì nói chung chung."}
+    ]
+  },
+  "advanced-emphasis": {
+    "note": "Dùng “It was X that…” để đặt trọng tâm vào người, sự việc hoặc thời điểm cụ thể. Dùng “What matters is…” để đưa điều quan trọng lên đầu. “Not until” ở đầu câu kéo theo đảo trợ động từ và nhấn mạnh thời điểm một việc xảy ra.",
+    "examples": [
+      ["It was the timing that caused the confusion.", "Chính thời điểm là nguyên nhân gây nhầm lẫn."],
+      ["What matters is whether the change is reversible.", "Điều quan trọng là có thể đảo ngược thay đổi hay không."],
+      ["Not until Friday did we receive confirmation.", "Mãi đến thứ Sáu chúng tôi mới nhận được xác nhận."],
+      ["What we need is a clearer explanation of the trade-offs.", "Điều chúng ta cần là một lời giải thích rõ hơn về các đánh đổi."]
+    ],
+    "questions": [
+      {"prompt":"Từ “The delay was caused by the timing”, viết lại để nhấn mạnh nguyên nhân là thời điểm.","options":["The delay was timing something.","It was the delay that caused the timing.","What was the timing of the delay?","It was the timing that caused the delay."],"correctIndex":3,"explanation":"Câu chẻ đặt the timing giữa It was và that để nhấn mạnh nguyên nhân."},
+      {"prompt":"Chọn câu nhấn mạnh điều cần làm rõ là chi phí, không phải thời gian.","options":["What we need to clarify is the cost.","The cost needs time to become clear.","What we need to cost is the time.","It was time that we needed to clarify."],"correctIndex":0,"explanation":"What we need to clarify is… đặt nội dung cần làm rõ vào vị trí trọng tâm."},
+      {"prompt":"Điền vào “Not until Friday ___ confirmation.”","options":["we received","did we receive","we did receive","did we received"],"correctIndex":1,"explanation":"Với Not until đứng đầu, dùng did + chủ ngữ + động từ nguyên mẫu."},
+      {"prompt":"Câu nào có nghĩa “Chính nhóm hỗ trợ đã phát hiện lỗi”?","options":["The error was what the support team found last.","It was the error that the support team reported.","It was the support team that spotted the error.","What the support team spotted was an error."],"correctIndex":2,"explanation":"Câu đặt the support team vào vị trí cần nhấn mạnh."},
+      {"prompt":"Câu nào nhấn mạnh mãi đến khi xem dữ liệu họ mới đổi ý?","options":["They changed the data to match their views.","They had changed their minds before seeing the data.","Only they changed their minds after the review.","Only after seeing the data did they change their minds."],"correctIndex":3,"explanation":"Only after đưa điều kiện thời gian lên đầu và dùng đảo ngữ."},
+      {"prompt":"Câu nào đưa điều quan trọng nhất ra trước trong lúc chốt quyết định?","options":["What matters is whether we can reverse the change.","The change and the reversal could matter.","We can change what matters about the decision.","It is unclear which change was reversed."],"correctIndex":0,"explanation":"What matters is… đặt trọng tâm trực tiếp vào tiêu chí cần xét."},
+      {"prompt":"Chọn câu nhấn mạnh việc công bố diễn ra vào sáng thứ Hai.","options":["It was the announcement that took place every Monday.","It was on Monday morning that they made the announcement.","What happened on Monday was a morning announcement.","Only on Mondays did they make announcements."],"correctIndex":1,"explanation":"It was on Monday morning that… nhấn mạnh thời điểm của một sự kiện cụ thể."},
+      {"prompt":"Viết lại “We need clearer instructions” sao cho đưa nhu cầu lên trước.","options":["It is clear that we need to instruct them.","The instructions clearly need us to act.","What we need is clearer instructions.","What is clearer is that we need instructions."],"correctIndex":2,"explanation":"What we need is… cho phép nhấn mạnh đúng đối tượng cần thiết."}
+    ]
+  },
   "an-uong": {
     "note": "Dùng “Can I see the menu?” để xin xem thực đơn, “I’d like…” để gọi món. “Still water” là nước không ga. Sau bữa ăn, ở Anh có thể hỏi “Could we have the bill?”.",
     "examples": [

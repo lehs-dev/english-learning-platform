@@ -4,21 +4,20 @@ using EStudy.Application.Retention;
 
 namespace EStudy.Application.Learning;
 
-public sealed record OpenLearningSessionDto(Guid SessionId, string LessonTitle, string Status);
-
-public sealed record LearnerHomeDto(Guid AccountId, OpenLearningSessionDto? OpenSession, int DueVocabularyCount,
-    PathSelectionDto? PathSelection, IReadOnlyList<ProgressEnrollmentDto> RecentEnrollments, long TotalXp, StudyDaySummary StudyDay);
-
-public interface ILearnerHomeQueries
+public sealed class LearnerHomeUseCases(
+    ILearnerHomeQueries home,
+    IProgressQueries progress,
+    IReviewQueries review,
+    ICurriculumQueries curricula,
+    LearnerOnboarding onboarding,
+    TimeProvider clock,
+    IStudyDayQueries studyDays
+)
 {
-    Task<OpenLearningSessionDto?> LatestOpenSessionAsync(Guid learnerId, CancellationToken ct);
-    Task<long> TotalXpAsync(Guid learnerId, CancellationToken ct);
-}
-
-public sealed class LearnerHomeUseCases(ILearnerHomeQueries home, IProgressQueries progress, IReviewQueries review,
-    ICurriculumQueries curricula, LearnerOnboarding onboarding, TimeProvider clock, IStudyDayQueries studyDays)
-{
-    public async Task<LearnerHomeDto> GetAsync(Actor actor, CancellationToken ct)
+    public async Task<LearnerHomeDto> GetAsync(
+        Actor actor,
+        CancellationToken ct
+    )
     {
         await onboarding.RequireCompletedAsync(actor, ct);
         var now = clock.GetUtcNow();
@@ -28,6 +27,14 @@ public sealed class LearnerHomeUseCases(ILearnerHomeQueries home, IProgressQueri
         var recent = await progress.EnrollmentsAsync(actor.Id, 0, 3, ct);
         var totalXp = await home.TotalXpAsync(actor.Id, ct);
         var studyDay = await studyDays.CurrentAsync(actor.Id, now, ct);
-        return new LearnerHomeDto(actor.Id, open, due.Total, path, recent, totalXp, studyDay);
+        return new LearnerHomeDto(
+            actor.Id,
+            open,
+            due.Total,
+            path,
+            recent,
+            totalXp,
+            studyDay
+        );
     }
 }

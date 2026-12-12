@@ -1,205 +1,164 @@
-import React,{useEffect,useRef,useState} from 'react';
-import {start,update} from './store.js';
-import {answerDiff} from './model.js';
-import {speak} from './speech.js';
-import {Recorder} from './Recorder.jsx';
-import {StudyHistory, StudyXp} from './StudyHistory.jsx';
-import {useRemote} from '../academic';
-export const Button=({primary=false,children,...p})=><button type="button" className={'btn study-button'+(primary?' study-primary':'')} {...p}>{children}</button>;
-export const Link=({to,children,...p})=><a className="btn study-button" href={'#'+to} {...p}>{children}</a>;
-export {speak} from './speech.js';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useRemote } from '../academic';
+import { Button } from './StudyControls.jsx';
+import { FlashCardSession } from './runner/FlashCardSession.jsx';
+import { SessionSetup } from './runner/SessionSetup.jsx';
+import { SessionResult } from './runner/SessionResult.jsx';
+import { StudyQuestion } from './runner/StudyQuestion.jsx';
+import {
+  usePracticeIntent,
+  useStudySession,
+} from './runner/useStudySession.js';
+import { useStudyAudio } from './runner/useStudyAudio.jsx';
 
-export function AudioButton({text,data,notify,children='🔊 Nghe mẫu',rate=1,onEnd,...buttonProps}) {
-  const stop = useRef(null);
-  const [status, setStatus] = useState('');
-  const [error, setError] = useState('');
+export { Button, Link, AudioButton } from './StudyControls.jsx';
+export { speak } from './speech.js';
+
+export function Runner({
+  activity,
+  ctx,
+  back,
+  onPlay,
+  onComplete,
+  onTestState,
+  flashCards,
+  onSessionHeadingChange,
+}) {
+  const { data, patch, notify } = ctx;
+  const selection = usePracticeIntent(activity, data.sessions || []);
+  const { active, activeRetry, intent } = selection;
+  const practice = useStudySession({
+    activity,
+    intent,
+    ctx,
+    onTestState,
+    onComplete,
+  });
+  const { session, item, error, begin } = practice;
+  const startedFlash = useRef(false);
+  const completedDetail = useRemote(
+    session?.status === 'Completed' ? '/demo/history/' + session.id : null,
+    data.id
+  );
+  const preview =
+    active?.items[active.index] ??
+    activity.preview?.sample ??
+    activity.items[0];
+  const itemCount = activity.preview?.count ?? activity.items.length;
+  const displayedSession =
+    session ?? active ?? (activity.resumeOnly ? activeRetry : null);
+  const sessionTitle = displayedSession?.title;
+  const sessionItemCount = displayedSession?.items.length;
+  const title = sessionTitle ?? activity.title;
+
+  const audio = useStudyAudio({
+    activity,
+    sample: item ?? preview,
+    data,
+    onPlay,
+  });
+  useLayoutEffect(() => {
+    onSessionHeadingChange?.(
+      sessionTitle
+        ? {
+            activityId: activity.id,
+            mode: activity.mode,
+            title: sessionTitle,
+            itemCount: sessionItemCount,
+          }
+        : null
+    );
+  }, [
+    onSessionHeadingChange,
+    activity.id,
+    activity.mode,
+    sessionTitle,
+    sessionItemCount,
+  ]);
+
   useEffect(() => {
-    setStatus('');
-    setError('');
-    return () => stop.current?.();
-  }, [text, data.accent, rate]);
-  return <>
-    <Button {...buttonProps} onClick={() => {
-      setError('');
-      setStatus('');
-      stop.current = speak(text, data.accent, rate, message => {
-        setStatus('');
-        setError(message);
-        notify?.(message);
-      }, setStatus, () => {
-        setStatus(previous => previous.replace('Đang phát', 'Đã phát'));
-        onEnd?.();
-      });
-    }}>{error ? '🔊 Thử phát lại' : children}</Button>
-    {status && <small role="status">{status}</small>}
-    {error && <small role="alert">{error}</small>}
-  </>;
-}
+    if (
+      !flashCards ||
+      startedFlash.current ||
+      (!activity.items.length && !active)
+    )
+      return;
+    startedFlash.current = true;
+    begin();
+  }, [flashCards, activity.items.length, active]);
 
-export function Runner({activity,ctx,back,onPlay,onComplete,onTestState}){
- const {data,patch,notify,openDictionary,refresh}=ctx;
- const history=data.sessions||[];
- const videoTest = activity.module === 'Video';
- const sameActivity=entry=>entry.activityId===activity.id&&entry.mode===activity.mode;
- const activeRetry=history.find(entry=>entry.isRetry&&entry.activityId.startsWith(activity.id+':retry:')&&
-   entry.mode===activity.mode&&entry.status==='InProgress');
- const [s,S]=useState(null),[error,E]=useState(''),[flip,F]=useState(false),[rate,Rate]=useState(1);
- const [answer,A]=useState(''),[busy,B]=useState(false);
- const [selectedIntent,I]=useState(()=>history.find(entry=>sameActivity(entry)&&entry.status==='InProgress')?.intent??'Study');
- const activeVideoTest = videoTest && history.some(entry=>sameActivity(entry)&&entry.status==='InProgress'&&entry.intent==='Test');
- const intent = activeVideoTest ? 'Test' : selectedIntent;
- const [heard, setHeard] = useState('');
- const speechRequired = (activity.module === 'Typing' && activity.mode === 'listen') ||
-   (activity.module === 'Pronunciation' && activity.mode === 'contrast') ||
-   (videoTest && (activity.mode === 'dictation' || activity.mode === 'quiz'));
- const pending=useRef(false);
- const sessionRef=useRef(null);
- const draftWrite=useRef(Promise.resolve());
- const active=history.find(x=>sameActivity(x)&&x.intent===intent&&x.status==='InProgress');
- const item=s?.items[s.index],graded=item&&s.answers[item.id],r=s?.result;
- const completedDetail=useRemote(s?.status==='Completed'?'/demo/history/'+s.id:null,data.id);
- const preview = active?.items[active.index] ?? activity.items[0];
- const sample = item ?? preview;
- const sampleKey = sample && JSON.stringify([sample.id, sample.cue ?? sample.audio, data.accent]);
- const audioBlocked = speechRequired && heard !== sampleKey;
- const expected=item?.type==='choice'?item.correct:item?.accepted?.[0];
- const draftKey=item&&('estudy:study-draft:'+data.id+':'+s.id+':'+item.id);
+  function saveWord() {
+    patch(previous => ({ saved: [...new Set([...previous.saved, item.word])] }))
+      .then(() => notify('Đã lưu từ'))
+      .catch(() => {});
+  }
 
- useEffect(()=>{
-   if(!item)return;
-   A(sessionStorage.getItem(draftKey)??s.drafts[item.id]??'');
-   F(false);
- },[draftKey]);
+  const errorView = error && (
+    <p
+      role="alert"
+      className="study-error"
+    >
+      {error}
+    </p>
+  );
 
- async function request(act){
-   if(pending.current)return null;
-   pending.current=true;B(true);E('');
-   try{await draftWrite.current;return await act()}catch(e){
-     E(e.message);
-     if(e.code==='academic.session_changed'){show(null);await refresh().catch(()=>{})}
-     return null;
-   }
-   finally{pending.current=false;B(false)}
- }
+  if (flashCards)
+    return (
+      <FlashCardSession
+        {...{
+          activity,
+          ctx,
+          back,
+          flashCards,
+          practice,
+          active,
+          completedDetail,
+          saveWord,
+          errorView,
+        }}
+      />
+    );
+  if (!itemCount && !active && !activeRetry && !session)
+    return (
+      <p className="study-empty">
+        Chưa có học liệu phù hợp. Hãy chọn bài khác.
+      </p>
+    );
 
- function show(session){
-   sessionRef.current=session;
-   S(session);
-   if(session)onTestState?.(session.intent==='Test'&&session.status==='InProgress');
- }
- async function write(session,action,p={}){
-   const input={...p,expectedRevision:session.revision};
-   const key=JSON.stringify([session.id,action,input]);
-   const storageKey='estudy:study-request:'+data.id+':'+session.id;
-   const saved=JSON.parse(sessionStorage.getItem(storageKey)||'null');
-   const requestKey=saved?.key===key?saved.requestKey:crypto.randomUUID();
-   sessionStorage.setItem(storageKey,JSON.stringify({key,requestKey}));
-   const result=await update(data.id,session.id,action,{...input,requestKey});
-   sessionStorage.removeItem(storageKey);
-   return result;
- }
- function begin(resume=true,retrySessionId){
-   return request(async()=>{
-     const openingTest=intent==='Test'&&!retrySessionId;
-     if(openingTest)onTestState?.(true);
-     let session;
-     try {
-       session=await start(data.id,activity,intent,resume,retrySessionId);
-       if(session.pausedAt)session=(await write(session,'resume')).session;
-       show(session);
-       await refresh();
-     } catch(error) {
-       if(openingTest&&!session)onTestState?.(false);
-       throw error;
-     }
-   });
- }
- function resumeRetry(session){
-   request(async()=>{
-     if(session.pausedAt)session=(await write(session,'resume')).session;
-     show(session);
-     await refresh();
-   });
- }
- function command(action,p={}){
-   return request(async()=>{
-     const out=await write(sessionRef.current,action,p);
-     show(out.session);
-     if(action==='answer'||action==='answer-next'){
-       sessionStorage.removeItem(draftKey);
-       if(item.type==='rating'){
-         await refresh();
-         if(out.xpGranted)notify('Ôn từ đến hạn · +'+out.xpGranted+' XP');
-       }
-     }
-     if(out.session.status==='Completed'){
-       await refresh();
-       notify(out.xpGranted?'Hoàn thành · +'+out.xpGranted+' XP':'Đã lưu kết quả');
-       onComplete?.(out.session);
-     }
-     return out;
-   });
- }
- function draft(value){A(value);sessionStorage.setItem(draftKey,value)}
- function saveDraft(){
-   if(!item||graded||pending.current||answer===(s.drafts[item.id]??'')||s.pausedAt)return;
-   draftWrite.current=draftWrite.current.then(async()=>{
-     const out=await write(sessionRef.current,'draft',{itemId:item.id,value:answer});
-     show(out.session);
-   }).catch(e=>E(e.message));
- }
- function pause(){
-   return request(async()=>{
-     await write(sessionRef.current,'pause',graded?{}:{itemId:item.id,value:answer});
-     await refresh();
-     show(null);
-   });
- }
- function cancelTest(session){
-   request(async()=>{
-     await write(session,'abandon');
-     show(null);
-     onTestState?.(false);
-     await refresh();
-   });
- }
- function audioSample() {
-   if (onPlay && sample?.cue != null) return <Button onClick={() => onPlay(sample.cue, rate, () => setHeard(sampleKey))}>🔊 Phát đoạn video</Button>;
-   return <AudioButton key={sampleKey} text={sample?.audio} data={data} rate={rate} onEnd={() => setHeard(sampleKey)}/>;
- }
- function submit(value,skip=false){
-   if(!item||graded||busy||audioBlocked && !skip)return;
-   return command(s.intent==='Test'?'answer-next':'answer',{itemId:item.id,value,skip});
- }
- function next(){
-   if(!graded)return;
-   const missing=s.items.findIndex((i,n)=>n>s.index&&!s.answers[i.id]);
-   const other=s.items.findIndex(i=>!s.answers[i.id]);
-   return missing>=0||other>=0?command('move',{index:missing>=0?missing:other}):command('finish');
- }
- const errorView=error&&<p role="alert" className="study-error">{error}</p>;
- const submitLabel=graded?'Tiếp tục →':s?.intent==='Test'?(r.answered===r.totalItems-1?'Nộp bài':'Tiếp tục →'):'Kiểm tra';
- if(!activity.items.length&&!active&&!activeRetry&&!s)return <p className="study-empty">Chưa có học liệu phù hợp. Hãy chọn bài khác.</p>;
- if(!s)return <><section className="study-card study-setup"><div className="study-between"><div><span className="study-kicker">PHIÊN LUYỆN TẬP</span><h2>{activity.title}</h2><p className="muted">{active?.items.length||activity.items.length} mục · {activity.level||'Luyện tập cá nhân'} · Lưu tự động theo tài khoản</p></div><div className="study-actions">{activity.mode!=='review'&&<label>Hình thức <select value={intent} disabled={busy||activeVideoTest} onChange={e=>I(e.target.value)}><option value="Study">Học</option><option value="Practice">Luyện tập</option>{activity.mode!=='copy'&&activity.items.some(i=>i.type==='choice'||i.type==='text')&&<option value="Test">Kiểm tra</option>}</select></label>}<Button primary disabled={busy||audioBlocked} onClick={()=>begin()}>{active?'Tiếp tục phiên đang học':'Bắt đầu luyện →'}</Button></div></div>{speechRequired&&<div className="study-actions">
-   {audioSample()}<small>Nghe mẫu trước khi {active?'tiếp tục':'bắt đầu'} bài luyện.</small>
-   {back&&<Link to={back}>Chọn bài khác</Link>}</div>}{activeRetry&&<div className="study-actions"><Button disabled={busy} onClick={()=>resumeRetry(activeRetry)}>Tiếp tục ôn câu sai</Button>
-   <small>Đã trả lời {Object.keys(activeRetry.answers).length}/{activeRetry.items.length}</small></div>}
-   {!active&&history.some(entry=>entry.activityId===activity.id&&entry.status==='InProgress')&&
-   <p>Có phiên đang học ở hình thức hoặc chế độ khác. Đổi lại lựa chọn để tiếp tục.</p>}
-   {active&&<p>Đã trả lời {Object.keys(active.answers).length}/{active.items.length}. <Button disabled={busy||audioBlocked} onClick={()=>{if(confirm('Dừng phiên cũ và bắt đầu lại?'))request(async()=>{await write(active,'abandon');show(await start(data.id,activity,intent,false));await refresh()})}}>Bắt đầu lại</Button>{videoTest&&active.intent==='Test'&&<Button disabled={busy} onClick={()=>cancelTest(active)}>Hủy bài kiểm tra</Button>}</p>}{activity.mode==='translate'&&<p>Điểm dựa trên các bản dịch tham chiếu. Các cách diễn đạt ngoài danh sách có thể chưa được chấp nhận.</p>}{errorView}</section><StudyHistory accountId={data.id} activity={activity.id} mode={activity.mode} hideWhenEmpty/></>;
- if(s.status==='Abandoned')return <section className="study-card"><p>Phiên đã dừng.</p><Button onClick={()=>S(null)}>Về thiết lập</Button></section>;
- if(s.status==='Completed')return <section className="study-card study-result"><span className="study-kicker">ĐÃ LƯU KẾT QUẢ</span><h2>{s.result.percent===null?'Bạn đã hoàn thành!':s.result.percent+'% chính xác'}</h2><p>{s.result.percent===null?`${s.result.answered} mục tự xác nhận/ôn nhớ, không tính điểm tự động.`:`${s.result.earned}/${s.result.total} câu đúng không dùng đáp án hỗ trợ · ${s.result.assisted} câu có hỗ trợ`}</p><div className="study-actions"><Button primary onClick={()=>{S(null)}}>Luyện lại</Button>{s.result.missedIds.length>0&&!s.isRetry&&<Button disabled={busy} onClick={()=>begin(false,s.id)}>Ôn {s.result.missedIds.length} câu sai/hỗ trợ</Button>}{back&&<Link to={back}>Về danh sách</Link>}</div>{errorView}{completedDetail.value&&<StudyXp awards={completedDetail.value.xpAwards} reason={completedDetail.value.xpReason}/>}
-   {completedDetail.error&&<p role="alert">{completedDetail.error} <Button onClick={()=>completedDetail.reload().catch(()=>{})}>Tải lại XP</Button></p>}
-   <StudyHistory accountId={data.id} activity={activity.id} mode={activity.mode} hideWhenEmpty/><h3>Chi tiết từng câu</h3>{s.items.map(i=><details key={i.id} className="study-review"><summary>{s.answers[i.id]?.earned===1?'✓':s.answers[i.id]?.earned===0?'○':'•'} {i.prompt}</summary><p>Bạn trả lời: {s.answers[i.id]?.value||'(Bỏ qua)'}</p>{i.reference&&<p>{i.reference}</p>}{i.correct&&<p>Đáp án: {i.correct}</p>}{i.accepted&&<p>Đáp án tham chiếu: {i.accepted.join(' / ')}</p>}{i.explanation&&<small>{i.explanation}</small>}</details>)}</section>;
- const hint=Boolean(s.hints[item.id]),showCard=(item.type==='confirm'||item.type==='rating')&&item.back;
- return <section className="study-card study-runner"><div className="study-between"><div><span className="study-kicker">{activity.title}</span><h2>Câu {s.index+1}/{s.items.length}</h2></div><span className="study-tag">{r.answered}/{r.totalItems} đã làm{r.percent!==null?' · '+r.earned+' đúng':''}</span></div><div className="study-progress" role="progressbar" aria-label="Câu đã làm" aria-valuenow={r.answered} aria-valuemax={r.totalItems}><i style={{width:r.answered/r.totalItems*100+'%'}}/></div><div className="study-index" role="group" aria-label="Chọn câu">{s.items.map((i,n)=><button key={i.id} aria-label={'Câu '+(n+1)} aria-current={n===s.index?'step':undefined} className={(n===s.index?'current ':'')+(s.answers[i.id]?'answered':'')} onClick={()=>command('move',{index:n})}>{n+1}</button>)}</div><div className="study-prompt" key={item.id}><h3>{item.prompt}</h3>{item.ipa&&<p>{item.ipa}</p>}{(item.audio||onPlay&&item.cue!=null)&&(activity.mode!=='translate'||(s.intent!=='Test'&&(hint||graded)))&&<div className="study-actions">{audioSample()}<label className="study-rate">Tốc độ <select value={rate} onChange={e=>Rate(Number(e.target.value))}><option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.25}>1.25×</option></select></label></div>}{showCard&&<button className="study-flash" onClick={()=>F(!flip)}>{flip?item.back:'Chạm để lật thẻ'}<small>{flip?item.translation:'Nhớ nghĩa trước khi lật'}</small></button>}{item.record&&<Recorder key={item.id} Button={Button}/>}</div>
- {audioBlocked&&!graded&&<div className="study-actions">
-   <p role="status">Hãy nghe mẫu trước khi trả lời.</p>
-   <Button disabled={busy} onClick={()=>submit('',true)}>Bỏ qua</Button>
- </div>}
- {(!audioBlocked||graded)&&item.type==='text'&&<form onSubmit={e=>{e.preventDefault();if(graded)next();else submit(answer)}}><label className="study-label">Đáp án của bạn<textarea rows={3} aria-label="Đáp án của bạn" value={graded?.value??answer} disabled={!!graded} placeholder="Nhập câu hoặc từ tiếng Anh…" maxLength={2000} onChange={e=>draft(e.target.value)} onBlur={saveDraft}/></label><div className="study-actions">{!graded&&<>{(!speechRequired||videoTest)&&s.intent!=='Test'&&<Button onClick={()=>command('hint',{itemId:item.id})} disabled={hint||busy}>Hiện đáp án hỗ trợ</Button>}<Button disabled={busy} onClick={()=>submit('',true)}>Bỏ qua</Button></>}<button type="submit" className="btn study-button study-primary" disabled={busy||(!graded&&!answer.trim())}>{submitLabel}</button></div>{hint&&!graded&&<p className="study-hint">{expected} · Câu dùng hỗ trợ không tính điểm đúng.</p>}</form>}
- {(!audioBlocked||graded)&&item.type==='choice'&&<><div className="study-choices">{item.options.map(o=><button key={o} aria-pressed={(graded?.value ?? answer) === o} className={(graded&&s.intent!=='Test'&&o===item.correct?'good ':'')+(graded&&s.intent!=='Test'&&o===graded.value&&o!==item.correct?'bad ':'')+(!graded&&answer===o?'chosen':'')} disabled={!!graded} onClick={()=>draft(o)}>{o}</button>)}</div><div className="study-actions">{!graded&&<Button disabled={busy} onClick={()=>submit('',true)}>Bỏ qua</Button>}<Button primary disabled={busy||(!graded&&!answer)} onClick={()=>graded?next():submit(answer)}>{submitLabel}</Button></div></>}
- {item.type==='confirm'&&<Button primary disabled={busy||showCard&&!flip&&!graded} onClick={()=>graded?next():submit('confirmed')}>{graded?'Tiếp tục →':'Đã học / đã luyện'}</Button>}{item.type==='rating'&&<><p className="muted">Tự đánh giá mức độ nhớ; không phải điểm thi.</p><div className="study-actions">{graded?<Button primary disabled={busy} onClick={next}>Tiếp tục →</Button>:[['Again','Quên · 10 phút'],['Hard','Khó'],['Good','Nhớ'],['Easy','Dễ']].map(([v,l])=><Button key={v} disabled={busy||!flip} onClick={()=>submit(v)}>{l}</Button>)}</div></>}
- {item.word&&s.intent!=='Test'&&<div className="study-actions"><Button onClick={()=>openDictionary(item.word)}>Tra từ</Button><Button onClick={()=>{patch(d=>({saved:[...new Set([...d.saved,item.word])]})).then(()=>notify('Đã lưu từ')).catch(()=>{})}} disabled={data.saved.includes(item.word)}>{data.saved.includes(item.word)?'✓ Đã lưu':'☆ Lưu từ'}</Button></div>}
- {graded&&s.intent!=='Test'&&<div className={'study-feedback '+(graded.earned===1?'good':graded.earned===0?'bad':'neutral')} role="status"><b>{graded.correct===null?'Đã ghi nhận':graded.earned===1?'Chính xác!':graded.assisted?'Đã dùng hỗ trợ · không tính điểm':graded.skipped?'Đã bỏ qua':'Chưa khớp đáp án'}</b>{expected&&<p>Đáp án: {expected}</p>}{item.type==='text'&&!graded.correct&&graded.value&&<div className="study-diff">{answerDiff(graded.value,expected).map((x,n)=><span key={n} className={x.kind}>{x.text}</span>)}</div>}{item.translation&&<p>{item.translation}</p>}{item.explanation&&<small>{item.explanation}</small>}{item.type==='rating'&&<p>Lần ôn tiếp: {data.srs?.[item.word]?.due||'—'}</p>}</div>}{errorView}<div className="study-bottom"><Button disabled={busy} onClick={pause}>← Tạm dừng</Button>{videoTest&&s.intent==='Test'&&<Button disabled={busy} onClick={()=>cancelTest(s)}>Hủy bài kiểm tra</Button>}<Button disabled={s.index===0} onClick={()=>command('move',{index:s.index-1})}>Câu trước</Button></div></section>
+  if (!session)
+    return (
+      <SessionSetup
+        {...{
+          activity,
+          data,
+          back,
+          selection,
+          practice,
+          audio,
+          title,
+          errorView,
+        }}
+        itemCount={sessionItemCount ?? itemCount}
+      />
+    );
+  if (session.status === 'Abandoned')
+    return (
+      <section className="study-card">
+        <p>Phiên đã dừng.</p>
+        <Button onClick={practice.reset}>Về thiết lập</Button>
+      </section>
+    );
+
+  if (session.status === 'Completed')
+    return (
+      <SessionResult
+        {...{ activity, data, back, practice, completedDetail, errorView }}
+      />
+    );
+
+  return (
+    <StudyQuestion
+      {...{ activity, ctx, practice, audio, saveWord, errorView }}
+    />
+  );
 }

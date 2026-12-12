@@ -1,11 +1,18 @@
 root = true
+
 [*]
 charset = utf-8
 end_of_line = lf
 insert_final_newline = true
 indent_style = space
 indent_size = 4
-[*.{json,js,ts,tsx,yml,yaml,css}]
+
+[*.{json,js,mjs,jsx,ts,tsx,yml,yaml,css,html,csproj,slnx,props,sh}]
 indent_size = 2
+
 [*.cs]
+max_line_length = 80
 csharp_style_namespace_declarations = file_scoped:suggestion
+
+[src/EStudy.Infrastructure/Persistence/Migrations/*.cs]
+generated_code = true

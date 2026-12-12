@@ -1,0 +1,2 @@
+# Demo transcripts must retain the bytes recorded in LessonMedia/manifest.json.
+src/EStudy.Infrastructure/AcademicDemo/LessonMedia/*.txt -text

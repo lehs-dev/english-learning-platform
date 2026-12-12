@@ -1,0 +1,565 @@
+.vocab-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 16px 0;
+}
+
+.vocab-tabs a {
+  padding: 9px 13px;
+  border: 1px solid var(--skill-edge);
+  border-radius: 10px;
+  color: var(--skill-ink);
+  background: var(--skill-surface);
+  font-weight: 700;
+}
+
+.vocab-tabs [aria-current='page'] {
+  color: var(--skill-surface);
+  background: var(--skill-ink);
+}
+
+.study-workspace .vocab-shelf {
+  background: linear-gradient(
+    145deg,
+    var(--skill-wash),
+    var(--skill-surface) 88%
+  );
+  border-color: var(--skill-edge);
+}
+
+.vocab-featured,
+.vocab-topic-grid,
+.vocab-level-grid,
+.vocab-batch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+  gap: 12px;
+}
+
+.study-workspace .vocab-deck {
+  --cover: #6851a4;
+  --cover-soft: #ebe3fb;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 22px;
+  min-height: 11rem;
+  padding: 18px;
+  border-radius: 17px;
+}
+
+.vocab-deck[data-tone='core'] {
+  --cover: #236c60;
+  --cover-soft: #dcf0e8;
+}
+
+.vocab-deck[data-tone='advanced'] {
+  --cover: #9b5330;
+  --cover-soft: #f6e4d3;
+}
+
+.study-workspace .vocab-own-deck {
+  border-color: var(--skill-accent);
+  background: linear-gradient(145deg, var(--skill-wash), var(--skill-surface));
+}
+
+.vocab-deck-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vocab-deck-heading > div {
+  min-width: 0;
+}
+
+.vocab-deck-heading b {
+  display: block;
+  margin-top: 4px;
+  font-size: clamp(1.07rem, 1.6vw, 1.34rem);
+}
+
+.vocab-deck-heading p {
+  margin: 6px 0 0;
+  color: var(--skill-muted);
+  line-height: 1.5;
+}
+
+.vocab-deck-cover {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(43px, 5vw, 66px);
+  aspect-ratio: 0.86;
+  color: var(--cover-soft);
+  border: 2px solid color-mix(in srgb, var(--cover-soft), var(--cover) 50%);
+  border-radius: 8px 13px 13px 8px;
+  background: linear-gradient(
+    90deg,
+    var(--cover) 9%,
+    color-mix(in srgb, var(--cover), #fff 18%) 9%,
+    var(--cover)
+  );
+  box-shadow: 4px 5px 0 var(--cover-soft);
+  transform: rotate(7deg);
+  transition: transform 0.2s ease;
+}
+
+.vocab-deck-cover svg {
+  width: 57%;
+  height: 57%;
+}
+
+.vocab-deck:hover .vocab-deck-cover {
+  transform: translateY(-2px) rotate(3deg);
+}
+
+.vocab-deck-progress {
+  display: grid;
+  gap: 7px;
+}
+
+.vocab-deck-count {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.vocab-deck-count strong {
+  font-size: clamp(1.55rem, 3.25vw, 2.1rem);
+  color: var(--skill-ink);
+}
+
+.vocab-deck-count small {
+  margin-inline-start: auto;
+}
+
+.vocab-deck progress,
+.vocab-topic-tile progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--skill-accent);
+}
+
+.vocab-topics {
+  margin-top: 24px;
+}
+
+.vocab-topic-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+
+.study-workspace .vocab-topic-tile {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+}
+
+.vocab-topic-count {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--skill-muted);
+}
+
+.vocab-topic-count strong {
+  color: var(--skill-ink);
+  white-space: nowrap;
+}
+
+.vocab-level-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 108px), 1fr));
+}
+
+.study-workspace .vocab-level-tile {
+  justify-content: space-between;
+  gap: 5px;
+  padding: 11px;
+}
+
+.vocab-level-tile b {
+  color: var(--skill-ink);
+}
+
+.vocab-level-tile small {
+  margin: 0;
+}
+
+.vocab-batch-grid {
+  margin: 14px 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 98px), 1fr));
+}
+
+.vocab-batch-grid .btn {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  padding: 12px;
+  background: var(--skill-wash);
+  border-color: var(--skill-edge);
+  color: var(--skill-ink);
+}
+
+.vocab-batch-grid small {
+  color: var(--skill-muted);
+}
+
+.vocab-batch-picker {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--skill-muted);
+}
+
+.vocab-review-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--skill-wash);
+  color: var(--skill-ink);
+}
+
+.app.vocabulary-focus {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100dvh;
+  padding: clamp(12px, 2.8vw, 34px);
+}
+
+.app.vocabulary-focus .sidebar,
+.app.vocabulary-focus .mobile-head,
+.app.vocabulary-focus main > footer {
+  display: none;
+}
+
+.app.vocabulary-focus main {
+  min-width: 0;
+  width: 100%;
+  max-width: none;
+}
+
+.vocab-round,
+.study-workspace .vocab-focus-loading {
+  max-width: 960px;
+  margin-inline: auto;
+}
+
+.study-workspace .vocab-focus-loading {
+  padding: clamp(20px, 4vw, 42px);
+}
+
+.vocab-focus-loading h1 {
+  margin: 0 0 14px;
+}
+
+.vocab-focus-loading .btn {
+  margin: 5px;
+}
+
+.vocab-round-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(130px, 0.72fr);
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  background: var(--skill-wash);
+  border: 1px solid var(--skill-edge);
+  border-radius: 16px;
+}
+
+.vocab-round-title h1 {
+  margin: 0;
+  font-size: clamp(1.17rem, 2.6vw, 1.6rem);
+  overflow-wrap: anywhere;
+}
+
+.vocab-round-title small,
+.vocab-round-progress span {
+  color: var(--skill-muted);
+}
+
+.vocab-round-progress {
+  display: grid;
+  gap: 6px;
+}
+
+.vocab-round-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--skill-accent);
+}
+
+.vocab-round-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+  font-size: 0.87rem;
+  color: var(--skill-muted);
+}
+
+.vocab-round-tools label {
+  font-weight: 700;
+}
+
+.vocab-round-tools select {
+  border-radius: 10px;
+  padding: 7px 9px;
+}
+
+.vocab-flip {
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 23px;
+  color: var(--skill-text);
+  text-align: center;
+  cursor: pointer;
+  perspective: 1350px;
+}
+
+.vocab-flip-inner {
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.42s cubic-bezier(0.25, 0.8, 0.28, 1);
+}
+
+.vocab-flip.is-flipped .vocab-flip-inner {
+  transform: rotateY(180deg);
+}
+
+.vocab-flip-face {
+  grid-area: 1 / 1;
+  min-width: 0;
+  min-height: clamp(265px, 41vh, 420px);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 12px;
+  border: 1px solid var(--skill-edge);
+  border-radius: 23px;
+  padding: clamp(19px, 4vw, 52px);
+  background: radial-gradient(
+    ellipse at 50% 18%,
+    var(--skill-wash),
+    var(--skill-surface) 66%
+  );
+  box-shadow:
+    0 4px 0 -1px var(--skill-edge),
+    0 14px 28px -19px var(--skill-accent);
+  backface-visibility: hidden;
+}
+
+.vocab-flip-back {
+  transform: rotateY(180deg);
+  background: linear-gradient(
+    155deg,
+    var(--skill-wash),
+    var(--skill-surface) 64%
+  );
+}
+
+.vocab-flip.is-flipped .vocab-flip-front,
+.vocab-flip:not(.is-flipped) .vocab-flip-back {
+  pointer-events: none;
+}
+
+.vocab-card-word {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.vocab-card-word strong {
+  min-width: 0;
+}
+
+.vocab-card-audio.btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--skill-ink);
+}
+
+.vocab-card-audio.btn:hover {
+  border-color: var(--skill-edge);
+  background: var(--skill-wash);
+}
+
+.vocab-card-audio svg {
+  width: 22px;
+  height: 22px;
+}
+
+.vocab-card-step {
+  color: var(--skill-muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.vocab-flip-face strong {
+  max-width: 26ch;
+  color: var(--skill-ink);
+  font-size: clamp(1.65rem, 5.8vw, 4.25rem);
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.vocab-flip-face strong[lang='vi'] {
+  max-width: 36ch;
+  font-size: clamp(1.35rem, 4.4vw, 2.8rem);
+  line-height: 1.18;
+}
+
+.vocab-card-ipa {
+  font-size: clamp(0.95rem, 2vw, 1.17rem);
+  color: var(--skill-muted);
+}
+
+.vocab-card-example {
+  padding: 12px 18px;
+  max-width: 62ch;
+  border-radius: 12px;
+  background: var(--skill-surface);
+  border: 1px solid var(--skill-hairline);
+  color: var(--skill-text);
+  line-height: 1.5;
+}
+
+.vocab-card-example small {
+  display: block;
+  margin-top: 4px;
+  color: var(--skill-muted);
+}
+
+.vocab-flip-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 7px 11px;
+  border: 1px solid var(--skill-edge);
+  border-radius: 11px;
+  background: var(--skill-surface);
+  color: var(--skill-ink);
+  font-size: 0.83rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.vocab-round kbd {
+  border: 1px solid var(--skill-hairline);
+  border-radius: 5px;
+  padding: 2px 5px;
+  background: var(--skill-surface);
+  color: var(--skill-ink);
+  font-family: inherit;
+}
+
+.vocab-round-actions {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  text-align: center;
+}
+
+.vocab-round-choices {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vocab-ratings {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.vocab-ratings .btn {
+  min-height: 42px;
+  white-space: normal;
+}
+
+.vocab-ratings .btn:not(:disabled):hover {
+  border-color: var(--skill-accent);
+}
+
+.vocab-ratings kbd {
+  margin-inline-end: 3px;
+}
+
+.vocab-focus-result {
+  text-align: center;
+}
+
+.vocab-focus-result h1 {
+  margin-top: 10px;
+}
+
+.vocab-focus-result .study-actions {
+  justify-content: center;
+}
+
+@media (max-width: 590px) {
+  .vocab-round-header {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .vocab-round-progress {
+    grid-column: 1 / -1;
+  }
+  .vocab-ratings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vocab-flip-hint kbd {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vocab-deck:hover .vocab-deck-cover {
+    transform: rotate(7deg);
+  }
+  .vocab-flip.is-flipped .vocab-flip-inner,
+  .vocab-flip-back {
+    transform: none;
+  }
+  .vocab-flip:not(.is-flipped) .vocab-flip-back,
+  .vocab-flip.is-flipped .vocab-flip-front {
+    visibility: hidden;
+  }
+}
+
+.owl-example ol {
+  padding-inline-start: 20px;
+}
+
+.owl-example li + li {
+  margin-block-start: 9px;
+}
+
+.owl-example li p {
+  margin-block: 2px;
+}

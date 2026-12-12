@@ -12,22 +12,50 @@ public sealed class LearnerPathSelection
     public DateTimeOffset SelectedAt { get; private set; }
     public DateTimeOffset? EndedAt { get; private set; }
 
-    public static LearnerPathSelection Select(Guid id, Guid learnerId, CurriculumVersion version, DateTimeOffset at)
+    public static LearnerPathSelection Select(
+        Guid id,
+        Guid learnerId,
+        CurriculumVersion version,
+        DateTimeOffset at
+    )
     {
         if (id == Guid.Empty || learnerId == Guid.Empty)
-            throw new DomainException("curriculum.invalid_selection", "Selection and learner IDs are required.");
+            throw new DomainException(
+                "curriculum.invalid_selection",
+                "Selection and learner IDs are required."
+            );
         if (version.PublishedAt is not { } publishedAt || publishedAt > at)
-            throw new DomainException("curriculum.version_unavailable", "Choose an available published path version.");
-        return new() { Id = id, LearnerId = learnerId, CurriculumVersionId = version.Id, SelectedAt = at.ToUniversalTime() };
+            throw new DomainException(
+                "curriculum.version_unavailable",
+                "Choose an available published path version."
+            );
+        return new()
+        {
+            Id = id,
+            LearnerId = learnerId,
+            CurriculumVersionId = version.Id,
+            SelectedAt = at.ToUniversalTime(),
+        };
     }
 
-    public LearnerPathSelection SwitchTo(Guid selectionId, CurriculumVersion version, DateTimeOffset at)
+    public LearnerPathSelection SwitchTo(
+        Guid selectionId,
+        CurriculumVersion version,
+        DateTimeOffset at
+    )
     {
         if (EndedAt is not null || at < SelectedAt)
-            throw new DomainException("curriculum.selection_changed", "Reload the current path selection.");
-        if (version.Id == CurriculumVersionId) return this;
+            throw new DomainException(
+                "curriculum.selection_changed",
+                "Reload the current path selection."
+            );
+        if (version.Id == CurriculumVersionId)
+            return this;
         if (selectionId == Id)
-            throw new DomainException("curriculum.invalid_selection", "Switching paths requires a new selection identity.");
+            throw new DomainException(
+                "curriculum.invalid_selection",
+                "Switching paths requires a new selection identity."
+            );
 
         var next = Select(selectionId, LearnerId, version, at);
         EndedAt = next.SelectedAt;

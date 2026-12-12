@@ -5,13 +5,21 @@ namespace EStudy.Infrastructure.Persistence;
 internal sealed class DailyPlanRow
 {
     private DailyPlanRow() { }
+
     internal DailyPlanRow(Guid learnerId, StudyDay day)
     {
-        Id = Guid.NewGuid(); LearnerId = learnerId; StudyDayId = day.Id; Date = day.Date;
-        TimeZoneId = day.TimeZoneId; GoalMinutes = day.GoalMinutes;
-        StartUtc = day.StartUtc; EndUtc = day.EndUtc;
-        PlannerVersion = DailyPlanner.Version; DurationVersion = PlanDurationV1.Version;
+        Id = Guid.NewGuid();
+        LearnerId = learnerId;
+        StudyDayId = day.Id;
+        Date = day.Date;
+        TimeZoneId = day.TimeZoneId;
+        GoalMinutes = day.GoalMinutes;
+        StartUtc = day.StartUtc;
+        EndUtc = day.EndUtc;
+        PlannerVersion = DailyPlanner.Version;
+        DurationVersion = PlanDurationV1.Version;
     }
+
     public Guid Id { get; private set; }
     public Guid LearnerId { get; private set; }
     public Guid StudyDayId { get; private set; }
@@ -24,19 +32,10 @@ internal sealed class DailyPlanRow
     public string DurationVersion { get; private set; } = null!;
     public Guid Revision { get; private set; }
     public string StateJson { get; private set; } = null!;
-    internal void Replace(string stateJson) { StateJson = stateJson; Revision = Guid.NewGuid(); }
-}
 
-internal sealed class DailyPlanReceipt
-{
-    private DailyPlanReceipt() { }
-    internal DailyPlanReceipt(Guid learnerId, Guid requestId, Guid planId, DateOnly date, Guid? expectedRevision)
+    internal void Replace(string stateJson)
     {
-        LearnerId = learnerId; RequestId = requestId; PlanId = planId; Date = date; ExpectedRevision = expectedRevision;
+        StateJson = stateJson;
+        Revision = Guid.NewGuid();
     }
-    public Guid LearnerId { get; private set; }
-    public Guid RequestId { get; private set; }
-    public Guid PlanId { get; private set; }
-    public DateOnly Date { get; private set; }
-    public Guid? ExpectedRevision { get; private set; }
 }

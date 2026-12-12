@@ -18,24 +18,35 @@ internal sealed class GovernanceAuditLog
             CourseReviewAction.Return => "content.review.return",
             CourseReviewAction.Publish => "content.publish",
             CourseReviewAction.Archive => "content.archive",
-            _ => throw new ArgumentOutOfRangeException(nameof(audit))
+            _ => throw new ArgumentOutOfRangeException(nameof(audit)),
         };
         TargetType = "CourseVersion";
         TargetId = audit.VersionId;
         Outcome = "Succeeded";
         OccurredAt = audit.OccurredAt;
         CorrelationId = audit.Revision.ToString("D");
-        SafeDetails = audit.Action is CourseReviewAction.Publish or CourseReviewAction.Archive
-            ? JsonSerializer.Serialize(new
-            {
-                reviewRequestId = audit.ReviewRequestId, expectedRevision = audit.ExpectedRevision, revision = audit.Revision,
-                publicationId = audit.PublicationId, previousPublicationId = audit.PreviousPublicationId,
-                previousVersionId = audit.PreviousVersionId
-            })
-            : JsonSerializer.Serialize(new
-            {
-                reviewRequestId = audit.ReviewRequestId, expectedRevision = audit.ExpectedRevision, revision = audit.Revision
-            });
+        SafeDetails = audit.Action
+            is CourseReviewAction.Publish
+                or CourseReviewAction.Archive
+            ? JsonSerializer.Serialize(
+                new
+                {
+                    reviewRequestId = audit.ReviewRequestId,
+                    expectedRevision = audit.ExpectedRevision,
+                    revision = audit.Revision,
+                    publicationId = audit.PublicationId,
+                    previousPublicationId = audit.PreviousPublicationId,
+                    previousVersionId = audit.PreviousVersionId,
+                }
+            )
+            : JsonSerializer.Serialize(
+                new
+                {
+                    reviewRequestId = audit.ReviewRequestId,
+                    expectedRevision = audit.ExpectedRevision,
+                    revision = audit.Revision,
+                }
+            );
     }
 
     internal GovernanceAuditLog(CourseVersionAccessBlock block)
@@ -48,47 +59,86 @@ internal sealed class GovernanceAuditLog
         Outcome = "Succeeded";
         OccurredAt = block.BlockedAt;
         CorrelationId = block.Id.ToString("D");
-        SafeDetails = JsonSerializer.Serialize(new
-        {
-            blockId = block.Id, expectedRevision = block.VersionRevision, classification = block.Kind.ToString(),
-            reason = block.Reason, hiddenBefore = false, hiddenAfter = true
-        });
+        SafeDetails = JsonSerializer.Serialize(
+            new
+            {
+                blockId = block.Id,
+                expectedRevision = block.VersionRevision,
+                classification = block.Kind.ToString(),
+                reason = block.Reason,
+                hiddenBefore = false,
+                hiddenAfter = true,
+            }
+        );
     }
 
-    internal GovernanceAuditLog(EStudy.Domain.Identity.TeacherApplication application)
+    internal GovernanceAuditLog(
+        EStudy.Domain.Identity.TeacherApplication application
+    )
     {
         Id = Guid.NewGuid();
         ActorId = application.ApplicantLearnerId;
-        Action = application.PreviousApplicationId is null ? "teachers.application.submit" : "teachers.application.reapply";
+        Action = application.PreviousApplicationId is null
+            ? "teachers.application.submit"
+            : "teachers.application.reapply";
         TargetType = "TeacherApplication";
         TargetId = application.Id;
         Outcome = "Succeeded";
         OccurredAt = application.SubmittedAt;
         CorrelationId = application.Id.ToString("D");
-        SafeDetails = JsonSerializer.Serialize(new { previousApplicationId = application.PreviousApplicationId });
+        SafeDetails = JsonSerializer.Serialize(
+            new { previousApplicationId = application.PreviousApplicationId }
+        );
     }
 
     internal GovernanceAuditLog(XpLedgerEntry reversal)
     {
         if (reversal.Kind != EStudy.Domain.Engagement.XpGrantKind.Reversal)
             throw new ArgumentException("Reversal required.", nameof(reversal));
-        Id = Guid.NewGuid(); ActorId = reversal.ModeratedBy; Action = "engagement.xp.reverse";
-        TargetType = "XpGrant"; TargetId = reversal.OriginalGrantId; Outcome = "Succeeded";
-        OccurredAt = reversal.RecordedAt!.Value; CorrelationId = reversal.Id.ToString("D");
-        SafeDetails = JsonSerializer.Serialize(new { reversalId = reversal.Id });
+        Id = Guid.NewGuid();
+        ActorId = reversal.ModeratedBy;
+        Action = "engagement.xp.reverse";
+        TargetType = "XpGrant";
+        TargetId = reversal.OriginalGrantId;
+        Outcome = "Succeeded";
+        OccurredAt = reversal.RecordedAt!.Value;
+        CorrelationId = reversal.Id.ToString("D");
+        SafeDetails = JsonSerializer.Serialize(
+            new { reversalId = reversal.Id }
+        );
     }
 
     internal GovernanceAuditLog(LeaderboardModerationEvent change)
     {
-        Id = Guid.NewGuid(); ActorId = change.ActorId;
-        Action = change.Excluded ? "engagement.leaderboard.exclude" : "engagement.leaderboard.reinstate";
-        TargetType = "Learner"; TargetId = change.LearnerId; Outcome = "Succeeded";
-        OccurredAt = change.OccurredAt; CorrelationId = change.Id.ToString("D");
-        SafeDetails = JsonSerializer.Serialize(new { eventId = change.Id, previousEventId = change.PreviousEventId });
+        Id = Guid.NewGuid();
+        ActorId = change.ActorId;
+        Action = change.Excluded
+            ? "engagement.leaderboard.exclude"
+            : "engagement.leaderboard.reinstate";
+        TargetType = "Learner";
+        TargetId = change.LearnerId;
+        Outcome = "Succeeded";
+        OccurredAt = change.OccurredAt;
+        CorrelationId = change.Id.ToString("D");
+        SafeDetails = JsonSerializer.Serialize(
+            new
+            {
+                eventId = change.Id,
+                previousEventId = change.PreviousEventId,
+            }
+        );
     }
 
-    internal GovernanceAuditLog(Guid? actorId, string action, string targetType, Guid targetId,
-        DateTimeOffset occurredAt, Guid correlationId, object safeDetails, string outcome = "Succeeded")
+    internal GovernanceAuditLog(
+        Guid? actorId,
+        string action,
+        string targetType,
+        Guid targetId,
+        DateTimeOffset occurredAt,
+        Guid correlationId,
+        object safeDetails,
+        string outcome = "Succeeded"
+    )
     {
         Id = Guid.NewGuid();
         ActorId = actorId;

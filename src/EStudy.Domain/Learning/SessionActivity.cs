@@ -9,6 +9,7 @@ namespace EStudy.Domain.Learning;
 public sealed class SessionActivity
 {
     private SessionActivity() { }
+
     public Guid SessionId { get; private set; }
     public Guid BlockId { get; private set; }
     public Guid? ExerciseId { get; private set; }
@@ -27,7 +28,11 @@ public sealed class SessionActivity
     public string? AcknowledgmentKey { get; private set; }
     public Guid? AcknowledgmentExpectedRevision { get; private set; }
 
-    internal void Acknowledge(DateTimeOffset now, string requestKey, Guid expectedRevision)
+    internal void Acknowledge(
+        DateTimeOffset now,
+        string requestKey,
+        Guid expectedRevision
+    )
     {
         AcknowledgedAt = now;
         AcknowledgmentKey = requestKey;
@@ -37,14 +42,29 @@ public sealed class SessionActivity
     internal static SessionActivity Capture(Guid sessionId, ContentBlock block)
     {
         var exercise = block.Exercise;
-        if (block.Id == Guid.Empty || block.Position < 1
-            || string.IsNullOrWhiteSpace(block.Payload) || string.IsNullOrWhiteSpace(block.SchemaVersion)
-            || (block.Type == BlockType.Exercise && (exercise is null || exercise.BlockId != block.Id
-                || exercise.Id == Guid.Empty || exercise.MaxPoints is < 1 or > 100
-                || string.IsNullOrWhiteSpace(exercise.EvaluatorVersion) || string.IsNullOrWhiteSpace(exercise.AnswerJson)))
+        if (
+            block.Id == Guid.Empty
+            || block.Position < 1
+            || string.IsNullOrWhiteSpace(block.Payload)
+            || string.IsNullOrWhiteSpace(block.SchemaVersion)
+            || (
+                block.Type == BlockType.Exercise
+                && (
+                    exercise is null
+                    || exercise.BlockId != block.Id
+                    || exercise.Id == Guid.Empty
+                    || exercise.MaxPoints is < 1 or > 100
+                    || string.IsNullOrWhiteSpace(exercise.EvaluatorVersion)
+                    || string.IsNullOrWhiteSpace(exercise.AnswerJson)
+                )
+            )
             || (block.Type == BlockType.Instruction && exercise is not null)
-            || !Enum.IsDefined(block.Type))
-            throw new DomainException("learning.invalid_snapshot", "Lesson has an invalid activity.");
+            || !Enum.IsDefined(block.Type)
+        )
+            throw new DomainException(
+                "learning.invalid_snapshot",
+                "Lesson has an invalid activity."
+            );
         return new SessionActivity
         {
             SessionId = sessionId,
@@ -60,7 +80,7 @@ public sealed class SessionActivity
             Hint = exercise?.Hint,
             Required = exercise?.Required ?? false,
             RequiresAcknowledgment = block.RequiresAcknowledgment,
-            MaxPoints = exercise?.MaxPoints ?? 0
+            MaxPoints = exercise?.MaxPoints ?? 0,
         };
     }
 }

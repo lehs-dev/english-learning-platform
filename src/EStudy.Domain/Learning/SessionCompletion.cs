@@ -6,7 +6,12 @@ public sealed class SessionCompletion
 {
     private SessionCompletion() { }
 
-    internal SessionCompletion(Guid sessionId, string requestKey, Guid expectedRevision, CompletionScore score)
+    internal SessionCompletion(
+        Guid sessionId,
+        string requestKey,
+        Guid expectedRevision,
+        CompletionScore score
+    )
     {
         SessionId = sessionId;
         RequestKey = requestKey;
