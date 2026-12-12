@@ -37,7 +37,10 @@ public static class DictionaryQuery
     {
         if (string.IsNullOrWhiteSpace(query) || query.Length > MaxLength || query.Any(char.IsControl))
             throw Invalid();
-        try { return VocabularyEntry.NormalizeTerm(query); }
+        try
+        {
+            return VocabularyEntry.NormalizeTerm(query);
+        }
         catch (DomainException) { throw Invalid(); }
     }
 
@@ -71,7 +74,8 @@ public sealed class DictionaryUseCases(IDictionaryCatalogue catalogue, LearnerOn
         var row = await ReadAsync(() => catalogue.FindAsync(entryId, ct));
         if (row is null)
             throw new UseCaseException(404, "dictionary.not_found", "Entry not found.");
-        if (row.EntryId != entryId || row.LanguageCode != "en") throw Unavailable();
+        if (row.EntryId != entryId || row.LanguageCode != "en")
+            throw Unavailable();
         return Validate(row);
     }
 
@@ -103,7 +107,10 @@ public sealed class DictionaryUseCases(IDictionaryCatalogue catalogue, LearnerOn
 
     private static async Task<T> ReadAsync<T>(Func<Task<T>> read)
     {
-        try { return await read(); }
+        try
+        {
+            return await read();
+        }
         catch (DictionaryUnavailableException) { throw Unavailable(); }
     }
 

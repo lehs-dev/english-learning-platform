@@ -14,9 +14,17 @@ public sealed class ReportCase
         if (new[] { id, reporterId, courseId, versionId, requestKey }.Contains(Guid.Empty) ||
             relationshipId == Guid.Empty || fingerprint.Length != 64 || reason.Trim().Length is < 1 or > 2000)
             throw new DomainException("reports.invalid_request", "Invalid report target or reason.");
-        Id = id; ReporterId = reporterId; CourseId = courseId; TargetVersionId = versionId;
-        RelationshipId = relationshipId; Kind = relationshipId.HasValue ? ReportTargetKind.GuidedRelationship : ReportTargetKind.Course;
-        RequestKey = requestKey; PayloadHash = fingerprint; Reason = reason.Trim(); CreatedAt = now.ToUniversalTime(); Revision = id;
+        Id = id;
+        ReporterId = reporterId;
+        CourseId = courseId;
+        TargetVersionId = versionId;
+        RelationshipId = relationshipId;
+        Kind = relationshipId.HasValue ? ReportTargetKind.GuidedRelationship : ReportTargetKind.Course;
+        RequestKey = requestKey;
+        PayloadHash = fingerprint;
+        Reason = reason.Trim();
+        CreatedAt = now.ToUniversalTime();
+        Revision = id;
     }
     public Guid Id { get; private set; }
     public Guid ReporterId { get; private set; }

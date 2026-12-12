@@ -18,7 +18,8 @@ public sealed class TeacherAnalyticsUseCases(ITeacherAnalytics store)
 {
     public Task<TeacherAnalyticsPage> VersionsAsync(int page, CancellationToken ct)
     {
-        if (page is < 1 or > 10000) throw new UseCaseException(400, "analytics.invalid_page", "Invalid page.");
+        if (page is < 1 or > 10000)
+            throw new UseCaseException(400, "analytics.invalid_page", "Invalid page.");
         return store.VersionsAsync(page, ct);
     }
     public Task<TeacherAnalyticsRelease> ReadAsync(Guid versionId, int year, int month, CancellationToken ct) =>

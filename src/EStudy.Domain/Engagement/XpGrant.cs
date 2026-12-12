@@ -3,7 +3,10 @@ using EStudy.Domain.Retention;
 
 namespace EStudy.Domain.Engagement;
 
-public enum XpGrantKind { LessonCompleted, LessonPerfect, DueReview, DailyGoal, SectionCompleted, Reversal, SelfStudyCompleted, SelfStudyReview }
+public enum XpGrantKind
+{
+    LessonCompleted, LessonPerfect, DueReview, DailyGoal, SectionCompleted, Reversal, SelfStudyCompleted, SelfStudyReview
+}
 
 // BR-038 and P-04. Only a finalized server fact is eligible for a grant.
 public sealed record XpGrant

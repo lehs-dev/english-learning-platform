@@ -44,11 +44,13 @@ internal sealed class ReviewStore(StudyDbContext db, StudyDayStore studyDays) : 
         string payloadHash, ReviewResult result, CancellationToken ct)
     {
         await using var transaction = db.Database.CurrentTransaction is null ? await studyDays.BeginAsync(userId, ct) : null;
-        if (transaction is null) await studyDays.AcquireAsync(userId, ct);
+        if (transaction is null)
+            await studyDays.AcquireAsync(userId, ct);
         var item = await db.Set<LearnerVocabulary>().SingleOrDefaultAsync(x => x.Id == id && x.UserId == userId &&
             x.Revision == expectedRevision && !x.IsSuspended &&
             db.Set<VocabularyEntry>().Any(e => e.Id == x.EntryId && e.RetiredAt == null), ct);
-        if (item is null) return false;
+        if (item is null)
+            return false;
 
         // Domain owns the transition. The application calculated the result
         // from the same revision; verify it matches before persisting.
@@ -70,7 +72,8 @@ internal sealed class ReviewStore(StudyDbContext db, StudyDayStore studyDays) : 
         {
             // Schedule, review log, qualification and XP commit together.
             await db.SaveChangesAsync(ct);
-            if (transaction is not null) await transaction.CommitAsync(ct);
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
             return true;
         }
         catch (DbUpdateConcurrencyException)

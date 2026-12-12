@@ -17,12 +17,14 @@ internal sealed class SqlVocabularyCollections(StudyDbContext db) : IVocabularyC
         if (filter.Level.HasValue || filter.TopicSlug is not null)
         {
             var groups = db.Set<VocabularyGroupRow>().AsNoTracking();
-            if (filter.Level is { } level) groups = groups.Where(group => group.Level == level);
+            if (filter.Level is { } level)
+                groups = groups.Where(group => group.Level == level);
             if (filter.TopicSlug is { } slug)
                 groups = groups.Where(group => db.Set<Topic>().Any(topic => topic.Id == group.TopicId && topic.Slug == slug));
             collections = collections.Where(collection => groups.Any(group => group.CollectionId == collection.Id));
         }
-        if (filter.Search is { } text) collections = collections.Where(collection => collection.Title.Contains(text));
+        if (filter.Search is { } text)
+            collections = collections.Where(collection => collection.Title.Contains(text));
         return await collections.OrderBy(collection => collection.Title).ThenBy(collection => collection.Slug)
             .Skip(skip).Take(take).Select(collection => new VocabularyCollectionSummaryDto(collection.Id, collection.Slug, collection.Title))
             .ToListAsync(ct);
@@ -32,12 +34,20 @@ internal sealed class SqlVocabularyCollections(StudyDbContext db) : IVocabularyC
     {
         var collection = await PublishedCollections.Where(item => item.Slug == slug)
             .Select(item => new VocabularyCollectionSummaryDto(item.Id, item.Slug, item.Title)).SingleOrDefaultAsync(ct);
-        if (collection is null) return null;
+        if (collection is null)
+            return null;
         var groups = await (from row in db.Set<VocabularyGroupRow>().AsNoTracking()
                             join topic in db.Set<Topic>() on row.TopicId equals topic.Id
                             where row.CollectionId == collection.Id
                             orderby row.Position
-                            select new { row.Id, row.Title, row.Level, TopicSlug = topic.Slug, row.Position }).ToListAsync(ct);
+                            select new
+                            {
+                                row.Id,
+                                row.Title,
+                                row.Level,
+                                TopicSlug = topic.Slug,
+                                row.Position
+                            }).ToListAsync(ct);
         return new VocabularyCollectionDetailDto(collection, groups.Select(group =>
             new VocabularyGroupDto(group.Id, group.Title, group.Level.ToString(), group.TopicSlug, group.Position)).ToArray());
     }
@@ -49,7 +59,8 @@ internal sealed class SqlVocabularyCollections(StudyDbContext db) : IVocabularyC
                        join collection in PublishedCollections on row.CollectionId equals collection.Id
                        where row.Id == groupId && collection.Slug == slug
                        select row.Id;
-        if (!await groupIds.AnyAsync(ct)) return null;
+        if (!await groupIds.AnyAsync(ct))
+            return null;
 
         var entries = from membership in db.Set<VocabularyGroupEntryRow>().AsNoTracking()
                       join entry in AuthoredVocabulary.Active(db) on membership.EntryId equals entry.Id

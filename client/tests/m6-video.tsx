@@ -7,9 +7,14 @@ const path = '/api/v1/sessions/' + sessionId + '/video/' + blockId;
 const mode = new URLSearchParams(location.search).get('mode');
 const media: VideoPlaybackDto = {
   state: mode === 'unavailable' ? 'Unavailable' : 'Ready',
-  sessionId, blockId, languageCode: 'en', accent: 'US',
-  licenseCode: 'Test-only', attribution: 'EStudy synthetic fixture',
-  captionAttribution: 'EStudy synthetic fixture', transcriptAttribution: 'EStudy synthetic fixture',
+  sessionId,
+  blockId,
+  languageCode: 'en',
+  accent: 'US',
+  licenseCode: 'Test-only',
+  attribution: 'EStudy synthetic fixture',
+  captionAttribution: 'EStudy synthetic fixture',
+  transcriptAttribution: 'EStudy synthetic fixture',
   transcript: 'Blue screen; synthetic tone. No spoken dialogue.',
   videoUrl: mode === 'external' ? 'https://example.invalid/media' : path + '/content',
   captionsUrl: mode === 'missing-caption' ? null : path + '/captions',

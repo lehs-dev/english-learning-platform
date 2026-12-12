@@ -193,7 +193,8 @@ public sealed class CurriculumUseCaseTests
         public Task<CurriculumDetailData?> DetailAsync(Guid learnerId, Guid versionId, DateTimeOffset now, CancellationToken ct)
         {
             Reads++;
-            if (versionId != First.Id || learnerId != Learner.Id) return Task.FromResult<CurriculumDetailData?>(null);
+            if (versionId != First.Id || learnerId != Learner.Id)
+                return Task.FromResult<CurriculumDetailData?>(null);
             return Task.FromResult<CurriculumDetailData?>(new(
                 new(First.Id, First.PathId, First.Number, First.Title, First.Level.ToString()), Chapters ?? [Chapter]));
         }
@@ -226,7 +227,10 @@ public sealed class CurriculumUseCaseTests
             Assert.Equal(Learner.Id, learnerId);
             Transactions++;
             _locked = true;
-            try { return await operation(); }
+            try
+            {
+                return await operation();
+            }
             finally { _locked = false; }
         }
 

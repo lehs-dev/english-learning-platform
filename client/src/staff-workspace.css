@@ -105,7 +105,10 @@
   line-height: 1.4;
 }
 
-.staff-workspace :is(input, select, textarea):enabled:hover { --staff-field-stroke: #86a598; }
+.staff-workspace :is(input, select, textarea):enabled:hover {
+  --staff-field-stroke: #86a598;
+}
+
 .staff-workspace :is(input, select, textarea):focus {
   --staff-field-stroke: var(--staff-focus);
   --staff-field-fill: #fff;
@@ -117,13 +120,14 @@
   cursor: not-allowed;
 }
 
-.staff-workspace :is(input, textarea)::placeholder { color: #60766c; }
+.staff-workspace :is(input, textarea)::placeholder {
+  color: #60766c;
+}
 
 .staff-workspace :is(.v6-toolbar > label, .v6-form, .academic-form, .teacher-course-fields, .material-editor) select:not([multiple], [size]) {
   appearance: none;
   padding-inline-end: 34px;
-  background:
-    linear-gradient(45deg, transparent 50%, var(--staff-label) 50%) right 16px center / 5px 5px no-repeat,
+  background: linear-gradient(45deg, transparent 50%, var(--staff-label) 50%) right 16px center / 5px 5px no-repeat,
     linear-gradient(135deg, var(--staff-label) 50%, transparent 50%) right 11px center / 5px 5px no-repeat,
     var(--staff-field-fill);
 }
@@ -133,8 +137,14 @@
   max-width: 100%;
 }
 
-.staff-workspace .v6-toolbar > .btn { align-self: flex-end; }
-.staff-workspace .v6-toolbar > small { align-self: center; }
+.staff-workspace .v6-toolbar > .btn {
+  align-self: flex-end;
+}
+
+.staff-workspace .v6-toolbar > small {
+  align-self: center;
+}
+
 .staff-workspace .v6-toolbar .v61-search {
   height: var(--staff-control-height);
   border-color: var(--staff-field-stroke);
@@ -171,7 +181,9 @@
   cursor: pointer;
 }
 
-.staff-workspace .v6-main input[type=radio] { border-radius: 50%; }
+.staff-workspace .v6-main input[type=radio] {
+  border-radius: 50%;
+}
 
 .staff-workspace .v6-main input:is([type=checkbox], [type=radio]):enabled:hover {
   border-color: var(--staff-focus);
@@ -263,7 +275,9 @@
   border-bottom: 1px solid #e0e9e2;
 }
 
-.staff-workspace .v6-modal .academic-form > label { width: 100%; }
+.staff-workspace .v6-modal .academic-form > label {
+  width: 100%;
+}
 
 .staff-workspace .v6-modal .academic-form > .v6-actions {
   width: 100%;
@@ -283,7 +297,9 @@
     background-image: none;
   }
 
-  .staff-workspace .v6-main input:is([type=checkbox], [type=radio])::after { display: none; }
+  .staff-workspace .v6-main input:is([type=checkbox], [type=radio])::after {
+    display: none;
+  }
 }
 
 @media (max-width: 600px) {
@@ -295,5 +311,7 @@
     flex-basis: 100%;
   }
 
-  .staff-workspace .teacher-course-fields { grid-template-columns: minmax(0, 1fr); }
+  .staff-workspace .teacher-course-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -3,24 +3,25 @@ using EStudy.Domain.Learning;
 using Xunit;
 
 namespace EStudy.Domain.UnitTests;
+
 public sealed class ScoringPolicyTests
 {
     [Fact]
     public void ApprovalFreezesThresholdAndLifecycleIsOneWay()
     {
-        var now=DateTimeOffset.UtcNow;
-        var actor=Guid.NewGuid();
-        var p=ScoringPolicyVersion.Create(actor,2,80m,now);
+        var now = DateTimeOffset.UtcNow;
+        var actor = Guid.NewGuid();
+        var p = ScoringPolicyVersion.Create(actor, 2, 80m, now);
         p.Edit(79.123456m);
-        var draftRevision=p.Revision;
-        p.Approve(actor,now);
-        Assert.NotEqual(draftRevision,p.Revision);
-        Assert.Throws<DomainException>(()=>p.Edit(99m));
+        var draftRevision = p.Revision;
+        p.Approve(actor, now);
+        Assert.NotEqual(draftRevision, p.Revision);
+        Assert.Throws<DomainException>(() => p.Edit(99m));
         p.Activate(now);
-        Assert.Equal(79.123456m,p.PassThreshold);
+        Assert.Equal(79.123456m, p.PassThreshold);
         p.Retire(now.AddSeconds(1));
-        Assert.Throws<DomainException>(()=>p.Activate(now.AddSeconds(2)));
-        Assert.Equal(ScoringPolicyStatus.Retired,p.Status);
+        Assert.Throws<DomainException>(() => p.Activate(now.AddSeconds(2)));
+        Assert.Equal(ScoringPolicyStatus.Retired, p.Status);
     }
 
     [Theory]
@@ -29,6 +30,6 @@ public sealed class ScoringPolicyTests
     [InlineData("79.1234567")]
     public void InvalidPrecisionOrRangeIsRejected(string value)
     {
-        Assert.Throws<DomainException>(()=>ScoringPolicyVersion.Create(Guid.NewGuid(),2,decimal.Parse(value,System.Globalization.CultureInfo.InvariantCulture),DateTimeOffset.UtcNow));
+        Assert.Throws<DomainException>(() => ScoringPolicyVersion.Create(Guid.NewGuid(), 2, decimal.Parse(value, System.Globalization.CultureInfo.InvariantCulture), DateTimeOffset.UtcNow));
     }
 }

@@ -117,8 +117,11 @@ public sealed class ReviewUseCaseTests
     public async Task Commit_conflict_reloads_winner_without_blind_retry(bool sameKey)
     {
         var target = Add(actor.Id, Now);
-        store.BeforeCommit = async () => { await Service.ReviewAsync(actor, target.Id,
-            Input(target, "Good", sameKey ? "key-1" : "winner"), default); };
+        store.BeforeCommit = async () =>
+        {
+            await Service.ReviewAsync(actor, target.Id,
+            Input(target, "Good", sameKey ? "key-1" : "winner"), default);
+        };
         if (sameKey)
         {
             var result = await Service.ReviewAsync(actor, target.Id, Input(target), default);
@@ -173,11 +176,18 @@ public sealed class ReviewUseCaseTests
         {
             var hook = BeforeCommit;
             BeforeCommit = null;
-            if (hook is not null) await hook();
-            if (FailCommit) throw new InvalidOperationException("Fixture commit failure.");
+            if (hook is not null)
+                await hook();
+            if (FailCommit)
+                throw new InvalidOperationException("Fixture commit failure.");
             var current = await FindOwnedAsync(userId, id, ct);
-            if (current is null || current.Revision != expectedRevision || current.IsSuspended || Logs.ContainsKey((id, requestKey))) return false;
-            targets[id] = (userId, current with { Revision = result.Revision, Schedule = new ReviewSchedule(result.NextStage, result.NextDueAt) });
+            if (current is null || current.Revision != expectedRevision || current.IsSuspended || Logs.ContainsKey((id, requestKey)))
+                return false;
+            targets[id] = (userId, current with
+            {
+                Revision = result.Revision,
+                Schedule = new ReviewSchedule(result.NextStage, result.NextDueAt)
+            });
             Logs.Add((id, requestKey), new RecordedReview(payloadHash, result));
             return true;
         }

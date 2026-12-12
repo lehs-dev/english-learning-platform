@@ -14,7 +14,8 @@ internal static class TeacherGuidanceMapping
         model.Entity<TeacherOffering>(b =>
         {
             b.ToTable("TeacherOfferings", "learning", t => t.HasCheckConstraint("CK_TeacherOfferings_Capacity", "[Capacity] IS NULL OR [Capacity]>0"));
-            b.HasKey(x => x.Id); b.Property(x => x.Id).ValueGeneratedNever();
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
             b.HasAlternateKey(x => new { x.Id, x.TeacherId });
             b.HasIndex(x => new { x.TeacherId, x.CourseId }).IsUnique();
             b.Property(x => x.Revision).IsConcurrencyToken();
@@ -28,7 +29,8 @@ internal static class TeacherGuidanceMapping
                 t.HasCheckConstraint("CK_LearningRelationships_Transfer", "([TransferFromRelationshipId] IS NULL AND [TransferFromRevision] IS NULL) OR ([TransferFromRelationshipId] IS NOT NULL AND [TransferFromRevision] IS NOT NULL AND [TransferFromRelationshipId]<>[Id])");
                 t.HasCheckConstraint("CK_LearningRelationships_End", "([EndedAt] IS NULL AND [EndedBy] IS NULL AND [EndReason] IS NULL AND [EndKind] IS NULL) OR ([EndedAt]>=[ActivatedAt] AND (([EndKind]='Revoked' AND [EndedBy] IS NULL AND [EndReason] IS NOT NULL) OR ([EndKind]='LearnerEnded' AND [EndedBy]=[LearnerId]) OR ([EndKind]='TeacherEnded' AND [EndedBy]=[TeacherId] AND [EndReason] IS NOT NULL)))");
             });
-            b.HasKey(x => x.Id); b.Property(x => x.Id).ValueGeneratedNever();
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
             b.Property(x => x.Revision).IsConcurrencyToken();
             b.Property(x => x.Alias).HasMaxLength(80);
             b.Property(x => x.TeacherDisplayName).HasMaxLength(160);

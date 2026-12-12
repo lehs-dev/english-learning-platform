@@ -113,7 +113,11 @@ public sealed class CourseReviewUseCaseTests
         public Task<bool> CanUseLearnerProfileAsync(Guid userId, CancellationToken ct) => Task.FromResult(IsLearner && userId == Actor.Id);
         public Task<bool> ExistsAsync(Guid userId, CancellationToken ct) => Task.FromResult(true);
         public void Add(LearningProfile profile) => throw new NotSupportedException();
-        public Task CommitAsync(CancellationToken ct) { Commits++; return Task.CompletedTask; }
+        public Task CommitAsync(CancellationToken ct)
+        {
+            Commits++;
+            return Task.CompletedTask;
+        }
         public Task CommitReorderAsync(Guid courseId, CancellationToken ct) => throw new NotSupportedException();
     }
 }

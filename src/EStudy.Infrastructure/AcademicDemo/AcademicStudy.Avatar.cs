@@ -26,7 +26,8 @@ public sealed partial class AcademicStudy
 
     internal static async Task<byte[]> ReadAvatarThumbnailAsync(string? contentType, long? length, Stream body, CancellationToken ct)
     {
-        if (length > MaxAvatarBytes) throw AvatarTooLarge();
+        if (length > MaxAvatarBytes)
+            throw AvatarTooLarge();
         var expected = contentType?.ToLowerInvariant() switch
         {
             "image/png" => SKEncodedImageFormat.Png,
@@ -36,8 +37,10 @@ public sealed partial class AcademicStudy
         };
         var buffer = new byte[MaxAvatarBytes + 1];
         var read = await body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: ct);
-        if (read > MaxAvatarBytes) throw AvatarTooLarge();
-        if (read == 0) throw InvalidAvatar();
+        if (read > MaxAvatarBytes)
+            throw AvatarTooLarge();
+        if (read == 0)
+            throw InvalidAvatar();
         return EncodeAvatar(buffer, read, expected);
     }
 
@@ -56,7 +59,8 @@ public sealed partial class AcademicStudy
             throw new UseCaseException(409, "academic.avatar_changed", "Ảnh đại diện đã thay đổi. Hãy tải lại trang.");
         if (content is null)
         {
-            if (row is not null) db.Remove(row);
+            if (row is not null)
+                db.Remove(row);
         }
         else if (row is null)
         {
@@ -75,14 +79,16 @@ public sealed partial class AcademicStudy
     {
         using var input = new MemoryStream(buffer, 0, length, writable: false);
         using var codec = SKCodec.Create(input);
-        if (codec is null || codec.EncodedFormat != expected || codec.FrameCount > 1) throw InvalidAvatar();
+        if (codec is null || codec.EncodedFormat != expected || codec.FrameCount > 1)
+            throw InvalidAvatar();
         var (width, height) = (codec.Info.Width, codec.Info.Height);
         if (width < 1 || height < 1 || width > MaxAvatarPixels / height)
             throw new UseCaseException(400, "academic.avatar_dimensions", "Ảnh đại diện vượt quá 16 triệu điểm ảnh.");
 
         var info = new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var pixels = new SKBitmap(info);
-        if (codec.GetPixels(info, pixels.GetPixels()) != SKCodecResult.Success) throw InvalidAvatar();
+        if (codec.GetPixels(info, pixels.GetPixels()) != SKCodecResult.Success)
+            throw InvalidAvatar();
         var scale = Math.Min(1d, (double)AvatarThumbnailSize / Math.Max(width, height));
         var thumbnailSize = info.WithSize(Math.Max(1, (int)Math.Round(width * scale)), Math.Max(1, (int)Math.Round(height * scale)));
         using var thumbnail = pixels.Resize(thumbnailSize, new SKSamplingOptions(SKFilterMode.Linear));

@@ -18,7 +18,8 @@ internal sealed class LeaderboardAliases(byte[] secret)
     public static LeaderboardAliases Load(DirectoryInfo directory)
     {
         var keyPath = Path.Combine(directory.FullName, "leaderboard-alias.key");
-        if (!File.Exists(keyPath)) CreateKey(directory, keyPath);
+        if (!File.Exists(keyPath))
+            CreateKey(directory, keyPath);
         if (!OperatingSystem.IsWindows() &&
             File.GetUnixFileMode(keyPath) != (UnixFileMode.UserRead | UnixFileMode.UserWrite))
             throw new InvalidOperationException("The leaderboard alias key must be private to the service account (mode 0600).");
@@ -34,13 +35,17 @@ internal sealed class LeaderboardAliases(byte[] secret)
         try
         {
             var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            if (!OperatingSystem.IsWindows())
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
             using (var file = new FileStream(temporary, options))
             {
                 file.Write(RandomNumberGenerator.GetBytes(32));
                 file.Flush(flushToDisk: true);
             }
-            try { File.Move(temporary, keyPath, overwrite: false); }
+            try
+            {
+                File.Move(temporary, keyPath, overwrite: false);
+            }
             catch (IOException) when (File.Exists(keyPath)) { /* Another process installed the stable key. */ }
         }
         finally { File.Delete(temporary); }

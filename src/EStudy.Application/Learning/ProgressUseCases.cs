@@ -51,7 +51,8 @@ public sealed class ProgressUseCases(IProgressQueries queries, LearnerOnboarding
     {
         await onboarding.RequireEligibleAsync(actor, ct);
         var offset = Offset(page, pageSize);
-        if (enrollmentId == Guid.Empty) throw NotFound();
+        if (enrollmentId == Guid.Empty)
+            throw NotFound();
         var rows = await queries.LessonsAsync(actor.Id, enrollmentId, offset, pageSize + 1, ct);
         return ToPage(actor, page, pageSize, rows ?? throw NotFound());
     }
@@ -59,7 +60,8 @@ public sealed class ProgressUseCases(IProgressQueries queries, LearnerOnboarding
     public async Task<CourseProgressSummary> CourseSummaryAsync(Actor actor, Guid enrollmentId, CancellationToken ct)
     {
         await onboarding.RequireEligibleAsync(actor, ct);
-        if (enrollmentId == Guid.Empty) throw NotFound();
+        if (enrollmentId == Guid.Empty)
+            throw NotFound();
         return await queries.CourseSummaryAsync(actor.Id, enrollmentId, ct) ?? throw NotFound();
     }
 
@@ -67,7 +69,8 @@ public sealed class ProgressUseCases(IProgressQueries queries, LearnerOnboarding
     {
         await onboarding.RequireEligibleAsync(actor, ct);
         var offset = Offset(page, pageSize);
-        if (enrollmentId == Guid.Empty) throw NotFound();
+        if (enrollmentId == Guid.Empty)
+            throw NotFound();
         var rows = await queries.ActivityAsync(actor.Id, enrollmentId, offset, pageSize + 1, ct);
         return ToPage(actor, page, pageSize, rows ?? throw NotFound());
     }

@@ -17,7 +17,11 @@ if (connection.DataSource.Split(',')[0] is not ("localhost" or "127.0.0.1") ||
     throw new InvalidOperationException("Use an isolated local governance DB.");
 var ids = args.Skip(1).Select(Guid.Parse).ToArray();
 if (ids.Distinct().Count() != 5) throw new InvalidOperationException("Five distinct accounts required.");
-var a = ids[0]; var b = ids[1]; var moderator = ids[2]; var learner = ids[3]; var other = ids[4];
+var a = ids[0];
+var b = ids[1];
+var moderator = ids[2];
+var learner = ids[3];
+var other = ids[4];
 var options = new DbContextOptionsBuilder<StudyDbContext>().UseSqlServer(connection.ConnectionString).Options;
 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(150));
 var ct = deadline.Token;
@@ -50,12 +54,19 @@ async Task<T> Act<T>(GovernanceSessionProof? proof, Func<GovernanceMutationStore
 }
 async Task Reject(Func<Task> action, int status)
 {
-    try { await action(); throw new InvalidOperationException("Expected denial."); }
+    try
+    {
+        await action();
+        throw new InvalidOperationException("Expected denial.");
+    }
     catch (UseCaseException ex) when (ex.Status == status) { }
 }
 async Task<(T? Value, int Status)> Attempt<T>(Func<Task<T>> action) where T : class
 {
-    try { return (await action(), 200); }
+    try
+    {
+        return (await action(), 200);
+    }
     catch (UseCaseException ex) { return (null, ex.Status); }
 }
 async Task<GovernedMembershipResult> Member(GovernanceSessionProof proof, Guid user, GovernedRoleResult role, bool assign)
@@ -96,9 +107,12 @@ await using (var db = Open())
         var name = "GV-fixture-" + id.ToString("N");
         db.Roles.Add(new IdentityRole<Guid>(name) { Id = id, NormalizedName = name.ToUpperInvariant(), ConcurrencyStamp = Guid.NewGuid().ToString("D") });
         db.Set<RoleGovernanceState>().Add(new(id));
-        foreach (var code in legacy) db.RoleClaims.Add(new IdentityRoleClaim<Guid> { RoleId = id, ClaimType = "permission", ClaimValue = code });
-        foreach (var code in governed) db.Set<GovernedRoleGrant>().Add(new(id, code, a, now));
-        foreach (var member in members) db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = member, RoleId = id });
+        foreach (var code in legacy)
+            db.RoleClaims.Add(new IdentityRoleClaim<Guid> { RoleId = id, ClaimType = "permission", ClaimValue = code });
+        foreach (var code in governed)
+            db.Set<GovernedRoleGrant>().Add(new(id, code, a, now));
+        foreach (var member in members)
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = member, RoleId = id });
         return id;
     }
     coreOne = Role([Permissions.AdminAccess, Permissions.ManageRoles, Permissions.Create, Permissions.Review], [], a, b);
@@ -192,8 +206,10 @@ foreach (var restore in new[] { false, true })
 {
     await using var db = Open();
     await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-    if (restore) db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = b, RoleId = coreTwo });
-    else db.UserRoles.Remove(await db.UserRoles.SingleAsync(x => x.UserId == b && x.RoleId == coreTwo, ct));
+    if (restore)
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = b, RoleId = coreTwo });
+    else
+        db.UserRoles.Remove(await db.UserRoles.SingleAsync(x => x.UserId == b && x.RoleId == coreTwo, ct));
     await AuthorizationEpochs.AdvanceAsync(db, [b], ct);
     await db.SaveChangesAsync(ct);
     await tx.CommitAsync(ct);
@@ -210,7 +226,11 @@ await using (var db = Open())
     await db.Database.ExecuteSqlRawAsync("ALTER TABLE governance.AuditLogs WITH NOCHECK ADD CONSTRAINT CK_GVFixture_Audit CHECK (Action <> 'users.suspend');", ct);
     try
     {
-        try { await Suspend(proofModerator, learner, true); throw new InvalidOperationException("Expected audit write failure."); }
+        try
+        {
+            await Suspend(proofModerator, learner, true);
+            throw new InvalidOperationException("Expected audit write failure.");
+        }
         catch (DbUpdateException) { }
     }
     finally { await db.Database.ExecuteSqlRawAsync("ALTER TABLE governance.AuditLogs DROP CONSTRAINT CK_GVFixture_Audit;", ct); }
@@ -219,7 +239,8 @@ Check(await Account(learner) == before, "Audit rollback preserves stamp, revisio
 await using (var db = Open())
     Check(!await db.Set<AccountSuspensionEvent>().AnyAsync(x => x.UserId == learner, ct), "Audit rollback leaves no reason history.");
 
-var stateA = await Account(a); var stateB = await Account(b);
+var stateA = await Account(a);
+var stateB = await Account(b);
 var lastRace = await Task.WhenAll(
     Attempt(() => Act(proofA, s => s.ChangeSuspensionAsync(b, stateB.Revision, true, "race", ct))),
     Attempt(() => Act(proofB, s => s.ChangeSuspensionAsync(a, stateA.Revision, true, "race", ct))));
@@ -257,7 +278,8 @@ Console.WriteLine("PASS A01/A02 SQL: capability union, role lifecycle, scope/pro
 
 static void Check(bool condition, string message)
 {
-    if (!condition) throw new InvalidOperationException(message);
+    if (!condition)
+        throw new InvalidOperationException(message);
 }
 sealed class FixtureClock(DateTimeOffset now) : TimeProvider
 {

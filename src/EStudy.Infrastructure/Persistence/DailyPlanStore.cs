@@ -103,9 +103,11 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
         await studyDays.AcquireAsync(learnerId, ct);
         var now = clock.GetUtcNow();
         var plan = await Plans.AsNoTracking().SingleOrDefaultAsync(p => p.Id == planId && p.LearnerId == learnerId, ct);
-        if (plan is null || now < plan.StartUtc || now >= plan.EndUtc) throw NotFound();
+        if (plan is null || now < plan.StartUtc || now >= plan.EndUtc)
+            throw NotFound();
         var task = (await ProjectAsync(plan, now, ct, taskId)).SingleOrDefault();
-        if (task is null || task.Status is not ("Pending" or "InProgress")) throw NotFound();
+        if (task is null || task.Status is not ("Pending" or "InProgress"))
+            throw NotFound();
         var target = task.Target;
         Guid? open = null;
         string? meaning = null;
@@ -116,13 +118,15 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
                              where item.Id == target.TargetId && item.Revision == target.CycleRevision &&
                                  !item.IsSuspended && entry.RetiredAt == null && item.DueAt <= now
                              select entry.Meaning).SingleOrDefaultAsync(ct);
-            if (meaning is null) throw NotFound();
+            if (meaning is null)
+                throw NotFound();
         }
         else if (target.Kind == PlanTaskKind.NewVocabulary)
         {
             meaning = await AuthoredVocabulary.Active(db).Where(e => e.Id == target.TargetId)
                 .Select(e => e.Meaning).SingleOrDefaultAsync(ct);
-            if (meaning is null) throw NotFound();
+            if (meaning is null)
+                throw NotFound();
         }
         else
         {
@@ -150,7 +154,9 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
         var state = seconds == 0 ? "Empty" : seconds < row.GoalMinutes * 60 ? "Partial" : "Full";
         // Unavailable resources are retained as history without current content/launch details.
         var safe = tasks.Select(t => t.Status == "Unavailable" ? t with
-        { Target = t.Target with { Title = "Học liệu không khả dụng" } } : t).ToArray();
+        {
+            Target = t.Target with { Title = "Học liệu không khả dụng" }
+        } : t).ToArray();
         return new(row.Id, row.Revision, row.Date, row.TimeZoneId, row.GoalMinutes, row.StartUtc, row.EndUtc,
             row.PlannerVersion, row.DurationVersion, state, seconds, safe, Read(row).Skipped);
     }
@@ -163,7 +169,11 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
         foreach (var batch in Read(row).Tasks.Where(t => taskId is null || t.Id == taskId).Chunk(128))
         {
             var pending = batch.Where(t => t.Status is not ("Completed" or "Unavailable")).ToArray();
-            if (pending.Length == 0) { output.AddRange(batch); continue; }
+            if (pending.Length == 0)
+            {
+                output.AddRange(batch);
+                continue;
+            }
             var assignmentIds = pending.Where(t => t.Target.Kind == PlanTaskKind.Assignment).Select(t => t.Target.TargetId).ToArray();
             var assignments = TeacherAssignmentQueries.Own(db, row.LearnerId).Where(a => assignmentIds.Contains(a.Id));
             var assignmentFacts = assignmentIds.Length == 0 ? Array.Empty<TeacherAssignmentQueries.Fact>() :
@@ -199,9 +209,13 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
             var available = await (from lesson in db.Set<Lesson>().AsNoTracking()
                                    join version in AvailableVersions on EF.Property<Guid>(lesson, "CourseVersionId") equals version.Id
                                    where lessonIds.Contains(lesson.Id) && versionIds.Contains(version.Id)
-                                   select new { LessonId = lesson.Id, VersionId = version.Id,
+                                   select new
+                                   {
+                                       LessonId = lesson.Id,
+                                       VersionId = version.Id,
                                        Grammar = version.Topics.Any(t => t.Slug == "grammar"),
-                                       Current = db.Set<PublicationWindow>().Any(w => w.CourseVersionId == version.Id && w.EndedAt == null) })
+                                       Current = db.Set<PublicationWindow>().Any(w => w.CourseVersionId == version.Id && w.EndedAt == null)
+                                   })
                                    .ToListAsync(ct);
             var enrollments = await Owned(row.LearnerId).Where(e => versionIds.Contains(e.CourseVersionId)).ToListAsync(ct);
             var availableEntries = await (from item in SelectedItems(row.LearnerId, now)
@@ -215,7 +229,11 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
                                           select new { ItemId = item.Id, EntryId = entry.Id }).ToListAsync(ct);
             foreach (var task in batch)
             {
-                if (task.Status is "Completed" or "Unavailable") { output.Add(task); continue; }
+                if (task.Status is "Completed" or "Unavailable")
+                {
+                    output.Add(task);
+                    continue;
+                }
                 var t = task.Target;
                 Guid? fact = t.Kind switch
                 {
@@ -229,7 +247,11 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
                         s.CompletedAt >= task.AddedAt && (t.Kind != PlanTaskKind.Resume || s.Id == t.TargetId))
                         .Select(s => (Guid?)s.Id).FirstOrDefault()
                 };
-                if (fact.HasValue) { output.Add(task with { Status = "Completed", CompletionFactId = fact, Reason = null }); continue; }
+                if (fact.HasValue)
+                {
+                    output.Add(task with { Status = "Completed", CompletionFactId = fact, Reason = null });
+                    continue;
+                }
 
                 var curriculum = selected.SingleOrDefault(i => i.Id == t.CurriculumItemId &&
                     i.CurriculumVersionId == t.CurriculumVersionId && i.ChapterId == t.ChapterId);
@@ -279,8 +301,10 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
         for (var offset = 0; ; offset += size)
         {
             var page = await query.Skip(offset).Take(size).ToListAsync(ct);
-            foreach (var item in page) yield return item;
-            if (page.Count < size) yield break;
+            foreach (var item in page)
+                yield return item;
+            if (page.Count < size)
+                yield break;
         }
     }
 
@@ -319,7 +343,14 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
         var due = from item in Bank(learnerId)
                   join entry in db.Set<VocabularyEntry>().AsNoTracking() on item.EntryId equals entry.Id
                   where !item.IsSuspended && item.DueAt <= now && entry.RetiredAt == null
-                  select new { item.Id, item.Revision, entry.DisplayTerm, item.DueAt, EntryId = entry.Id };
+                  select new
+                  {
+                      item.Id,
+                      item.Revision,
+                      entry.DisplayTerm,
+                      item.DueAt,
+                      EntryId = entry.Id
+                  };
         await foreach (var item in Pages(due.OrderBy(x => x.DueAt).ThenBy(x => x.EntryId).ThenBy(x => x.Id), ct))
             yield return new(PlanTaskKind.DueReview, $"review:{item.Id:D}:{item.Revision:D}", item.DisplayTerm,
                 PlanDurationV1.DueReviewSeconds, item.Id, CycleRevision: item.Revision);
@@ -348,22 +379,29 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
                 continue;
             }
             if (item.CourseVersionId is not Guid versionId || item.LessonId is not Guid lessonId ||
-                await complete.AnyAsync(s => s.CourseVersionId == versionId && s.LessonId == lessonId, ct)) continue;
+                await complete.AnyAsync(s => s.CourseVersionId == versionId && s.LessonId == lessonId, ct))
+                continue;
             var enrollment = await Owned(learnerId).SingleOrDefaultAsync(e => e.CourseVersionId == versionId, ct);
-            if (enrollment?.Status == EnrollmentStatus.Withdrawn) continue;
+            if (enrollment?.Status == EnrollmentStatus.Withdrawn)
+                continue;
             var title = await AvailableVersions.Where(v => v.Id == versionId &&
                 (item.Kind != CurriculumResourceKind.GrammarLesson || v.Topics.Any(t => t.Slug == "grammar")) &&
                 (enrollment != null || db.Set<PublicationWindow>().Any(w => w.CourseVersionId == v.Id && w.EndedAt == null)))
                 .SelectMany(v => v.Lessons).Where(l => l.Id == lessonId).Select(l => l.Title).SingleOrDefaultAsync(ct);
-            if (title is null) continue;
+            if (title is null)
+                continue;
             yield return new(PlanTaskKind.CurriculumLesson, LessonScope(versionId, lessonId), title,
                 await LessonSeconds(lessonId, ct), lessonId, versionId, lessonId, enrollment?.Id,
                 CurriculumVersionId: item.CurriculumVersionId, ChapterId: item.ChapterId, CurriculumItemId: item.Id);
         }
         var enrollments = Owned(learnerId).Where(e => e.Status != EnrollmentStatus.Withdrawn &&
             AvailableVersions.Any(v => v.Id == e.CourseVersionId))
-            .Select(e => new { Enrollment = e, LastActivity = OwnedSessions(learnerId).Where(s => s.EnrollmentId == e.Id)
-                .Max(s => (DateTimeOffset?)s.LastActivityAt) })
+            .Select(e => new
+            {
+                Enrollment = e,
+                LastActivity = OwnedSessions(learnerId).Where(s => s.EnrollmentId == e.Id)
+                .Max(s => (DateTimeOffset?)s.LastActivityAt)
+            })
             .OrderByDescending(e => e.LastActivity).ThenByDescending(e => e.Enrollment.EnrolledAt).ThenBy(e => e.Enrollment.Id);
         await foreach (var row in Pages(enrollments, ct))
         {
@@ -372,7 +410,13 @@ internal sealed class DailyPlanStore(StudyDbContext db, StudyDayStore studyDays,
                           join section in db.Sections.AsNoTracking() on l.SectionId equals section.Id
                           where EF.Property<Guid>(l, "CourseVersionId") == enrollment.CourseVersionId &&
                               !complete.Any(s => s.CourseVersionId == enrollment.CourseVersionId && s.LessonId == l.Id)
-                          select new { l.Id, l.Title, SectionPosition = section.Position, l.Position };
+                          select new
+                          {
+                              l.Id,
+                              l.Title,
+                              SectionPosition = section.Position,
+                              l.Position
+                          };
             await foreach (var lesson in Pages(lessons.OrderBy(l => l.SectionPosition).ThenBy(l => l.Position).ThenBy(l => l.Id), ct))
                 yield return new(PlanTaskKind.EnrollmentLesson, LessonScope(enrollment.CourseVersionId, lesson.Id), lesson.Title,
                     await LessonSeconds(lesson.Id, ct), lesson.Id, enrollment.CourseVersionId, lesson.Id, enrollment.Id);

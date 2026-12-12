@@ -78,7 +78,8 @@ public sealed class CourseCloneTests
                             (clonedExercise.EvaluatorVersion, clonedExercise.AnswerJson, clonedExercise.Feedback, clonedExercise.Required,
                                 clonedExercise.MaxPoints, clonedExercise.Hint));
                     }
-                    else Assert.Null(clonedBlock.Exercise);
+                    else
+                        Assert.Null(clonedBlock.Exercise);
                 }
             }
         }
@@ -190,7 +191,8 @@ public sealed class CourseCloneTests
                 foreach (var block in lesson.Blocks)
                 {
                     ids.Add(block.Id, Guid.NewGuid());
-                    if (block.Exercise is { } exercise) ids.Add(exercise.Id, Guid.NewGuid());
+                    if (block.Exercise is { } exercise)
+                        ids.Add(exercise.Id, Guid.NewGuid());
                 }
             }
         }

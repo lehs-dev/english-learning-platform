@@ -26,12 +26,14 @@ internal sealed class LegacyContentMutationBoundary(StudyDbContext db, IHttpCont
             !Guid.TryParse(principal.FindFirstValue(claims.UserIdClaimType), out var id) || id != actor.Id)
             throw InvalidSession();
         var stamp = principal.FindFirstValue(claims.SecurityStampClaimType);
-        if (string.IsNullOrWhiteSpace(stamp)) throw InvalidSession();
+        if (string.IsNullOrWhiteSpace(stamp))
+            throw InvalidSession();
 
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var currentStamp = await db.Users.AsNoTracking().Where(u => u.Id == id)
             .Select(u => u.SecurityStamp).SingleOrDefaultAsync(ct);
-        if (!string.Equals(currentStamp, stamp, StringComparison.Ordinal)) throw InvalidSession();
+        if (!string.Equals(currentStamp, stamp, StringComparison.Ordinal))
+            throw InvalidSession();
         var current = await identity.GetActorAsync(id, ct) ?? throw InvalidSession();
         if (!current.Has(permission) || (permission != Permissions.Create && !current.Has(Permissions.AdminAccess)))
             throw new UseCaseException(403, "access.denied", "Permission denied.");
@@ -43,7 +45,8 @@ internal sealed class LegacyContentMutationBoundary(StudyDbContext db, IHttpCont
         {
             var required = permission == Permissions.Review ? Permissions.ReturnContent : permission;
             var governed = await authority.RequireAsync(required, false, false, ct);
-            if (governed.UserId != actor.Id) throw InvalidSession();
+            if (governed.UserId != actor.Id)
+                throw InvalidSession();
         }
         var result = await operation(current);
         await tx.CommitAsync(ct);

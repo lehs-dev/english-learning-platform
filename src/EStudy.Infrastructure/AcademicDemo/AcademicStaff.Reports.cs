@@ -42,7 +42,8 @@ public sealed partial class AcademicStaff
                 throw AcademicStudy.Invalid("Chọn trạng thái phiên bản khóa hợp lệ.");
             status = Enum.Parse<PublicationStatus>(courseStatus);
         }
-        if (courseVersionId.HasValue && !courses.Any(course => course.Id == courseVersionId)) throw AcademicStudy.Missing();
+        if (courseVersionId.HasValue && !courses.Any(course => course.Id == courseVersionId))
+            throw AcademicStudy.Missing();
         var lessons = await (from version in versions
                              from lesson in version.Lessons
                              orderby version.Title, version.Number descending, lesson.Position, lesson.Id
@@ -80,16 +81,24 @@ public sealed partial class AcademicStaff
         var completions = await sessions.Where(session => session.Status == SessionStatus.Completed &&
                 session.CompletedAt >= beginning && session.CompletedAt < until && session.Completion != null)
             .GroupBy(session => session.LessonId)
-            .Select(group => new { id = group.Key, completed = group.Select(session => session.EnrollmentId).Distinct().Count(),
-                passed = group.Where(session => session.Completion!.Passed == true).Select(session => session.EnrollmentId).Distinct().Count() })
+            .Select(group => new
+            {
+                id = group.Key,
+                completed = group.Select(session => session.EnrollmentId).Distinct().Count(),
+                passed = group.Where(session => session.Completion!.Passed == true).Select(session => session.EnrollmentId).Distinct().Count()
+            })
             .ToDictionaryAsync(row => row.id, ct);
         var quizzes = await (from answer in db.Set<AnswerSubmission>().AsNoTracking()
                              join session in sessions on answer.SessionId equals session.Id
                              where answer.EvaluatorVersion == QuizExercise.Version && answer.OccurredAt >= beginning && answer.OccurredAt < until &&
                                  (session.Mode != SessionMode.Test || session.Status == SessionStatus.Completed)
                              group answer by session.LessonId into grouped
-                             select new { id = grouped.Key, total = grouped.Count(),
-                                 average = grouped.Average(answer => 100m * answer.EarnedPoints / answer.MaxPoints) }).ToDictionaryAsync(row => row.id, ct);
+                             select new
+                             {
+                                 id = grouped.Key,
+                                 total = grouped.Count(),
+                                 average = grouped.Average(answer => 100m * answer.EarnedPoints / answer.MaxPoints)
+                             }).ToDictionaryAsync(row => row.id, ct);
         var comments = db.Set<AcademicDiscussionComment>().AsNoTracking();
         var unanswered = await (from root in comments
                                 join version in scoped on root.CourseVersionId equals version.Id
@@ -100,15 +109,31 @@ public sealed partial class AcademicStaff
                                 select new { id = grouped.Key, count = grouped.Count() }).ToDictionaryAsync(row => row.id, row => row.count, ct);
         return new
         {
-            first, last, courses, lessons,
-            enrollments = enrollments.Length, learners = enrollments.Distinct().Count(),
-            courseRows = selectedCourses.Select(course => new { course.Id, course.Title, course.Number, course.status,
-                    enrollments = eligibleByCourse.GetValueOrDefault(course.Id), completed = graduated[course.Id].Count() }),
+            first,
+            last,
+            courses,
+            lessons,
+            enrollments = enrollments.Length,
+            learners = enrollments.Distinct().Count(),
+            courseRows = selectedCourses.Select(course => new
+            {
+                course.Id,
+                course.Title,
+                course.Number,
+                course.status,
+                enrollments = eligibleByCourse.GetValueOrDefault(course.Id),
+                completed = graduated[course.Id].Count()
+            }),
             rows = selectedLessons.Where(lesson => !lessonId.HasValue || lesson.Id == lessonId).Select(lesson => new
             {
-                lesson.Id, lesson.Title, lesson.versionId, completed = completions.GetValueOrDefault(lesson.Id)?.completed ?? 0,
-                passed = completions.GetValueOrDefault(lesson.Id)?.passed ?? 0, enrollments = eligibleByCourse.GetValueOrDefault(lesson.versionId),
-                quizAttempts = quizzes.GetValueOrDefault(lesson.Id)?.total ?? 0, averageQuiz = quizzes.GetValueOrDefault(lesson.Id)?.average,
+                lesson.Id,
+                lesson.Title,
+                lesson.versionId,
+                completed = completions.GetValueOrDefault(lesson.Id)?.completed ?? 0,
+                passed = completions.GetValueOrDefault(lesson.Id)?.passed ?? 0,
+                enrollments = eligibleByCourse.GetValueOrDefault(lesson.versionId),
+                quizAttempts = quizzes.GetValueOrDefault(lesson.Id)?.total ?? 0,
+                averageQuiz = quizzes.GetValueOrDefault(lesson.Id)?.average,
                 unanswered = unanswered.GetValueOrDefault(lesson.Id),
             }),
         };

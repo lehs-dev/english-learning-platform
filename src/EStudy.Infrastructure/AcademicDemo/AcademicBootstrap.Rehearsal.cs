@@ -23,7 +23,8 @@ public static partial class AcademicBootstrap
         {
             var key = "rehearsal-course-" + sample.Key;
             var courseId = Stable(key);
-            if (await db.CourseVersions.AnyAsync(version => version.CourseId == courseId, ct)) continue;
+            if (await db.CourseVersions.AnyAsync(version => version.CourseId == courseId, ct))
+                continue;
 
             var version = CourseVersion.Create(courseId, Stable(key + "-v1"), sample.Author, sample.Title, sample.Level,
                 Stable(key + "-draft"), sample.Summary, sample.Objective, createdAt: now);
@@ -50,13 +51,18 @@ public static partial class AcademicBootstrap
 
         foreach (var material in RehearsalMaterials())
         {
-            if (await db.Set<AcademicMaterialRow>().AnyAsync(row => row.Id == material.Id, ct)) continue;
+            if (await db.Set<AcademicMaterialRow>().AnyAsync(row => row.Id == material.Id, ct))
+                continue;
             var normalized = material with { Data = AcademicMaterialContent.Normalize(material.Module, material.Data) };
             AcademicMaterialContent.RequirePublishable(normalized, source);
             db.Add(new AcademicMaterialRow
             {
-                Id = material.Id, Module = material.Module, Version = 1, Revision = Stable(material.Id + "-revision"),
-                Published = JsonSerializer.Serialize(normalized.Data, Json), UpdatedAt = now
+                Id = material.Id,
+                Module = material.Module,
+                Version = 1,
+                Revision = Stable(material.Id + "-revision"),
+                Published = JsonSerializer.Serialize(normalized.Data, Json),
+                UpdatedAt = now
             });
         }
 
@@ -84,9 +90,15 @@ public static partial class AcademicBootstrap
             var options = question.Options.Select((text, choice) => new QuizOption($"{questionId}-{choice}", text)).ToArray();
             db.Add(new AcademicQuestion
             {
-                Id = id, TeacherId = version.AuthorId, Level = version.Level.ToString(), Prompt = question.Prompt,
-                OptionsJson = JsonSerializer.Serialize(question.Options, Json), CorrectIndex = question.CorrectIndex,
-                Explanation = question.Explanation, UpdatedAt = now, Revision = Stable($"{key}-question-revision-{index + 1}")
+                Id = id,
+                TeacherId = version.AuthorId,
+                Level = version.Level.ToString(),
+                Prompt = question.Prompt,
+                OptionsJson = JsonSerializer.Serialize(question.Options, Json),
+                CorrectIndex = question.CorrectIndex,
+                Explanation = question.Explanation,
+                UpdatedAt = now,
+                Revision = Stable($"{key}-question-revision-{index + 1}")
             });
             questions.Add(new(questionId, question.Prompt, options));
             answers.Add(new(questionId, options[question.CorrectIndex].Id, question.Explanation));

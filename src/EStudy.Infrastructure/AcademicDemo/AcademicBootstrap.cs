@@ -38,10 +38,12 @@ public static partial class AcademicBootstrap
 
     private static bool IsTarget(string? connection)
     {
-        if (string.IsNullOrWhiteSpace(connection)) return false;
+        if (string.IsNullOrWhiteSpace(connection))
+            return false;
         var sql = new SqlConnectionStringBuilder(connection);
         if (sql.InitialCatalog != DatabaseName || !string.IsNullOrEmpty(sql.AttachDBFilename) ||
-            !string.IsNullOrEmpty(sql.FailoverPartner)) return false;
+            !string.IsNullOrEmpty(sql.FailoverPartner))
+            return false;
         var parts = sql.DataSource.Trim().Split(',');
         var host = parts[0].StartsWith("tcp:", StringComparison.OrdinalIgnoreCase) ? parts[0][4..] : parts[0];
         return (parts.Length == 1 || (parts.Length == 2 && ushort.TryParse(parts[1], out var port) && port > 0)) &&
@@ -71,7 +73,8 @@ public static partial class AcademicBootstrap
         var teacherPassword = await ReadPasswordAsync("TeacherPassword");
         var adminPassword = await ReadPasswordAsync("AdminPassword");
 
-        if (reset) await db.Database.EnsureDeletedAsync(ct);
+        if (reset)
+            await db.Database.EnsureDeletedAsync(ct);
         await db.Database.MigrateAsync(ct);
 
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
@@ -201,7 +204,14 @@ public static partial class AcademicBootstrap
                     Check(await users.ResetPasswordAsync(user, await users.GeneratePasswordResetTokenAsync(user), password));
                 return;
             }
-            user = new() { Id = id, UserName = username ?? email, Email = email, EmailConfirmed = true, LockoutEnabled = true };
+            user = new()
+            {
+                Id = id,
+                UserName = username ?? email,
+                Email = email,
+                EmailConfirmed = true,
+                LockoutEnabled = true
+            };
             Check(await users.CreateAsync(user, password));
             var joinedAt = now.AddDays(-45);
             db.AccountStates.Add(kind == "Learner" ? AccountState.NewLearner(id, name, joinedAt)
@@ -213,13 +223,15 @@ public static partial class AcademicBootstrap
                     "Asia/Ho_Chi_Minh", "ShowName", name, Stable("profile-" + id), joinedAt));
             }
             await db.SaveChangesAsync(ct);
-            if (role is not null) Check(await users.AddToRoleAsync(user, role));
+            if (role is not null)
+                Check(await users.AddToRoleAsync(user, role));
         }
 
         async Task EnsureCourse(string key, Guid versionId, string title, string lessonTitle, string prompt, string answer,
             bool publish, string? topicSlug)
         {
-            if (await db.CourseVersions.AnyAsync(row => row.Id == versionId, ct)) return;
+            if (await db.CourseVersions.AnyAsync(row => row.Id == versionId, ct))
+                return;
             var topics = topicSlug is null ? [] : await db.Topics.Where(t => t.Slug == topicSlug).ToArrayAsync(ct);
             var version = CourseVersion.Create(Stable("course-" + key), versionId, Teacher, title, ProficiencyLevel.A1,
                 Guid.NewGuid(), "Bài học tiếng Anh do nhóm EStudy biên soạn.", "Luyện các mẫu câu quen thuộc.", topics, createdAt: now);
@@ -233,7 +245,8 @@ public static partial class AcademicBootstrap
                 normalizeTypingAnswer: true);
             version.SubmitForReview(Guid.NewGuid(), Stable("review-" + key), now);
             db.CourseVersions.Add(version);
-            if (!publish) return;
+            if (!publish)
+                return;
             version.Approve(Admin, Guid.NewGuid(), now);
             version.Publish(Admin, now, Guid.NewGuid());
             db.Set<PublicationWindow>().Add(PublicationWindow.Open(Stable("publication-" + key), version, Admin, now));
@@ -244,7 +257,8 @@ public static partial class AcademicBootstrap
     {
         const string key = "a1-verb-to-be-quiz-review";
         var versionId = Stable("version-" + key);
-        if (await db.CourseVersions.AnyAsync(row => row.Id == versionId, ct)) return;
+        if (await db.CourseVersions.AnyAsync(row => row.Id == versionId, ct))
+            return;
 
         var topics = await db.Topics.Where(topic => topic.Slug == "grammar").ToArrayAsync(ct);
         var version = CourseVersion.Create(Stable("course-" + key), versionId, Teacher,
@@ -278,9 +292,15 @@ public static partial class AcademicBootstrap
             var id = Stable($"{key}-question-{index + 1}");
             db.Set<AcademicQuestion>().Add(new()
             {
-                Id = id, TeacherId = Teacher, Level = "A1", Prompt = item.Prompt,
+                Id = id,
+                TeacherId = Teacher,
+                Level = "A1",
+                Prompt = item.Prompt,
                 OptionsJson = JsonSerializer.Serialize(item.Options, AcademicCatalog.Json),
-                CorrectIndex = item.CorrectIndex, Explanation = item.Explanation, UpdatedAt = now, Revision = Guid.NewGuid()
+                CorrectIndex = item.CorrectIndex,
+                Explanation = item.Explanation,
+                UpdatedAt = now,
+                Revision = Guid.NewGuid()
             });
             var questionId = id.ToString("N");
             var options = item.Options.Select((text, optionIndex) => new QuizOption($"{questionId}-{optionIndex}", text)).ToArray();
@@ -314,7 +334,8 @@ public static partial class AcademicBootstrap
 
     internal static void Check(IdentityResult result)
     {
-        if (!result.Succeeded) throw new UseCaseException(400, "academic.identity",
+        if (!result.Succeeded)
+            throw new UseCaseException(400, "academic.identity",
             string.Join(" ", result.Errors.Select(error => error.Description)));
     }
 

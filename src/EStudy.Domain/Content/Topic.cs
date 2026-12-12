@@ -40,10 +40,12 @@ public sealed class Topic
     public static bool TryFromSlug(string? slug, out Topic topic)
     {
         topic = null!;
-        if (string.IsNullOrWhiteSpace(slug)) return false;
+        if (string.IsNullOrWhiteSpace(slug))
+            return false;
         var normalized = slug.Trim().ToLowerInvariant();
         var entry = CatalogueEntries.FirstOrDefault(e => e.Slug == normalized);
-        if (entry == default) return false;
+        if (entry == default)
+            return false;
         topic = new Topic(entry.Id, entry.Slug, entry.Name);
         return true;
     }

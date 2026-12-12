@@ -33,23 +33,28 @@ public sealed class QuizExercise
         var prompt = JsonSerializer.Deserialize<QuizPrompt>(promptJson, Json);
         var rubric = JsonSerializer.Deserialize<QuizRubric>(rubricJson, Json);
         if (prompt is null || !Required(prompt.Prompt, 160) || prompt.Questions is not { Length: >= 1 and <= MaxQuestions } ||
-            rubric?.Answers is null || rubric.Answers.Length != prompt.Questions.Length) throw Invalid();
+            rubric?.Answers is null || rubric.Answers.Length != prompt.Questions.Length)
+            throw Invalid();
         var questionIds = new HashSet<string>(StringComparer.Ordinal);
         var optionIds = new HashSet<string>(StringComparer.Ordinal);
         var answers = new Dictionary<string, QuizKey>(StringComparer.Ordinal);
         foreach (var answer in rubric.Answers)
         {
             if (answer is null || !Required(answer.QuestionId, 64) || !Required(answer.OptionId, 80) ||
-                answer.Explanation?.Length > 2000 || !answers.TryAdd(answer.QuestionId, answer)) throw Invalid();
+                answer.Explanation?.Length > 2000 || !answers.TryAdd(answer.QuestionId, answer))
+                throw Invalid();
         }
         foreach (var question in prompt.Questions)
         {
             if (question is null || !Required(question.Id, 64) || !questionIds.Add(question.Id) || !Required(question.Prompt, 2000) ||
                 question.Passage?.Length > 4000 || question.AudioAssetId == Guid.Empty || question.Options is not { Length: >= 2 and <= 8 } ||
-                !answers.TryGetValue(question.Id, out var answer)) throw Invalid();
+                !answers.TryGetValue(question.Id, out var answer))
+                throw Invalid();
             foreach (var option in question.Options)
-                if (option is null || !Required(option.Id, 80) || !optionIds.Add(option.Id) || !Required(option.Text, 600)) throw Invalid();
-            if (!question.Options.Any(option => option.Id == answer.OptionId)) throw Invalid();
+                if (option is null || !Required(option.Id, 80) || !optionIds.Add(option.Id) || !Required(option.Text, 600))
+                    throw Invalid();
+            if (!question.Options.Any(option => option.Id == answer.OptionId))
+                throw Invalid();
         }
         return new(prompt, answers);
     }
@@ -57,12 +62,14 @@ public sealed class QuizExercise
     public IReadOnlyList<QuizReview> Review(IReadOnlyCollection<string> submitted)
     {
         var selected = submitted.ToHashSet(StringComparer.Ordinal);
-        if (selected.Count != submitted.Count || selected.Count != Prompt.Questions.Length) throw InvalidAnswer();
+        if (selected.Count != submitted.Count || selected.Count != Prompt.Questions.Length)
+            throw InvalidAnswer();
         var result = new List<QuizReview>();
         foreach (var question in Prompt.Questions)
         {
             var choices = question.Options.Where(option => selected.Contains(option.Id)).ToArray();
-            if (choices.Length != 1) throw InvalidAnswer();
+            if (choices.Length != 1)
+                throw InvalidAnswer();
             var answer = answers[question.Id];
             var reference = question.Options.Single(option => option.Id == answer.OptionId);
             result.Add(new(question.Prompt, choices[0].Text, reference.Text, answer.Explanation, choices[0].Id == reference.Id));

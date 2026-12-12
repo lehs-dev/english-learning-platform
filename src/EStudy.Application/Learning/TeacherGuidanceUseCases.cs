@@ -65,7 +65,10 @@ public sealed class TeacherGuidanceUseCases(ITeacherGuidance store)
             input.PreviousRelationshipId == Guid.Empty || input.ExpectedPreviousRevision == Guid.Empty)
             throw new UseCaseException(400, "guided.consent_required", "Explicit current sharing consent and expected offering/version required.");
         string alias;
-        try { alias = EStudy.Domain.Learning.LearningRelationship.ValidateAlias(input.Alias); }
+        try
+        {
+            alias = EStudy.Domain.Learning.LearningRelationship.ValidateAlias(input.Alias);
+        }
         catch (EStudy.Domain.Common.DomainException ex) { throw new UseCaseException(400, ex.Code, ex.Message); }
         return store.JoinAsync(id, input with { Alias = alias }, ct);
     }

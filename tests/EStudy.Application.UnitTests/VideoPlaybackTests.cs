@@ -40,7 +40,13 @@ public sealed class VideoPlaybackTests
     [Fact]
     public async Task ExplicitlyOptionalCompanionsAllowPrimaryWithoutFallingBackFromBlockedAssets()
     {
-        var snapshot = Snapshot() with { AllowMissingCompanions = true, Captions = null, Transcript = null, Kind = "audio" };
+        var snapshot = Snapshot() with
+        {
+            AllowMissingCompanions = true,
+            Captions = null,
+            Transcript = null,
+            Kind = "audio"
+        };
         var store = new Store { Value = snapshot };
         var dto = await new VideoPlaybackUseCase(store, store).GetAsync(ActorFor(Learner), Session, Block, default);
         Assert.Equal("Ready", dto.State);

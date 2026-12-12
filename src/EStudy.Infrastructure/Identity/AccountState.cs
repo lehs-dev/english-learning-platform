@@ -20,7 +20,8 @@ public sealed class AccountState
 
     internal static AccountState NewAcademicStaff(Guid userId, string displayName, string kind, DateTimeOffset now)
     {
-        if (kind is not ("Admin" or "Teacher")) throw new ArgumentOutOfRangeException(nameof(kind));
+        if (kind is not ("Admin" or "Teacher"))
+            throw new ArgumentOutOfRangeException(nameof(kind));
         var state = NewLearner(userId, displayName, now);
         state.AccountKind = kind;
         return state;
@@ -28,21 +29,29 @@ public sealed class AccountState
 
     internal static AccountState NewTeacher(Guid userId, DateTimeOffset now) => new()
     {
-        UserId = userId, AccountKind = "Teacher", ActivationState = "PendingActivation", UpdatedAt = now, Rev = Guid.NewGuid()
+        UserId = userId,
+        AccountKind = "Teacher",
+        ActivationState = "PendingActivation",
+        UpdatedAt = now,
+        Rev = Guid.NewGuid()
     };
 
     internal void ActivateTeacher(DateTimeOffset now)
     {
         if (AccountKind != "Teacher" || ActivationState != "PendingActivation" || IsSuspended)
             throw new UseCaseException(409, "identity.activation_conflict", "Teacher cannot be activated.");
-        ActivationState = "Active"; ActivatedAt = now; UpdatedAt = now; Rev = Guid.NewGuid();
+        ActivationState = "Active";
+        ActivatedAt = now;
+        UpdatedAt = now;
+        Rev = Guid.NewGuid();
     }
 
     internal void RenewTeacherActivation(DateTimeOffset now)
     {
         if (AccountKind != "Teacher" || ActivationState != "PendingActivation" || IsSuspended)
             throw new UseCaseException(409, "identity.activation_conflict", "Teacher cannot be reissued.");
-        UpdatedAt = now; Rev = Guid.NewGuid();
+        UpdatedAt = now;
+        Rev = Guid.NewGuid();
     }
 
     internal void ChangeSuspension(Guid actorId, Guid expectedRevision, bool suspend, string reason, DateTimeOffset now)

@@ -48,13 +48,18 @@ public static class ControlledGovernanceUpgrade
         var audits = db.Set<GovernanceAuditLog>();
         var initial = await audits.AsNoTracking().SingleOrDefaultAsync(a => a.Action == ControlledGovernanceBootstrap.Action, ct)
             ?? throw new InvalidOperationException("Controlled initial provisioning is required.");
-        if (await audits.AnyAsync(a => a.Action == Action, ct)) { await tx.CommitAsync(ct); return; }
+        if (await audits.AnyAsync(a => a.Action == Action, ct))
+        {
+            await tx.CommitAsync(ct);
+            return;
+        }
         using var details = JsonDocument.Parse(initial.SafeDetails!);
         var initialRoleId = details.RootElement.GetProperty("roleId").GetGuid();
         var target = initial.TargetId ?? throw new InvalidOperationException("Missing initial target provenance.");
         var original = details.RootElement.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()!)
             .ToHashSet(StringComparer.Ordinal);
-        if (!GovernancePolicy.HasSuperAdminCapabilities(original)) throw Invalid();
+        if (!GovernancePolicy.HasSuperAdminCapabilities(original))
+            throw Invalid();
         var normalizer = sp.GetRequiredService<ILookupNormalizer>();
         var adminRole = await db.Roles.SingleOrDefaultAsync(x => x.Id == initialRoleId, ct) ?? throw Invalid();
         if (adminRole.NormalizedName != normalizer.NormalizeName("ControlledInitialAdministrator") ||
@@ -71,7 +76,8 @@ public static class ControlledGovernanceUpgrade
         var eligible = await db.AccountStates.AnyAsync(s => s.UserId == target && s.AccountKind == "Learner" &&
             s.ActivationState == "Active" && s.ActivatedAt != null && !s.IsSuspended, ct);
         if (!eligible || !await db.Users.AnyAsync(u => u.Id == target && u.EmailConfirmed && u.PasswordHash != null &&
-            u.SecurityStamp != null, ct)) throw Invalid();
+            u.SecurityStamp != null, ct))
+            throw Invalid();
         var now = sp.GetRequiredService<TimeProvider>().GetUtcNow();
         var affected = new HashSet<Guid>();
         var changed = new List<object>();
@@ -109,7 +115,14 @@ public static class ControlledGovernanceUpgrade
         }
         await AuthorizationEpochs.AdvanceAsync(db, affected, ct);
         audits.Add(new(null, Action, "Role", initialRoleId, now, Guid.NewGuid(),
-            new { version, database, reason, changes = changed, affectedAccounts = affected.Count }));
+            new
+            {
+                version,
+                database,
+                reason,
+                changes = changed,
+                affectedAccounts = affected.Count
+            }));
         await db.SaveChangesAsync(ct);
         await sp.GetRequiredService<GovernanceAuthority>().RequireLastEligibleAsync(ct);
         await tx.CommitAsync(ct);

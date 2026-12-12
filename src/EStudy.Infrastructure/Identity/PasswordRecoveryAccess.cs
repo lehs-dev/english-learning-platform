@@ -35,7 +35,8 @@ internal sealed class PasswordRecoveryAccess(UserManager<IdentityUser<Guid>> use
     {
         ct.ThrowIfCancellationRequested();
         var user = await users.FindByEmailAsync(email);
-        if (user is null || !await EligibleAsync(user, ct) || !throttle.TryAcquire(user.Id)) return null;
+        if (user is null || !await EligibleAsync(user, ct) || !throttle.TryAcquire(user.Id))
+            return null;
         var token = await users.GeneratePasswordResetTokenAsync(user);
         return new(user.Id, user.Email!, WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token)));
     }
@@ -44,17 +45,22 @@ internal sealed class PasswordRecoveryAccess(UserManager<IdentityUser<Guid>> use
     {
         ct.ThrowIfCancellationRequested();
         string decoded;
-        try { decoded = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(token)); }
+        try
+        {
+            decoded = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(token));
+        }
         catch (FormatException) { return null; }
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var user = await users.FindByIdAsync(userId.ToString());
-        if (user is null || !await EligibleAsync(user, ct)) return null;
+        if (user is null || !await EligibleAsync(user, ct))
+            return null;
 
         // Identity validates purpose, user, security stamp and expiry; atomically saves
         // hash and a new security stamp using the concurrency stamp. A concurrent stale
         // reset fails rather than overwriting the winning password.
         var result = await users.ResetPasswordAsync(user, decoded, password);
-        if (!result.Succeeded) return null;
+        if (!result.Succeeded)
+            return null;
         await AuthorizationEpochs.AdvanceAsync(db, [user.Id], ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -63,11 +69,13 @@ internal sealed class PasswordRecoveryAccess(UserManager<IdentityUser<Guid>> use
 
     private async Task<bool> EligibleAsync(IdentityUser<Guid> user, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(user.Email) || !user.EmailConfirmed) return false;
+        if (string.IsNullOrEmpty(user.Email) || !user.EmailConfirmed)
+            return false;
         var state = await db.AccountStates.FindAsync([user.Id], ct);
         // A Teacher can reset only via its independently verified email.
         // The linked Learner email is never consulted or copied.
-        if (state?.AccountKind == "Teacher") return await TeacherCredentialEligibility.IsEligibleAsync(db, user, state, ct);
+        if (state?.AccountKind == "Teacher")
+            return await TeacherCredentialEligibility.IsEligibleAsync(db, user, state, ct);
         return state is null || (!state.IsSuspended && state.ActivationState == "Active" && state.AccountKind == "Learner");
     }
 }

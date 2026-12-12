@@ -8,7 +8,7 @@ public sealed class TeacherPublicProfileTests
     private static TeacherPublicProfile Draft()
     {
         var profile = new TeacherPublicProfile(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        profile.Edit(profile.Revision, Guid.NewGuid(), "Teacher", "Introduction", "Speaking", "Five years", ["A1","B1"]);
+        profile.Edit(profile.Revision, Guid.NewGuid(), "Teacher", "Introduction", "Speaking", "Five years", ["A1", "B1"]);
         return profile;
     }
 
@@ -52,7 +52,8 @@ public sealed class TeacherPublicProfileTests
     [Fact]
     public void InvalidInputAndStaleRevisionDoNotChangeDraft()
     {
-        var p = Draft(); var revision = p.Revision;
+        var p = Draft();
+        var revision = p.Revision;
         Assert.Throws<DomainException>(() => p.Edit(revision, Guid.NewGuid(), "Name", "Intro", "Speaking", "Experience", ["a1"]));
         Assert.Throws<DomainException>(() => p.Submit(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UnixEpoch));
         Assert.Equal(revision, p.Revision);

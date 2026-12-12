@@ -25,7 +25,13 @@ public sealed partial class AcademicStudy
             state.CompletedAt = at;
             await GrantCompletionXpAsync(learner, state, at, ct);
         }
-        db.Set<AcademicSession>().Add(new() { Id = id, LearnerId = learner, UpdatedAt = at, Payload = Encode(state) });
+        db.Set<AcademicSession>().Add(new()
+        {
+            Id = id,
+            LearnerId = learner,
+            UpdatedAt = at,
+            Payload = Encode(state)
+        });
         await db.SaveChangesAsync(ct);
     }
 
@@ -36,7 +42,8 @@ public sealed partial class AcademicStudy
         {
             var words = catalog.Words.Values.Where(word => word.Level == profile.Preferences.Level)
                 .OrderBy(word => word.En, StringComparer.Ordinal).Skip(index % 3).Take(4 + index % 4).ToArray();
-            foreach (var word in words) profile.Bank.Add(word.Id, new(0, now.AddDays(-1 - index % 10)));
+            foreach (var word in words)
+                profile.Bank.Add(word.Id, new(0, now.AddDays(-1 - index % 10)));
         }
         if (profile.CheckIns.Length == 0)
             profile.CheckIns = [Day(now.AddDays(-1 - index % 3)), Day(now.AddDays(-8 - index % 5))];

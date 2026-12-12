@@ -60,17 +60,21 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         RequireAuthor(actor);
         page = Math.Clamp(page, 1, 1000);
         var query = db.Set<AcademicQuestion>().AsNoTracking().Where(row => row.TeacherId == actor.Id && (row.ArchivedAt != null) == archived);
-        if (!string.IsNullOrWhiteSpace(q)) query = query.Where(row => row.Prompt.Contains(q.Trim()));
+        if (!string.IsNullOrWhiteSpace(q))
+            query = query.Where(row => row.Prompt.Contains(q.Trim()));
         if (!string.IsNullOrWhiteSpace(level))
         {
             var proficiency = RequiredLevel(level);
             query = query.Where(row => row.Level == proficiency);
         }
-        if (!string.IsNullOrWhiteSpace(skill)) query = query.Where(row => row.Skill == skill);
-        if (!string.IsNullOrWhiteSpace(topic)) query = query.Where(row => row.Topic.Contains(topic.Trim()));
+        if (!string.IsNullOrWhiteSpace(skill))
+            query = query.Where(row => row.Skill == skill);
+        if (!string.IsNullOrWhiteSpace(topic))
+            query = query.Where(row => row.Topic.Contains(topic.Trim()));
         var rows = await query.OrderByDescending(row => row.UpdatedAt).ThenBy(row => row.Id)
             .Skip((page - 1) * PageSize).Take(PageSize + 1).ToArrayAsync(ct);
-        if (rows.Length == 0) return new { page, hasMore = false, items = Array.Empty<object>() };
+        if (rows.Length == 0)
+            return new { page, hasMore = false, items = Array.Empty<object>() };
         var usage = (await db.Database.SqlQuery<QuestionUsage>($"""
             SELECT item.[QuestionId], COUNT(*) AS [Uses]
             FROM [content].[ContentBlocks] AS block
@@ -81,8 +85,13 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
                 AND item.[QuestionId] IS NOT NULL
             GROUP BY item.[QuestionId]
             """).ToListAsync(ct)).ToDictionary(row => row.QuestionId, row => row.Uses, StringComparer.Ordinal);
-        return new { page, hasMore = rows.Length > PageSize, items = rows.Take(PageSize).Select(row =>
-            Project(row, usage.GetValueOrDefault(row.Id.ToString("N")))) };
+        return new
+        {
+            page,
+            hasMore = rows.Length > PageSize,
+            items = rows.Take(PageSize).Select(row =>
+            Project(row, usage.GetValueOrDefault(row.Id.ToString("N"))))
+        };
     }
 
     public async Task<object> SelectAsync(Actor actor, QuestionSelection input, CancellationToken ct)
@@ -105,7 +114,8 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         {
             if (byLevel.TryGetValue(row.Level, out var bucket) && bucket.Count < input.Count && CanUseInQuiz(row, Options(row)))
                 bucket.Enqueue(row);
-            if (byLevel.Values.All(queue => queue.Count == input.Count)) break;
+            if (byLevel.Values.All(queue => queue.Count == input.Count))
+                break;
         }
 
         var available = byLevel.Values.Sum(queue => queue.Count);
@@ -135,7 +145,8 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
     {
         var row = id is Guid key ? await FindOwnedAsync(actor, key, ct) : null;
         RequireAuthor(actor);
-        if (row is not null && (row.Revision != input.Revision || row.ArchivedAt.HasValue)) throw Conflict();
+        if (row is not null && (row.Revision != input.Revision || row.ArchivedAt.HasValue))
+            throw Conflict();
         if (!string.IsNullOrWhiteSpace(input.Passage) || input.AudioAssetId.HasValue)
             throw AcademicStudy.Invalid("Đưa ngữ cảnh vào nội dung câu hỏi. Hãy gắn âm thanh vào bài học.");
         var options = input.Options?.Select(option => option?.Trim()).ToArray();
@@ -151,10 +162,12 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         row.Level = level;
         row.OptionsJson = JsonSerializer.Serialize(options, Json);
         row.CorrectIndex = input.CorrectIndex.Value;
-        if (input.ExplanationSpecified) row.Explanation = string.IsNullOrEmpty(explanation) ? null : explanation;
+        if (input.ExplanationSpecified)
+            row.Explanation = string.IsNullOrEmpty(explanation) ? null : explanation;
         row.Revision = Guid.NewGuid();
         row.UpdatedAt = clock.GetUtcNow();
-        if (fresh) db.Add(row);
+        if (fresh)
+            db.Add(row);
         await CommitAsync(ct);
         return Project(row);
     }
@@ -163,9 +176,12 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         security.ExecuteAsync(actor, Permissions.Create, async current =>
         {
             var row = await FindOwnedAsync(current, id, ct);
-            if (row.Revision != command.Revision) throw Conflict();
+            if (row.Revision != command.Revision)
+                throw Conflict();
             var input = new QuestionInput(row.Prompt, Options(row), row.CorrectIndex, null, Level: row.Level)
-                { Explanation = row.Explanation };
+            {
+                Explanation = row.Explanation
+            };
             return await SaveCoreAsync(current, null, input, ct);
         }, ct);
 
@@ -173,7 +189,8 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         security.ExecuteAsync(actor, Permissions.Create, async current =>
         {
             var row = await FindOwnedAsync(current, id, ct);
-            if (row.Revision != command.Revision || row.ArchivedAt.HasValue) throw Conflict();
+            if (row.Revision != command.Revision || row.ArchivedAt.HasValue)
+                throw Conflict();
             row.ArchivedAt = row.UpdatedAt = clock.GetUtcNow();
             row.Revision = Guid.NewGuid();
             await CommitAsync(ct);
@@ -196,7 +213,8 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         var requested = ids.Where(id => !retained.ContainsKey(id.ToString("N")) || refresh.Contains(id)).ToArray();
         var source = await db.Set<AcademicQuestion>().AsNoTracking().Where(row => row.TeacherId == actor.Id &&
             row.ArchivedAt == null && requested.Contains(row.Id)).ToDictionaryAsync(row => row.Id, ct);
-        if (source.Count != requested.Length) throw AcademicStudy.Missing();
+        if (source.Count != requested.Length)
+            throw AcademicStudy.Missing();
         var questions = new List<QuizQuestion>();
         var keys = new List<QuizKey>();
         foreach (var id in ids)
@@ -227,10 +245,14 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         Guid revision, CancellationToken ct)
     {
         var version = await courses.FindAsync(versionId, ct);
-        if (version is null || !await courses.CanAuthorAsync(version, actor, ct)) throw AcademicStudy.Missing();
+        if (version is null || !await courses.CanAuthorAsync(version, actor, ct))
+            throw AcademicStudy.Missing();
         if (version.Revision != revision || version.Status is not (PublicationStatus.Draft or PublicationStatus.ChangesRequested))
             throw new UseCaseException(409, "content.stale_revision", "Chỉ sửa được bản nháp hiện tại. Hãy tải lại khóa học.");
-        try { return version.ReadQuiz(lessonId, blockId); }
+        try
+        {
+            return version.ReadQuiz(lessonId, blockId);
+        }
         catch (EStudy.Domain.Common.DomainException error) when (error.Code == "content.not_found") { throw AcademicStudy.Missing(); }
     }
 
@@ -254,8 +276,20 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
         var options = Options(row);
         return new
         {
-            row.Id, row.Prompt, row.Revision, row.Level, row.Skill, row.Topic, options,
-            row.CorrectIndex, row.Explanation, row.Passage, row.AudioAssetId, row.ArchivedAt, row.UpdatedAt, uses,
+            row.Id,
+            row.Prompt,
+            row.Revision,
+            row.Level,
+            row.Skill,
+            row.Topic,
+            options,
+            row.CorrectIndex,
+            row.Explanation,
+            row.Passage,
+            row.AudioAssetId,
+            row.ArchivedAt,
+            row.UpdatedAt,
+            uses,
             canUseInQuiz = CanUseInQuiz(row, options),
         };
     }
@@ -276,14 +310,19 @@ public sealed class AcademicQuestionBank(StudyDbContext db, ICourseRepository co
     private static string Required(string? value, int max)
     {
         var text = value?.Trim();
-        if (string.IsNullOrEmpty(text)) throw AcademicStudy.Invalid("Điền đầy đủ thông tin câu hỏi.");
-        if (text.Length > max) throw AcademicStudy.Invalid("Nội dung câu hỏi vượt độ dài cho phép.");
+        if (string.IsNullOrEmpty(text))
+            throw AcademicStudy.Invalid("Điền đầy đủ thông tin câu hỏi.");
+        if (text.Length > max)
+            throw AcademicStudy.Invalid("Nội dung câu hỏi vượt độ dài cho phép.");
         return text;
     }
 
     private async Task CommitAsync(CancellationToken ct)
     {
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
         catch (DbUpdateConcurrencyException) { throw Conflict(); }
     }
 

@@ -22,7 +22,8 @@ public sealed class TeacherRecoveryUseCases(ITeacherRecoveryStore store, ITeache
         if (input.Password is not { Length: >= 8 and <= 128 })
             throw new UseCaseException(400, "identity.invalid_password", "Current Teacher password required.");
         var link = await store.BeginAsync(input.ExpectedAccountId, email, input.Password, ct);
-        if (link is not null) await delivery.SendTeacherRecoveryAsync(link, ct);
+        if (link is not null)
+            await delivery.SendTeacherRecoveryAsync(link, ct);
     }
     public Task ConfirmAsync(TeacherRecoveryConfirmInput input, CancellationToken ct)
     {

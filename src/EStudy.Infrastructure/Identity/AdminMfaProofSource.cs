@@ -20,7 +20,8 @@ internal sealed class MfaSessionContext(IHttpContextAccessor http, IOptions<Iden
     internal async Task<MfaSessionIdentity?> ReadAsync()
     {
         var context = http.HttpContext;
-        if (context is null) return null;
+        if (context is null)
+            return null;
         // Read the authenticated application ticket, not arbitrary claims or headers.
         var ticket = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
         var principal = ticket.Principal;
@@ -40,7 +41,8 @@ internal sealed class AdminMfaProofSource(StudyDbContext db, MfaSessionContext s
     public async Task<GovernanceSessionProof?> ReadCurrentAsync(CancellationToken ct)
     {
         var current = await session.ReadAsync();
-        if (current is null || current.ExpiresAt <= clock.GetUtcNow()) return null;
+        if (current is null || current.ExpiresAt <= clock.GetUtcNow())
+            return null;
         var row = await db.Set<AdminMfaSession>().AsNoTracking()
             .SingleOrDefaultAsync(x => x.SessionId == current.SessionId && x.UserId == current.UserId, ct);
         if (row is null || row.RevokedAt is not null || row.SecurityStamp != current.Stamp ||

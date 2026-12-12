@@ -17,7 +17,9 @@ var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariab
 if (connection.DataSource.Split(',')[0] is not ("localhost" or "127.0.0.1") ||
     !connection.InitialCatalog.StartsWith("EStudyM0Engagement", StringComparison.Ordinal))
     throw new InvalidOperationException("Use an isolated local EStudyM0Engagement database.");
-var actor = Guid.Parse(args[0]); var learner = Guid.Parse(args[1]); var other = Guid.Parse(args[2]);
+var actor = Guid.Parse(args[0]);
+var learner = Guid.Parse(args[1]);
+var other = Guid.Parse(args[2]);
 if (new[] { actor, learner, other }.Distinct().Count() != 3) throw new InvalidOperationException("Distinct actors required.");
 var options = new DbContextOptionsBuilder<StudyDbContext>().UseSqlServer(connection.ConnectionString).Options;
 var authority = new FixtureAuthority(actor, learner, other);
@@ -97,17 +99,29 @@ async Task<LeaderboardModerationEvent> Change(Guid owner, Guid request, Guid? ex
 }
 async Task Reject(Func<Task> action, int status)
 {
-    try { await action(); throw new InvalidOperationException("Expected rejection."); }
+    try
+    {
+        await action();
+        throw new InvalidOperationException("Expected rejection.");
+    }
     catch (UseCaseException ex) when (ex.Status == status) { }
 }
 async Task RejectDomain(Func<Task> action)
 {
-    try { await action(); throw new InvalidOperationException("Expected domain rejection."); }
+    try
+    {
+        await action();
+        throw new InvalidOperationException("Expected domain rejection.");
+    }
     catch (DomainException) { }
 }
 async Task RejectWrite(Func<Task> action)
 {
-    try { await action(); throw new InvalidOperationException("Expected SQL rollback."); }
+    try
+    {
+        await action();
+        throw new InvalidOperationException("Expected SQL rollback.");
+    }
     catch (DbUpdateException) { }
 }
 var aliases = new LeaderboardAliases(RandomNumberGenerator.GetBytes(32));
@@ -142,7 +156,10 @@ Check(await db.Set<XpLedgerEntry>().CountAsync(x => x.OriginalGrantId == origina
 Check(await db.Set<GovernanceAuditLog>().CountAsync(x => x.Action == "engagement.xp.reverse" && x.TargetId == original.Id, ct) == 1, "Atomic audit.");
 
 await db.Database.ExecuteSqlRawAsync("ALTER TABLE governance.AuditLogs WITH NOCHECK ADD CONSTRAINT CK_EngagementFixture_Reverse CHECK (Action <> 'engagement.xp.reverse');", ct);
-try { await RejectWrite(() => Reverse(Guid.NewGuid(), grants[1].Id, learner)); }
+try
+{
+    await RejectWrite(() => Reverse(Guid.NewGuid(), grants[1].Id, learner));
+}
 finally { await db.Database.ExecuteSqlRawAsync("ALTER TABLE governance.AuditLogs DROP CONSTRAINT CK_EngagementFixture_Reverse;", ct); }
 Check(!await db.Set<XpLedgerEntry>().AnyAsync(x => x.OriginalGrantId == grants[1].Id, ct), "Audit failure rolls back reversal.");
 
@@ -157,7 +174,10 @@ authority.Allowed = false;
 await Reject(() => Change(other, excludedKey, null, true), 403);
 authority.Allowed = true;
 await db.Database.ExecuteSqlRawAsync("ALTER TABLE governance.AuditLogs WITH NOCHECK ADD CONSTRAINT CK_EngagementFixture_Reinstate CHECK (Action <> 'engagement.leaderboard.reinstate');", ct);
-try { await RejectWrite(() => Change(other, Guid.NewGuid(), excluded.Id, false)); }
+try
+{
+    await RejectWrite(() => Change(other, Guid.NewGuid(), excluded.Id, false));
+}
 finally { await db.Database.ExecuteSqlRawAsync("ALTER TABLE governance.AuditLogs DROP CONSTRAINT CK_EngagementFixture_Reinstate;", ct); }
 Check((await Rank(other)).You is null, "Failed audit rolls back reinstatement.");
 var reinstated = await Change(other, Guid.NewGuid(), excluded.Id, false);
@@ -172,7 +192,8 @@ Console.WriteLine("PASS E01/E03 SQL services: exact reversal, immutable original
 
 static void Check(bool condition, string message)
 {
-    if (!condition) throw new InvalidOperationException(message);
+    if (!condition)
+        throw new InvalidOperationException(message);
 }
 sealed class FixtureClock(DateTimeOffset at) : TimeProvider
 {

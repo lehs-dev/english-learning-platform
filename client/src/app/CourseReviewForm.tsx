@@ -24,16 +24,24 @@ export function CourseReviewForm({ review, busy, onSubmit }: Props) {
   return <form onSubmit={submit}>
     <fieldset disabled={busy}>
       <legend>Đánh giá khóa học</legend>
-      <label>Số sao
+      <label>
+        Số sao
         <select required value={rating || ''} onChange={event => setRating(Number(event.target.value))}>
           <option value="">Chọn từ 1 đến 5 sao</option>
-          {[1, 2, 3, 4, 5].map(value => <option key={value} value={value}>{value} sao</option>)}
+          {[1, 2, 3, 4, 5].map(value =>
+            <option key={value} value={value}>
+              {value} sao
+            </option>
+          )}
         </select>
       </label>
-      <label>Nhận xét (không bắt buộc)
+      <label>
+        Nhận xét (không bắt buộc)
         <textarea maxLength={2000} value={body} onChange={event => setBody(event.target.value)} />
       </label>
-      <button type="submit" disabled={busy || !valid}>{busy ? 'Đang lưu…' : 'Lưu đánh giá'}</button>
+      <button type="submit" disabled={busy || !valid}>
+        {busy ? 'Đang lưu…' : 'Lưu đánh giá'}
+      </button>
     </fieldset>
   </form>;
 }

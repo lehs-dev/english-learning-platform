@@ -25,7 +25,10 @@ internal sealed class PrivateMediaPayload
             throw Invalid();
         staging.Position = 0;
         var bytes = new byte[checked((int)asset.ByteLength)];
-        try { await staging.ReadExactlyAsync(bytes.AsMemory(), ct); }
+        try
+        {
+            await staging.ReadExactlyAsync(bytes.AsMemory(), ct);
+        }
         catch (EndOfStreamException) { throw Invalid(); }
         var extra = new byte[1];
         if (await staging.ReadAsync(extra.AsMemory(), ct) != 0 || !Matches(asset, bytes))

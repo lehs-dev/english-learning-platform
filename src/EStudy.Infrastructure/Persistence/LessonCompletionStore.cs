@@ -56,7 +56,8 @@ internal sealed class LessonCompletionStore(StudyDbContext db, IUnitOfWork unitO
                             where lesson.Id == completed.LessonId && version.Id == completed.CourseVersionId &&
                                 EF.Property<Guid>(section, "CourseVersionId") == version.Id
                             select new { section.LogicalId, version.CourseId }).SingleOrDefaultAsync(ct);
-        if (target?.LogicalId is not Guid sectionId || sectionId == Guid.Empty) return;
+        if (target?.LogicalId is not Guid sectionId || sectionId == Guid.Empty)
+            return;
         // Serialize composition eligibility with publication and takedown in the same transaction.
         await publications.AcquireAsync(target.CourseId, PublicationLock.Shared, ct);
         var versions = db.CourseVersions.AsNoTracking().Where(v => v.CourseId == target.CourseId && v.Status == PublicationStatus.Published);
@@ -65,21 +66,26 @@ internal sealed class LessonCompletionStore(StudyDbContext db, IUnitOfWork unitO
         if (await db.Sections.AnyAsync(s => versions.Any(v => v.Id == EF.Property<Guid>(s, "CourseVersionId")) &&
             (s.LogicalId == null || s.LogicalId == Guid.Empty), ct) ||
             await db.Set<Lesson>().AnyAsync(l => versions.Any(v => v.Id == EF.Property<Guid>(l, "CourseVersionId")) &&
-            (l.LogicalId == null || l.LogicalId == Guid.Empty), ct)) return;
+            (l.LogicalId == null || l.LogicalId == Guid.Empty), ct))
+            return;
         var occurrences = await db.Sections.AsNoTracking().Where(s => s.LogicalId == sectionId &&
             versions.Any(v => v.Id == EF.Property<Guid>(s, "CourseVersionId")))
             .Select(s => new { s.Id, VersionId = EF.Property<Guid>(s, "CourseVersionId") }).ToListAsync(ct);
-        if (!occurrences.Any(s => s.VersionId == completed.CourseVersionId)) return;
+        if (!occurrences.Any(s => s.VersionId == completed.CourseVersionId))
+            return;
         var physicalIds = occurrences.Select(s => s.Id).ToArray();
         var members = await db.Set<Lesson>().AsNoTracking().Where(l => physicalIds.Contains(l.SectionId))
             .Select(l => new { l.SectionId, l.LogicalId }).ToListAsync(ct);
-        if (members.Any(l => l.LogicalId is null || l.LogicalId == Guid.Empty)) return;
+        if (members.Any(l => l.LogicalId is null || l.LogicalId == Guid.Empty))
+            return;
         var current = occurrences.Single(s => s.VersionId == completed.CourseVersionId);
         var required = members.Where(l => l.SectionId == current.Id).Select(l => l.LogicalId!.Value).ToHashSet();
         if (required.Count == 0 || !required.Contains(logicalLessonId) ||
-            occurrences.Any(s => !required.SetEquals(members.Where(l => l.SectionId == s.Id).Select(l => l.LogicalId!.Value)))) return;
+            occurrences.Any(s => !required.SetEquals(members.Where(l => l.SectionId == s.Id).Select(l => l.LogicalId!.Value))))
+            return;
         var key = XpGrant.SectionCompleted(sectionId);
-        if (await db.Set<XpLedgerEntry>().AnyAsync(x => x.LearnerId == learnerId && x.SourceKey == key.SourceKey, ct)) return;
+        if (await db.Set<XpLedgerEntry>().AnyAsync(x => x.LearnerId == learnerId && x.SourceKey == key.SourceKey, ct))
+            return;
         var requiredIds = required.ToArray();
         var prior = await (from session in db.Sessions.AsNoTracking()
                            join enrollment in db.Enrollments.AsNoTracking() on session.EnrollmentId equals enrollment.Id

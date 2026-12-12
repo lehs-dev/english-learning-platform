@@ -38,12 +38,14 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
                 .Select(question => (question.AudioAssetId, "audio"))).Distinct();
         foreach (var (id, mimeType) in bindings)
         {
-            if (id is not Guid assetId) continue;
+            if (id is not Guid assetId)
+                continue;
             var asset = await db.Set<MediaAsset>().AsNoTracking().SingleOrDefaultAsync(row => row.Id == assetId, ct);
             if (asset is { Status: MediaStatus.Ready } && DemoMediaPolicy.Matches(asset.MimeType, mimeType) && mediaPolicy.IsApproved(asset))
             {
                 var payload = await db.Set<PrivateMediaPayload>().AsNoTracking().SingleOrDefaultAsync(row => row.AssetId == assetId, ct);
-                if (payload?.ReadVerified(asset) is not null) continue;
+                if (payload?.ReadVerified(asset) is not null)
+                    continue;
             }
             throw new UseCaseException(409, "media.course_resource_unavailable", "Media, phụ đề hoặc bản chép lời của khóa chưa sẵn sàng.");
         }
@@ -56,13 +58,17 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
     {
         // Topics are predefined seed rows: attach them as unchanged so EF only
         // inserts the VersionTopics join rows, never duplicate Topic rows.
-        foreach (var topic in version.Topics) db.Attach(topic);
+        foreach (var topic in version.Topics)
+            db.Attach(topic);
         db.CourseVersions.Add(version);
     }
     void ICourseReviewAuditWriter.Add(CourseReviewAudit audit) => db.Set<GovernanceAuditLog>().Add(new GovernanceAuditLog(audit));
     public async Task CommitAsync(CancellationToken ct)
     {
-        try { await access.SaveLearningChangesAsync(ct); }
+        try
+        {
+            await access.SaveLearningChangesAsync(ct);
+        }
         catch (DbUpdateException ex)
         {
             // A failed save leaves its entities tracked as Added/Modified;
@@ -81,15 +87,19 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
                 throw new UseCaseException(409, "learning.session_concurrent_update", "Refresh the session and retry.");
             if (profileConflict || IsUniqueViolation(ex, "PK_LearningProfiles"))
                 throw new UseCaseException(409, "profile.concurrent_update", "Reload profile before saving.");
-            if (ex is DbUpdateConcurrencyException) throw new UseCaseException(409, "content.concurrent_update", "Refresh the course and retry.");
+            if (ex is DbUpdateConcurrencyException)
+                throw new UseCaseException(409, "content.concurrent_update", "Refresh the course and retry.");
             if (IsUniqueViolation(ex, "IX_ReviewRequests_CourseVersionId") || IsUniqueViolation(ex, "IX_ReviewRequests_CourseVersionId_Round")
                 || IsUniqueViolation(ex, "IX_CourseVersions_CourseId_Number"))
                 throw new UseCaseException(409, "content.concurrent_update", "Refresh the course and retry.");
-            if (IsEnrollmentConflict(ex)) throw new UseCaseException(409, "learning.enrollment_exists", "Already enrolled.");
-            if (IsOpenSessionConflict(ex)) throw new UseCaseException(409, "learning.session_exists", "A session is already open for this lesson.");
+            if (IsEnrollmentConflict(ex))
+                throw new UseCaseException(409, "learning.enrollment_exists", "Already enrolled.");
+            if (IsOpenSessionConflict(ex))
+                throw new UseCaseException(409, "learning.session_exists", "A session is already open for this lesson.");
             if (IsUniqueViolation(ex, "UX_AnswerSubmissions_Session_Key") || IsUniqueViolation(ex, "UX_AnswerSubmissions_Session_Exercise_Attempt"))
                 throw new UseCaseException(409, "learning.answer_concurrent_update", "An answer was accepted concurrently.");
-            if (IsRequestKeyConflict(ex)) throw new UseCaseException(409, "learning.request_key_conflict", "The same request key was used concurrently.");
+            if (IsRequestKeyConflict(ex))
+                throw new UseCaseException(409, "learning.request_key_conflict", "The same request key was used concurrently.");
             throw;
         }
     }
@@ -98,7 +108,8 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
         // Stage every row in a disjoint positive range (the CHECK constraints
         // forbid negative positions). EF must restore even unchanged positions.
         await using var tx = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
-        if (tx is null) await GovernanceSecurityTransaction.RequireHeldAsync(db, ct);
+        if (tx is null)
+            await GovernanceSecurityTransaction.RequireHeldAsync(db, ct);
         try
         {
             var course = db.ChangeTracker.Entries<CourseVersion>().Single(e => e.Entity.Id == courseId);
@@ -119,7 +130,8 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
             var lessonIds = course.Entity.Lessons.Select(lesson => lesson.Id).ToHashSet();
             var blocks = db.ChangeTracker.Entries<ContentBlock>().Where(entry => lessonIds.Contains(entry.Entity.LessonId))
                 .Select(entry => entry.Property(block => block.Position)).ToArray();
-            if (blocks.All(position => !position.IsModified)) blocks = [];
+            if (blocks.All(position => !position.IsModified))
+                blocks = [];
             var originalMax = sections.Select(p => p.OriginalValue)
                 .Concat(lessons.Select(p => p.OriginalValue)).Concat(blocks.Select(p => p.OriginalValue))
                 .DefaultIfEmpty(0).Max();
@@ -145,7 +157,8 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
             ShiftPositions(lessons, offset);
             ShiftPositions(blocks, offset);
             await db.SaveChangesAsync(ct);
-            if (tx is not null) await tx.CommitAsync(ct);
+            if (tx is not null)
+                await tx.CommitAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -191,16 +204,22 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
     {
         const int pageSize = 30;
         var query = ActivePublications();
-        if (filter.Level.HasValue) query = query.Where(c => c.Level == filter.Level.Value);
+        if (filter.Level.HasValue)
+            query = query.Where(c => c.Level == filter.Level.Value);
         // SQL Server default collation is case-insensitive; Contains maps to
         // a parameterized LIKE, so search text cannot inject a pattern.
-        if (!string.IsNullOrWhiteSpace(filter.Search)) query = query.Where(c => c.Title.Contains(filter.Search!));
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+            query = query.Where(c => c.Title.Contains(filter.Search!));
         // Filter the version's own topics (not other versions of its course).
         // Any translates to EXISTS, preserving one row per version.
-        if (filter.TopicSlug is { } slug) query = query.Where(c => c.Topics.Any(t => t.Slug == slug));
-        if (filter.SkillSlug is { } skill) query = query.Where(c => c.Topics.Any(t => t.Slug == skill));
-        if (filter.TeacherId is Guid teacher) query = query.Where(c => c.AuthorId == teacher);
-        if (filter.Paid is bool paid) query = query.Where(c => (c.PriceVnd > 0) == paid);
+        if (filter.TopicSlug is { } slug)
+            query = query.Where(c => c.Topics.Any(t => t.Slug == slug));
+        if (filter.SkillSlug is { } skill)
+            query = query.Where(c => c.Topics.Any(t => t.Slug == skill));
+        if (filter.TeacherId is Guid teacher)
+            query = query.Where(c => c.AuthorId == teacher);
+        if (filter.Paid is bool paid)
+            query = query.Where(c => (c.PriceVnd > 0) == paid);
         if (filter.ExcludeEnrolledBy is Guid learner)
         {
             var ownedCourses = from enrollment in db.Enrollments
@@ -213,16 +232,25 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
         var totalPages = (total + pageSize - 1) / pageSize;
         var page = Math.Clamp(filter.Page, 1, 1000);
         var rows = await query.OrderByDescending(c => c.PublishedAt).ThenBy(c => c.Id).Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(c => new { c.Id, c.CourseId, c.Title, c.Level, c.PublishedAt, c.PriceVnd,
+            .Select(c => new
+            {
+                c.Id,
+                c.CourseId,
+                c.Title,
+                c.Level,
+                c.PublishedAt,
+                c.PriceVnd,
                 TeacherName = db.AccountStates.Where(a => a.UserId == c.AuthorId && !a.IsSuspended)
-                    .Select(a => a.DisplayName).FirstOrDefault() }).ToListAsync(ct);
+                    .Select(a => a.DisplayName).FirstOrDefault()
+            }).ToListAsync(ct);
         return new CatalogPage(rows.Select(c => new CatalogItem(c.Id, c.Title, c.Level.ToString(), c.PublishedAt,
             c.PriceVnd, c.TeacherName, c.CourseId)).ToArray(), total, page, pageSize, totalPages);
     }
     public async Task<CoursePreview?> PreviewAsync(Guid id, string? topicSlug, CancellationToken ct)
     {
         var query = ActivePublications().Where(c => c.Id == id);
-        if (topicSlug is not null) query = query.Where(c => c.Topics.Any(t => t.Slug == topicSlug));
+        if (topicSlug is not null)
+            query = query.Where(c => c.Topics.Any(t => t.Slug == topicSlug));
         return await ReadPreviewAsync(query, ct);
     }
 
@@ -232,7 +260,8 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
     private async Task<CoursePreview?> ReadPreviewAsync(IQueryable<CourseVersion> query, CancellationToken ct)
     {
         var course = await query.Include(c => c.Sections).ThenInclude(s => s.Lessons).Include(c => c.Topics).SingleOrDefaultAsync(ct);
-        if (course is null) return null;
+        if (course is null)
+            return null;
         var teacherName = await db.AccountStates.Where(a => a.UserId == course.AuthorId && !a.IsSuspended)
             .Select(a => a.DisplayName).SingleOrDefaultAsync(ct);
         var lessons = course.Sections.OrderBy(section => section.Position)
@@ -265,8 +294,12 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
                            select new { block.LessonId, block.Payload, Asset = asset }).ToArrayAsync(ct);
         // Count only direct lesson attachments, using the same payload kind and rights as playback.
         return media.Where(row => ContentBlock.HasVideoPayload(row.Payload) && mediaPolicy.IsApproved(row.Asset))
-            .Select(row => new { row.LessonId, row.Asset.MimeType,
-                Kind = ContentBlock.IsAudioPayload(row.Payload) ? "audio" : "video" })
+            .Select(row => new
+            {
+                row.LessonId,
+                row.Asset.MimeType,
+                Kind = ContentBlock.IsAudioPayload(row.Payload) ? "audio" : "video"
+            })
             .Where(row => DemoMediaPolicy.Matches(row.MimeType, row.Kind))
             .ToLookup(row => row.LessonId, row => row.Kind);
     }
@@ -286,7 +319,8 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
              db.Set<TeacherCourseScope>().Any(scope => scope.TeacherId == authorId && scope.CourseId == c.CourseId && scope.Authoring) &&
              !db.CourseVersions.Any(other => other.CourseId == c.CourseId && (other.AuthorId != c.AuthorId || !other.ContributorProvenanceComplete)))), ct);
         var publishedIds = rows.Where(version => version.Status is "Published" or "Archived").Select(version => version.Id).ToArray();
-        if (publishedIds.Length == 0) return rows;
+        if (publishedIds.Length == 0)
+            return rows;
         var publications = await db.CourseVersions.AsNoTracking().Where(version => publishedIds.Contains(version.Id))
             .Select(version => new
             {
@@ -297,7 +331,8 @@ internal sealed class CourseStore(StudyDbContext db, CourseVersionAccessStore ac
             }).ToDictionaryAsync(version => version.Id, ct);
         return rows.Select(row =>
         {
-            if (!publications.TryGetValue(row.Id, out var publication)) return row;
+            if (!publications.TryGetValue(row.Id, out var publication))
+                return row;
             return row with
             {
                 PublicationState = publication.Blocked ? "Hidden" :

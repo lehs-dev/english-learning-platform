@@ -61,7 +61,8 @@ public sealed partial class SessionUseCases
             try
             {
                 var prior = committed.FindAssistanceReplay(exerciseId, kind, revision, key);
-                if (prior is not null) return SessionAssistanceDto.From(committed, prior);
+                if (prior is not null)
+                    return SessionAssistanceDto.From(committed, prior);
             }
             catch (DomainException conflict) { throw MapAssistanceError(conflict); }
             throw;

@@ -155,7 +155,8 @@ public sealed class ProgressUseCaseTests
 
         public Task<IReadOnlyList<ProgressLessonDto>?> LessonsAsync(Guid userId, Guid enrollmentId, int offset, int take, CancellationToken ct)
         {
-            if (!Owns(userId, enrollmentId)) return Task.FromResult<IReadOnlyList<ProgressLessonDto>?>(null);
+            if (!Owns(userId, enrollmentId))
+                return Task.FromResult<IReadOnlyList<ProgressLessonDto>?>(null);
             ProgressLessonDto[] rows = enrollmentId == E1
                 ? [new(_otherLesson, "Second", 1, 2, false, false, null, null, null),
                    new(_lesson, "First", 1, 1, true, false, 60m, _unscoredSession, At)]
@@ -169,7 +170,8 @@ public sealed class ProgressUseCaseTests
 
         public Task<IReadOnlyList<ProgressActivityDto>?> ActivityAsync(Guid userId, Guid enrollmentId, int offset, int take, CancellationToken ct)
         {
-            if (!Owns(userId, enrollmentId)) return Task.FromResult<IReadOnlyList<ProgressActivityDto>?>(null);
+            if (!Owns(userId, enrollmentId))
+                return Task.FromResult<IReadOnlyList<ProgressActivityDto>?>(null);
             ProgressActivityDto[] rows = enrollmentId == E1
                 ? [new(_failedSession, V1, _lesson, "First", "Study", 6m, 10m, 60m, false, 80m, At),
                    new(_unscoredSession, V1, _lesson, "First", "Practice", 0m, 0m, null, null, 80m, At.AddHours(1))]

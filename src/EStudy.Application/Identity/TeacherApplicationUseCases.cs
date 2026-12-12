@@ -50,7 +50,10 @@ public sealed class TeacherApplicationUseCases(ITeacherApplicationStore store, I
             (input.PreviousApplicationId is null) != (input.PreviousRevision is null))
             throw new UseCaseException(400, "teacher_application.invalid_request", "A request ID and matching previous revision are required.");
         TeacherApplicationForm form;
-        try { form = new(input.FullName, input.Bio, input.TeachingExperience, input.Motivation, input.QualificationSummary); }
+        try
+        {
+            form = new(input.FullName, input.Bio, input.TeachingExperience, input.Motivation, input.QualificationSummary);
+        }
         catch (DomainException ex) { throw new UseCaseException(400, ex.Code, ex.Message); }
 
         return await store.InLearnerTransactionAsync(actor.Id, async token =>

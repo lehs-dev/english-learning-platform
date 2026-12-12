@@ -87,8 +87,10 @@ public sealed class SessionSubmissionTests
     {
         var session = Create();
         var exercise = session.Activities.Single(a => a.ExerciseId.HasValue).ExerciseId!.Value;
-        if (scenario == "paused") session.Pause(Now, Guid.NewGuid());
-        if (scenario == "terminal") session.Abandon(Now, Guid.NewGuid());
+        if (scenario == "paused")
+            session.Pause(Now, Guid.NewGuid());
+        if (scenario == "terminal")
+            session.Abandon(Now, Guid.NewGuid());
         var revision = session.Revision;
         var activityTime = session.LastActivityAt;
         var status = session.Status;
@@ -117,7 +119,11 @@ public sealed class SessionSubmissionTests
         Assert.Equal(paused, outcome.IdlePaused);
         Assert.Equal(paused ? SessionStatus.Paused : SessionStatus.Active, session.Status);
         Assert.Equal(paused ? 0 : 1, session.AnswerSubmissions.Count);
-        if (paused) { Assert.Null(outcome.Submission); Assert.Equal(Now.AddSeconds(120), session.PausedAt); }
+        if (paused)
+        {
+            Assert.Null(outcome.Submission);
+            Assert.Equal(Now.AddSeconds(120), session.PausedAt);
+        }
     }
 
     [Fact]

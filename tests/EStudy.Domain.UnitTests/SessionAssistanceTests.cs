@@ -171,8 +171,10 @@ public sealed class SessionAssistanceTests
             ? Session.Create(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), SessionMode.Study,
                 "Old lesson", "Saved instruction", "start", "hash", 80, Guid.NewGuid(), Now)
             : Create(hint: null);
-        if (scenario == "paused") session.Pause(Now, Guid.NewGuid());
-        if (scenario == "terminal") session.Abandon(Now, Guid.NewGuid());
+        if (scenario == "paused")
+            session.Pause(Now, Guid.NewGuid());
+        if (scenario == "terminal")
+            session.Abandon(Now, Guid.NewGuid());
         var revision = session.Revision;
         var exercise = scenario is "foreign_exercise" or "legacy" ? Guid.NewGuid() : RequiredExercise(session);
 

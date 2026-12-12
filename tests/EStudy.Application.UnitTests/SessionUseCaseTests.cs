@@ -133,8 +133,10 @@ public sealed class SessionUseCaseTests
         var result = await service.CompleteAsync(Learner(), open.Id, revision, "teacher-complete", default);
         Assert.True(result.IsCourseLesson);
         Assert.Null(result.Passed);
-        if (submitQuiz) Assert.Equal(0m, result.ScorePercent);
-        else Assert.Null(result.ScorePercent);
+        if (submitQuiz)
+            Assert.Equal(0m, result.ScorePercent);
+        else
+            Assert.Null(result.ScorePercent);
         var persisted = await service.GetResultAsync(Learner(), open.Id, default);
         Assert.Equal(submitQuiz ? new int?[] { 0, 1, 0 } : [], persisted.QuizAttempts!.Select(attempt => attempt.EarnedPoints));
     }

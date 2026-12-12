@@ -35,7 +35,8 @@ public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid
         var attempts = new List<CompletionExerciseResultDto>();
         foreach (var activity in session.Activities)
         {
-            if (activity.ExerciseId is not Guid id || session.LatestValidAttempt(id) is not { } attempt) continue;
+            if (activity.ExerciseId is not Guid id || session.LatestValidAttempt(id) is not { } attempt)
+                continue;
             if (attempt.EvaluatorVersion == QuizExercise.Version)
             {
                 var review = includeFeedback ? ExerciseEvaluator.ReviewQuiz(activity.Payload, activity.AnswerJson!, attempt.ResponseJson) : null;
@@ -62,7 +63,8 @@ public sealed record CompletionResultDto(Guid SessionId, Guid EnrollmentId, Guid
     private static IReadOnlyList<string> ReadSubmission(AnswerSubmission attempt, SessionActivity activity)
     {
         using var response = JsonDocument.Parse(attempt.ResponseJson);
-        if (response.RootElement.TryGetProperty("text", out var text)) return [text.GetString()!];
+        if (response.RootElement.TryGetProperty("text", out var text))
+            return [text.GetString()!];
         if (response.RootElement.TryGetProperty("answers", out var blanks))
             return blanks.EnumerateArray().Select(answer => answer.GetString()!).ToArray();
 
@@ -84,7 +86,8 @@ public sealed partial class SessionUseCases
         var key = ValidateLearningCommand(revision, requestKey);
         try
         {
-            if (session.HasAcknowledgmentReplay(blockId, revision, key)) return ToDto(session);
+            if (session.HasAcknowledgmentReplay(blockId, revision, key))
+                return ToDto(session);
             session.ValidateAcknowledgment(blockId, revision);
             var now = clock.GetUtcNow();
             await SessionIdleGuard.RequireActiveAsync(session, now, unitOfWork, ct);
@@ -99,7 +102,8 @@ public sealed partial class SessionUseCases
             var committed = await GetOwnedAsync(actor, sessionId, ct);
             try
             {
-                if (committed.HasAcknowledgmentReplay(blockId, revision, key)) return ToDto(committed);
+                if (committed.HasAcknowledgmentReplay(blockId, revision, key))
+                    return ToDto(committed);
             }
             catch (DomainException conflict) { throw MapCompletionError(conflict); }
             throw;
@@ -113,7 +117,8 @@ public sealed partial class SessionUseCases
         var key = ValidateLearningCommand(revision, requestKey);
         try
         {
-            if (session.HasCompletionReplay(revision, key)) return await ReadCompletionAsync(actor.Id, session, true, ct);
+            if (session.HasCompletionReplay(revision, key))
+                return await ReadCompletionAsync(actor.Id, session, true, ct);
             session.ValidateCompletion(revision);
             var now = clock.GetUtcNow();
             await SessionIdleGuard.RequireActiveAsync(session, now, unitOfWork, ct);
@@ -128,7 +133,8 @@ public sealed partial class SessionUseCases
             var committed = await GetOwnedAsync(actor, sessionId, ct);
             try
             {
-                if (committed.HasCompletionReplay(revision, key)) return await ReadCompletionAsync(actor.Id, committed, true, ct);
+                if (committed.HasCompletionReplay(revision, key))
+                    return await ReadCompletionAsync(actor.Id, committed, true, ct);
             }
             catch (DomainException conflict) { throw MapCompletionError(conflict); }
             throw;

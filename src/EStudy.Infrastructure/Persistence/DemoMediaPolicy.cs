@@ -32,10 +32,12 @@ internal sealed class DemoMediaPolicy(IConfiguration config, IHostEnvironment en
         get
         {
             if (!environment.IsDevelopment() ||
-                !string.Equals(config["DevelopmentMedia:Enabled"], "true", StringComparison.OrdinalIgnoreCase)) return false;
+                !string.Equals(config["DevelopmentMedia:Enabled"], "true", StringComparison.OrdinalIgnoreCase))
+                return false;
             var connection = new SqlConnectionStringBuilder(db.Database.GetConnectionString());
             var host = connection.DataSource.Split(',')[0];
-            if (host.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase)) host = host[4..];
+            if (host.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase))
+                host = host[4..];
             return host is ("localhost" or "127.0.0.1") &&
                 connection.InitialCatalog.StartsWith("EStudy", StringComparison.Ordinal);
         }
@@ -43,17 +45,20 @@ internal sealed class DemoMediaPolicy(IConfiguration config, IHostEnvironment en
 
     internal void RequireEnabled()
     {
-        if (!Enabled) throw new UseCaseException(503, "media.policy_unavailable", "Development media is not enabled.");
+        if (!Enabled)
+            throw new UseCaseException(503, "media.policy_unavailable", "Development media is not enabled.");
     }
 
     private DemoMediaRights? FindFixture(string hash, string mime)
     {
-        if (!Enabled || !Mimes.Contains(mime)) return null;
+        if (!Enabled || !Mimes.Contains(mime))
+            return null;
         if (AcademicBootstrap.IsTarget(config) && AcademicBootstrap.BundledLessonMediaRights(hash, mime) is { } bundled)
             return bundled;
         var matches = config.GetSection("DevelopmentMedia:Approved").GetChildren()
             .Where(row => string.Equals(row["Sha256"], hash, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (matches.Length != 1) return null;
+        if (matches.Length != 1)
+            return null;
         var row = matches[0];
         var kind = row["RightsKind"];
         var evidence = row["Evidence"]?.Trim();
@@ -67,7 +72,8 @@ internal sealed class DemoMediaPolicy(IConfiguration config, IHostEnvironment en
 
     internal DemoMediaRights RequireRights(string hash, string mime, MediaUploadRights declaration)
     {
-        if (FindFixture(hash, mime) is { } approved) return approved;
+        if (FindFixture(hash, mime) is { } approved)
+            return approved;
         if (!AllowsTeacherUploads || !declaration.OwnsRights)
             throw new UseCaseException(403, "media.rights_unapproved", "Xác nhận bạn có quyền sử dụng tệp trong bản demo.");
         var attribution = declaration.Attribution?.Trim();
@@ -78,8 +84,10 @@ internal sealed class DemoMediaPolicy(IConfiguration config, IHostEnvironment en
 
     internal bool IsApproved(MediaAsset asset)
     {
-        if (!Enabled || !Mimes.Contains(asset.MimeType)) return false;
-        if (asset.LicenseCode == TeacherLicense) return AllowsTeacherUploads && asset.LicenseEvidence == TeacherEvidence;
+        if (!Enabled || !Mimes.Contains(asset.MimeType))
+            return false;
+        if (asset.LicenseCode == TeacherLicense)
+            return AllowsTeacherUploads && asset.LicenseEvidence == TeacherEvidence;
         return asset.LicenseCode == FixtureLicense && FindFixture(asset.ContentHash, asset.MimeType) is { } approved &&
             approved.Evidence == asset.LicenseEvidence && approved.Attribution == asset.Attribution;
     }
@@ -106,16 +114,21 @@ internal sealed class DemoMediaInspector(string mime, bool decode) : IMediaForma
             var head = new byte[(int)Math.Min(4096, staging.Length)];
             await staging.ReadExactlyAsync(head.AsMemory(), ct);
             staging.Position = 0;
-            if (!MatchesHeader(head, mime)) return null;
+            if (!MatchesHeader(head, mime))
+                return null;
             return !decode || await DecodeAsync(staging, mime, ct) ? mime : null;
         }
         using var memory = new MemoryStream();
         await staging.CopyToAsync(memory, ct);
         string text;
-        try { text = new UTF8Encoding(false, true).GetString(memory.ToArray()); }
+        try
+        {
+            text = new UTF8Encoding(false, true).GetString(memory.ToArray());
+        }
         catch (DecoderFallbackException) { return null; }
         if (text.Length == 0 || text.Any(c => char.IsControl(c) && c is not ('\r' or '\n' or '\t')) ||
-            string.IsNullOrWhiteSpace(text)) return null;
+            string.IsNullOrWhiteSpace(text))
+            return null;
         return mime switch
         {
             "text/plain" => mime,
@@ -127,23 +140,32 @@ internal sealed class DemoMediaInspector(string mime, bool decode) : IMediaForma
     internal static bool ValidVtt(string text)
     {
         var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
-        if (lines.Length < 4 || lines[0] != "WEBVTT" || lines[1].Length != 0) return false;
+        if (lines.Length < 4 || lines[0] != "WEBVTT" || lines[1].Length != 0)
+            return false;
         var count = 0;
         long lastStart = -1;
         for (var i = 2; i < lines.Length;)
         {
-            if (string.IsNullOrWhiteSpace(lines[i])) { i++; continue; }
+            if (string.IsNullOrWhiteSpace(lines[i]))
+            {
+                i++;
+                continue;
+            }
             var stamps = lines[i++].Split(" --> ", StringSplitOptions.None);
             if (stamps.Length != 2 || !Timestamp(stamps[0], out var start) || !Timestamp(stamps[1], out var end) ||
-                end <= start || start < lastStart || end > 600000) return false;
+                end <= start || start < lastStart || end > 600000)
+                return false;
             lastStart = start;
             var content = 0;
             while (i < lines.Length && !string.IsNullOrWhiteSpace(lines[i]))
             {
-                if (lines[i].Contains('<') || lines[i].Contains('>') || lines[i].Contains("-->")) return false;
-                content++; i++;
+                if (lines[i].Contains('<') || lines[i].Contains('>') || lines[i].Contains("-->"))
+                    return false;
+                content++;
+                i++;
             }
-            if (content == 0) return false;
+            if (content == 0)
+                return false;
             count++;
         }
         return count > 0;
@@ -153,7 +175,8 @@ internal sealed class DemoMediaInspector(string mime, bool decode) : IMediaForma
     {
         milliseconds = 0;
         var match = Regex.Match(text, @"^(?:(\d{2}):)?([0-5]\d):([0-5]\d)\.(\d{3})$", RegexOptions.CultureInvariant);
-        if (!match.Success) return false;
+        if (!match.Success)
+            return false;
         int Part(int index) => match.Groups[index].Success ? int.Parse(match.Groups[index].Value, CultureInfo.InvariantCulture) : 0;
         milliseconds = ((Part(1) * 3600L + Part(2) * 60L + Part(3)) * 1000L) + Part(4);
         return true;
@@ -161,7 +184,8 @@ internal sealed class DemoMediaInspector(string mime, bool decode) : IMediaForma
 
     private static bool MatchesHeader(ReadOnlySpan<byte> head, string mime)
     {
-        if (head.Length < 12) return false;
+        if (head.Length < 12)
+            return false;
         return mime switch
         {
             "audio/webm" or "video/webm" => head[..4].SequenceEqual(new byte[] { 0x1a, 0x45, 0xdf, 0xa3 }) &&
@@ -175,20 +199,24 @@ internal sealed class DemoMediaInspector(string mime, bool decode) : IMediaForma
 
     private static async Task<bool> DecodeAsync(Stream staging, string mime, CancellationToken ct)
     {
-        if (!await Decoder.WaitAsync(0, ct)) throw Unavailable();
+        if (!await Decoder.WaitAsync(0, ct))
+            throw Unavailable();
         try
         {
-            if (mime != "video/mp4") return await DecodeCoreAsync(staging, mime, null, ct);
+            if (mime != "video/mp4")
+                return await DecodeCoreAsync(staging, mime, null, ct);
 
             // MP4 writers may put the seek index after the media data.
             // Give this demuxer a private seekable file with external data references disabled.
             var path = Path.Combine(Path.GetTempPath(), "estudy-media-" + Guid.NewGuid().ToString("N"));
             var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Options = FileOptions.Asynchronous };
-            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+            if (!OperatingSystem.IsWindows())
+                options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
             var file = new FileStream(path, options);
             try
             {
-                await using (file) await staging.CopyToAsync(file, ct);
+                await using (file)
+                    await staging.CopyToAsync(file, ct);
                 return await DecodeCoreAsync(staging, mime, path, ct);
             }
             finally { File.Delete(path); }
@@ -198,11 +226,17 @@ internal sealed class DemoMediaInspector(string mime, bool decode) : IMediaForma
 
     private static async Task<bool> DecodeCoreAsync(Stream staging, string mime, string? filePath, CancellationToken ct)
     {
-        using var process = new Process { StartInfo = new ProcessStartInfo("ffmpeg")
+        using var process = new Process
         {
-            UseShellExecute = false, RedirectStandardInput = true, RedirectStandardOutput = true,
-            RedirectStandardError = true, CreateNoWindow = true
-        }};
+            StartInfo = new ProcessStartInfo("ffmpeg")
+            {
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            }
+        };
         string[] input = mime switch
         {
             "video/mp4" => ["-f", "mov", "-c:v", "h264", "-enable_drefs", "0"],
@@ -216,7 +250,11 @@ internal sealed class DemoMediaInspector(string mime, bool decode) : IMediaForma
             "-max_alloc", "67108864", "-max_pixels", "8847360", "-threads", "1", "-protocol_whitelist", filePath is null ? "pipe" : "file" }
             .Concat(input).Concat(["-i", filePath ?? "pipe:0"]).Concat(streams).Concat(["-threads", "1", "-f", "null", "-"]))
             process.StartInfo.ArgumentList.Add(arg);
-        try { if (!process.Start()) throw Unavailable(); }
+        try
+        {
+            if (!process.Start())
+                throw Unavailable();
+        }
         catch (Win32Exception) { throw Unavailable(); }
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
@@ -224,7 +262,11 @@ internal sealed class DemoMediaInspector(string mime, bool decode) : IMediaForma
         {
             var output = process.StandardOutput.BaseStream.CopyToAsync(Stream.Null, deadline.Token);
             var error = process.StandardError.BaseStream.CopyToAsync(Stream.Null, deadline.Token);
-            try { if (filePath is null) await staging.CopyToAsync(process.StandardInput.BaseStream, deadline.Token); }
+            try
+            {
+                if (filePath is null)
+                    await staging.CopyToAsync(process.StandardInput.BaseStream, deadline.Token);
+            }
             catch (IOException) { /* Decoder may reject input early; use exit status. */ }
             finally { process.StandardInput.Close(); }
             await process.WaitForExitAsync(deadline.Token);

@@ -25,9 +25,11 @@ public static class IdentitySessionValidation
             var state = await db.AccountStates.AsNoTracking().SingleOrDefaultAsync(s => s.UserId == user.Id, context.HttpContext.RequestAborted);
             if (state?.AccountKind == "Teacher")
             {
-                if (await TeacherCredentialEligibility.IsEligibleAsync(db, user, state, context.HttpContext.RequestAborted)) return;
+                if (await TeacherCredentialEligibility.IsEligibleAsync(db, user, state, context.HttpContext.RequestAborted))
+                    return;
             }
-            else if (user.EmailConfirmed && (state is null || (!state.IsSuspended && state.ActivationState == "Active"))) return;
+            else if (user.EmailConfirmed && (state is null || (!state.IsSuspended && state.ActivationState == "Active")))
+                return;
         }
 
         context.RejectPrincipal();

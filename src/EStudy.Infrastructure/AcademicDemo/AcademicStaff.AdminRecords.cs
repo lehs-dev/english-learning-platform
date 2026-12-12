@@ -13,8 +13,12 @@ public sealed partial class AcademicStaff
         let submittedAt = course.ReviewRequests.Min(round => (DateTimeOffset?)round.SubmittedAt)
         select new AdminCourseRow
         {
-            Id = course.Id, CourseId = course.CourseId, Title = course.Title, Number = course.Number,
-            AuthorId = course.AuthorId, Level = course.Level,
+            Id = course.Id,
+            CourseId = course.CourseId,
+            Title = course.Title,
+            Number = course.Number,
+            AuthorId = course.AuthorId,
+            Level = course.Level,
             Author = db.AccountStates.Where(row => row.UserId == course.AuthorId).Select(row => row.DisplayName).FirstOrDefault(),
             RecordedAt = course.CreatedAt ?? submittedAt ?? course.PublishedAt,
             DateKind = course.CreatedAt.HasValue ? "Created" : submittedAt.HasValue ? "Submitted" :
@@ -45,9 +49,12 @@ public sealed partial class AcademicStaff
             !Enum.GetNames<PublicationStatus>().Contains(status, StringComparer.Ordinal))
             throw AcademicStudy.Invalid("Chọn trạng thái khóa hợp lệ.");
         var query = AdminCourses;
-        if (from.HasValue) query = query.Where(course => course.RecordedAt >= from);
-        if (until.HasValue) query = query.Where(course => course.RecordedAt < until);
-        if (!string.IsNullOrEmpty(status)) query = query.Where(course => course.Status == status);
+        if (from.HasValue)
+            query = query.Where(course => course.RecordedAt >= from);
+        if (until.HasValue)
+            query = query.Where(course => course.RecordedAt < until);
+        if (!string.IsNullOrEmpty(status))
+            query = query.Where(course => course.Status == status);
         if (search is not null)
         {
             var id = Guid.TryParse(search, out var parsed) ? parsed : (Guid?)null;
@@ -61,8 +68,19 @@ public sealed partial class AcademicStaff
             null or "" or "latest" => query.OrderByDescending(course => course.RecordedAt).ThenBy(course => course.Id),
             _ => throw AcademicStudy.Invalid("Chọn thứ tự khóa hợp lệ.")
         };
-        return await RecordPageAsync(query.Select(course => new { course.Id, course.CourseId, course.AuthorId, course.Number,
-            course.Title, course.Author, level = course.Level.ToString(), course.RecordedAt, course.DateKind, course.Status }), page, ct);
+        return await RecordPageAsync(query.Select(course => new
+        {
+            course.Id,
+            course.CourseId,
+            course.AuthorId,
+            course.Number,
+            course.Title,
+            course.Author,
+            level = course.Level.ToString(),
+            course.RecordedAt,
+            course.DateKind,
+            course.Status
+        }), page, ct);
     }
 
     public async Task<object> AdminEnrollmentRecordsAsync(string? q, string? status, string? source, DateOnly? start, DateOnly? end,
@@ -70,8 +88,10 @@ public sealed partial class AcademicStaff
     {
         var (from, until, search) = ParseRecordsFilter(start, end, q);
         var enrollments = db.Enrollments.AsNoTracking();
-        if (from.HasValue) enrollments = enrollments.Where(row => row.EnrolledAt >= from);
-        if (until.HasValue) enrollments = enrollments.Where(row => row.EnrolledAt < until);
+        if (from.HasValue)
+            enrollments = enrollments.Where(row => row.EnrolledAt >= from);
+        if (until.HasValue)
+            enrollments = enrollments.Where(row => row.EnrolledAt < until);
         if (!string.IsNullOrEmpty(status))
         {
             if (!Enum.GetNames<EnrollmentStatus>().Contains(status, StringComparer.Ordinal))
@@ -90,10 +110,17 @@ public sealed partial class AcademicStaff
                     join course in db.CourseVersions.AsNoTracking() on enrollment.CourseVersionId equals course.Id
                     select new
                     {
-                        enrollment.Id, learnerId = enrollment.UserId, enrollment.CourseVersionId, course.CourseId, course.AuthorId,
+                        enrollment.Id,
+                        learnerId = enrollment.UserId,
+                        enrollment.CourseVersionId,
+                        course.CourseId,
+                        course.AuthorId,
                         name = db.AccountStates.Where(row => row.UserId == enrollment.UserId).Select(row => row.DisplayName).FirstOrDefault(),
                         teacher = db.AccountStates.Where(row => row.UserId == course.AuthorId).Select(row => row.DisplayName).FirstOrDefault(),
-                        course = course.Title, enrollment.EnrolledAt, enrollment.Status, enrollment.Source
+                        course = course.Title,
+                        enrollment.EnrolledAt,
+                        enrollment.Status,
+                        enrollment.Source
                     };
         if (search is not null)
         {
@@ -109,8 +136,20 @@ public sealed partial class AcademicStaff
             null or "" or "latest" => query.OrderByDescending(row => row.EnrolledAt).ThenBy(row => row.Id),
             _ => throw AcademicStudy.Invalid("Chọn thứ tự ghi danh hợp lệ.")
         };
-        return await RecordPageAsync(query.Select(row => new { row.Id, row.learnerId, row.CourseVersionId, row.CourseId, row.AuthorId,
-            row.name, row.teacher, row.course, row.EnrolledAt, status = row.Status.ToString(), source = row.Source.ToString() }), page, ct);
+        return await RecordPageAsync(query.Select(row => new
+        {
+            row.Id,
+            row.learnerId,
+            row.CourseVersionId,
+            row.CourseId,
+            row.AuthorId,
+            row.name,
+            row.teacher,
+            row.course,
+            row.EnrolledAt,
+            status = row.Status.ToString(),
+            source = row.Source.ToString()
+        }), page, ct);
     }
 
     private static (DateTimeOffset? From, DateTimeOffset? Until, string? Search) ParseRecordsFilter(DateOnly? start, DateOnly? end, string? q)
@@ -118,7 +157,8 @@ public sealed partial class AcademicStaff
         if (start?.Year is < 2000 or > 2100 || end?.Year is < 2000 or > 2100 || start > end)
             throw AcademicStudy.Invalid("Chọn khoảng ngày hợp lệ từ năm 2000 đến 2100.");
         var search = string.IsNullOrWhiteSpace(q) ? null : q.Trim();
-        if (search?.Length > 160) throw AcademicStudy.Invalid("Từ khóa tối đa 160 ký tự.");
+        if (search?.Length > 160)
+            throw AcademicStudy.Invalid("Từ khóa tối đa 160 ký tự.");
         static DateTimeOffset LocalMidnight(DateOnly date) => new(date.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7));
         return (start.HasValue ? LocalMidnight(start.Value) : null, end.HasValue ? LocalMidnight(end.Value.AddDays(1)) : null, search);
     }
@@ -130,6 +170,13 @@ public sealed partial class AcademicStaff
         var totalPages = Math.Max(1, (total + pageSize - 1) / pageSize);
         page = Math.Clamp(page, 1, totalPages);
         var items = await query.Skip((page - 1) * pageSize).Take(pageSize).ToArrayAsync(ct);
-        return new { items, page, pageSize, total, totalPages };
+        return new
+        {
+            items,
+            page,
+            pageSize,
+            total,
+            totalPages
+        };
     }
 }

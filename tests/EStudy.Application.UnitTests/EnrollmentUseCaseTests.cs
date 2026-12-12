@@ -260,7 +260,11 @@ public sealed class EnrollmentUseCaseTests
             return Task.CompletedTask;
         }
 
-        public Task CommitReorderAsync(Guid courseId, CancellationToken ct) { Commits++; return Task.CompletedTask; }
+        public Task CommitReorderAsync(Guid courseId, CancellationToken ct)
+        {
+            Commits++;
+            return Task.CompletedTask;
+        }
 
         Task<Enrollment?> IEnrollmentRepository.FindAsync(Guid userId, Guid courseVersionId, CancellationToken ct) =>
             Task.FromResult(CommitFailure?.Code == "learning.enrollment_exists" && Commits == 0

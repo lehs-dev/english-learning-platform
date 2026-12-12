@@ -72,8 +72,10 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
 
     private static string? NormalizeTopicSlug(string? topic)
     {
-        if (string.IsNullOrWhiteSpace(topic)) return null;
-        if (Topic.TryFromSlug(topic, out var resolved)) return resolved.Slug;
+        if (string.IsNullOrWhiteSpace(topic))
+            return null;
+        if (Topic.TryFromSlug(topic, out var resolved))
+            return resolved.Slug;
         throw new UseCaseException(400, "content.invalid_topic", "Choose a topic from the predefined list.");
     }
     // Level must be exactly one of the six CEFR codes (case-insensitive).
@@ -83,9 +85,11 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
     public static bool TryParseLevel(string? level, out ProficiencyLevel parsed)
     {
         parsed = default;
-        if (string.IsNullOrWhiteSpace(level)) return false;
+        if (string.IsNullOrWhiteSpace(level))
+            return false;
         var trimmed = level.Trim();
-        if (!Enum.GetNames<ProficiencyLevel>().Contains(trimmed, StringComparer.OrdinalIgnoreCase)) return false;
+        if (!Enum.GetNames<ProficiencyLevel>().Contains(trimmed, StringComparer.OrdinalIgnoreCase))
+            return false;
         return Enum.TryParse(trimmed, true, out parsed);
     }
     // UC-04 preview returns titles and counts for published content.
@@ -93,14 +97,21 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
     // the existence of unpublished content is not leaked.
     public async Task<CoursePreview> PreviewAsync(Guid id, CancellationToken ct, string? topic = null)
     {
-        if (id == Guid.Empty) throw new UseCaseException(404, "content.not_found", "Course not found.");
+        if (id == Guid.Empty)
+            throw new UseCaseException(404, "content.not_found", "Course not found.");
         return await queries.PreviewAsync(id, NormalizeTopicSlug(topic), ct)
             ?? throw new UseCaseException(404, "content.not_found", "Course not found.");
     }
     public Task<IReadOnlyList<CourseDto>> OwnAsync(Actor actor, CancellationToken ct)
-    { Require(actor, Permissions.Create); return queries.OwnAsync(actor.Id, ct); }
+    {
+        Require(actor, Permissions.Create);
+        return queries.OwnAsync(actor.Id, ct);
+    }
     public Task<IReadOnlyList<CourseDto>> PendingAsync(Actor actor, CancellationToken ct)
-    { RequireAdmin(actor, Permissions.Review); return queries.PendingAsync(ct); }
+    {
+        RequireAdmin(actor, Permissions.Review);
+        return queries.PendingAsync(ct);
+    }
     public Task<CourseDto> CreateAsync(Actor actor, string title, string level, CancellationToken ct,
         string? summary = null, string? objective = null, IReadOnlyList<string>? topicSlugs = null, int priceVnd = 0) =>
         security.ExecuteAsync(actor, Permissions.Create, current => CreateCoreAsync(current, title, level, ct, summary, objective, topicSlugs, priceVnd), ct);
@@ -113,9 +124,14 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
             throw new UseCaseException(400, "content.invalid_level", "Choose A1–C2.");
         var topics = ResolveTopics(topicSlugs);
         CourseVersion course;
-        try { course = CourseVersion.Create(Guid.NewGuid(), Guid.NewGuid(), actor.Id, title, parsed, Guid.NewGuid(), summary, objective, topics, priceVnd, clock.GetUtcNow()); }
+        try
+        {
+            course = CourseVersion.Create(Guid.NewGuid(), Guid.NewGuid(), actor.Id, title, parsed, Guid.NewGuid(), summary, objective, topics, priceVnd, clock.GetUtcNow());
+        }
         catch (DomainException ex) { throw new UseCaseException(400, ex.Code, ex.Message); }
-        repository.Add(course); await unitOfWork.CommitAsync(ct); return ToDto(course);
+        repository.Add(course);
+        await unitOfWork.CommitAsync(ct);
+        return ToDto(course);
     }
     public Task<CourseDto> CloneAsync(Actor actor, Guid sourceId, Guid revision, CancellationToken ct) =>
         security.ExecuteAsync(actor, Permissions.Create, current => CloneCoreAsync(current, sourceId, revision, ct), ct);
@@ -148,13 +164,18 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
                     foreach (var block in lesson.Blocks)
                     {
                         ids.TryAdd(block.Id, Guid.NewGuid());
-                        if (block.Exercise is { } exercise) ids.TryAdd(exercise.Id, Guid.NewGuid());
+                        if (block.Exercise is { } exercise)
+                            ids.TryAdd(exercise.Id, Guid.NewGuid());
                     }
                 }
             }
 
             CourseVersion draft;
-            try { draft = source.CloneAsDraft(latest + 1, Guid.NewGuid(), ids, clock.GetUtcNow()); draft.RecordContribution(actor.Id); }
+            try
+            {
+                draft = source.CloneAsDraft(latest + 1, Guid.NewGuid(), ids, clock.GetUtcNow());
+                draft.RecordContribution(actor.Id);
+            }
             catch (DomainException ex) { throw new UseCaseException(409, ex.Code, ex.Message); }
             repository.Add(draft);
             await unitOfWork.CommitAsync(ct);
@@ -163,7 +184,8 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
     }
     public static IReadOnlyList<Topic> ResolveTopics(IReadOnlyList<string>? topicSlugs)
     {
-        if (topicSlugs is null || topicSlugs.Count == 0) return [];
+        if (topicSlugs is null || topicSlugs.Count == 0)
+            return [];
         var normalized = topicSlugs.Select(s => s?.Trim().ToLowerInvariant()).ToArray();
         if (normalized.Any(string.IsNullOrWhiteSpace) || normalized.Distinct().Count() != normalized.Length)
             throw new UseCaseException(400, "content.invalid_topic", "Topics must be distinct.");
@@ -389,16 +411,24 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
     private async Task<CourseDto> MutateCoreAsync(Actor actor, Guid id, Guid revision, string permission, bool ownerOnly, Action<CourseVersion> change,
         CancellationToken ct, bool reorderCommit = false, bool validateMedia = false)
     {
-        if (ownerOnly) Require(actor, permission); else RequireAdmin(actor, permission);
+        if (ownerOnly)
+            Require(actor, permission);
+        else
+            RequireAdmin(actor, permission);
         var course = await repository.FindAsync(id, ct);
-        if (course is null || (ownerOnly && !await repository.CanAuthorAsync(course, actor, ct))) throw new UseCaseException(404, "content.not_found", "Course not found.");
-        if (revision != course.Revision) throw new UseCaseException(409, "content.stale_revision", "Refresh the course and retry.");
-        if (!ownerOnly) await RequireLinkedIndependenceAsync(course, actor.Id, "content.self_review", ct);
-        if (validateMedia) await repository.RequireReadyMediaAsync(course, ct);
+        if (course is null || (ownerOnly && !await repository.CanAuthorAsync(course, actor, ct)))
+            throw new UseCaseException(404, "content.not_found", "Course not found.");
+        if (revision != course.Revision)
+            throw new UseCaseException(409, "content.stale_revision", "Refresh the course and retry.");
+        if (!ownerOnly)
+            await RequireLinkedIndependenceAsync(course, actor.Id, "content.self_review", ct);
+        if (validateMedia)
+            await repository.RequireReadyMediaAsync(course, ct);
         try
         {
             change(course);
-            if (ownerOnly) course.RecordContribution(actor.Id);
+            if (ownerOnly)
+                course.RecordContribution(actor.Id);
         }
         catch (DomainException ex)
         {
@@ -413,7 +443,10 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
             };
             throw new UseCaseException(status, ex.Code, ex.Message);
         }
-        if (reorderCommit) await unitOfWork.CommitReorderAsync(id, ct); else await unitOfWork.CommitAsync(ct);
+        if (reorderCommit)
+            await unitOfWork.CommitReorderAsync(id, ct);
+        else
+            await unitOfWork.CommitAsync(ct);
         return ToDto(course);
     }
     private async Task RequireLinkedIndependenceAsync(CourseVersion course, Guid actorId, string code, CancellationToken ct)
@@ -424,8 +457,15 @@ public sealed class CourseUseCases(ICourseRepository repository, ICourseQueries 
     }
 
     private static void Require(Actor actor, string permission)
-    { if (!actor.Has(permission)) throw new UseCaseException(403, "access.denied", "Permission denied."); }
-    private static void RequireAdmin(Actor actor, string permission) { Require(actor, Permissions.AdminAccess); Require(actor, permission); }
+    {
+        if (!actor.Has(permission))
+            throw new UseCaseException(403, "access.denied", "Permission denied.");
+    }
+    private static void RequireAdmin(Actor actor, string permission)
+    {
+        Require(actor, Permissions.AdminAccess);
+        Require(actor, permission);
+    }
     private static LessonDto ToLessonDto(Lesson l) => new(l.Id, l.SectionId, l.Title, l.Position,
         l.Blocks.OrderBy(b => b.Position).Select(b => new ContentBlockDto(b.Id, b.Type.ToString(), b.Position, b.SchemaVersion, Json(b.Payload),
             b.Exercise is null ? null : new ExerciseDto(b.Exercise.Id, b.SchemaVersion.Split('/')[0], b.Exercise.EvaluatorVersion,

@@ -13,7 +13,8 @@ internal sealed class RoleGovernanceState
 
     internal void Archive(DateTimeOffset now)
     {
-        if (ArchivedAt is not null) throw new InvalidOperationException("Role is already archived.");
+        if (ArchivedAt is not null)
+            throw new InvalidOperationException("Role is already archived.");
         ArchivedAt = now;
     }
 }
@@ -58,7 +59,8 @@ internal sealed class AccountGovernanceState
 
     internal void ChangeScopes(bool allLearners, bool allTeachers)
     {
-        if (AllLearners == allLearners && AllTeachers == allTeachers) return;
+        if (AllLearners == allLearners && AllTeachers == allTeachers)
+            return;
         AllLearners = allLearners;
         AllTeachers = allTeachers;
         Advance();

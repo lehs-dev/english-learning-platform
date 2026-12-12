@@ -57,12 +57,14 @@ public sealed class EnrollmentUseCases(
             {
                 await access.RequireAsync(courseVersionId, ct);
                 var enrolled = await repository.FindAsync(actor.Id, courseVersionId, ct);
-                if (enrolled is { Status: not EnrollmentStatus.Withdrawn }) return ToDto(enrolled, version);
+                if (enrolled is { Status: not EnrollmentStatus.Withdrawn })
+                    return ToDto(enrolled, version);
                 var active = await publications.FindActiveAsync(version.CourseId, ct);
                 if (active?.Window.CourseVersionId != courseVersionId)
                     throw new UseCaseException(404, "content.not_found", "Course not found.");
                 var pinned = await queries.GetForCourseAsync(actor.Id, version.CourseId, ct);
-                if (pinned is not null) return pinned;
+                if (pinned is not null)
+                    return pinned;
                 if (enrolled is not null)
                     throw new UseCaseException(409, "learning.enrollment_withdrawn", "Ghi danh này đã được hủy.");
                 if (TuitionEnabled && version.PriceVnd > 0)
@@ -79,7 +81,8 @@ public sealed class EnrollmentUseCases(
         {
             await access.RequireAsync(courseVersionId, ct);
             var winner = await repository.FindAsync(actor.Id, courseVersionId, ct);
-            if (winner is { Status: not EnrollmentStatus.Withdrawn }) return ToDto(winner, version);
+            if (winner is { Status: not EnrollmentStatus.Withdrawn })
+                return ToDto(winner, version);
             throw;
         }
     }

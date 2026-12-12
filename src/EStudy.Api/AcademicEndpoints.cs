@@ -192,7 +192,8 @@ internal static class AcademicEndpoints
         admin.MapPost("/users/{id:guid}/role", async (Guid id, HttpContext http, AcademicStaff.RoleInput input,
             AcademicStaff staff, CancellationToken ct) =>
         {
-            if (!((Actor)http.Items[typeof(Actor)]!).Has(Permissions.AssignRoles)) return Results.Forbid();
+            if (!((Actor)http.Items[typeof(Actor)]!).Has(Permissions.AssignRoles))
+                return Results.Forbid();
             await staff.SetTeacherRoleAsync(AccountId(http), id, input, ct);
             return Results.NoContent();
         });
@@ -227,14 +228,18 @@ internal static class AcademicEndpoints
             var id = AccountId(http);
             var identity = http.RequestServices.GetRequiredService<IIdentityAccess>();
             var actor = await identity.GetActorAsync(id, http.RequestAborted);
-            if (actor is null) return Results.Unauthorized();
+            if (actor is null)
+                return Results.Unauthorized();
             if (actor.AccountKind != kind || (kind == "Admin" && !actor.Has(Permissions.AdminAccess)))
                 return Results.Forbid();
             http.Items[typeof(Actor)] = actor;
             if (http.Request.Headers.TryGetValue("X-EStudy-Account", out var expected) &&
                 (!Guid.TryParse(expected.ToString(), out var expectedId) || id != expectedId))
                 return Results.Conflict(new { title = "Tài khoản đã thay đổi. Hãy tải lại trang." });
-            try { return await next(context); }
+            try
+            {
+                return await next(context);
+            }
             catch (DbUpdateConcurrencyException)
             {
                 return Results.Conflict(new { title = "Dữ liệu đã thay đổi. Hãy tải lại." });

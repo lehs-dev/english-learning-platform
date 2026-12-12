@@ -65,15 +65,20 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
             !db.CourseVersions.Any(v => v.CourseId == offering.CourseId && v.AuthorId != version.AuthorId)
         select new PublicOfferingRow
         {
-            Id = offering.Id, ProfileId = profile.Id, Title = version.Title, Level = version.Level,
-            CourseVersionId = version.Id, Revision = offering.Revision,
+            Id = offering.Id,
+            ProfileId = profile.Id,
+            Title = version.Title,
+            Level = version.Level,
+            CourseVersionId = version.Id,
+            Revision = offering.Revision,
             HasSeat = offering.Capacity == null || Active.Count(r => r.OfferingId == offering.Id) < offering.Capacity
         };
 
     public async Task<GuidedPage<PublicOffering>> PublicOfferingsAsync(Guid profileId, int page, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        if (!await TeacherAccessQuery.VisibleProfiles(db).AnyAsync(p => p.Id == profileId, ct)) throw Missing();
+        if (!await TeacherAccessQuery.VisibleProfiles(db).AnyAsync(p => p.Id == profileId, ct))
+            throw Missing();
         var query = PublicOffers(profileId);
         var total = await query.CountAsync(ct);
         var items = await query.OrderBy(x => x.Title).ThenBy(x => x.Id).Skip((page - 1) * Size).Take(Size).ToArrayAsync(ct);
@@ -105,14 +110,17 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
     public async Task<OfferingView> SaveOfferingAsync(Guid? id, OfferingInput input, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var actor = await TeacherAsync(Permissions.ManageOwnTeacherOffering, ct); Expect(actor.Id, input.ExpectedAccountId);
+        var actor = await TeacherAsync(Permissions.ManageOwnTeacherOffering, ct);
+        Expect(actor.Id, input.ExpectedAccountId);
         await publications.AcquireAsync(input.CourseId, PublicationLock.Shared, ct);
         if (!await db.CourseVersions.AnyAsync(v => v.CourseId == input.CourseId &&
             (v.AuthorId == actor.Id || db.Set<TeacherCourseScope>().Any(s => s.TeacherId == actor.Id && s.CourseId == input.CourseId && s.Guidance)) &&
-            !db.CourseVersions.Any(other => other.CourseId == input.CourseId && other.AuthorId != v.AuthorId), ct)) throw Missing();
+            !db.CourseVersions.Any(other => other.CourseId == input.CourseId && other.AuthorId != v.AuthorId), ct))
+            throw Missing();
         if (input.Open && (!await CurrentVersions.AnyAsync(v => v.CourseId == input.CourseId, ct) ||
             !await TeacherAccessQuery.VisibleProfiles(db).AnyAsync(p => p.TeacherId == actor.Id, ct) ||
-            !await RelationshipTeachers.ContainsAsync(actor.Id, ct))) throw Conflict("guided.offering_unavailable");
+            !await RelationshipTeachers.ContainsAsync(actor.Id, ct)))
+            throw Conflict("guided.offering_unavailable");
         TeacherOffering offering;
         if (id.HasValue)
         {
@@ -121,7 +129,8 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
         }
         else
         {
-            if (await Offerings.AnyAsync(o => o.TeacherId == actor.Id && o.CourseId == input.CourseId, ct)) throw Conflict();
+            if (await Offerings.AnyAsync(o => o.TeacherId == actor.Id && o.CourseId == input.CourseId, ct))
+                throw Conflict();
             offering = new(Guid.NewGuid(), actor.Id, input.CourseId, Guid.NewGuid(), input.Capacity, input.Open, clock.GetUtcNow());
             Offerings.Add(offering);
         }
@@ -165,7 +174,13 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
                     join snapshot in db.Set<TeacherProfileSnapshot>() on profile.ApprovedSnapshotId equals (Guid?)snapshot.Id
                     where offering.CourseId == pinned.CourseId && offering.TeacherId != previous.TeacherId &&
                         snapshot.Outcome == TeacherProfileStatus.Approved
-                    select new { offer.Id, snapshot.DisplayName, offer.Revision, offer.HasSeat };
+                    select new
+                    {
+                        offer.Id,
+                        snapshot.DisplayName,
+                        offer.Revision,
+                        offer.HasSeat
+                    };
         var total = await query.CountAsync(ct);
         var rows = await query.OrderBy(x => x.DisplayName).ThenBy(x => x.Id).Skip((page - 1) * Size).Take(Size).ToArrayAsync(ct);
         await tx.CommitAsync(ct);
@@ -175,7 +190,8 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
     public async Task<GuidedJoinReceipt> JoinAsync(Guid offeringId, GuidedJoinInput input, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var actor = await LearnerAsync(ct); Expect(actor.Id, input.ExpectedAccountId);
+        var actor = await LearnerAsync(ct);
+        Expect(actor.Id, input.ExpectedAccountId);
         await studyDays.AcquireAsync(actor.Id, ct);
         var replay = await Relations.AsNoTracking().SingleOrDefaultAsync(r => r.JoinRequestId == input.RequestId, ct);
         if (replay is not null)
@@ -183,7 +199,8 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
             if (replay.LearnerId != actor.Id || replay.OfferingId != offeringId ||
                 replay.CourseVersionId != input.ExpectedCourseVersionId || replay.OfferingRevisionAtJoin != input.ExpectedOfferingRevision ||
                 replay.SharingPolicyVersion != input.SharingPolicyVersion || replay.Alias != input.Alias ||
-                replay.TransferFromRelationshipId != input.PreviousRelationshipId || replay.TransferFromRevision != input.ExpectedPreviousRevision) throw Conflict("guided.request_conflict");
+                replay.TransferFromRelationshipId != input.PreviousRelationshipId || replay.TransferFromRevision != input.ExpectedPreviousRevision)
+                throw Conflict("guided.request_conflict");
             await tx.CommitAsync(ct);
             return Receipt(replay);
         }
@@ -205,7 +222,8 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
                 !await db.CourseVersions.AnyAsync(v => v.Id == previous.CourseVersionId && v.CourseId == offering.CourseId, ct))
                 throw Missing();
         }
-        if (!view.HasSeat) throw Conflict("guided.capacity_full");
+        if (!view.HasSeat)
+            throw Conflict("guided.capacity_full");
         var profileName = await (from profile in TeacherAccessQuery.VisibleProfiles(db)
                                  join snapshot in db.Set<TeacherProfileSnapshot>() on profile.ApprovedSnapshotId equals (Guid?)snapshot.Id
                                  where profile.TeacherId == offering.TeacherId && snapshot.Outcome == TeacherProfileStatus.Approved
@@ -213,11 +231,13 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
         var enrollmentId = previous?.EnrollmentId ??
             (await enrollmentUseCases.EnrollAsync(actor, view.CourseVersionId, ct, actor.Id)).Id;
         var enrollment = await db.Enrollments.AsNoTracking().SingleAsync(e => e.Id == enrollmentId && e.UserId == actor.Id, ct);
-        if (enrollment.Status == EnrollmentStatus.Withdrawn) throw Conflict("guided.enrollment_withdrawn");
+        if (enrollment.Status == EnrollmentStatus.Withdrawn)
+            throw Conflict("guided.enrollment_withdrawn");
         var old = await Relations.SingleOrDefaultAsync(r => r.EnrollmentId == enrollment.Id && r.EndedAt == null, ct);
         if (old is not null)
         {
-            if (await Active.AnyAsync(r => r.Id == old.Id, ct)) throw Conflict("guided.relationship_exists");
+            if (await Active.AnyAsync(r => r.Id == old.Id, ct))
+                throw Conflict("guided.relationship_exists");
             old.Revoke(Guid.NewGuid(), clock.GetUtcNow());
             Audit(null, "teachers.relationship.revoke", "LearningRelationship", old.Id, old.Revision, new { reason = "authorization_changed" });
             await SaveAsync(ct);
@@ -227,8 +247,15 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
             await AuthorizationEpochs.ReadAsync(db, actor.Id, ct), clock.GetUtcNow(), previous);
         Relations.Add(relation);
         Audit(actor.Id, previous is null ? "teachers.relationship.join" : "teachers.relationship.transfer", "LearningRelationship", relation.Id, input.RequestId,
-            new { offeringId, enrollmentId = enrollment.Id, courseVersionId = enrollment.CourseVersionId, policy = relation.SharingPolicyVersion,
-                previousRelationshipId = previous?.Id, previousRevision = previous?.Revision });
+            new
+            {
+                offeringId,
+                enrollmentId = enrollment.Id,
+                courseVersionId = enrollment.CourseVersionId,
+                policy = relation.SharingPolicyVersion,
+                previousRelationshipId = previous?.Id,
+                previousRevision = previous?.Revision
+            });
         await SaveAsync(ct);
         await tx.CommitAsync(ct);
         return Receipt(relation);
@@ -268,7 +295,8 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
         var course = await db.CourseVersions.AsNoTracking().Where(v => v.Id == relation.CourseVersionId)
             .Select(v => new { v.CourseId, v.Title }).SingleAsync(ct);
         await publications.AcquireAsync(course.CourseId, PublicationLock.Shared, ct);
-        if (!await ScopedTeacher(actor.Id).AnyAsync(r => r.Id == relation.Id, ct)) throw Missing();
+        if (!await ScopedTeacher(actor.Id).AnyAsync(r => r.Id == relation.Id, ct))
+            throw Missing();
         var lessons = from lesson in db.Set<Lesson>().AsNoTracking()
                       join section in db.Sections.AsNoTracking() on lesson.SectionId equals section.Id
                       where EF.Property<Guid>(lesson, "CourseVersionId") == relation.CourseVersionId
@@ -286,7 +314,13 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
         var observations = await (from observation in db.Set<SessionStudyObservation>().AsNoTracking()
                                   join session in sessions on observation.SessionId equals session.Id
                                   where observation.StartUtc >= relation.ActivatedAt
-                                  select new { session.LessonId, observation.StartUtc, observation.EndUtc, observation.ObservedAt }).ToArrayAsync(ct);
+                                  select new
+                                  {
+                                      session.LessonId,
+                                      observation.StartUtc,
+                                      observation.EndUtc,
+                                      observation.ObservedAt
+                                  }).ToArrayAsync(ct);
         var results = completion.ToLookup(x => x.LessonId);
         var intervals = observations.ToLookup(x => x.LessonId);
         var items = rows.Select(row =>
@@ -336,7 +370,8 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
         Expect(actor.Id, input.ExpectedAccountId);
         var row = await Relations.SingleOrDefaultAsync(r => r.Id == id && (teacher ? r.TeacherId : r.LearnerId) == actor.Id, ct) ?? throw Missing();
         await studyDays.AcquireAsync(row.LearnerId, ct);
-        if (teacher && !await Active.AnyAsync(r => r.Id == id, ct)) throw Missing();
+        if (teacher && !await Active.AnyAsync(r => r.Id == id, ct))
+            throw Missing();
         Change(() => row.End(input.ExpectedRevision, Guid.NewGuid(), actor.Id, input.Reason, clock.GetUtcNow()));
         Audit(actor.Id, "teachers.relationship.end", "LearningRelationship", row.Id, row.Revision,
             new { revision = row.Revision, kind = row.EndKind });
@@ -353,11 +388,13 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
         var relation = teacher
             ? await TeacherAssignmentQueries.Active(db).SingleOrDefaultAsync(r => r.Id == id && r.TeacherId == actorId, ct)
             : await Relations.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id && r.LearnerId == actorId, ct);
-        if (relation is null) throw Missing();
+        if (relation is null)
+            throw Missing();
         await studyDays.AcquireAsync(relation.LearnerId, ct);
         var courseId = await db.CourseVersions.Where(v => v.Id == relation.CourseVersionId).Select(v => v.CourseId).SingleAsync(ct);
         await publications.AcquireAsync(courseId, PublicationLock.Shared, ct);
-        if (teacher && !await TeacherAssignmentQueries.Active(db).AnyAsync(r => r.Id == relation.Id && r.TeacherId == actorId, ct)) throw Missing();
+        if (teacher && !await TeacherAssignmentQueries.Active(db).AnyAsync(r => r.Id == relation.Id && r.TeacherId == actorId, ct))
+            throw Missing();
         return relation;
     }
 
@@ -377,9 +414,11 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
     public async Task<AssignmentView> AssignAsync(Guid relationshipId, AssignmentInput input, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var actor = await TeacherAsync(Permissions.ManageScopedTeacherAssignments, ct); Expect(actor.Id, input.ExpectedAccountId);
+        var actor = await TeacherAsync(Permissions.ManageScopedTeacherAssignments, ct);
+        Expect(actor.Id, input.ExpectedAccountId);
         var relation = await AssignmentRelationAsync(relationshipId, actor.Id, true, ct);
-        if (relation.Revision != input.ExpectedRelationshipRevision) throw Conflict("guided.assignment_conflict");
+        if (relation.Revision != input.ExpectedRelationshipRevision)
+            throw Conflict("guided.assignment_conflict");
         if (input.PreviousAssignmentId is Guid previousId)
         {
             var predecessor = await Assignments.AsNoTracking().SingleOrDefaultAsync(a => a.Id == previousId &&
@@ -391,15 +430,18 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
         if (replay is not null)
         {
             if (!replay.MatchesRequest(relation.Id, input.ExpectedRelationshipRevision, input.LessonId, input.Instructions,
-                input.DueAt, input.RequirePass, input.PreviousAssignmentId)) throw Conflict("guided.request_conflict");
+                input.DueAt, input.RequirePass, input.PreviousAssignmentId))
+                throw Conflict("guided.request_conflict");
             var result = (await AssignmentViewsAsync(relation, [replay], true, ct))[0];
             await tx.CommitAsync(ct);
             return result;
         }
         if (await Assignments.AnyAsync(a => a.RelationshipId == relation.Id && a.LessonId == input.LessonId &&
-            a.PreviousAssignmentId == input.PreviousAssignmentId, ct)) throw Conflict("guided.assignment_conflict");
+            a.PreviousAssignmentId == input.PreviousAssignmentId, ct))
+            throw Conflict("guided.assignment_conflict");
         if (!await db.Set<Lesson>().AnyAsync(l => l.Id == input.LessonId &&
-            EF.Property<Guid>(l, "CourseVersionId") == relation.CourseVersionId, ct)) throw Missing();
+            EF.Property<Guid>(l, "CourseVersionId") == relation.CourseVersionId, ct))
+            throw Missing();
         var scored = await db.ContentBlocks.AnyAsync(b => b.LessonId == input.LessonId && b.Type == BlockType.Exercise && b.Exercise != null, ct);
         TeacherAssignment assignment = null!;
         Change(() => assignment = new(input.RequestId, relation, input.ExpectedRelationshipRevision, input.LessonId,
@@ -408,7 +450,13 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
         // Durable own in-app notice is the assignment row itself. No external
         // delivery, extra grade/XP or free text in audit.
         Audit(actor.Id, "teachers.assignment.create", "TeacherAssignment", assignment.Id, assignment.Revision,
-            new { relationshipId, lessonId = assignment.LessonId, previousAssignmentId = assignment.PreviousAssignmentId, requirePass = assignment.RequirePass });
+            new
+            {
+                relationshipId,
+                lessonId = assignment.LessonId,
+                previousAssignmentId = assignment.PreviousAssignmentId,
+                requirePass = assignment.RequirePass
+            });
         await SaveAsync(ct);
         var view = (await AssignmentViewsAsync(relation, [assignment], true, ct))[0];
         await tx.CommitAsync(ct);
@@ -419,7 +467,8 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
         bool feedback, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var actor = await TeacherAsync(Permissions.ManageScopedTeacherAssignments, ct); Expect(actor.Id, input.ExpectedAccountId);
+        var actor = await TeacherAsync(Permissions.ManageScopedTeacherAssignments, ct);
+        Expect(actor.Id, input.ExpectedAccountId);
         var relation = await AssignmentRelationAsync(relationshipId, actor.Id, true, ct);
         var assignment = await Assignments.SingleOrDefaultAsync(a => a.Id == assignmentId && a.RelationshipId == relation.Id, ct) ?? throw Missing();
         var completed = await TeacherAssignmentQueries.Facts(db, Assignments.AsNoTracking().Where(a => a.Id == assignment.Id)).AnyAsync(ct);
@@ -467,13 +516,15 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
         var ticket = await session.ReadAsync() ?? throw GovernanceAuthority.Denied();
         var actor = await identity.GetActorAsync(ticket.UserId, ct) ?? throw GovernanceAuthority.Denied();
         if (ticket.ExpiresAt <= clock.GetUtcNow() ||
-            !await db.Users.AnyAsync(u => u.Id == ticket.UserId && u.SecurityStamp == ticket.Stamp, ct)) throw GovernanceAuthority.Denied();
+            !await db.Users.AnyAsync(u => u.Id == ticket.UserId && u.SecurityStamp == ticket.Stamp, ct))
+            throw GovernanceAuthority.Denied();
         return actor;
     }
     private async Task<Actor> LearnerAsync(CancellationToken ct)
     {
         var actor = await CurrentAsync(ct);
-        if (actor.AccountKind != "Learner" || actor.Has(Permissions.AdminAccess)) throw GovernanceAuthority.Denied();
+        if (actor.AccountKind != "Learner" || actor.Has(Permissions.AdminAccess))
+            throw GovernanceAuthority.Denied();
         await onboarding.RequireCompletedAsync(actor, ct);
         return actor;
     }
@@ -481,7 +532,8 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
     {
         var actor = await CurrentAsync(ct);
         if (actor.AccountKind != "Teacher" || !actor.Has(permission) ||
-            !await TeacherAccessQuery.EligibleTeachers(db, permission).ContainsAsync(actor.Id, ct)) throw GovernanceAuthority.Denied();
+            !await TeacherAccessQuery.EligibleTeachers(db, permission).ContainsAsync(actor.Id, ct))
+            throw GovernanceAuthority.Denied();
         return actor;
     }
     private static GuidedJoinReceipt Receipt(LearningRelationship r) => new(r.Id, r.EnrollmentId, r.CourseVersionId);
@@ -489,17 +541,26 @@ internal sealed class TeacherGuidanceStore(StudyDbContext db, MfaSessionContext 
         db.Set<GovernanceAuditLog>().Add(new(actor, action, type, target, clock.GetUtcNow(), revision, details));
     private async Task SaveAsync(CancellationToken ct)
     {
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
         catch (DbUpdateConcurrencyException) { throw Conflict(); }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 }) { throw Conflict(); }
     }
     private static void Change(Action operation)
     {
-        try { operation(); }
+        try
+        {
+            operation();
+        }
         catch (DomainException ex) { throw new UseCaseException(ex.Code.StartsWith("guided.invalid", StringComparison.Ordinal) ? 400 : 409, ex.Code, ex.Message); }
     }
     private static void Expect(Guid actual, Guid expected)
-    { if (actual != expected) throw new UseCaseException(409, "identity.account_changed", "Refresh the current account."); }
+    {
+        if (actual != expected)
+            throw new UseCaseException(409, "identity.account_changed", "Refresh the current account.");
+    }
     private static UseCaseException Missing() => new(404, "guided.not_found", "Guided resource unavailable.");
     private static UseCaseException Conflict(string code = "guided.conflict") => new(409, code, "Guided state changed. Refresh and retry.");
 }

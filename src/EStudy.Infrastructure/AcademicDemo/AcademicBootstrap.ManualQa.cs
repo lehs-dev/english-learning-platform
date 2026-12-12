@@ -224,9 +224,14 @@ public static partial class AcademicBootstrap
                 var id = Stable($"course-quiz-bank-{draft.CourseId}-{index}");
                 db.Add(new AcademicQuestion
                 {
-                    Id = id, TeacherId = draft.AuthorId, Level = draft.Level.ToString(), Prompt = item.Prompt,
+                    Id = id,
+                    TeacherId = draft.AuthorId,
+                    Level = draft.Level.ToString(),
+                    Prompt = item.Prompt,
                     OptionsJson = JsonSerializer.Serialize(item.Options, AcademicCatalog.Json),
-                    CorrectIndex = item.CorrectIndex, UpdatedAt = now, Revision = Guid.NewGuid()
+                    CorrectIndex = item.CorrectIndex,
+                    UpdatedAt = now,
+                    Revision = Guid.NewGuid()
                 });
                 var key = id.ToString("N");
                 var options = item.Options.Select((text, i) => new QuizOption($"{key}-{i}", text)).ToArray();

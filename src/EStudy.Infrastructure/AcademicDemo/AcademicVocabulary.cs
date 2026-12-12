@@ -32,7 +32,11 @@ public sealed partial class AcademicVocabulary(StudyDbContext db, AcademicCatalo
         var current = Math.Clamp(page, 1, pages);
         return new
         {
-            total = words.Length, bankTotal = group.Count(), count = filtered.Count, page = current, pages,
+            total = words.Length,
+            bankTotal = group.Count(),
+            count = filtered.Count,
+            page = current,
+            pages,
             items = filtered.Skip((current - 1) * pageSize).Take(pageSize),
             suggestions = filtered.Count == 0 && language != "vi" && bank is null
                 ? Nearby(words, query) : []
@@ -42,12 +46,14 @@ public sealed partial class AcademicVocabulary(StudyDbContext db, AcademicCatalo
     private static Word[] Nearby(Word[] words, string? query)
     {
         var key = SearchKey(query ?? "");
-        if (key.Length is < 3 or > 32) return [];
+        if (key.Length is < 3 or > 32)
+            return [];
         var max = Math.Min(2, key.Length / 3);
         var row = new int[key.Length + 1];
         int Distance(string term)
         {
-            for (var column = 0; column < row.Length; column++) row[column] = column;
+            for (var column = 0; column < row.Length; column++)
+                row[column] = column;
             for (var index = 0; index < term.Length; index++)
             {
                 var diagonal = row[0];
@@ -118,11 +124,19 @@ public sealed partial class AcademicVocabulary(StudyDbContext db, AcademicCatalo
             var usPronunciation = senses.FirstOrDefault(sense => sense.IpaUS is not null)?.IpaUS;
             if (word is not null)
             {
-                result.Add(word with { Vi = first.Meaning, Ipa = first.Ipa ?? word.Ipa, Example = first.Example ?? word.Example,
-                    IpaUS = word.IpaUS ?? usPronunciation, Levels = wordLevels,
+                result.Add(word with
+                {
+                    Vi = first.Meaning,
+                    Ipa = first.Ipa ?? word.Ipa,
+                    Example = first.Example ?? word.Example,
+                    IpaUS = word.IpaUS ?? usPronunciation,
+                    Levels = wordLevels,
                     Trans = first.Example is null || first.Example == word.Example ? word.Trans : null,
-                    EntryId = first.Id, Source = first.Source, Attribution = first.Attribution,
-                    Senses = (word.Senses ?? []).Concat(senses).DistinctBy(item => (SearchKey(item.Vi), item.Type, item.Context)).ToArray() });
+                    EntryId = first.Id,
+                    Source = first.Source,
+                    Attribution = first.Attribution,
+                    Senses = (word.Senses ?? []).Concat(senses).DistinctBy(item => (SearchKey(item.Vi), item.Type, item.Context)).ToArray()
+                });
                 continue;
             }
             var firstWorkbook = Workbook.Value.GetValueOrDefault(first.Id);
@@ -136,8 +150,14 @@ public sealed partial class AcademicVocabulary(StudyDbContext db, AcademicCatalo
 
     internal static Item PracticeItem(Word word, IReadOnlyList<Word> words, string mode)
     {
-        var type = mode switch { "flash" => "confirm", "meaning" => "choice", "spell" => "text", "review" => "rating",
-            _ => throw AcademicStudy.Invalid("Chế độ từ vựng chưa hợp lệ.") };
+        var type = mode switch
+        {
+            "flash" => "confirm",
+            "meaning" => "choice",
+            "spell" => "text",
+            "review" => "rating",
+            _ => throw AcademicStudy.Invalid("Chế độ từ vựng chưa hợp lệ.")
+        };
         string[]? options = null;
         if (mode == "meaning")
         {
@@ -175,14 +195,16 @@ public sealed partial class AcademicVocabulary(StudyDbContext db, AcademicCatalo
                 Add(PrimarySense, word.Vi, word.Type, word.Example);
             foreach (var sense in word.Senses ?? [])
             {
-                if (string.IsNullOrWhiteSpace(sense.Vi) || SearchKey(sense.Vi) == SearchKey(word.Vi)) continue;
+                if (string.IsNullOrWhiteSpace(sense.Vi) || SearchKey(sense.Vi) == SearchKey(word.Vi))
+                    continue;
                 Add("v62-" + AcademicBootstrap.Stable("sense:" + word.Id + ":" + sense.Vi).ToString("N"),
                     sense.Vi, sense.Type, sense.Example);
             }
 
             void Add(string key, string meaning, string? part, string? example)
             {
-                if (!existing.Add((normalized, key))) return;
+                if (!existing.Add((normalized, key)))
+                    return;
                 db.Set<VocabularyEntry>().Add(VocabularyEntry.Create(AcademicBootstrap.Stable(word.Id + ":" + key),
                     "en", key, word.En, meaning, Source, LocalDemoVocabulary.LicenseCode, Attribution, Evidence, Guid.NewGuid(),
                     word.Ipa, part, example));

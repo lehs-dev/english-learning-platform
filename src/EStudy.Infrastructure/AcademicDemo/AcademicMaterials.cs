@@ -38,7 +38,9 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
             canArchive = actor.Has(Permissions.Unpublish),
             videos = source.Videos.Values.Select(video => new
             {
-                video.Key, video.Title, video.Cues,
+                video.Key,
+                video.Title,
+                video.Cues,
                 source.Lessons["video/" + video.Key].Data.Pairs
             }),
         };
@@ -61,7 +63,8 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
         var id = creating ? NewId(input.Module, input.RequestId) : ValidateId(input.Id);
         var original = await OriginalAsync(id, ct);
         var row = await db.Set<AcademicMaterialRow>().FindAsync([id], ct);
-        if (!creating && row is null && original is null) throw AcademicStudy.Missing();
+        if (!creating && row is null && original is null)
+            throw AcademicStudy.Missing();
         var module = row?.Module ?? original?.Module ?? input.Module!;
         var data = AcademicMaterialContent.Normalize(module, input.Data ?? throw AcademicStudy.Invalid("Nhập nội dung học liệu."));
         var published = Decode(row?.Published) ?? original?.Data;
@@ -74,11 +77,13 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
         var payload = Encode(data);
         if (creating && row is not null)
         {
-            if (row.Draft == payload || row.Published == payload) return Detail(original, row);
+            if (row.Draft == payload || row.Published == payload)
+                return Detail(original, row);
             throw Changed();
         }
         RequireRevision(input.Revision, row);
-        if (row?.Draft == payload) return Detail(original, row);
+        if (row?.Draft == payload)
+            return Detail(original, row);
 
         row ??= AddRow(id, module, original);
         row.Draft = payload;
@@ -94,7 +99,8 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
         var original = await OriginalAsync(id, ct);
         var row = await db.Set<AcademicMaterialRow>().FindAsync([id], ct);
         RequireRevision(input.Revision, row);
-        if (row is null && original is null) throw AcademicStudy.Missing();
+        if (row is null && original is null)
+            throw AcademicStudy.Missing();
 
         var module = row?.Module ?? original!.Module;
         var published = Decode(row?.Published) ?? original?.Data;
@@ -118,7 +124,8 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
             row.Version++;
         }
 
-        if (archive && module == "Vocabulary" && published is not null) row.Published ??= Encode(published);
+        if (archive && module == "Vocabulary" && published is not null)
+            row.Published ??= Encode(published);
         row.IsArchived = archive;
         await CommitAsync(actorId, archive ? "archived" : "published", row, data.Title!, tx, ct);
         return Detail(original, row);
@@ -139,7 +146,8 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
             var row = rows.GetValueOrDefault(id);
             var original = source.Lessons.GetValueOrDefault(id);
             var data = Decode(row?.Published) ?? original?.Data;
-            if (data is null || row?.IsArchived == true && !open.ContainsKey(id)) continue;
+            if (data is null || row?.IsArchived == true && !open.ContainsKey(id))
+                continue;
             var material = new StudyMaterial(id, module, data);
             var modes = (row?.Published is null
                 ? catalog.LessonActivities(id)
@@ -151,7 +159,15 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
             var video = data.MediaKey is not null ? source.Videos[data.MediaKey] : null;
             lessons.Add(new
             {
-                id, module, data.Title, data.Level, data.Topic, data.Body, data.Symbol, data.Examples, data.Notes,
+                id,
+                module,
+                data.Title,
+                data.Level,
+                data.Topic,
+                data.Body,
+                data.Symbol,
+                data.Examples,
+                data.Notes,
                 modes = availableModes.ToArray(),
                 practice = row?.IsArchived == true ? null : modes.ToDictionary(activity => activity.Mode, activity =>
                 {
@@ -170,7 +186,9 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
                     ? pairs.Select(pair => new { pair.En, pair.Vi }).ToArray() : null,
                 video = video is null ? null : new
                 {
-                    media = video.Path, video.Duration, customCaptions = row?.Published is not null,
+                    media = video.Path,
+                    video.Duration,
+                    customCaptions = row?.Published is not null,
                     cues = video.Cues.Select((cue, index) => new { cue.Start, cue.End, pairs[index].En, pairs[index].Vi }).ToArray(),
                 },
             });
@@ -194,7 +212,8 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
     internal async Task<Activity?> FindActivityAsync(string id, string mode, CancellationToken ct)
     {
         var row = await db.Set<AcademicMaterialRow>().AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
-        if (row?.IsArchived == true) return null;
+        if (row?.IsArchived == true)
+            return null;
         return row?.Published is null ? catalog.Find(id, mode) : AcademicMaterialContent
             .Activities(new(id, row.Module, Decode(row.Published)!), row.Version).SingleOrDefault(activity => activity.Mode == mode);
     }
@@ -217,10 +236,17 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
                 definition.Meaning!, null, null, null, null, null, null, null, null, null, null, null, false, false);
             words[row.Id] = word with
             {
-                Vi = definition.Meaning!, Type = definition.PartOfSpeech, Ipa = definition.Ipa, Example = definition.Example,
-                Trans = definition.ExampleTranslation, Topic = data.Topic, Level = data.Level, EntryId = row.VocabularyEntryId,
+                Vi = definition.Meaning!,
+                Type = definition.PartOfSpeech,
+                Ipa = definition.Ipa,
+                Example = definition.Example,
+                Trans = definition.ExampleTranslation,
+                Topic = data.Topic,
+                Level = data.Level,
+                EntryId = row.VocabularyEntryId,
                 Senses = word.Senses?.Where(sense => SearchKey(sense.Vi) != SearchKey(word.Vi)).ToArray(),
-                Source = AcademicVocabulary.Source, Attribution = "EStudy",
+                Source = AcademicVocabulary.Source,
+                Attribution = "EStudy",
             };
         }
         return words.Values.OrderBy(word => word.En, StringComparer.Ordinal).ToArray();
@@ -229,7 +255,8 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
     internal async Task<Guid?> ReviewEntryIdAsync(string wordId, CancellationToken ct)
     {
         var original = (await OriginalWordsAsync(ct)).FirstOrDefault(word => word.Id == wordId);
-        if (original?.EntryId is Guid entryId) return entryId;
+        if (original?.EntryId is Guid entryId)
+            return entryId;
         return await db.Set<AcademicMaterialRow>().Where(row => row.Id == WordKey(wordId))
             .Select(row => row.VocabularyEntryId).SingleOrDefaultAsync(ct);
     }
@@ -297,7 +324,10 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
     {
         var row = new AcademicMaterialRow
         {
-            Id = id, Module = module, Version = original is null ? 0 : 1, VocabularyEntryId = original?.VocabularyEntryId,
+            Id = id,
+            Module = module,
+            Version = original is null ? 0 : 1,
+            VocabularyEntryId = original?.VocabularyEntryId,
         };
         db.Add(row);
         return row;
@@ -310,7 +340,13 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
         row.UpdatedAt = clock.GetUtcNow();
         db.Add(new GovernanceAuditLog(actorId, "academic.material." + action, "AcademicMaterial",
             AcademicBootstrap.Stable("academic-material:" + row.Id), row.UpdatedAt, row.Revision,
-            new { materialId = row.Id, row.Module, title, version = row.Version }));
+            new
+            {
+                materialId = row.Id,
+                row.Module,
+                title,
+                version = row.Version
+            }));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
     }
@@ -330,7 +366,11 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
     }
 
     private static object Detail(StudyMaterial? original, AcademicMaterialRow? row) =>
-        new { item = Summary(original, row), data = Decode(row?.Draft) ?? Decode(row?.Published) ?? original!.Data };
+        new
+        {
+            item = Summary(original, row),
+            data = Decode(row?.Draft) ?? Decode(row?.Published) ?? original!.Data
+        };
 
     private static MaterialSummary Summary(StudyMaterial? original, AcademicMaterialRow? row)
     {
@@ -343,7 +383,8 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
 
     private static string NewId(string? module, Guid? request)
     {
-        if (request is null || request == Guid.Empty) throw AcademicStudy.Invalid("Thiếu mã yêu cầu tạo học liệu.");
+        if (request is null || request == Guid.Empty)
+            throw AcademicStudy.Invalid("Thiếu mã yêu cầu tạo học liệu.");
         var prefix = module switch
         {
             "Typing" => "go-cau/kho-chung/",
@@ -362,7 +403,8 @@ public sealed class AcademicMaterials(StudyDbContext db, AcademicCatalog catalog
 
     private static void RequireRevision(Guid? expected, AcademicMaterialRow? row)
     {
-        if (expected != row?.Revision) throw Changed();
+        if (expected != row?.Revision)
+            throw Changed();
     }
 
     private static UseCaseException Changed() => new(409, "academic.material_changed", "Học liệu đã thay đổi. Hãy tải lại trước khi lưu.");

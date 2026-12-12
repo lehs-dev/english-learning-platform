@@ -7,9 +7,15 @@ public sealed class TeacherOffering
     private TeacherOffering() { }
     public TeacherOffering(Guid id, Guid teacherId, Guid courseId, Guid revision, int? capacity, bool open, DateTimeOffset now)
     {
-        if (new[] { id, teacherId, courseId, revision }.Any(x => x == Guid.Empty)) throw Invalid();
-        Id = id; TeacherId = teacherId; CourseId = courseId; Revision = revision;
-        Capacity = ValidateCapacity(capacity); IsOpen = open; CreatedAt = now.ToUniversalTime();
+        if (new[] { id, teacherId, courseId, revision }.Any(x => x == Guid.Empty))
+            throw Invalid();
+        Id = id;
+        TeacherId = teacherId;
+        CourseId = courseId;
+        Revision = revision;
+        Capacity = ValidateCapacity(capacity);
+        IsOpen = open;
+        CreatedAt = now.ToUniversalTime();
     }
     public Guid Id { get; private set; }
     public Guid TeacherId { get; private set; }
@@ -23,7 +29,9 @@ public sealed class TeacherOffering
     {
         if (expected != Revision || next == Guid.Empty || next == expected)
             throw new DomainException("guided.stale_offering", "Refresh offering before changing.");
-        Capacity = ValidateCapacity(capacity); IsOpen = open; Revision = next;
+        Capacity = ValidateCapacity(capacity);
+        IsOpen = open;
+        Revision = next;
     }
     public bool HasSeat(int active) => active >= 0 && (Capacity is null || active < Capacity);
     private static int? ValidateCapacity(int? capacity) => capacity is <= 0 ? throw Invalid() : capacity;
@@ -49,12 +57,20 @@ public sealed class LearningRelationship
             throw new DomainException("guided.invalid_transfer", "Transfer requires ended consent and the same pinned enrollment with a different Teacher.");
         TransferFromRelationshipId = previous?.Id;
         TransferFromRevision = previous?.Revision;
-        Id = id; OfferingId = offering.Id; TeacherId = offering.TeacherId; LearnerId = enrollment.UserId;
-        EnrollmentId = enrollment.Id; CourseVersionId = enrollment.CourseVersionId;
-        OfferingRevisionAtJoin = expectedOfferingRevision; JoinRequestId = requestId;
-        Alias = ValidateAlias(alias); TeacherDisplayName = teacherDisplayName;
-        SharingPolicyVersion = SharingPolicy; ConsentedAt = ActivatedAt = now.ToUniversalTime();
-        TeacherEpochAtActivation = teacherEpoch; LearnerEpochAtActivation = learnerEpoch;
+        Id = id;
+        OfferingId = offering.Id;
+        TeacherId = offering.TeacherId;
+        LearnerId = enrollment.UserId;
+        EnrollmentId = enrollment.Id;
+        CourseVersionId = enrollment.CourseVersionId;
+        OfferingRevisionAtJoin = expectedOfferingRevision;
+        JoinRequestId = requestId;
+        Alias = ValidateAlias(alias);
+        TeacherDisplayName = teacherDisplayName;
+        SharingPolicyVersion = SharingPolicy;
+        ConsentedAt = ActivatedAt = now.ToUniversalTime();
+        TeacherEpochAtActivation = teacherEpoch;
+        LearnerEpochAtActivation = learnerEpoch;
         Revision = id;
     }
     public Guid Id { get; private set; }
@@ -82,7 +98,8 @@ public sealed class LearningRelationship
 
     public void End(Guid expected, Guid next, Guid actor, string? reason, DateTimeOffset now)
     {
-        if (actor != LearnerId && actor != TeacherId) throw Conflict();
+        if (actor != LearnerId && actor != TeacherId)
+            throw Conflict();
         var note = reason?.Trim();
         if (actor == TeacherId && string.IsNullOrEmpty(note) || note?.Length > 1000)
             throw new DomainException("guided.invalid_reason", "Teacher end requires a reason of at most 1000 characters.");
@@ -101,7 +118,11 @@ public sealed class LearningRelationship
     {
         if (EndedAt.HasValue || expected != Revision || next == Guid.Empty || next == Revision || now < ActivatedAt)
             throw Conflict();
-        Revision = next; EndedAt = now.ToUniversalTime(); EndedBy = actor; EndReason = reason; EndKind = kind;
+        Revision = next;
+        EndedAt = now.ToUniversalTime();
+        EndedBy = actor;
+        EndReason = reason;
+        EndKind = kind;
     }
     public static string ValidateAlias(string? alias)
     {

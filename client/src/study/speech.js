@@ -46,10 +46,19 @@ export function speak(text, accent, rate = 1, onError = () => {}, onEnd = () => 
     try {
       for (const chunk of speechChunks(phrase)) {
         signal.throwIfAborted();
-        const audio = await api('/demo/speech', { text: chunk, accent: language }, signal, undefined, 'blob');
+        const audio = await api(
+          '/demo/speech',
+          { text: chunk, accent: language },
+          signal,
+          undefined,
+          'blob'
+        );
         const url = URL.createObjectURL(audio);
-        try { await playAudio(url, rate, signal); }
-        finally { URL.revokeObjectURL(url); }
+        try {
+          await playAudio(url, rate, signal);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
       }
       finish();
     } catch {
@@ -70,8 +79,7 @@ export function speak(text, accent, rate = 1, onError = () => {}, onEnd = () => 
     utterance.voice = voice;
     utterance.lang = voice.lang;
     utterance.rate = rate;
-    const timer = window.setTimeout(fallback,
-      Math.max(7000, 3000 + text.length * 170 / rate));
+    const timer = window.setTimeout(fallback, Math.max(7000, 3000 + text.length * 170 / rate));
     cleanup = () => {
       window.clearTimeout(timer);
       utterance.onend = utterance.onerror = null;
@@ -79,8 +87,11 @@ export function speak(text, accent, rate = 1, onError = () => {}, onEnd = () => 
     };
     utterance.onerror = fallback;
     utterance.onend = finish;
-    try { source.speak(utterance); }
-    catch { fallback(); }
+    try {
+      source.speak(utterance);
+    } catch {
+      fallback();
+    }
   }
 
   current = stop;
@@ -155,7 +166,10 @@ function playAudio(url, rate, signal) {
     }
 
     signal.addEventListener('abort', fail, { once: true });
-    audio.onended = () => { release(); resolve(); };
+    audio.onended = () => {
+      release();
+      resolve();
+    };
     audio.onerror = fail;
     audio.onplaying = () => window.clearTimeout(timer);
     audio.src = url;

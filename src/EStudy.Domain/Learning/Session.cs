@@ -133,8 +133,10 @@ public sealed class Session
     public bool Pause(DateTimeOffset now, Guid revision)
     {
         RequireOpen();
-        if (Status == SessionStatus.Paused) return false;
-        if (AutoPauseIfIdle(now, revision)) return true;
+        if (Status == SessionStatus.Paused)
+            return false;
+        if (AutoPauseIfIdle(now, revision))
+            return true;
         PauseAt(now < LastActivityAt ? LastActivityAt : now, now, revision);
         return true;
     }
@@ -144,7 +146,8 @@ public sealed class Session
         RequireOpen();
         // An explicit resume may discover an expired Active session.
         AutoPauseIfIdle(now, revision);
-        if (Status == SessionStatus.Active) return false;
+        if (Status == SessionStatus.Active)
+            return false;
         var resumedAt = now < PausedAt!.Value ? PausedAt.Value : now;
         SetRevision(revision, resumedAt);
         Status = SessionStatus.Active;
@@ -161,7 +164,8 @@ public sealed class Session
         if (Status != SessionStatus.Active || (!IsCourseLesson && now - LastActivityAt >= IdleLimit))
             throw new DomainException("learning.session_paused", "Resume the session before recording learning activity.");
         SetRevision(revision, now);
-        if (now > LastActivityAt) LastActivityAt = now;
+        if (now > LastActivityAt)
+            LastActivityAt = now;
     }
 
     private void PauseAt(DateTimeOffset pausedAt, DateTimeOffset observedAt, Guid revision)
@@ -242,7 +246,8 @@ public sealed class Session
         Guid revision, DateTimeOffset now)
     {
         var prior = FindAssistanceReplay(exerciseId, kind, expectedRevision, requestKey);
-        if (prior is not null) return prior;
+        if (prior is not null)
+            return prior;
         RequireNewCommand(requestKey, revision);
         var activity = ExerciseForAssistance(exerciseId, kind, expectedRevision);
         RecordAcceptedActivity(now, revision);
@@ -287,7 +292,8 @@ public sealed class Session
     {
         RejectAssistanceKeyReuse(requestKey);
         var prior = _activities.SingleOrDefault(a => string.Equals(a.AcknowledgmentKey, requestKey, StringComparison.Ordinal));
-        if (prior is null) return false;
+        if (prior is null)
+            return false;
         if (prior.BlockId != blockId || prior.AcknowledgmentExpectedRevision != expectedRevision)
             throw new DomainException("learning.conflicting_request", "The request key was used for another acknowledgment.");
         return true;
@@ -299,7 +305,8 @@ public sealed class Session
     public void AcknowledgeInstruction(Guid blockId, Guid expectedRevision, string requestKey, Guid revision, DateTimeOffset now)
     {
         RequireNewCommand(requestKey, revision);
-        if (HasAcknowledgmentReplay(blockId, expectedRevision, requestKey)) return;
+        if (HasAcknowledgmentReplay(blockId, expectedRevision, requestKey))
+            return;
         var block = InstructionForAcknowledgment(blockId, expectedRevision);
         RecordAcceptedActivity(now, revision);
         block.Acknowledge(LastActivityAt, requestKey, expectedRevision);
@@ -318,7 +325,8 @@ public sealed class Session
     public bool HasCompletionReplay(Guid expectedRevision, string requestKey)
     {
         RejectAssistanceKeyReuse(requestKey);
-        if (Completion is null || !string.Equals(Completion.RequestKey, requestKey, StringComparison.Ordinal)) return false;
+        if (Completion is null || !string.Equals(Completion.RequestKey, requestKey, StringComparison.Ordinal))
+            return false;
         if (Completion.ExpectedRevision != expectedRevision)
             throw new DomainException("learning.conflicting_request", "The request key was used for another completion.");
         return true;
@@ -379,9 +387,11 @@ public sealed class Session
             throw new DomainException("learning.invalid_request", "A valid payload hash is required.");
 
         var replay = FindAnswerReplay(requestKey, payloadHash);
-        if (replay is not null) return new(replay, true, false);
+        if (replay is not null)
+            return new(replay, true, false);
         var (activity, grade) = ValidateNewAnswer(exerciseId, expectedRevision, responseJson);
-        if (AutoPauseIfIdle(now, nextRevision)) return new(null, false, true);
+        if (AutoPauseIfIdle(now, nextRevision))
+            return new(null, false, true);
         var number = checked((LatestValidAttempt(exerciseId)?.AttemptNumber ?? 0) + 1);
         var acceptedAt = now < LastActivityAt ? LastActivityAt : now;
         var attempt = AnswerSubmission.Create(submissionId, Id, activity.BlockId, exerciseId,

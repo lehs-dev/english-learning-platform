@@ -28,13 +28,15 @@ public sealed class RegistrationUseCases(IRegistrationAccess access, IConfirmati
         if (name is { Length: > 40 } || (name?.Any(char.IsControl) ?? false))
             throw new UseCaseException(400, "identity.invalid_display_name", "Display name must be at most 40 characters.");
         var result = await access.RegisterLearnerAsync(new(email, password, string.IsNullOrEmpty(name) ? null : name), ct);
-        if (result is not null) await delivery.SendAsync(result, ct);
+        if (result is not null)
+            await delivery.SendAsync(result, ct);
     }
 
     public async Task ResendAsync(string? email, CancellationToken ct)
     {
         var confirmation = await access.GetConfirmationAsync(IdentityInput.ValidateEmail(email), ct);
-        if (confirmation is not null) await delivery.SendAsync(confirmation, ct);
+        if (confirmation is not null)
+            await delivery.SendAsync(confirmation, ct);
     }
 
     public async Task ConfirmAsync(Guid userId, string? token, CancellationToken ct)

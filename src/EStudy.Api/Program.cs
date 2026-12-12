@@ -58,14 +58,16 @@ builder.Services.AddHealthChecks();
 builder.Services.AddAntiforgery(o => { o.HeaderName = "X-CSRF-TOKEN"; o.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always; });
 builder.Services.ConfigureApplicationCookie(o =>
 {
-    o.Cookie.HttpOnly = true; o.Cookie.SameSite = SameSiteMode.Lax;
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Lax;
     o.ExpireTimeSpan = TimeSpan.FromHours(8);
     o.SlidingExpiration = false;
     o.Events.OnSigningIn = c =>
     {
         if (c.Principal?.Identity is not ClaimsIdentity sessionIdentity)
             throw new InvalidOperationException("Authenticated Identity ticket required.");
-        foreach (var claim in sessionIdentity.FindAll(MfaSessionClaim.Type).ToArray()) sessionIdentity.RemoveClaim(claim);
+        foreach (var claim in sessionIdentity.FindAll(MfaSessionClaim.Type).ToArray())
+            sessionIdentity.RemoveClaim(claim);
         sessionIdentity.AddClaim(new Claim(MfaSessionClaim.Type, Guid.NewGuid().ToString("D")));
         var issued = c.Properties.IssuedUtc ?? TimeProvider.System.GetUtcNow();
         c.Properties.ExpiresUtc = issued + (c.Properties.IsPersistent ? TimeSpan.FromDays(30) : TimeSpan.FromHours(8));
@@ -139,7 +141,8 @@ if (seedDemoCurriculum)
 }
 if (seedLocalRoles)
 {
-    if (!app.Environment.IsDevelopment()) throw new InvalidOperationException("Local bootstrap requires Development.");
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("Local bootstrap requires Development.");
     await LocalBootstrap.RunAsync(app.Services,
         builder.Configuration["LocalSeed:CreatorEmail"] ?? throw new InvalidOperationException("Set LocalSeed:CreatorEmail."),
         builder.Configuration["LocalSeed:AdminEmail"] ?? throw new InvalidOperationException("Set LocalSeed:AdminEmail."),
@@ -154,7 +157,8 @@ if (academicDemo)
     app.Use(async (context, next) =>
     {
         var address = context.Connection.RemoteIpAddress;
-        if (address?.IsIPv4MappedToIPv6 == true) address = address.MapToIPv4();
+        if (address?.IsIPv4MappedToIPv6 == true)
+            address = address.MapToIPv4();
         if (address is null || !System.Net.IPAddress.IsLoopback(address))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -172,12 +176,15 @@ app.UseExceptionHandler(error => error.Run(async ctx =>
     if (exception is UseCaseException ex)
     {
         var extensions = new Dictionary<string, object?> { ["code"] = ex.Code };
-        if (ex.Details is not null) foreach (var (key, value) in ex.Details) extensions[key] = value;
+        if (ex.Details is not null)
+            foreach (var (key, value) in ex.Details)
+                extensions[key] = value;
         await Results.Problem(statusCode: ex.Status, title: ex.Message, extensions: extensions).ExecuteAsync(ctx);
     }
     else if (exception is BadHttpRequestException badRequest)
         await Results.Problem(statusCode: badRequest.StatusCode).ExecuteAsync(ctx);
-    else await Results.Problem(statusCode: 500, title: "Unexpected server error.").ExecuteAsync(ctx);
+    else
+        await Results.Problem(statusCode: 500, title: "Unexpected server error.").ExecuteAsync(ctx);
 }));
 app.UseAuthentication();
 app.UseAuthorization();
@@ -191,7 +198,10 @@ api.AddEndpointFilter(async (context, next) =>
     var http = context.HttpContext;
     if (!HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method) && !HttpMethods.IsOptions(http.Request.Method))
     {
-        try { await http.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(http); }
+        try
+        {
+            await http.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(http);
+        }
         catch (AntiforgeryValidationException) { return Results.Problem(statusCode: 400, title: "Invalid CSRF token."); }
     }
     // Teacher accounts are isolated from Learner resources, including direct
@@ -232,7 +242,8 @@ api.MapPost("/auth/resend-confirmation", async (ResendConfirmationInput input, R
 }).RequireRateLimiting("confirmation-resend");
 api.MapPost("/auth/login", async (Credentials input, IIdentityAccess identity, CancellationToken ct) =>
 {
-    if (!ValidCredentials(input)) return Results.Unauthorized();
+    if (!ValidCredentials(input))
+        return Results.Unauthorized();
     return await identity.LoginAsync(input.Email.Trim(), input.Password, input.RememberMe, ct) ? Results.NoContent() : Results.Unauthorized();
 }).RequireRateLimiting("credentials");
 api.MapPost("/auth/teacher-login", async (TeacherCredentials input, TeacherPartnershipUseCases partnership, CancellationToken ct) =>
@@ -250,7 +261,8 @@ api.MapPost("/auth/reset-password", async (PasswordResetInput input, PasswordRec
 api.MapPost("/auth/logout", async (IIdentityAccess identity, IAdminMfa mfa, CancellationToken ct) => { await mfa.RevokeCurrentAsync(ct); await identity.LogoutAsync(ct); return Results.NoContent(); }).RequireAuthorization();
 api.MapGet("/auth/me", async (ClaimsPrincipal principal, IIdentityAccess identity, CancellationToken ct) =>
 {
-    var actor = await GetActor(principal, identity, ct); return Results.Ok(new { actor.Id, actor.Permissions, actor.AccountKind });
+    var actor = await GetActor(principal, identity, ct);
+    return Results.Ok(new { actor.Id, actor.Permissions, actor.AccountKind });
 }).RequireAuthorization();
 var mfa = api.MapGroup("/admin/mfa").RequireAuthorization();
 mfa.AddEndpointFilter(async (context, next) =>
@@ -632,7 +644,10 @@ admin.MapPost("/{id:guid}/approve", async (Guid id, ReviewDecisionInput input, C
     await useCases.ApproveAsync(await GetActor(user, identity, ct), id, input.Revision, ct, input.ReviewRequestId));
 admin.MapPost("/{id:guid}/review-assignment", async (Guid id, AcademicCourseReviewAssignments.Assignment input, ClaimsPrincipal user,
     IIdentityAccess identity, AcademicCourseReviewAssignments assignments, CancellationToken ct) =>
-    Results.Ok(new { assignmentRevision = await assignments.AssignAsync(await GetActor(user, identity, ct), id, input, ct) }));
+    Results.Ok(new
+    {
+        assignmentRevision = await assignments.AssignAsync(await GetActor(user, identity, ct), id, input, ct)
+    }));
 admin.MapPost("/{id:guid}/return", async (Guid id, ReturnInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
     await useCases.ReturnAsync(await GetActor(user, identity, ct), id, input.Revision, input.Note, ct, input.ReviewRequestId));
 admin.MapPost("/{id:guid}/publish", async (Guid id, PublishInput input, ClaimsPrincipal user, IIdentityAccess identity, CourseUseCases useCases, CancellationToken ct) =>
@@ -642,7 +657,8 @@ app.Run();
 static bool ValidCredentials(Credentials c) => c.Email is { Length: > 0 and <= 254 } && new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(c.Email.Trim()) && c.Password is { Length: >= 8 and <= 128 };
 static async Task<Actor> GetActor(ClaimsPrincipal principal, IIdentityAccess identity, CancellationToken ct)
 {
-    if (Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id) && await identity.GetActorAsync(id, ct) is { } actor) return actor;
+    if (Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id) && await identity.GetActorAsync(id, ct) is { } actor)
+        return actor;
     throw new UseCaseException(401, "identity.invalid_session", "Sign in again.");
 }
 record TeacherCredentials(string? Username, string? Password);

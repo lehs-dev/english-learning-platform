@@ -75,7 +75,8 @@ internal static class MediaEndpoints
     private static async Task<Actor> ActorAsync(ClaimsPrincipal principal, IIdentityAccess identity, CancellationToken ct)
     {
         if (Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id) &&
-            await identity.GetActorAsync(id, ct) is { } actor) return actor;
+            await identity.GetActorAsync(id, ct) is { } actor)
+            return actor;
         throw new UseCaseException(401, "identity.invalid_session", "Sign in again.");
     }
 }

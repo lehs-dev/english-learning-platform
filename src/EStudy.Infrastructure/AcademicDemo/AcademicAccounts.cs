@@ -21,7 +21,11 @@ public sealed partial class AcademicAccounts(StudyDbContext db, UserManager<Iden
         var id = Guid.NewGuid();
         var user = new IdentityUser<Guid>
         {
-            Id = id, UserName = $"l_{id:N}", Email = email, EmailConfirmed = true, LockoutEnabled = true
+            Id = id,
+            UserName = $"l_{id:N}",
+            Email = email,
+            EmailConfirmed = true,
+            LockoutEnabled = true
         };
         try
         {
@@ -30,9 +34,12 @@ public sealed partial class AcademicAccounts(StudyDbContext db, UserManager<Iden
             var created = await users.CreateAsync(user, password);
             if (!created.Succeeded)
             {
-                if (RegistrationAccess.IsDuplicateIdentity(created)) return;
-                if (created.Errors.Any(e => e.Code.StartsWith("Password", StringComparison.Ordinal))) throw InvalidPassword();
-                if (created.Errors.Any(e => e.Code is "InvalidEmail" or "InvalidUserName")) throw InvalidEmail();
+                if (RegistrationAccess.IsDuplicateIdentity(created))
+                    return;
+                if (created.Errors.Any(e => e.Code.StartsWith("Password", StringComparison.Ordinal)))
+                    throw InvalidPassword();
+                if (created.Errors.Any(e => e.Code is "InvalidEmail" or "InvalidUserName"))
+                    throw InvalidEmail();
                 throw new InvalidOperationException("Academic registration failed unexpectedly.");
             }
             if (!(await users.AddToRoleAsync(user, "Learner")).Succeeded)
@@ -61,7 +68,8 @@ public sealed partial class AcademicAccounts(StudyDbContext db, UserManager<Iden
             !MailAddress.TryCreate(email, out var address) || address.Address != email || address.User.Length > 64 ||
             !address.Host.Contains('.') || Uri.CheckHostName(address.Host) != UriHostNameType.Dns)
             throw InvalidEmail();
-        if (input.Password is not { Length: >= 8 and <= 128 } password) throw InvalidPassword();
+        if (input.Password is not { Length: >= 8 and <= 128 } password)
+            throw InvalidPassword();
         if (!string.Equals(input.ConfirmPassword, password, StringComparison.Ordinal))
             throw new UseCaseException(400, "academic.password_mismatch", "Mật khẩu xác nhận chưa khớp.");
         return (name, email, password);
@@ -89,7 +97,8 @@ public sealed partial class AcademicAccounts(StudyDbContext db, UserManager<Iden
     private async Task SignInAsync(IdentityUser<Guid>? user, string password, bool admin, CancellationToken ct,
         bool trial = false, bool rememberMe = false, bool teacherOnly = false)
     {
-        if (user is null) throw InvalidLogin();
+        if (user is null)
+            throw InvalidLogin();
         var state = await db.AccountStates.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == user.Id, ct);
         if (state is null || state.IsSuspended || state.ActivationState != "Active" ||
             admin != (state.AccountKind == "Admin") || (trial && state.AccountKind != "Learner") ||
@@ -104,8 +113,16 @@ public sealed partial class AcademicAccounts(StudyDbContext db, UserManager<Iden
         return await (from user in db.Users.AsNoTracking()
                       join state in db.AccountStates.AsNoTracking() on user.Id equals state.UserId
                       where user.Id == id
-                      select new { id, user.Email, name = state.DisplayName, kind = state.AccountKind,
-                          state.ActivationState, state.IsSuspended, joinedAt = state.ActivatedAt })
+                      select new
+                      {
+                          id,
+                          user.Email,
+                          name = state.DisplayName,
+                          kind = state.AccountKind,
+                          state.ActivationState,
+                          state.IsSuspended,
+                          joinedAt = state.ActivatedAt
+                      })
             .SingleOrDefaultAsync(ct) ?? throw InvalidLogin();
     }
 
@@ -117,7 +134,8 @@ public sealed partial class AcademicAccounts(StudyDbContext db, UserManager<Iden
         if (name is not { Length: >= 2 and <= 40 } || name.Any(char.IsControl))
             throw AcademicStudy.Invalid("Tên hiển thị phải có từ 2 đến 40 ký tự.");
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        if (await identity.GetActorAsync(id, ct) is not { AccountKind: "Teacher" or "Admin" }) throw InvalidLogin();
+        if (await identity.GetActorAsync(id, ct) is not { AccountKind: "Teacher" or "Admin" })
+            throw InvalidLogin();
         var state = await db.AccountStates.FindAsync([id], ct) ?? throw InvalidLogin();
         state.ChangeAcademicDisplayName(name, clock.GetUtcNow());
         await db.SaveChangesAsync(ct);

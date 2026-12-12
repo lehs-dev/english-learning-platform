@@ -15,7 +15,8 @@ internal sealed class ScoringPolicyStore(StudyDbContext db, GovernanceAuthority 
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         await authority.RequireAsync(Permissions.ConfigureSystem, true, false, ct);
-        if (page is < 1 or > 10000) throw new UseCaseException(400, "policy.invalid_page", "Invalid page.");
+        if (page is < 1 or > 10000)
+            throw new UseCaseException(400, "policy.invalid_page", "Invalid page.");
         var rows = db.Set<ScoringPolicyVersion>().AsNoTracking();
         var active = await rows.SingleAsync(p => p.Status == ScoringPolicyStatus.Active, ct);
         var items = await rows.OrderByDescending(p => p.VersionNumber).Skip((page - 1) * PageSize).Take(PageSize + 1).ToListAsync(ct);
@@ -27,7 +28,8 @@ internal sealed class ScoringPolicyStore(StudyDbContext db, GovernanceAuthority 
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var actor = await authority.RequireAsync(Permissions.ConfigureSystem, true, true, ct);
-        if (actor.UserId != command.AccountId) throw GovernanceAuthority.Denied();
+        if (actor.UserId != command.AccountId)
+            throw GovernanceAuthority.Denied();
         await ScoringPolicyLock.AcquireAsync(db, true, ct);
         var rows = db.Set<ScoringPolicyVersion>();
         var now = clock.GetUtcNow();
@@ -46,27 +48,42 @@ internal sealed class ScoringPolicyStore(StudyDbContext db, GovernanceAuthority 
             {
                 policy = await rows.SingleOrDefaultAsync(p => p.Id == id, ct) ??
                     throw new UseCaseException(404, "policy.not_found", "Policy not found.");
-                if (policy.Revision != command.Revision) throw Stale();
+                if (policy.Revision != command.Revision)
+                    throw Stale();
                 oldRevision = policy.Revision;
                 switch (operation)
                 {
-                    case "edit": policy.Edit(command.Threshold!.Value); break;
-                    case "approve": policy.Approve(actor.UserId, now); break;
+                    case "edit":
+                        policy.Edit(command.Threshold!.Value);
+                        break;
+                    case "approve":
+                        policy.Approve(actor.UserId, now);
+                        break;
                     case "activate":
                         var active = await rows.SingleAsync(p => p.Status == ScoringPolicyStatus.Active, ct);
-                        if (active.Id != command.ExpectedActiveId || active.Revision != command.ExpectedActiveRevision) throw Stale();
-                        if (policy.Status != ScoringPolicyStatus.Approved) throw new DomainException("policy.invalid_transition", "Only approved policies can activate.");
+                        if (active.Id != command.ExpectedActiveId || active.Revision != command.ExpectedActiveRevision)
+                            throw Stale();
+                        if (policy.Status != ScoringPolicyStatus.Approved)
+                            throw new DomainException("policy.invalid_transition", "Only approved policies can activate.");
                         prior = active.Id;
                         active.Retire(now);
                         // Release the filtered unique key first, inside the same transaction.
                         await db.SaveChangesAsync(ct);
                         policy.Activate(now);
                         break;
-                    default: throw new UseCaseException(400, "policy.invalid_operation", "Invalid policy operation.");
+                    default:
+                        throw new UseCaseException(400, "policy.invalid_operation", "Invalid policy operation.");
                 }
             }
             db.Set<GovernanceAuditLog>().Add(new(actor.UserId, "policy.scoring." + operation, "PolicyVersion", policy.Id, now, policy.Revision,
-                new { policy.VersionNumber, expectedRevision = oldRevision, previousActiveId = prior, policy.PassThreshold, command.Reason }));
+                new
+                {
+                    policy.VersionNumber,
+                    expectedRevision = oldRevision,
+                    previousActiveId = prior,
+                    policy.PassThreshold,
+                    command.Reason
+                }));
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }

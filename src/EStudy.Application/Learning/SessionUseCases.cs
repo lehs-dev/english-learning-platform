@@ -119,7 +119,8 @@ public sealed partial class SessionUseCases(
             if (recorded.PayloadHash != payloadHash)
                 throw new UseCaseException(409, "learning.conflicting_request", "The same request key was used with a different lesson, mode or restart choice.");
             var answered = await repository.FindByIdAsync(recorded.SessionId, ct);
-            if (answered is not null) return await ObserveAsync(answered, ct);
+            if (answered is not null)
+                return await ObserveAsync(answered, ct);
         }
         var courseLesson = await repository.IsAcademicTeacherAsync(version!.AuthorId, ct);
         var now = clock.GetUtcNow();
@@ -145,10 +146,14 @@ public sealed partial class SessionUseCases(
             version!.PassThresholdOverride.HasValue ? ThresholdSource.Course : ThresholdSource.Global;
         var session = Session.CreateFromLesson(Guid.NewGuid(), enrollmentId, version!, lesson, sessionMode,
             key, payloadHash, threshold, source, Guid.NewGuid(), now, policy.Id, courseLesson);
-        if (open is not null) open.Abandon(now, Guid.NewGuid());
+        if (open is not null)
+            open.Abandon(now, Guid.NewGuid());
         repository.Add(session);
         repository.AddRequest(SessionStartRequest.Create(Guid.NewGuid(), enrollmentId, key, session.Id, payloadHash, now));
-        try { await unitOfWork.CommitAsync(ct); }
+        try
+        {
+            await unitOfWork.CommitAsync(ct);
+        }
         catch (UseCaseException ex) when (ex.Code == "learning.session_exists")
         {
             // A concurrent start committed first. The winner is returned
@@ -162,9 +167,11 @@ public sealed partial class SessionUseCases(
             if (await repository.FindRequestAsync(enrollmentId, key, ct) is not null)
                 return await ResolveKeyConflict(enrollmentId, key, payloadHash, ct);
             // A distinct explicit restart must not silently become a resume.
-            if (forceNew) throw;
+            if (forceNew)
+                throw;
             var winner = await repository.FindOpenAsync(enrollmentId, lessonId, ct);
-            if (winner is null) throw;
+            if (winner is null)
+                throw;
             if (!courseLesson && winner.Mode != sessionMode)
                 throw new UseCaseException(409, "learning.session_mode_conflict", "An open session for this lesson uses a different mode. Resume it or start over.",
                     new Dictionary<string, object?> { ["existingMode"] = winner.Mode.ToString() });
@@ -210,7 +217,8 @@ public sealed partial class SessionUseCases(
             throw new UseCaseException(409, "learning.session_concurrent_update", "Refresh the session and retry.");
         var now = clock.GetUtcNow();
         var changed = resume ? session.Resume(now, Guid.NewGuid()) : session.Pause(now, Guid.NewGuid());
-        if (changed) await unitOfWork.CommitAsync(ct);
+        if (changed)
+            await unitOfWork.CommitAsync(ct);
         return ToDto(session);
     }
 
@@ -220,7 +228,8 @@ public sealed partial class SessionUseCases(
         var versionId = sessionId == Guid.Empty ? null : await queries.FindOwnedVersionIdAsync(sessionId, actor.Id, ct);
         if (versionId is not { } ownedVersionId)
             throw new UseCaseException(404, "content.not_found", "Session not found.");
-        if (!resultOnly) await access.RequireAsync(ownedVersionId, ct);
+        if (!resultOnly)
+            await access.RequireAsync(ownedVersionId, ct);
         return await repository.FindByIdAsync(sessionId, ct)
             ?? throw new UseCaseException(404, "content.not_found", "Session not found.");
     }
@@ -264,7 +273,8 @@ public sealed partial class SessionUseCases(
         try
         {
             var prior = session.FindAnswerReplay(key, hash);
-            if (prior is not null) return AnswerResultDto.FromSession(session, prior);
+            if (prior is not null)
+                return AnswerResultDto.FromSession(session, prior);
             // Validate request without staging changes. A malformed submission
             // does not even consume an idle transition or a request key.
             session.ValidateAnswerForSubmission(exerciseId, revision, responseJson);
@@ -273,7 +283,8 @@ public sealed partial class SessionUseCases(
             var lastActivity = session.LastActivityAt;
             outcome = session.SubmitAnswer(exerciseId, revision, key, hash, responseJson,
                 Guid.NewGuid(), Guid.NewGuid(), now);
-            if (outcome.Replayed) return AnswerResultDto.FromSession(session, outcome.Submission!);
+            if (outcome.Replayed)
+                return AnswerResultDto.FromSession(session, outcome.Submission!);
             await studyActivity.CommitAsync(actor.Id, session, ObservedBetween(lastActivity, now), now, ct);
         }
         catch (DomainException ex) { throw MapSubmissionError(ex); }
@@ -283,9 +294,13 @@ public sealed partial class SessionUseCases(
             // Same key races replay the committed winner; different keys remain stale.
             var committed = await GetOwnedAsync(actor, sessionId, ct);
             AnswerSubmission? prior;
-            try { prior = committed.FindAnswerReplay(key, hash); }
+            try
+            {
+                prior = committed.FindAnswerReplay(key, hash);
+            }
             catch (DomainException conflict) { throw MapSubmissionError(conflict); }
-            if (prior is not null) return AnswerResultDto.FromSession(committed, prior);
+            if (prior is not null)
+                return AnswerResultDto.FromSession(committed, prior);
             throw new UseCaseException(409, "learning.session_concurrent_update", "Refresh the session and retry.");
         }
         if (outcome.IdlePaused)
@@ -309,7 +324,10 @@ public sealed partial class SessionUseCases(
     // succeeded and the caller keeps its own result.
     private async Task<SessionDto?> CommitResolvingKeyConflict(Guid enrollmentId, string key, string payloadHash, CancellationToken ct)
     {
-        try { await unitOfWork.CommitAsync(ct); }
+        try
+        {
+            await unitOfWork.CommitAsync(ct);
+        }
         catch (UseCaseException ex) when (ex.Code == "learning.request_key_conflict")
         {
             return await ResolveKeyConflict(enrollmentId, key, payloadHash, ct);
@@ -325,7 +343,8 @@ public sealed partial class SessionUseCases(
             if (recorded.PayloadHash != payloadHash)
                 throw new UseCaseException(409, "learning.conflicting_request", "The same request key was used with a different lesson, mode or restart choice.");
             var answered = await repository.FindByIdAsync(recorded.SessionId, ct);
-            if (answered is not null) return await ObserveAsync(answered, ct);
+            if (answered is not null)
+                return await ObserveAsync(answered, ct);
         }
         throw new UseCaseException(409, "learning.request_key_conflict", "The same request key was used concurrently.");
     }
@@ -334,11 +353,24 @@ public sealed partial class SessionUseCases(
     private static bool TryParseMode(string? mode, out SessionMode parsed)
     {
         parsed = SessionMode.Study;
-        if (string.IsNullOrWhiteSpace(mode)) return false;
+        if (string.IsNullOrWhiteSpace(mode))
+            return false;
         var name = mode.Trim();
-        if (name.Equals("Study", StringComparison.OrdinalIgnoreCase)) { parsed = SessionMode.Study; return true; }
-        if (name.Equals("Practice", StringComparison.OrdinalIgnoreCase)) { parsed = SessionMode.Practice; return true; }
-        if (name.Equals("Test", StringComparison.OrdinalIgnoreCase)) { parsed = SessionMode.Test; return true; }
+        if (name.Equals("Study", StringComparison.OrdinalIgnoreCase))
+        {
+            parsed = SessionMode.Study;
+            return true;
+        }
+        if (name.Equals("Practice", StringComparison.OrdinalIgnoreCase))
+        {
+            parsed = SessionMode.Practice;
+            return true;
+        }
+        if (name.Equals("Test", StringComparison.OrdinalIgnoreCase))
+        {
+            parsed = SessionMode.Test;
+            return true;
+        }
         return false;
     }
 

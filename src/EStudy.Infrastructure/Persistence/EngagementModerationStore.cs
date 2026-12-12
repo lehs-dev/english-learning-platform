@@ -33,11 +33,13 @@ internal sealed class EngagementModerationStore(StudyDbContext db, StudyDayStore
         var replay = await ledger.AsNoTracking().SingleOrDefaultAsync(x => x.ModeratedBy == actorId && x.ModerationRequestId == requestId, ct);
         if (replay is not null)
         {
-            if (replay.LearnerId != learnerId || replay.OriginalGrantId != originalId || replay.ModerationReason != reason) throw Conflict();
+            if (replay.LearnerId != learnerId || replay.OriginalGrantId != originalId || replay.ModerationReason != reason)
+                throw Conflict();
             await tx.CommitAsync(ct);
             return replay;
         }
-        if (await ledger.AnyAsync(x => x.OriginalGrantId == originalId, ct)) throw Conflict();
+        if (await ledger.AnyAsync(x => x.OriginalGrantId == originalId, ct))
+            throw Conflict();
         var reversed = XpLedgerEntry.Reverse(original, actorId, requestId, reason, clock.GetUtcNow());
         ledger.Add(reversed);
         db.Set<GovernanceAuditLog>().Add(new(reversed));
@@ -62,13 +64,15 @@ internal sealed class EngagementModerationStore(StudyDbContext db, StudyDayStore
         if (replay is not null)
         {
             if (replay.LearnerId != learnerId || replay.PreviousEventId != expectedEventId ||
-                replay.Excluded != exclude || replay.Reason != reason) throw Conflict();
+                replay.Excluded != exclude || replay.Reason != reason)
+                throw Conflict();
             await tx.CommitAsync(ct);
             return replay;
         }
         var current = await events.AsNoTracking().SingleOrDefaultAsync(e => e.LearnerId == learnerId &&
             !events.Any(n => n.PreviousEventId == e.Id), ct);
-        if (current?.Id != expectedEventId || (current?.Excluded ?? false) == exclude) throw Conflict();
+        if (current?.Id != expectedEventId || (current?.Excluded ?? false) == exclude)
+            throw Conflict();
         var change = new LeaderboardModerationEvent(learnerId, actorId, requestId, reason, exclude, current?.Id, clock.GetUtcNow());
         events.Add(change);
         db.Set<GovernanceAuditLog>().Add(new(change));
@@ -79,7 +83,10 @@ internal sealed class EngagementModerationStore(StudyDbContext db, StudyDayStore
 
     private async Task SaveAsync(CancellationToken ct)
     {
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
         {
             db.ChangeTracker.Clear();

@@ -19,18 +19,22 @@ internal sealed class TeacherCourseScopeStore(StudyDbContext db, GovernanceAutho
     private async Task<CurrentGovernanceActor> AdminAsync(bool write, CancellationToken ct)
     {
         var actor = await authority.RequireAsync(Permissions.AssignTeachers, true, write, ct);
-        if (!actor.Scopes.Contains(UserManagementScope.AllTeachers)) throw GovernanceAuthority.Denied();
+        if (!actor.Scopes.Contains(UserManagementScope.AllTeachers))
+            throw GovernanceAuthority.Denied();
         return actor;
     }
     private async Task<CourseVersion> TargetAsync(CurrentGovernanceActor actor, Guid teacher, Guid versionId, bool requireActive, CancellationToken ct)
     {
         if (teacher == actor.UserId || await db.Set<TeacherAccountLink>().AnyAsync(l => l.LearnerId == actor.UserId && l.TeacherId == teacher, ct) ||
             !await db.Set<TeacherAccountLink>().AnyAsync(l => l.TeacherId == teacher, ct) ||
-            (await CurrentIdentityGrants.ReadGovernanceAsync(db, teacher, ct)).Contains(Permissions.AdminAccess)) throw Missing();
-        if (requireActive && !await TeacherAccessQuery.EligibleTeachers(db, Permissions.ManageOwnTeacherProfile).ContainsAsync(teacher, ct)) throw Missing();
+            (await CurrentIdentityGrants.ReadGovernanceAsync(db, teacher, ct)).Contains(Permissions.AdminAccess))
+            throw Missing();
+        if (requireActive && !await TeacherAccessQuery.EligibleTeachers(db, Permissions.ManageOwnTeacherProfile).ContainsAsync(teacher, ct))
+            throw Missing();
         var version = await db.CourseVersions.AsNoTracking().SingleOrDefaultAsync(v => v.Id == versionId, ct) ?? throw Missing();
         if (version.AuthorId == teacher || await db.CourseVersions.AnyAsync(v => v.CourseId == version.CourseId &&
-            (v.AuthorId != version.AuthorId || !v.ContributorProvenanceComplete), ct)) throw Missing();
+            (v.AuthorId != version.AuthorId || !v.ContributorProvenanceComplete), ct))
+            throw Missing();
         return version;
     }
     public async Task<TeacherCourseScopeView?> ReadAsync(Guid teacherId, Guid versionId, CancellationToken ct)
@@ -46,15 +50,18 @@ internal sealed class TeacherCourseScopeStore(StudyDbContext db, GovernanceAutho
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var actor = await AdminAsync(true, ct);
-        if (actor.UserId != input.ExpectedAccountId) throw new UseCaseException(409, "identity.account_changed", "Refresh current account.");
+        if (actor.UserId != input.ExpectedAccountId)
+            throw new UseCaseException(409, "identity.account_changed", "Refresh current account.");
         var version = await TargetAsync(actor, input.TeacherId, input.AnchorVersionId, input.Authoring || input.Guidance || input.Analytics, ct);
         await publications.AcquireAsync(version.CourseId, PublicationLock.Exclusive, ct);
         var scopes = db.Set<TeacherCourseScope>();
         var row = await scopes.SingleOrDefaultAsync(s => s.TeacherId == input.TeacherId && s.CourseId == version.CourseId, ct);
-        if (row?.Revision != input.ExpectedRevision) throw Conflict();
+        if (row?.Revision != input.ExpectedRevision)
+            throw Conflict();
         if (row is not null && row.Authoring == input.Authoring && row.Guidance == input.Guidance && row.Analytics == input.Analytics)
         {
-            await tx.CommitAsync(ct); return View(row);
+            await tx.CommitAsync(ct);
+            return View(row);
         }
         var previous = row is null ? null : View(row);
         var now = clock.GetUtcNow();
@@ -67,7 +74,8 @@ internal sealed class TeacherCourseScopeStore(StudyDbContext db, GovernanceAutho
                     input.Authoring, input.Guidance, input.Analytics, now);
                 scopes.Add(row);
             }
-            else row.Change(input.ExpectedRevision!.Value, next, actor.UserId, input.Authoring, input.Guidance, input.Analytics, now);
+            else
+                row.Change(input.ExpectedRevision!.Value, next, actor.UserId, input.Authoring, input.Guidance, input.Analytics, now);
             // Revoke explicitly closes any offering; regrant cannot silently
             // reopen it. Epoch writer also terminates consent, preserving facts.
             if (previous?.Guidance == true && !input.Guidance)
@@ -83,7 +91,16 @@ internal sealed class TeacherCourseScopeStore(StudyDbContext db, GovernanceAutho
             }
             await AuthorizationEpochs.AdvanceAsync(db, [input.TeacherId], ct);
             db.Set<GovernanceAuditLog>().Add(new(actor.UserId, "teachers.course_scope.change", "Course", row.CourseId, now, next,
-                new { teacherId = row.TeacherId, previous, revision = next, input.Authoring, input.Guidance, input.Analytics, input.Reason }));
+                new
+                {
+                    teacherId = row.TeacherId,
+                    previous,
+                    revision = next,
+                    input.Authoring,
+                    input.Guidance,
+                    input.Analytics,
+                    input.Reason
+                }));
             await db.SaveChangesAsync(ct);
         }
         catch (DomainException ex) { throw new UseCaseException(409, ex.Code, ex.Message); }

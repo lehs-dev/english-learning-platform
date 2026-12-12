@@ -34,7 +34,8 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
         var query = PublicSnapshots;
         if (!string.IsNullOrEmpty(search))
             query = query.Where(s => s.DisplayName.Contains(search) || s.Specialties.Contains(search));
-        if (!string.IsNullOrEmpty(level)) query = query.Where(s => s.Levels.Contains("|" + level + "|"));
+        if (!string.IsNullOrEmpty(level))
+            query = query.Where(s => s.Levels.Contains("|" + level + "|"));
         var total = await query.CountAsync(ct);
         var rows = await query.OrderBy(s => s.DisplayName).ThenBy(s => s.ProfileId)
             .Skip((page - 1) * PageSize).Take(PageSize).ToArrayAsync(ct);
@@ -77,9 +78,11 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
     public async Task<TeacherProfileView> EditAsync(TeacherProfileEdit input, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var teacherId = await RequireTeacherAsync(ct); Expect(teacherId, input.ExpectedAccountId);
+        var teacherId = await RequireTeacherAsync(ct);
+        Expect(teacherId, input.ExpectedAccountId);
         var profile = await Profiles.SingleOrDefaultAsync(p => p.TeacherId == teacherId, ct);
-        if ((profile is null) != (input.ExpectedRevision is null)) throw Conflict();
+        if ((profile is null) != (input.ExpectedRevision is null))
+            throw Conflict();
         if (profile is null)
         {
             profile = new(Guid.NewGuid(), teacherId, Guid.NewGuid());
@@ -109,7 +112,8 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
         var former = profile.AvatarId;
         var avatar = thumbnail is null ? null : new TeacherProfileAvatar { Id = Guid.NewGuid(), Content = thumbnail };
         Change(() => profile.ChangeAvatar(input.ExpectedRevision, Guid.NewGuid(), avatar?.Id));
-        if (avatar is not null) db.Add(avatar);
+        if (avatar is not null)
+            db.Add(avatar);
         Audit(teacherId, avatar is null ? "teachers.profile.avatar_remove" : "teachers.profile.avatar_upload", profile);
         await SaveAsync(ct);
         if (former is Guid formerId && !await Snapshots.AnyAsync(s => s.AvatarId == formerId, ct))
@@ -162,12 +166,15 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
     private async Task<TeacherProfileView> OwnChangeAsync(TeacherProfileCommand input, bool hide, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var teacherId = await RequireTeacherAsync(ct); Expect(teacherId, input.ExpectedAccountId);
+        var teacherId = await RequireTeacherAsync(ct);
+        Expect(teacherId, input.ExpectedAccountId);
         var profile = await Profiles.SingleOrDefaultAsync(p => p.TeacherId == teacherId, ct) ?? throw Missing();
         Change(() =>
         {
-            if (hide) profile.Hide(input.ExpectedRevision, Guid.NewGuid());
-            else profile.Submit(input.ExpectedRevision, Guid.NewGuid(), clock.GetUtcNow());
+            if (hide)
+                profile.Hide(input.ExpectedRevision, Guid.NewGuid());
+            else
+                profile.Submit(input.ExpectedRevision, Guid.NewGuid(), clock.GetUtcNow());
         });
         Audit(teacherId, hide ? "teachers.profile.hide" : "teachers.profile.submit", profile);
         await SaveAsync(ct);
@@ -195,7 +202,8 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
             return reviewer.Id;
         }
         var actor = await authority.RequireAsync(Permissions.TeacherProfileReview, false, stepUp, ct);
-        if (!actor.Scopes.Contains(UserManagementScope.AllTeachers)) throw GovernanceAuthority.Denied();
+        if (!actor.Scopes.Contains(UserManagementScope.AllTeachers))
+            throw GovernanceAuthority.Denied();
         return actor.UserId;
     }
 
@@ -228,19 +236,26 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
     public async Task<TeacherProfileView> DecideAsync(Guid id, TeacherProfileDecision input, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var actor = await RequireReviewerAsync(true, ct); Expect(actor, input.ExpectedAccountId);
+        var actor = await RequireReviewerAsync(true, ct);
+        Expect(actor, input.ExpectedAccountId);
         // The eligibility query composes no-tracking subqueries. Keep it read-only;
         // load the scoped aggregate separately for mutation under the same lock.
-        if (!await Reviewable(actor).AnyAsync(p => p.Id == id, ct)) throw Missing();
+        if (!await Reviewable(actor).AnyAsync(p => p.Id == id, ct))
+            throw Missing();
         var profile = await Profiles.AsTracking().SingleAsync(p => p.Id == id, ct);
         var outcome = input.Outcome switch
         {
-            "Approve" => TeacherProfileStatus.Approved, "Reject" => TeacherProfileStatus.Rejected,
-            "Return" => TeacherProfileStatus.Returned, _ => throw new UseCaseException(400, "teacher_profile.invalid_decision", "Invalid decision.")
+            "Approve" => TeacherProfileStatus.Approved,
+            "Reject" => TeacherProfileStatus.Rejected,
+            "Return" => TeacherProfileStatus.Returned,
+            _ => throw new UseCaseException(400, "teacher_profile.invalid_decision", "Invalid decision.")
         };
         var epoch = await AuthorizationEpochs.ReadAsync(db, profile.TeacherId, ct);
         TeacherProfileSnapshot snapshot;
-        try { snapshot = profile.Decide(input.ExpectedRevision, Guid.NewGuid(), actor, outcome, input.Reason, epoch, clock.GetUtcNow()); }
+        try
+        {
+            snapshot = profile.Decide(input.ExpectedRevision, Guid.NewGuid(), actor, outcome, input.Reason, epoch, clock.GetUtcNow());
+        }
         catch (DomainException ex) { throw Translate(ex); }
         Snapshots.Add(snapshot);
         db.ChangeTracker.DetectChanges();
@@ -288,18 +303,27 @@ internal sealed class TeacherPublicProfileStore(StudyDbContext db, MfaSessionCon
             new { revision = p.Revision, status = p.Status.ToString() }));
     private async Task SaveAsync(CancellationToken ct)
     {
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
         catch (DbUpdateConcurrencyException) { throw Conflict(); }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 }) { throw Conflict(); }
     }
     private static void Change(Action action)
     {
-        try { action(); }
+        try
+        {
+            action();
+        }
         catch (DomainException ex) { throw Translate(ex); }
     }
     private static UseCaseException Translate(DomainException ex) => new(ex.Code == "teacher_profile.invalid" ? 400 : 409, ex.Code, ex.Message);
     private static void Expect(Guid actual, Guid expected)
-    { if (actual != expected) throw new UseCaseException(409, "identity.account_changed", "Refresh the current account."); }
+    {
+        if (actual != expected)
+            throw new UseCaseException(409, "identity.account_changed", "Refresh the current account.");
+    }
     private static UseCaseException Missing() => new(404, "teacher_profile.not_found", "Teacher profile not found.");
     private static UseCaseException Conflict() => new(409, "teacher_profile.conflict", "Refresh the profile and retry.");
 }

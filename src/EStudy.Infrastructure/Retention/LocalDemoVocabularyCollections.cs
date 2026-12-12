@@ -62,7 +62,8 @@ internal static class LocalDemoVocabularyCollections
     private static void Stage<TRow, TKey>(StudyDbContext db, TRow row, IReadOnlyDictionary<TKey, TRow> existing, TKey key)
         where TRow : class where TKey : notnull
     {
-        if (!existing.TryGetValue(key, out var prior)) db.Set<TRow>().Add(row);
+        if (!existing.TryGetValue(key, out var prior))
+            db.Set<TRow>().Add(row);
         else if (!EqualityComparer<TRow>.Default.Equals(prior, row))
             throw new InvalidOperationException("A demo vocabulary collection record already has different metadata.");
     }

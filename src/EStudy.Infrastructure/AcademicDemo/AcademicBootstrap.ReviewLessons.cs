@@ -82,7 +82,8 @@ public static partial class AcademicBootstrap
         if (previousStatus == PublicationStatus.InReview)
         {
             var open = version.ReviewRequests[0];
-            if (open.Id != version.OpenReviewRequestId || open.AssignedReviewerId.HasValue) return;
+            if (open.Id != version.OpenReviewRequestId || open.AssignedReviewerId.HasValue)
+                return;
             version.RequestChanges(Admin, "EStudy cập nhật khóa mẫu để bổ sung bài giảng và trắc nghiệm.", Guid.NewGuid(), now, open.Id);
         }
         else if (previousStatus == PublicationStatus.Approved)
@@ -91,15 +92,20 @@ public static partial class AcademicBootstrap
         // Remove the old exercises before inserting replacements at the same positions.
         // Both saves and the new review round are committed together.
         foreach (var lesson in version.Lessons)
-        foreach (var block in lesson.Blocks.Where(block => block.Exercise is not null).ToArray())
-            version.RemoveExercise(lesson.Id, block.Id, Guid.NewGuid());
+            foreach (var block in lesson.Blocks.Where(block => block.Exercise is not null).ToArray())
+                version.RemoveExercise(lesson.Id, block.Id, Guid.NewGuid());
         await db.SaveChangesAsync(ct);
 
         await PrepareReviewLessonsAsync(db, version, teaching, fixture, now, ct);
         if (previousStatus != PublicationStatus.Draft)
             version.SubmitForReview(Guid.NewGuid(), Stable($"sample-lesson-review-{version.Id}"), now);
         db.Add(new GovernanceAuditLog(Admin, "academic.sample_lessons.upgrade", "CourseVersion", version.Id, now, version.Revision,
-            new { previousStatus = previousStatus.ToString(), status = version.Status.ToString(), lessonCount = version.Lessons.Count }));
+            new
+            {
+                previousStatus = previousStatus.ToString(),
+                status = version.Status.ToString(),
+                lessonCount = version.Lessons.Count
+            }));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
     }

@@ -103,7 +103,12 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                                     session.CompletedAt != null && session.Completion != null
                                 select session;
         var courseTimes = await courseCompletions.Select(session => new
-            { session.EnrollmentId, session.LessonId, session.StartedAt, CompletedAt = session.CompletedAt!.Value }).ToListAsync(ct);
+        {
+            session.EnrollmentId,
+            session.LessonId,
+            session.StartedAt,
+            CompletedAt = session.CompletedAt!.Value
+        }).ToListAsync(ct);
         var history = (await ReadHistoryAsync(learner, 0, 150, true, "", "", "", "", ct)).Select(Summarize).ToArray();
         var moduleStatistics = await ReadModuleStatisticsAsync(learner, ct);
         var now = clock.GetUtcNow();
@@ -124,12 +129,17 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var activeDays = profile.CheckIns.Concat(time.Select(group => group.Key)).ToHashSet();
         var anchor = activeDays.Contains(today) ? today : today.AddDays(-1);
         var streak = 0;
-        while (activeDays.Contains(anchor.AddDays(-streak))) streak++;
+        while (activeDays.Contains(anchor.AddDays(-streak)))
+            streak++;
         var xp = await db.Set<XpLedgerEntry>().Where(x => x.LearnerId == learner).SumAsync(x => (long)x.Delta, ct);
         var available = await materials.ActivitiesAsync(ct);
         return new
         {
-            preferences, avatarRevision, timeZoneId = learning?.TimeZoneId ?? "Asia/Ho_Chi_Minh", xp, streak,
+            preferences,
+            avatarRevision,
+            timeZoneId = learning?.TimeZoneId ?? "Asia/Ho_Chi_Minh",
+            xp,
+            streak,
             day = profile.CheckIns.Contains(today) ? today.ToString("yyyy-MM-dd") : "",
             done,
             saved = savedBank.Select(pair => pair.Word.En),
@@ -139,11 +149,16 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             customSets = profile.Sets,
             profile.DictionaryHistory,
             dailyPlan = DailyPlan(available, words, preferences.Level, preferences.Minutes, done, todayDone, active, courseTasks),
-            todayDone, history, moduleStatistics, calculatedAt = now,
+            todayDone,
+            history,
+            moduleStatistics,
+            calculatedAt = now,
             durationSeconds = time.SelectMany(day => day).Sum(),
             weeklyActivity = Enumerable.Range(0, 7).Select(i => today.AddDays(i - 6)).Select(date => new
             {
-                date, sessions = time[date].Count(), durationSeconds = time[date].Sum(),
+                date,
+                sessions = time[date].Count(),
+                durationSeconds = time[date].Sum(),
                 checkedIn = profile.CheckIns.Contains(date)
             }),
             moduleProgress = ModuleProgress(available, done, completed.Where(s => s.Module == "Vocabulary" && s.CompletionKey != "tu-vung/review")
@@ -170,7 +185,13 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                                  equals EF.Property<Guid>(lesson, "CourseVersionId")
                              join section in db.Set<Section>().AsNoTracking() on lesson.SectionId equals section.Id
                              orderby enrollment.EnrolledAt descending, enrollment.Id, section.Position, lesson.Position, lesson.Id
-                             select new { EnrollmentId = enrollment.Id, enrollment.CourseVersionId, LessonId = lesson.Id, lesson.Title })
+                             select new
+                             {
+                                 EnrollmentId = enrollment.Id,
+                                 enrollment.CourseVersionId,
+                                 LessonId = lesson.Id,
+                                 lesson.Title
+                             })
             .ToListAsync(ct);
         var openSessions = await (from enrollment in eligible
                                   join session in db.Sessions.AsNoTracking()
@@ -181,7 +202,9 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                                   let required = session.Activities.Where(item => item.Required || item.RequiresAcknowledgment)
                                   select new
                                   {
-                                      session.Id, session.EnrollmentId, session.LessonId,
+                                      session.Id,
+                                      session.EnrollmentId,
+                                      session.LessonId,
                                       Total = required.Count(),
                                       Remaining = required.Count(item => item.AcknowledgedAt == null &&
                                           !session.AnswerSubmissions.Any(answer => answer.ExerciseId == item.ExerciseId))
@@ -195,13 +218,15 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             var lessonKey = (lesson.EnrollmentId, lesson.LessonId);
             var taskKey = $"course-lesson:{lesson.EnrollmentId:D}:{lesson.LessonId:D}";
             var hasCompletion = lastCompletions.TryGetValue(lessonKey, out var completedAt);
-            if (hasCompletion && Day(completedAt) == today) todayDone.Add(taskKey);
+            if (hasCompletion && Day(completedAt) == today)
+                todayDone.Add(taskKey);
             else if (openSessions.TryGetValue(lessonKey, out var open))
             {
                 path += $"/{open.Id:D}";
                 active[taskKey] = open.Total == 0 ? 1m : (decimal)open.Remaining / open.Total;
             }
-            else if (hasCompletion || !suggested.Add(lesson.EnrollmentId)) continue;
+            else if (hasCompletion || !suggested.Add(lesson.EnrollmentId))
+                continue;
             tasks.Add(new PlanItem("Bài trong khóa học", lesson.Title, path, defaultMinutes, taskKey));
         }
         return tasks;
@@ -217,7 +242,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockAsync(learner, ct);
         var learning = await db.LearningProfiles.FindAsync([learner], ct);
-        if (learning?.Rev != input.Revision) throw PreferenceConflict();
+        if (learning?.Rev != input.Revision)
+            throw PreferenceConflict();
         var minutesChanged = learning is not null && learning.DailyMinutes != input.Minutes;
         var (row, state) = await LoadAsync(learner, ct);
         var preferences = input with { Name = input.Name.Trim(), Onboarded = true, Revision = null };
@@ -243,8 +269,10 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         Save(learner, row, state with { Preferences = preferences });
         try
         {
-            if (minutesChanged) await studyPreferences.CommitAsync(learner, now, ct);
-            else await db.SaveChangesAsync(ct);
+            if (minutesChanged)
+                await studyPreferences.CommitAsync(learner, now, ct);
+            else
+                await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateConcurrencyException) { throw PreferenceConflict(); }
         catch (DbUpdateException error) when (learning is null && error.InnerException is SqlException { Number: 2601 or 2627 })
@@ -256,12 +284,25 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
 
     private static Preferences DashboardPreferences(Preferences saved, LearningProfile? learning)
     {
-        if (learning is null) return saved;
+        if (learning is null)
+            return saved;
         var level = learning.Level.ToString();
         var target = Array.IndexOf(Levels, saved.TargetLevel) < Array.IndexOf(Levels, level) ? level : saved.TargetLevel;
-        return saved with { Level = level, TargetLevel = target, Goal = learning.Goal, Minutes = learning.DailyMinutes,
-            Accent = learning.Accent switch { "UK" => "Anh-Anh", "US" => "Anh-Mỹ", _ => saved.Accent },
-            Onboarded = true, Revision = learning.Rev };
+        return saved with
+        {
+            Level = level,
+            TargetLevel = target,
+            Goal = learning.Goal,
+            Minutes = learning.DailyMinutes,
+            Accent = learning.Accent switch
+            {
+                "UK" => "Anh-Anh",
+                "US" => "Anh-Mỹ",
+                _ => saved.Accent
+            },
+            Onboarded = true,
+            Revision = learning.Rev
+        };
     }
 
     private static UseCaseException PreferenceConflict() =>
@@ -294,7 +335,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         {
             var selected = BankWords(saved, 100, byTerm).ToArray();
             await UpdateBankAsync(learner, words, selected, clock.GetUtcNow(), ct);
-            if (state.Bank.Count == 0) state.BankMigrated = true;
+            if (state.Bank.Count == 0)
+                state.BankMigrated = true;
             savedIds = selected.Select(word => word.Id).ToHashSet();
             state.Sets = state.Sets.Select(set => set with
             {
@@ -314,10 +356,16 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         if (input.DictionaryHistory is { } history)
             state.DictionaryHistory = BankWords(history, 20, byTerm).Select(word => word.En).ToArray();
         Save(learner, row, state);
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
         catch (DbUpdateConcurrencyException) { throw BankConflict(); }
         catch (DbUpdateException error) when (error.InnerException is SqlException { Number: 2601 or 2627 } sql &&
-            sql.Message.Contains("UX_LearnerVocabulary_UserId_EntryId", StringComparison.Ordinal)) { throw BankConflict(); }
+            sql.Message.Contains("UX_LearnerVocabulary_UserId_EntryId", StringComparison.Ordinal))
+        {
+            throw BankConflict();
+        }
         await tx.CommitAsync(ct);
     }
 
@@ -339,7 +387,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 row.Id == retry && row.LearnerId == learner, ct) ?? throw Missing();
             var source = Decode<State>(sourceRow.Payload);
             var missed = Grade(source).MissedIds;
-            if (source.Status != "Completed" || missed.Length == 0) throw Invalid("Phiên chưa có câu sai để ôn.");
+            if (source.Status != "Completed" || missed.Length == 0)
+                throw Invalid("Phiên chưa có câu sai để ôn.");
             activity = source.Activity with
             {
                 Id = source.Activity.Id + ":retry:" + retry.ToString("N"),
@@ -358,7 +407,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                         AND JSON_VALUE([Payload], '$.activity.mode') COLLATE Latin1_General_100_BIN2 = {input.Mode}
                         AND JSON_VALUE([Payload], '$.intent') = {intent}
                     """).AsNoTracking().OrderByDescending(row => row.UpdatedAt).ThenBy(row => row.Id).FirstOrDefaultAsync(ct);
-                if (resumed is not null) return Project(Decode<State>(resumed.Payload));
+                if (resumed is not null)
+                    return Project(Decode<State>(resumed.Payload));
             }
             activity = input.ActivityId.StartsWith(CurriculumVocabularyPrefix, StringComparison.Ordinal)
                 ? await CurriculumVocabularyActivityAsync(learner, input, ct)
@@ -369,10 +419,16 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         if (intent == "Test" && (activity.Mode == "copy" || activity.Items.All(item => item.Type is "confirm" or "rating")))
             throw Invalid("Chế độ kiểm tra chỉ dành cho hoạt động có thể chấm điểm.");
         var state = new State(Guid.NewGuid(), activity, intent, now)
-            { IsRetry = input.RetrySessionId.HasValue, Revision = Guid.NewGuid() };
+        {
+            IsRetry = input.RetrySessionId.HasValue,
+            Revision = Guid.NewGuid()
+        };
         db.Set<AcademicSession>().Add(new()
         {
-            Id = state.Id, LearnerId = learner, UpdatedAt = now, Payload = Encode(state)
+            Id = state.Id,
+            LearnerId = learner,
+            UpdatedAt = now,
+            Payload = Encode(state)
         });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -404,7 +460,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             return new { session = Project(state), changed = false, xpGranted = 0 };
         var item = state.Activity.Items.SingleOrDefault(x => x.Id == input.ItemId);
         var value = input.Value ?? "";
-        if (value.Length > 2000) throw Invalid("Đáp án tối đa 2.000 ký tự.");
+        if (value.Length > 2000)
+            throw Invalid("Đáp án tối đa 2.000 ký tự.");
         // A blur save may arrive after a pause has already pinned the draft.
         if (state.PausedAt.HasValue && input.Action == "draft")
             return new { session = Project(state), changed = false, xpGranted = 0 };
@@ -414,18 +471,22 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         switch (input.Action)
         {
             case "pause":
-                if (state.PausedAt.HasValue) return new { session = Project(state), changed = false, xpGranted = 0 };
+                if (state.PausedAt.HasValue)
+                    return new { session = Project(state), changed = false, xpGranted = 0 };
                 if (item is not null && !state.Answers.ContainsKey(item.Id) && input.Value is not null)
                     state.Drafts[item.Id] = value;
                 state.PausedAt = now;
                 break;
             case "resume":
-                if (state.PausedAt is not { } pausedAt) return new { session = Project(state), changed = false, xpGranted = 0 };
-                if (now > pausedAt) state.PausedMilliseconds += (long)(now - pausedAt).TotalMilliseconds;
+                if (state.PausedAt is not { } pausedAt)
+                    return new { session = Project(state), changed = false, xpGranted = 0 };
+                if (now > pausedAt)
+                    state.PausedMilliseconds += (long)(now - pausedAt).TotalMilliseconds;
                 state.PausedAt = null;
                 break;
             case "draft" when item is not null:
-                if (state.Answers.ContainsKey(item.Id)) return new { session = Project(state), changed = false, xpGranted = 0 };
+                if (state.Answers.ContainsKey(item.Id))
+                    return new { session = Project(state), changed = false, xpGranted = 0 };
                 state.Drafts[item.Id] = value;
                 break;
             case "hint" when item is { Type: "text" } && !state.Answers.ContainsKey(item.Id) && state.Intent != "Test":
@@ -452,9 +513,12 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
                 if (input.Action == "answer-next")
                 {
                     var next = Array.FindIndex(state.Activity.Items, state.Index + 1, i => !state.Answers.ContainsKey(i.Id));
-                    if (next == -1) next = Array.FindIndex(state.Activity.Items, i => !state.Answers.ContainsKey(i.Id));
-                    if (next != -1) state.Index = next;
-                    else xp = await FinishAsync(learner, state, now, ct);
+                    if (next == -1)
+                        next = Array.FindIndex(state.Activity.Items, i => !state.Answers.ContainsKey(i.Id));
+                    if (next != -1)
+                        state.Index = next;
+                    else
+                        xp = await FinishAsync(learner, state, now, ct);
                 }
                 break;
             case "move" when input.Index is >= 0 && input.Index < state.Activity.Items.Length:
@@ -489,9 +553,11 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     private async Task<int> GrantCompletionXpAsync(Guid learner, State state, DateTimeOffset now, CancellationToken ct)
     {
         if (state.IsRetry || state.Activity.Mode == "review" ||
-            state.Activity.CompletionKey.StartsWith("tu-vung/set-", StringComparison.Ordinal)) return 0;
+            state.Activity.CompletionKey.StartsWith("tu-vung/set-", StringComparison.Ordinal))
+            return 0;
         var grant = XpGrant.SelfStudyCompleted(state.Activity.CompletionKey);
-        if (await db.Set<XpLedgerEntry>().AnyAsync(x => x.LearnerId == learner && x.SourceKey == grant.SourceKey, ct)) return 0;
+        if (await db.Set<XpLedgerEntry>().AnyAsync(x => x.LearnerId == learner && x.SourceKey == grant.SourceKey, ct))
+            return 0;
         db.Set<XpLedgerEntry>().Add(new(learner, grant, state.Id, now));
         return grant.Delta;
     }
@@ -499,11 +565,13 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     private async Task<Activity> VocabularyActivityAsync(Guid learner, StartInput input, DateTimeOffset now, CancellationToken ct)
     {
         var template = catalog.Find("tu-vung", input.Mode) ?? throw Missing();
-        if (input.WordIds is not { Length: > 0 and <= 100 }) throw Missing();
+        if (input.WordIds is not { Length: > 0 and <= 100 })
+            throw Missing();
         var requested = input.WordIds.ToHashSet();
         var words = await vocabulary.WordsAsync(ct);
         var byId = words.ToDictionary(word => word.Id);
-        if (requested.Any(string.IsNullOrWhiteSpace) || !requested.All(byId.ContainsKey)) throw Invalid("Có từ không thuộc kho học liệu.");
+        if (requested.Any(string.IsNullOrWhiteSpace) || !requested.All(byId.ContainsKey))
+            throw Invalid("Có từ không thuộc kho học liệu.");
         var source = input.ActivityId.Split('/')[1];
         var (_, state) = await LoadAsync(learner, ct);
         var savedBank = source is "review" or "saved" ? await SavedBankAsync(learner, words, ct) : [];
@@ -518,7 +586,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
             _ => [],
         };
         var ids = allowed.ToHashSet();
-        if (!requested.IsSubsetOf(ids)) throw Invalid("Danh sách từ đã thay đổi. Hãy tải lại và chọn bài ôn.");
+        if (!requested.IsSubsetOf(ids))
+            throw Invalid("Danh sách từ đã thay đổi. Hãy tải lại và chọn bài ôn.");
         var authoredItems = template.Items.Where(item => requested.Contains(item.Id) &&
             catalog.Words.TryGetValue(item.Id, out var original) && byId[item.Id] is var current &&
             current.Vi == original.Vi && current.Ipa == original.Ipa && current.Example == original.Example && current.Trans == original.Trans).ToArray();
@@ -533,8 +602,10 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     {
         var card = await materials.ReviewEntryIdAsync(item.Id, ct) is Guid entryId ? await db.Set<LearnerVocabulary>().AsNoTracking().SingleOrDefaultAsync(
             saved => saved.UserId == learner && saved.EntryId == entryId && !saved.IsSuspended, ct) : null;
-        if (card is null) throw Invalid("Từ này đã được bỏ lưu.");
-        if (card.DueAt > now) throw Invalid("Từ này đã được ôn. Hãy cập nhật danh sách đến hạn.");
+        if (card is null)
+            throw Invalid("Từ này đã được bỏ lưu.");
+        if (card.DueAt > now)
+            throw Invalid("Từ này đã được ôn. Hãy cập nhật danh sách đến hạn.");
         var requestKey = ReviewRequestKey(sessionId, item.Id);
         var result = await reviews.ReviewAsync(new Actor(learner, new HashSet<string>()), card.Id,
             new(rating.ToString(), requestKey, card.Revision), ct);
@@ -548,10 +619,12 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     {
         if (item.Type is "confirm" or "rating")
         {
-            if (skip || (item.Type == "confirm" && value != "confirmed")) throw Invalid("Cần xác nhận trước khi tiếp tục.");
+            if (skip || (item.Type == "confirm" && value != "confirmed"))
+                throw Invalid("Cần xác nhận trước khi tiếp tục.");
             return new(value, null, null, false, false, now);
         }
-        if (!skip && string.IsNullOrWhiteSpace(value)) throw Invalid("Hãy nhập hoặc chọn đáp án.");
+        if (!skip && string.IsNullOrWhiteSpace(value))
+            throw Invalid("Hãy nhập hoặc chọn đáp án.");
         if (!skip && item.Type == "choice" && item.Options?.Contains(value) != true)
             throw Invalid("Đáp án không nằm trong các lựa chọn.");
         var correct = !skip && (item.Type == "choice" ? value == item.Correct :
@@ -577,20 +650,41 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
         var showFeedback = completed || s.Intent != "Test";
         return new
         {
-            s.Id, activityId = s.Activity.Id, s.Activity.CompletionKey, s.Activity.Module, s.Activity.Mode,
-            s.Activity.Title, s.Activity.Level, s.Intent, s.Index, s.Status, s.StartedAt, s.CompletedAt, s.IsRetry, s.PausedAt, s.Revision,
+            s.Id,
+            activityId = s.Activity.Id,
+            s.Activity.CompletionKey,
+            s.Activity.Module,
+            s.Activity.Mode,
+            s.Activity.Title,
+            s.Activity.Level,
+            s.Intent,
+            s.Index,
+            s.Status,
+            s.StartedAt,
+            s.CompletedAt,
+            s.IsRetry,
+            s.PausedAt,
+            s.Revision,
             durationSeconds = s.CompletedAt is { } end ? SessionDurationSeconds(s, end) : (long?)null,
             result = showFeedback ? Grade(s) : new Result(s.Answers.Count, s.Activity.Items.Length, null, null, null, 0, []),
             answers = showFeedback ? s.Answers : s.Answers.ToDictionary(pair => pair.Key,
                 pair => pair.Value with { Correct = null, Earned = null }),
-            s.Drafts, s.Hints,
+            s.Drafts,
+            s.Hints,
             items = s.Activity.Items.Select(item =>
             {
                 var reveal = completed || (showFeedback && (s.Answers.ContainsKey(item.Id) || s.Hints.ContainsKey(item.Id))) ||
                     (item.Visible && s.Intent != "Test");
                 return reveal || item.Type is "confirm" or "rating" ? item :
-                    item with { Accepted = null, Correct = null, Reference = null, Explanation = null, Translation = null,
-                        Audio = s.Activity.Module == "Video" || s.Activity.Mode == "translate" ? null : item.Audio };
+                    item with
+                    {
+                        Accepted = null,
+                        Correct = null,
+                        Reference = null,
+                        Explanation = null,
+                        Translation = null,
+                        Audio = s.Activity.Module == "Video" || s.Activity.Mode == "translate" ? null : item.Audio
+                    };
             }),
         };
     }
@@ -605,7 +699,8 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     {
         var row = await db.Set<AcademicLearner>().FindAsync([learner], ct);
         Profile state;
-        if (row is not null) state = Decode<Profile>(row.Payload);
+        if (row is not null)
+            state = Decode<Profile>(row.Payload);
         else
         {
             var name = await db.AccountStates.Where(s => s.UserId == learner).Select(s => s.DisplayName).SingleOrDefaultAsync(ct);
@@ -619,8 +714,10 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
     private void Save(Guid learner, AcademicLearner? row, Profile state)
     {
         var payload = Encode(state);
-        if (row is null) db.Set<AcademicLearner>().Add(new() { Id = learner, Payload = payload });
-        else row.Payload = payload;
+        if (row is null)
+            db.Set<AcademicLearner>().Add(new() { Id = learner, Payload = payload });
+        else
+            row.Payload = payload;
     }
 
     private static void RequireOnboarded(Profile profile)
@@ -631,10 +728,11 @@ public sealed partial class AcademicStudy(StudyDbContext db, AcademicCatalog cat
 
     internal static AcademicLearner NewLearner(Guid id, string name, bool onboarded,
         ProficiencyLevel level = ProficiencyLevel.A1, int minutes = 15) => new()
-    {
-        Id = id, Payload = Encode(new Profile(new(name, level.ToString(), Levels[Math.Max(2, Math.Min((int)level + 1, Levels.Length - 1))],
+        {
+            Id = id,
+            Payload = Encode(new Profile(new(name, level.ToString(), Levels[Math.Max(2, Math.Min((int)level + 1, Levels.Length - 1))],
             "Giao tiếp", Certificates[^1], "Anh-Mỹ", minutes, false, onboarded)))
-    };
+        };
 
     private static IEnumerable<Word> BankWords(string[] terms, int max, IReadOnlyDictionary<string, Word> words)
     {

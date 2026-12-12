@@ -21,7 +21,14 @@ public sealed class CurriculumVersion
     {
         if (id == Guid.Empty || pathId == Guid.Empty || id == pathId || number < 1 || !Enum.IsDefined(level))
             throw new DomainException("curriculum.invalid_version", "A path version requires distinct identities, a number and a level.");
-        return new() { Id = id, PathId = pathId, Number = number, Title = RequireTitle(title), Level = level };
+        return new()
+        {
+            Id = id,
+            PathId = pathId,
+            Number = number,
+            Title = RequireTitle(title),
+            Level = level
+        };
     }
 
     public void AddChapter(Guid id, Guid logicalId, string title)

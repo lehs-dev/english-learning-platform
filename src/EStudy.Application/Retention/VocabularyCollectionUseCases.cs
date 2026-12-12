@@ -43,7 +43,8 @@ public sealed class VocabularyCollectionUseCases(IVocabularyCollectionQueries qu
     public async Task<VocabularyCollectionDetail> DetailAsync(Actor actor, string slug, CancellationToken ct)
     {
         await onboarding.RequireCompletedAsync(actor, ct);
-        if (!TryNormalizeSlug(slug, out var normalized)) throw CollectionNotFound();
+        if (!TryNormalizeSlug(slug, out var normalized))
+            throw CollectionNotFound();
         var detail = await queries.DetailAsync(normalized, ct) ?? throw CollectionNotFound();
         return new(actor.Id, detail.Collection, detail.Groups);
     }
@@ -53,24 +54,29 @@ public sealed class VocabularyCollectionUseCases(IVocabularyCollectionQueries qu
     {
         await onboarding.RequireCompletedAsync(actor, ct);
         var skip = Skip(page);
-        if (groupId == Guid.Empty || !TryNormalizeSlug(slug, out var normalized)) throw GroupNotFound();
+        if (groupId == Guid.Empty || !TryNormalizeSlug(slug, out var normalized))
+            throw GroupNotFound();
         var rows = await queries.EntriesAsync(normalized, groupId, skip, PageSize + 1, ct) ?? throw GroupNotFound();
         return ToPage(actor, rows);
     }
 
     private static ProficiencyLevel? ParseLevel(string? level)
     {
-        if (string.IsNullOrWhiteSpace(level)) return null;
+        if (string.IsNullOrWhiteSpace(level))
+            return null;
         var value = level.Trim();
         if (Enum.TryParse<ProficiencyLevel>(value, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) &&
-            string.Equals(parsed.ToString(), value, StringComparison.OrdinalIgnoreCase)) return parsed;
+            string.Equals(parsed.ToString(), value, StringComparison.OrdinalIgnoreCase))
+            return parsed;
         throw new UseCaseException(400, "retention.invalid_level", "Choose a level between A1 and C2.");
     }
 
     private static string? ParseTopic(string? topic)
     {
-        if (string.IsNullOrWhiteSpace(topic)) return null;
-        if (Topic.TryFromSlug(topic, out var resolved)) return resolved.Slug;
+        if (string.IsNullOrWhiteSpace(topic))
+            return null;
+        if (Topic.TryFromSlug(topic, out var resolved))
+            return resolved.Slug;
         throw new UseCaseException(400, "retention.invalid_topic", "Choose a topic from the predefined list.");
     }
 

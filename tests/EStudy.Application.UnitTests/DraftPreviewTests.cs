@@ -86,8 +86,10 @@ public sealed class DraftPreviewTests
         {
             var get = await Assert.ThrowsAsync<UseCaseException>(() => service.GetAsync(actor, course.Id, lesson, revision, default));
             var submit = await Assert.ThrowsAsync<UseCaseException>(() => service.SubmitAsync(actor, course.Id, lesson, revision, exercise, input.RootElement, default));
-            Assert.Equal(status, get.Status); Assert.Equal(code, get.Code);
-            Assert.Equal(status, submit.Status); Assert.Equal(code, submit.Code);
+            Assert.Equal(status, get.Status);
+            Assert.Equal(code, get.Code);
+            Assert.Equal(status, submit.Status);
+            Assert.Equal(code, submit.Code);
         }
         await AssertDenied(denied, course.Revision, 403, "access.denied");
         Assert.Equal(0, reader.Reads);

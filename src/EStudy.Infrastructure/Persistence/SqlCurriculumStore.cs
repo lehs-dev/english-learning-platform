@@ -22,7 +22,8 @@ internal sealed class SqlCurriculumStore(StudyDbContext db) : ICurriculumQueries
         int offset, int take, CancellationToken ct)
     {
         var query = CurrentVersions(now).AsNoTracking();
-        if (level is { } value) query = query.Where(version => version.Level == value);
+        if (level is { } value)
+            query = query.Where(version => version.Level == value);
         var rows = await query.OrderBy(version => version.Title).ThenBy(version => version.Id)
             .Skip(offset).Take(take).ToListAsync(ct);
         return rows.Select(ToSummary).ToArray();
@@ -40,7 +41,8 @@ internal sealed class SqlCurriculumStore(StudyDbContext db) : ICurriculumQueries
             .Where(row => row.CanSelect || db.Set<LearnerPathSelection>()
                 .Any(selection => selection.LearnerId == learnerId && selection.CurriculumVersionId == row.Row.Id))
             .SingleOrDefaultAsync(ct);
-        if (version is null) return null;
+        if (version is null)
+            return null;
 
         var chapters = db.Set<CurriculumChapter>().AsNoTracking().Where(chapter => chapter.CurriculumVersionId == versionId)
             .OrderBy(chapter => chapter.Position).Take(CurriculumUseCases.MaxDetailChapters + 1);
@@ -116,7 +118,13 @@ internal sealed class SqlCurriculumStore(StudyDbContext db) : ICurriculumQueries
                               join collection in db.Set<VocabularyCollectionRow>() on row.CollectionId equals collection.Id
                               where collection.IsPublished && db.Set<VocabularyGroupEntryRow>().Any(membership => membership.GroupId == row.Id
                                   && authorizedVocabulary.Any(entry => entry.Id == membership.EntryId))
-                              select new { row.Id, row.Title, row.CollectionId, collection.Slug };
+                              select new
+                              {
+                                  row.Id,
+                                  row.Title,
+                                  row.CollectionId,
+                                  collection.Slug
+                              };
         return from item in db.Set<CurriculumItem>().AsNoTracking()
                let ownedEnrollmentId = enrollments.Where(enrollment => enrollment.CourseVersionId == item.CourseVersionId)
                    .Select(enrollment => (Guid?)enrollment.Id).FirstOrDefault()
@@ -134,17 +142,23 @@ internal sealed class SqlCurriculumStore(StudyDbContext db) : ICurriculumQueries
                        .Select(row => row.Title).FirstOrDefault() : publishedLessonTitle
                select new ResourceProjection
                {
-                   Id = item.Id, VersionId = item.CurriculumVersionId, ChapterId = item.ChapterId, Position = item.Position,
-                   Kind = item.Kind, Title = title,
+                   Id = item.Id,
+                   VersionId = item.CurriculumVersionId,
+                   ChapterId = item.ChapterId,
+                   Position = item.Position,
+                   Kind = item.Kind,
+                   Title = title,
                    IsCompleted = complete.Any(session => session.EnrollmentId == ownedEnrollmentId
                        && session.CourseVersionId == item.CourseVersionId && session.LessonId == item.LessonId),
                    HasPassed = complete.Any(session => session.EnrollmentId == ownedEnrollmentId
                        && session.CourseVersionId == item.CourseVersionId && session.LessonId == item.LessonId
                        && session.Completion!.Passed == true),
-                   CourseVersionId = item.CourseVersionId, LessonId = item.LessonId,
+                   CourseVersionId = item.CourseVersionId,
+                   LessonId = item.LessonId,
                    VocabularyCollectionSlug = availableGroups.Where(row => row.Id == item.VocabularyGroupId
                        && row.CollectionId == item.VocabularyCollectionId).Select(row => row.Slug).FirstOrDefault(),
-                   VocabularyGroupId = item.VocabularyGroupId, EnrollmentId = ownedEnrollmentId
+                   VocabularyGroupId = item.VocabularyGroupId,
+                   EnrollmentId = ownedEnrollmentId
                };
     }
 

@@ -10,9 +10,14 @@ internal sealed class LeaderboardModerationEvent
     internal LeaderboardModerationEvent(Guid learnerId, Guid actorId, Guid requestId, string reason,
         bool excluded, Guid? previousEventId, DateTimeOffset at)
     {
-        Id = Guid.NewGuid(); LearnerId = learnerId; ActorId = actorId; RequestId = requestId;
+        Id = Guid.NewGuid();
+        LearnerId = learnerId;
+        ActorId = actorId;
+        RequestId = requestId;
         Reason = ModerationReason.Require(actorId, requestId, reason);
-        Excluded = excluded; PreviousEventId = previousEventId; OccurredAt = at.ToUniversalTime();
+        Excluded = excluded;
+        PreviousEventId = previousEventId;
+        OccurredAt = at.ToUniversalTime();
     }
     public Guid Id { get; private set; }
     public Guid LearnerId { get; private set; }

@@ -49,7 +49,8 @@ public sealed class StudyDay
     {
         var start = interval.StartUtc > StartUtc ? interval.StartUtc : StartUtc;
         var end = interval.EndUtc < EndUtc ? interval.EndUtc : EndUtc;
-        if (start >= end) return false;
+        if (start >= end)
+            return false;
 
         // Existing spans are disjoint. Keep one row for the resulting union and
         // remove the others, so repeated and overlapping observations add no time.
@@ -58,17 +59,24 @@ public sealed class StudyDay
         StudyDayInterval? union = null;
         foreach (var span in overlaps)
         {
-            if (span.StartUtc < start) start = span.StartUtc;
-            if (span.EndUtc > end) end = span.EndUtc;
+            if (span.StartUtc < start)
+                start = span.StartUtc;
+            if (span.EndUtc > end)
+                end = span.EndUtc;
             covered += (span.EndUtc - span.StartUtc).Ticks;
-            if (union is null) union = span;
-            else _intervals.Remove(span);
+            if (union is null)
+                union = span;
+            else
+                _intervals.Remove(span);
         }
-        if (union is null) _intervals.Add(new StudyDayInterval(intervalId, Id, start, end));
-        else union.Extend(start, end);
+        if (union is null)
+            _intervals.Add(new StudyDayInterval(intervalId, Id, start, end));
+        else
+            union.Extend(start, end);
 
         ActiveTicks += (end - start).Ticks - covered;
-        if (GoalReachedAt is not null || ActiveTicks < TimeSpan.FromMinutes(GoalMinutes).Ticks) return false;
+        if (GoalReachedAt is not null || ActiveTicks < TimeSpan.FromMinutes(GoalMinutes).Ticks)
+            return false;
         GoalReachedAt = at.ToUniversalTime();
         return true;
     }
@@ -81,7 +89,8 @@ public sealed class StudyDay
     {
         if (sessionId == Guid.Empty || reviewLogId == Guid.Empty || !Window.Contains(at))
             throw new DomainException("engagement.invalid_qualification", "A committed fact inside the study day is required.");
-        if (QualifiedAt is not null) return;
+        if (QualifiedAt is not null)
+            return;
         QualifiedAt = at.ToUniversalTime();
         QualifyingSessionId = sessionId;
         QualifyingReviewLogId = reviewLogId;

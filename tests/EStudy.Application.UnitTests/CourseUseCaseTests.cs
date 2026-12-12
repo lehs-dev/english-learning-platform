@@ -62,17 +62,38 @@ public sealed class CourseUseCaseTests
 
     [Fact]
     public async Task LearnerCannotCreateCourse()
-    { var store = new Store(); var ex = await Assert.ThrowsAsync<UseCaseException>(() => Service(store).CreateAsync(new Actor(Guid.NewGuid(), new HashSet<string>()), "Travel", "A1", default)); Assert.Equal(403, ex.Status); Assert.Equal(0, store.Commits); }
+    {
+        var store = new Store();
+        var ex = await Assert.ThrowsAsync<UseCaseException>(() => Service(store).CreateAsync(new Actor(Guid.NewGuid(), new HashSet<string>()), "Travel", "A1", default));
+        Assert.Equal(403, ex.Status);
+        Assert.Equal(0, store.Commits);
+    }
     [Fact]
     public async Task CreatorCannotModifyAnotherCreatorsCourse()
-    { var store = new Store(); var service = Service(store); var c = await service.CreateAsync(Creator(), "Travel", "A1", default); var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.AddLessonAsync(Creator(), c.Id, c.Revision, "Hello", "Say hello", default)); Assert.Equal(404, ex.Status); Assert.Equal(1, store.Commits); }
+    {
+        var store = new Store();
+        var service = Service(store);
+        var c = await service.CreateAsync(Creator(), "Travel", "A1", default);
+        var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.AddLessonAsync(Creator(), c.Id, c.Revision, "Hello", "Say hello", default));
+        Assert.Equal(404, ex.Status);
+        Assert.Equal(1, store.Commits);
+    }
     [Fact]
     public async Task StaleRevisionDoesNotMutate()
-    { var store = new Store(); var service = Service(store); var actor = Creator(); var c = await service.CreateAsync(actor, "Travel", "A1", default); var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.AddLessonAsync(actor, c.Id, Guid.NewGuid(), "Hello", "Say hello", default)); Assert.Equal(409, ex.Status); Assert.Empty(store.Course!.Lessons); }
+    {
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
+        var c = await service.CreateAsync(actor, "Travel", "A1", default);
+        var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.AddLessonAsync(actor, c.Id, Guid.NewGuid(), "Hello", "Say hello", default));
+        Assert.Equal(409, ex.Status);
+        Assert.Empty(store.Course!.Lessons);
+    }
     [Fact]
     public async Task CreateWithSummaryObjectiveAndTopics()
     {
-        var store = new Store(); var service = Service(store);
+        var store = new Store();
+        var service = Service(store);
         var c = await service.CreateAsync(Creator(), "Travel", "A1", default, "  Travel English  ", "Introduce yourself", ["speaking", "Travel"]);
         Assert.Equal("Travel English", c.Summary);
         Assert.Equal("Introduce yourself", c.Objective);
@@ -82,30 +103,39 @@ public sealed class CourseUseCaseTests
     [Fact]
     public async Task CreateWithUnknownTopicIsRejectedWithoutCommit()
     {
-        var store = new Store(); var service = Service(store);
+        var store = new Store();
+        var service = Service(store);
         var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.CreateAsync(Creator(), "Travel", "A1", default, null, null, ["cooking"]));
-        Assert.Equal(400, ex.Status); Assert.Equal("content.invalid_topic", ex.Code); Assert.Equal(0, store.Commits);
+        Assert.Equal(400, ex.Status);
+        Assert.Equal("content.invalid_topic", ex.Code);
+        Assert.Equal(0, store.Commits);
     }
     [Fact]
     public async Task CreateWithMoreThanThreeTopicsIsRejectedWithoutCommit()
     {
-        var store = new Store(); var service = Service(store);
+        var store = new Store();
+        var service = Service(store);
         var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.CreateAsync(Creator(), "Travel", "A1", default, null, null, ["grammar", "vocabulary", "speaking", "listening"]));
-        Assert.Equal(400, ex.Status); Assert.Equal(0, store.Commits);
+        Assert.Equal(400, ex.Status);
+        Assert.Equal(0, store.Commits);
     }
     [Fact]
     public async Task CreateWithDuplicateTopicsIsRejectedWithoutCommit()
     {
-        var store = new Store(); var service = Service(store);
+        var store = new Store();
+        var service = Service(store);
         var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.CreateAsync(Creator(), "Travel", "A1", default, null, null, ["grammar", "Grammar"]));
-        Assert.Equal(400, ex.Status); Assert.Equal(0, store.Commits);
+        Assert.Equal(400, ex.Status);
+        Assert.Equal(0, store.Commits);
     }
     [Fact]
     public async Task CreateWithTooLongSummaryIsRejectedWithoutCommit()
     {
-        var store = new Store(); var service = Service(store);
+        var store = new Store();
+        var service = Service(store);
         var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.CreateAsync(Creator(), "Travel", "A1", default, new string('x', 2001)));
-        Assert.Equal(400, ex.Status); Assert.Equal(0, store.Commits);
+        Assert.Equal(400, ex.Status);
+        Assert.Equal(0, store.Commits);
     }
     [Fact]
     public async Task CatalogRejectsInvalidLevel()
@@ -213,43 +243,65 @@ public sealed class CourseUseCaseTests
     }
     [Fact]
     public async Task AdminWithoutApprovePermissionCannotApprove()
-    { var store = new Store(); var service = Service(store); var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.ApproveAsync(new Actor(Guid.NewGuid(), new HashSet<string> { Permissions.AdminAccess, Permissions.Review }), Guid.NewGuid(), Guid.NewGuid(), default)); Assert.Equal(403, ex.Status); Assert.Equal(0, store.Commits); }
+    {
+        var store = new Store();
+        var service = Service(store);
+        var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.ApproveAsync(new Actor(Guid.NewGuid(), new HashSet<string> { Permissions.AdminAccess, Permissions.Review }), Guid.NewGuid(), Guid.NewGuid(), default));
+        Assert.Equal(403, ex.Status);
+        Assert.Equal(0, store.Commits);
+    }
     [Fact]
     public async Task AddLessonWithoutSectionGoesToDefaultSection()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var updated = await service.AddLessonAsync(actor, c.Id, c.Revision, "Hello", "Say hello", default);
-        Assert.Single(updated.Sections!); Assert.True(updated.Sections![0].IsDefault); Assert.Equal("Bài học", updated.Sections![0].Title);
-        Assert.Single(updated.Sections![0].Lessons); Assert.Equal(updated.Sections![0].Id, updated.Lessons[0].SectionId);
+        Assert.Single(updated.Sections!);
+        Assert.True(updated.Sections![0].IsDefault);
+        Assert.Equal("Bài học", updated.Sections![0].Title);
+        Assert.Single(updated.Sections![0].Lessons);
+        Assert.Equal(updated.Sections![0].Id, updated.Lessons[0].SectionId);
         Assert.Equal(2, store.Commits);
     }
     [Fact]
     public async Task AddSectionAndRenameSection()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var withSection = await service.AddSectionAsync(actor, c.Id, c.Revision, "Basics", "Start here", default);
-        Assert.Single(withSection.Sections!); Assert.Equal("Basics", withSection.Sections![0].Title); Assert.Equal("Start here", withSection.Sections![0].Objective);
+        Assert.Single(withSection.Sections!);
+        Assert.Equal("Basics", withSection.Sections![0].Title);
+        Assert.Equal("Start here", withSection.Sections![0].Objective);
         var renamed = await service.RenameSectionAsync(actor, c.Id, withSection.Sections![0].Id, withSection.Revision, "Getting started", null, default);
-        Assert.Equal("Getting started", renamed.Sections![0].Title); Assert.Null(renamed.Sections![0].Objective);
+        Assert.Equal("Getting started", renamed.Sections![0].Title);
+        Assert.Null(renamed.Sections![0].Objective);
         Assert.Equal(3, store.Commits);
     }
     [Fact]
     public async Task ReorderSectionsWithWrongListIsRejectedWithoutCommit()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var first = await service.AddSectionAsync(actor, c.Id, c.Revision, "One", null, default);
         var second = await service.AddSectionAsync(actor, first.Id, first.Revision, "Two", null, default);
         var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.ReorderSectionsAsync(actor, c.Id, second.Revision, [second.Sections![0].Id], default));
-        Assert.Equal(400, ex.Status); Assert.Equal("content.invalid_order", ex.Code); Assert.Equal(3, store.Commits);
+        Assert.Equal(400, ex.Status);
+        Assert.Equal("content.invalid_order", ex.Code);
+        Assert.Equal(3, store.Commits);
         Assert.Equal(["One", "Two"], store.Course!.Sections.Select(s => s.Title));
     }
     [Fact]
     public async Task MoveLessonAcrossSections()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var withLesson = await service.AddLessonAsync(actor, c.Id, c.Revision, "Hello", "Say hello", default);
         var sectionId = withLesson.Sections![0].Id;
@@ -263,23 +315,33 @@ public sealed class CourseUseCaseTests
     [Fact]
     public async Task EditLessonOnMissingLessonReturns404()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.EditLessonAsync(actor, c.Id, Guid.NewGuid(), c.Revision, "X", "Y", default));
-        Assert.Equal(404, ex.Status); Assert.Equal("content.not_found", ex.Code); Assert.Equal(1, store.Commits);
+        Assert.Equal(404, ex.Status);
+        Assert.Equal("content.not_found", ex.Code);
+        Assert.Equal(1, store.Commits);
     }
     [Fact]
     public async Task AddLessonIntoMissingSectionReturns404()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.AddLessonAsync(actor, c.Id, c.Revision, "Hello", "Say hello", default, sectionId: Guid.NewGuid()));
-        Assert.Equal(404, ex.Status); Assert.Equal("content.not_found", ex.Code); Assert.Equal(1, store.Commits);
+        Assert.Equal(404, ex.Status);
+        Assert.Equal("content.not_found", ex.Code);
+        Assert.Equal(1, store.Commits);
     }
     [Fact]
     public async Task AddExerciseCreatesBlock()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var withLesson = await service.AddLessonAsync(actor, c.Id, c.Revision, "Hello", "Say hello", default);
         var lessonId = withLesson.Lessons[0].Id;
@@ -287,16 +349,23 @@ public sealed class CourseUseCaseTests
         var result = await service.AddExerciseAsync(actor, c.Id, lessonId, withLesson.Revision, "mcq", prompt, """{"correctOptionIds":["b"]}""", "Well done.", 5, true, default);
         var blocks = result.Lessons[0].Blocks;
         Assert.Equal(2, blocks.Count);
-        Assert.Equal("Instruction", blocks[0].Type); Assert.Equal("Say hello", blocks[0].Payload.GetProperty("text").GetString());
-        Assert.Equal("Exercise", blocks[1].Type); Assert.Equal("mcq/1", blocks[1].SchemaVersion);
-        Assert.Equal("mcq", blocks[1].Exercise!.Type); Assert.Equal("b", blocks[1].Exercise!.Answer.GetProperty("correctOptionIds")[0].GetString());
-        Assert.Equal("Well done.", blocks[1].Exercise!.Feedback); Assert.True(blocks[1].Exercise!.Required); Assert.Equal(5, blocks[1].Exercise!.MaxPoints);
+        Assert.Equal("Instruction", blocks[0].Type);
+        Assert.Equal("Say hello", blocks[0].Payload.GetProperty("text").GetString());
+        Assert.Equal("Exercise", blocks[1].Type);
+        Assert.Equal("mcq/1", blocks[1].SchemaVersion);
+        Assert.Equal("mcq", blocks[1].Exercise!.Type);
+        Assert.Equal("b", blocks[1].Exercise!.Answer.GetProperty("correctOptionIds")[0].GetString());
+        Assert.Equal("Well done.", blocks[1].Exercise!.Feedback);
+        Assert.True(blocks[1].Exercise!.Required);
+        Assert.Equal(5, blocks[1].Exercise!.MaxPoints);
         Assert.Equal(3, store.Commits);
     }
     [Fact]
     public async Task AddExerciseDefaultsPointsAndRequired()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var withLesson = await service.AddLessonAsync(actor, c.Id, c.Revision, "Hello", "Say hello", default);
         var result = await service.AddExerciseAsync(actor, c.Id, withLesson.Lessons[0].Id, withLesson.Revision, "typing", """{"prompt":"Say hello."}""", """{"expected":"Xin chào"}""", null, null, null, default);
@@ -306,37 +375,51 @@ public sealed class CourseUseCaseTests
     [Fact]
     public async Task AddExerciseWithInvalidSchemaIsRejectedWithoutCommit()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var withLesson = await service.AddLessonAsync(actor, c.Id, c.Revision, "Hello", "Say hello", default);
         var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.AddExerciseAsync(actor, c.Id, withLesson.Lessons[0].Id, withLesson.Revision, "mcq",
             """{"prompt":"Pick one.","options":[{"id":"a","text":"Only"}]}""", """{"correctOptionIds":["a"]}""", null, null, null, default));
-        Assert.Equal(400, ex.Status); Assert.Equal("content.invalid_exercise", ex.Code); Assert.Equal(2, store.Commits);
+        Assert.Equal(400, ex.Status);
+        Assert.Equal("content.invalid_exercise", ex.Code);
+        Assert.Equal(2, store.Commits);
         Assert.Single(store.Course!.Lessons[0].Blocks);
     }
     [Fact]
     public async Task AddExerciseWithUnknownTypeIsRejected()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var withLesson = await service.AddLessonAsync(actor, c.Id, c.Revision, "Hello", "Say hello", default);
         var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.AddExerciseAsync(actor, c.Id, withLesson.Lessons[0].Id, withLesson.Revision, "ordering",
             """{"prompt":"Order them.","items":["a","b"]}""", """{"order":["a","b"]}""", null, null, null, default));
-        Assert.Equal(400, ex.Status); Assert.Equal("content.invalid_exercise", ex.Code); Assert.Equal(2, store.Commits);
+        Assert.Equal(400, ex.Status);
+        Assert.Equal("content.invalid_exercise", ex.Code);
+        Assert.Equal(2, store.Commits);
     }
     [Fact]
     public async Task AddExerciseToMissingLessonReturns404()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var ex = await Assert.ThrowsAsync<UseCaseException>(() => service.AddExerciseAsync(actor, c.Id, Guid.NewGuid(), c.Revision, "mcq",
             """{"prompt":"Q?","options":[{"id":"a","text":"1"},{"id":"b","text":"2"}]}""", """{"correctOptionIds":["a"]}""", null, null, null, default));
-        Assert.Equal(404, ex.Status); Assert.Equal("content.not_found", ex.Code); Assert.Equal(1, store.Commits);
+        Assert.Equal(404, ex.Status);
+        Assert.Equal("content.not_found", ex.Code);
+        Assert.Equal(1, store.Commits);
     }
     [Fact]
     public async Task AddInstructionBlockAppends()
     {
-        var store = new Store(); var service = Service(store); var actor = Creator();
+        var store = new Store();
+        var service = Service(store);
+        var actor = Creator();
         var c = await service.CreateAsync(actor, "Travel", "A1", default);
         var withLesson = await service.AddLessonAsync(actor, c.Id, c.Revision, "Hello", "Say hello", default);
         var result = await service.AddInstructionBlockAsync(actor, c.Id, withLesson.Lessons[0].Id, withLesson.Revision, "Read again.", default);
@@ -491,9 +574,21 @@ public sealed class CourseUseCaseTests
         }
         public Task<CourseVersion?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult(Course?.Id == id ? Course : null);
         public Task<int?> FindLatestOwnedVersionNumberAsync(Guid courseId, Guid authorId, CancellationToken ct) => Task.FromResult(LatestVersionNumber);
-        public Task CommitAsync(CancellationToken ct) { Commits++; return Task.CompletedTask; }
-        public Task CommitReorderAsync(Guid courseId, CancellationToken ct) { Commits++; return Task.CompletedTask; }
-        public Task<CatalogPage> CatalogAsync(CatalogFilter filter, CancellationToken ct) { LastFilter = filter; return Task.FromResult(Page); }
+        public Task CommitAsync(CancellationToken ct)
+        {
+            Commits++;
+            return Task.CompletedTask;
+        }
+        public Task CommitReorderAsync(Guid courseId, CancellationToken ct)
+        {
+            Commits++;
+            return Task.CompletedTask;
+        }
+        public Task<CatalogPage> CatalogAsync(CatalogFilter filter, CancellationToken ct)
+        {
+            LastFilter = filter;
+            return Task.FromResult(Page);
+        }
         public Task<CoursePreview?> PreviewAsync(Guid id, string? topicSlug, CancellationToken ct) =>
             Task.FromResult(Preview?.Id == id && (topicSlug is null || topicSlug == PreviewTopic) ? Preview : null);
         public Task<IReadOnlyList<CourseDto>> OwnAsync(Guid authorId, CancellationToken ct) => throw new NotSupportedException();

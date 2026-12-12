@@ -26,16 +26,19 @@ internal sealed class AdminMfaService(StudyDbContext db, MfaSessionContext sessi
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var (ticket, user, epoch) = await RequireCurrentAsync(ct);
-        if (ticket.UserId != input.ExpectedAccountId) throw Changed();
+        if (ticket.UserId != input.ExpectedAccountId)
+            throw Changed();
         var now = clock.GetUtcNow();
         var factor = await db.Set<AdminMfaFactor>().AsNoTracking().AnyAsync(x => x.UserId == user.Id, ct);
         var mode = input.Operation;
         if (mode is not ("Enroll" or "Rotate" or "Verify") || (mode == "Enroll" ? factor : !factor))
             throw new UseCaseException(409, "identity.mfa_state_changed", "Refresh MFA status.");
         var throttle = await ThrottleAsync(user.Id, ct);
-        if (throttle.Limited(now)) throw Limited();
+        if (throttle.Limited(now))
+            throw Limited();
         var row = await db.Set<AdminMfaSession>().SingleOrDefaultAsync(x => x.SessionId == ticket.SessionId, ct);
-        if (row is not null && (row.RevokedAt is not null || row.UserId != ticket.UserId)) throw Changed();
+        if (row is not null && (row.RevokedAt is not null || row.UserId != ticket.UserId))
+            throw Changed();
         if (mode != "Verify" && (string.IsNullOrEmpty(input.Password) || input.Password.Length > 1024 || users.PasswordHasher.VerifyHashedPassword(user, user.PasswordHash!, input.Password) == PasswordVerificationResult.Failed))
         {
             await FailedAsync(throttle, ticket.UserId, now, tx, ct);
@@ -46,7 +49,8 @@ internal sealed class AdminMfaService(StudyDbContext db, MfaSessionContext sessi
             row = new(ticket.SessionId, ticket.UserId, ticket.Stamp, epoch);
             db.Set<AdminMfaSession>().Add(row);
         }
-        else if (!row.Matches(ticket.UserId, ticket.Stamp, epoch)) row.Rebind(ticket.Stamp, epoch);
+        else if (!row.Matches(ticket.UserId, ticket.Stamp, epoch))
+            row.Rebind(ticket.Stamp, epoch);
 
         byte[]? seed = mode == "Verify" ? null : RandomNumberGenerator.GetBytes(20);
         var challenge = Guid.NewGuid();
@@ -64,14 +68,16 @@ internal sealed class AdminMfaService(StudyDbContext db, MfaSessionContext sessi
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var (ticket, user, epoch) = await RequireCurrentAsync(ct);
-        if (ticket.UserId != input.ExpectedAccountId) throw Changed();
+        if (ticket.UserId != input.ExpectedAccountId)
+            throw Changed();
         var now = clock.GetUtcNow();
         var row = await db.Set<AdminMfaSession>().SingleOrDefaultAsync(x => x.SessionId == ticket.SessionId, ct);
         if (row is null || !row.Matches(ticket.UserId, ticket.Stamp, epoch) || row.ChallengeId != input.ChallengeId ||
             row.ChallengeExpiresAt is not { } expires || expires <= now)
             throw new UseCaseException(409, "identity.mfa_challenge_expired", "Start a new MFA challenge.");
         var throttle = await ThrottleAsync(user.Id, ct);
-        if (throttle.Limited(now)) throw Limited();
+        if (throttle.Limited(now))
+            throw Limited();
         var factor = await db.Set<AdminMfaFactor>().SingleOrDefaultAsync(x => x.UserId == user.Id, ct);
         string[]? recovery = null;
         var mode = row.ChallengeKind;
@@ -93,7 +99,11 @@ internal sealed class AdminMfaService(StudyDbContext db, MfaSessionContext sessi
                 (mode == "Enroll" || Consume(factor!, input.OldMethod, input.OldCode, now));
             if (accepted)
             {
-                if (factor is null) { factor = new(user.Id); db.Set<AdminMfaFactor>().Add(factor); }
+                if (factor is null)
+                {
+                    factor = new(user.Id);
+                    db.Set<AdminMfaFactor>().Add(factor);
+                }
                 recovery = factor.Replace(pending, newStep!.Value, now);
                 await AuthorizationEpochs.AdvanceAsync(db, [user.Id], ct);
                 // The epoch row may have been created or updated in this transaction.
@@ -109,7 +119,9 @@ internal sealed class AdminMfaService(StudyDbContext db, MfaSessionContext sessi
         row.IssueProof(epoch, now, ticket.ExpiresAt);
         db.Set<GovernanceAuditLog>().Add(new(user.Id, mode switch
         {
-            "Enroll" => "identity.mfa.enroll", "Rotate" => "identity.mfa.rotate", _ => "identity.mfa.verify"
+            "Enroll" => "identity.mfa.enroll",
+            "Rotate" => "identity.mfa.rotate",
+            _ => "identity.mfa.verify"
         }, "Account", user.Id, now, Guid.NewGuid(), new { method = mode == "Verify" && input.Method == "recovery" ? "recovery" : "totp" }));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
@@ -127,7 +139,8 @@ internal sealed class AdminMfaService(StudyDbContext db, MfaSessionContext sessi
     public async Task RevokeCurrentAsync(CancellationToken ct)
     {
         var ticket = await sessionContext.ReadAsync();
-        if (ticket is null) return;
+        if (ticket is null)
+            return;
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var row = await db.Set<AdminMfaSession>().SingleOrDefaultAsync(x => x.SessionId == ticket.SessionId && x.UserId == ticket.UserId, ct);
         if (row is not null)
@@ -155,7 +168,11 @@ internal sealed class AdminMfaService(StudyDbContext db, MfaSessionContext sessi
     private async Task<AdminMfaThrottle> ThrottleAsync(Guid userId, CancellationToken ct)
     {
         var throttle = await db.Set<AdminMfaThrottle>().SingleOrDefaultAsync(x => x.UserId == userId, ct);
-        if (throttle is null) { throttle = new(userId); db.Set<AdminMfaThrottle>().Add(throttle); }
+        if (throttle is null)
+        {
+            throttle = new(userId);
+            db.Set<AdminMfaThrottle>().Add(throttle);
+        }
         return throttle;
     }
 
@@ -174,16 +191,22 @@ internal sealed class AdminMfaService(StudyDbContext db, MfaSessionContext sessi
     private long? Match(Guid userId, string encrypted, string? code, DateTimeOffset now, long previous)
     {
         var raw = Protector(userId).Unprotect(Convert.FromBase64String(encrypted));
-        try { return TotpCodes.Match(raw, code, now, previous); }
+        try
+        {
+            return TotpCodes.Match(raw, code, now, previous);
+        }
         finally { CryptographicOperations.ZeroMemory(raw); }
     }
 
     private bool Consume(AdminMfaFactor factor, string? method, string? code, DateTimeOffset now)
     {
-        if (method == "recovery") return factor.ConsumeRecovery(code, now);
-        if (method is not (null or "totp")) return false;
+        if (method == "recovery")
+            return factor.ConsumeRecovery(code, now);
+        if (method is not (null or "totp"))
+            return false;
         var step = Match(factor.UserId, factor.ProtectedSecret, code, now, factor.LastAcceptedStep);
-        if (!step.HasValue) return false;
+        if (!step.HasValue)
+            return false;
         factor.ConsumeStep(step.Value, now);
         return true;
     }

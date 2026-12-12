@@ -27,8 +27,14 @@ public sealed class LearnerVocabulary
         var schedule = ReviewSchedule.NewlyAdded(now);
         return new LearnerVocabulary
         {
-            Id = id, UserId = userId, EntryId = entry.Id, Stage = schedule.Stage,
-            DueAt = schedule.DueAt, AddedAt = schedule.DueAt, PolicyVersion = InitialPolicyVersion, Revision = revision
+            Id = id,
+            UserId = userId,
+            EntryId = entry.Id,
+            Stage = schedule.Stage,
+            DueAt = schedule.DueAt,
+            AddedAt = schedule.DueAt,
+            PolicyVersion = InitialPolicyVersion,
+            Revision = revision
         };
     }
     public ReviewTransition RecordReview(RecallRating rating, DateTimeOffset now, Guid revision)

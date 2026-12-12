@@ -17,13 +17,16 @@ public sealed class AcademicAdminReports(StudyDbContext db, TimeProvider clock)
         if (!string.IsNullOrWhiteSpace(action))
         {
             var prefix = action.Trim();
-            if (prefix.Length > 96) throw AcademicStudy.Invalid("Tên hành động quá dài.");
+            if (prefix.Length > 96)
+                throw AcademicStudy.Invalid("Tên hành động quá dài.");
             query = query.Where(row => row.Action.StartsWith(prefix));
         }
-        if (targetId.HasValue) query = query.Where(row => row.TargetId == targetId);
+        if (targetId.HasValue)
+            query = query.Where(row => row.TargetId == targetId);
         if (day.HasValue)
         {
-            if (day.Value.Year is < 2000 or > 2100) throw AcademicStudy.Invalid("Ngày tra cứu nằm ngoài phạm vi hỗ trợ.");
+            if (day.Value.Year is < 2000 or > 2100)
+                throw AcademicStudy.Invalid("Ngày tra cứu nằm ngoài phạm vi hỗ trợ.");
             var from = AtStart(day.Value);
             var through = from.AddDays(1);
             query = query.Where(row => row.OccurredAt >= from && row.OccurredAt < through);
@@ -32,7 +35,13 @@ public sealed class AcademicAdminReports(StudyDbContext db, TimeProvider clock)
         var audits = await query.OrderByDescending(row => row.OccurredAt).ThenBy(row => row.Id)
             .Skip((page - 1) * PageSize).Take(PageSize + 1).Select(row => new
             {
-                row.Id, row.ActorId, row.TargetId, row.TargetType, row.Action, row.OccurredAt, row.Outcome,
+                row.Id,
+                row.ActorId,
+                row.TargetId,
+                row.TargetType,
+                row.Action,
+                row.OccurredAt,
+                row.Outcome,
                 details = row.Action.StartsWith("academic.") || row.Action.StartsWith("discussions.") ||
                     row.Action.StartsWith("teachers.application.") || row.Action.StartsWith("teachers.profile.") ||
                     row.Action == "teachers.activation.reissue" || row.Action.StartsWith("content.") ? row.SafeDetails : null
@@ -42,7 +51,8 @@ public sealed class AcademicAdminReports(StudyDbContext db, TimeProvider clock)
 
     public async Task<object> AnalyticsAsync(int days, CancellationToken ct)
     {
-        if (days is not (7 or 30)) throw new UseCaseException(400, "academic.analytics_window", "Chọn khoảng 7 hoặc 30 ngày.");
+        if (days is not (7 or 30))
+            throw new UseCaseException(400, "academic.analytics_window", "Chọn khoảng 7 hoặc 30 ngày.");
         var now = clock.GetUtcNow();
         var today = LocalDay(now);
         var first = today.AddDays(1 - days);
@@ -79,8 +89,14 @@ public sealed class AcademicAdminReports(StudyDbContext db, TimeProvider clock)
                 courses = group.Select(version => version.CourseId).Distinct().Count(),
                 versions = group.Count()
             }).OrderByDescending(row => row.versions).ThenBy(row => row.id).ToArrayAsync(ct);
-        var teacherCourses = byTeacher.Select(row => new { row.id, row.teacher, row.courses, row.versions,
-            published = activePublications.GetValueOrDefault(row.id) });
+        var teacherCourses = byTeacher.Select(row => new
+        {
+            row.id,
+            row.teacher,
+            row.courses,
+            row.versions,
+            published = activePublications.GetValueOrDefault(row.id)
+        });
         var enrollmentDays = enrollments.ToLookup(row => LocalDay(row.EnrolledAt));
         var selfDays = self.Where(row => row.CompletedAt.HasValue).ToLookup(row => LocalDay(row.CompletedAt!.Value));
         var guidedDays = guided.Where(row => row.CompletedAt.HasValue).ToLookup(row => LocalDay(row.CompletedAt!.Value));
@@ -88,10 +104,21 @@ public sealed class AcademicAdminReports(StudyDbContext db, TimeProvider clock)
         var reportDays = discussionReports.ToLookup(LocalDay);
         var timeline = Enumerable.Range(0, days).Select(index => first.AddDays(index)).Select(day => new
         {
-            day, enrollments = enrollmentDays[day].Count(), selfStudyCompletions = selfDays[day].Count(),
-            guidedCompletions = guidedDays[day].Count(), quizAttempts = quizDays[day].Count(), discussionReports = reportDays[day].Count()
+            day,
+            enrollments = enrollmentDays[day].Count(),
+            selfStudyCompletions = selfDays[day].Count(),
+            guidedCompletions = guidedDays[day].Count(),
+            quizAttempts = quizDays[day].Count(),
+            discussionReports = reportDays[day].Count()
         }).ToArray();
-        return new { accounts, courses, teacherCourses, timeline, distinctLearners = enrollments.Select(row => row.UserId).Distinct().Count() };
+        return new
+        {
+            accounts,
+            courses,
+            teacherCourses,
+            timeline,
+            distinctLearners = enrollments.Select(row => row.UserId).Distinct().Count()
+        };
     }
 
     private static DateOnly LocalDay(DateTimeOffset value) => DateOnly.FromDateTime(value.ToOffset(Vietnam).DateTime);

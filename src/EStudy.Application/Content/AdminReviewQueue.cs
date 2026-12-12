@@ -34,7 +34,8 @@ public sealed class AdminReviewQueue(IAdminReviewQueries queries)
             "ChangesRequested" => PublicationStatus.ChangesRequested,
             _ => throw new UseCaseException(400, "content.invalid_review_status", "Choose InReview, ChangesRequested or Approved.")
         };
-        if (search?.Length > 160) throw new UseCaseException(400, "content.invalid_search", "Tìm kiếm tối đa 160 ký tự.");
+        if (search?.Length > 160)
+            throw new UseCaseException(400, "content.invalid_search", "Tìm kiếm tối đa 160 ký tự.");
         return await queries.ListAsync(new AdminReviewQueueFilter(filter, page, pageSize, search?.Trim()), ct);
     }
 
@@ -44,10 +45,12 @@ public sealed class AdminReviewQueue(IAdminReviewQueries queries)
         var item = await queries.FindItemAsync(versionId, ct) ?? throw NotFound();
         if (item.Status == "InReview" && item.AssignedReviewerId is Guid id && id != actor.Id && !actor.Has(Permissions.AssignRoles))
             throw new UseCaseException(403, "content.reviewer_assigned", "Vòng duyệt này đã có người phụ trách.");
-        if (revision != item.Revision) throw Stale();
+        if (revision != item.Revision)
+            throw Stale();
         if (requestId is null && item.ReviewRequestId.HasValue)
             throw new UseCaseException(400, "content.review_request_required", "Choose a review request from the queue.");
-        if (requestId != item.ReviewRequestId) throw NotFound();
+        if (requestId != item.ReviewRequestId)
+            throw NotFound();
         return await queries.DetailAsync(item, ct) ?? throw Stale();
     }
 

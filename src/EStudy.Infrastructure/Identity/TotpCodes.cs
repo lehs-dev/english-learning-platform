@@ -24,7 +24,8 @@ internal static class TotpCodes
                 output.Append(Alphabet[(buffer >> bits) & 31]);
             }
         }
-        if (bits > 0) output.Append(Alphabet[(buffer << (5 - bits)) & 31]);
+        if (bits > 0)
+            output.Append(Alphabet[(buffer << (5 - bits)) & 31]);
         return output.ToString();
     }
 
@@ -40,7 +41,8 @@ internal static class TotpCodes
 
     internal static long? Match(ReadOnlySpan<byte> secret, string? code, DateTimeOffset now, long lastAccepted)
     {
-        if (code is not { Length: 6 } || code.Any(c => c is < '0' or > '9')) return null;
+        if (code is not { Length: 6 } || code.Any(c => c is < '0' or > '9'))
+            return null;
         var supplied = Encoding.ASCII.GetBytes(code);
         var step = now.ToUnixTimeSeconds() / 30;
         long? match = null;

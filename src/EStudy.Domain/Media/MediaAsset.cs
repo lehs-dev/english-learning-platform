@@ -33,12 +33,18 @@ public sealed class MediaAsset
             throw new DomainException("media.invalid_metadata", "Invalid verified media metadata.");
         return new MediaAsset
         {
-            Id = id, OwnerId = ownerId, ObjectKey = Required(objectKey, 450, "media.invalid_metadata"),
-            ContentHash = contentHash.ToLowerInvariant(), MimeType = Required(mimeType, 128, "media.invalid_metadata"),
-            ByteLength = byteLength, LicenseCode = Required(licenseCode, 128, "media.license_required"),
+            Id = id,
+            OwnerId = ownerId,
+            ObjectKey = Required(objectKey, 450, "media.invalid_metadata"),
+            ContentHash = contentHash.ToLowerInvariant(),
+            MimeType = Required(mimeType, 128, "media.invalid_metadata"),
+            ByteLength = byteLength,
+            LicenseCode = Required(licenseCode, 128, "media.license_required"),
             LicenseEvidence = Required(licenseEvidence, 1000, "media.license_required"),
             Attribution = Required(attribution, 1000, "media.license_required"),
-            RightsConfirmedAt = rightsConfirmedAt, Status = MediaStatus.PendingScan, Revision = revision
+            RightsConfirmedAt = rightsConfirmedAt,
+            Status = MediaStatus.PendingScan,
+            Revision = revision
         };
     }
 
@@ -47,7 +53,8 @@ public sealed class MediaAsset
     {
         if (!string.Equals(ContentHash, scannedHash, StringComparison.OrdinalIgnoreCase))
             throw new DomainException("media.scan_mismatch", "Scan does not identify the registered bytes.");
-        if (Status == MediaStatus.Ready) return; // replay of the same clean result
+        if (Status == MediaStatus.Ready)
+            return; // replay of the same clean result
         if (Status != MediaStatus.PendingScan)
             throw new DomainException("media.invalid_transition", "Quarantined media cannot become ready.");
         ChangeStatus(MediaStatus.Ready, revision);
@@ -55,7 +62,8 @@ public sealed class MediaAsset
 
     public void Quarantine(Guid revision)
     {
-        if (Status == MediaStatus.Quarantined) return;
+        if (Status == MediaStatus.Quarantined)
+            return;
         ChangeStatus(MediaStatus.Quarantined, revision);
     }
 

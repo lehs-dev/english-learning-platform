@@ -24,7 +24,8 @@ public sealed class PasswordRecoveryUseCases(IPasswordRecoveryAccess access, IPa
     {
         var reset = await access.RequestResetAsync(IdentityInput.ValidateEmail(email), ct);
         // Unknown, ineligible and throttled accounts receive the same HTTP response.
-        if (reset is not null) await delivery.SendResetLinkAsync(reset, ct);
+        if (reset is not null)
+            await delivery.SendResetLinkAsync(reset, ct);
     }
 
     public async Task ResetAsync(PasswordResetInput input, CancellationToken ct)
@@ -34,7 +35,8 @@ public sealed class PasswordRecoveryUseCases(IPasswordRecoveryAccess access, IPa
             throw InvalidReset();
 
         var email = await access.ResetAsync(input.UserId, input.Token, password, ct);
-        if (email is null) throw InvalidReset();
+        if (email is null)
+            throw InvalidReset();
         await delivery.SendChangedNoticeAsync(email, ct);
     }
 

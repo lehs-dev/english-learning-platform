@@ -76,6 +76,7 @@ internal sealed class CourseVersionAccessStore(StudyDbContext db, CoursePublicat
                 throw new EStudy.Application.Common.UseCaseException(409, "learning.scoring_policy_changed", "Scoring policy changed. Retry session start.");
         }
         await db.SaveChangesAsync(ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
+        if (transaction is not null)
+            await transaction.CommitAsync(ct);
     }
 }

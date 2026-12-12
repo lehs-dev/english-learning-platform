@@ -69,7 +69,8 @@ public sealed class ReviewUseCases(IReviewQueries queries, IReviewStore store,
         var target = await store.FindOwnedAsync(actor.Id, id, ct)
             ?? throw new UseCaseException(404, "review.not_found", "Vocabulary item not found.");
         var recorded = await store.FindRecordedAsync(actor.Id, id, key, ct);
-        if (recorded is not null) return Replay(recorded, hash);
+        if (recorded is not null)
+            return Replay(recorded, hash);
         if (target.IsSuspended)
             throw new UseCaseException(409, "review.suspended", "Vocabulary item is suspended.");
         if (target.Revision != input.ExpectedRevision)
@@ -77,7 +78,8 @@ public sealed class ReviewUseCases(IReviewQueries queries, IReviewStore store,
             // The winner may have committed between loading the target and
             // reading its log. Same-key replay must win over stale revision.
             recorded = await store.FindRecordedAsync(actor.Id, id, key, ct);
-            if (recorded is not null) return Replay(recorded, hash);
+            if (recorded is not null)
+                return Replay(recorded, hash);
             throw Conflict();
         }
 
@@ -90,7 +92,8 @@ public sealed class ReviewUseCases(IReviewQueries queries, IReviewStore store,
             return result;
 
         recorded = await store.FindRecordedAsync(actor.Id, id, key, ct);
-        if (recorded is not null) return Replay(recorded, hash);
+        if (recorded is not null)
+            return Replay(recorded, hash);
         throw Conflict();
     }
 

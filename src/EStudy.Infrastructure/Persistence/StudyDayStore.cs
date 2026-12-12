@@ -96,11 +96,13 @@ internal sealed class StudyDayStore(StudyDbContext db, IUnitOfWork unitOfWork)
     async Task IStudyPreferenceCommit.CommitAsync(Guid learnerId, DateTimeOffset changedAt, CancellationToken ct)
     {
         await using var transaction = db.Database.CurrentTransaction is null ? await BeginAsync(learnerId, ct) : null;
-        if (transaction is null) await AcquireAsync(learnerId, ct);
+        if (transaction is null)
+            await AcquireAsync(learnerId, ct);
         // AsNoTracking reads the original persisted settings before their tracked edits are saved.
         await StageDayAsync(learnerId, changedAt, ct);
         await unitOfWork.CommitAsync(ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
+        if (transaction is not null)
+            await transaction.CommitAsync(ct);
     }
 
     internal void StageSessionObservation(Session session, ObservedStudyInterval interval, DateTimeOffset observedAt) =>
@@ -120,14 +122,17 @@ internal sealed class StudyDayStore(StudyDbContext db, IUnitOfWork unitOfWork)
     public async Task<StudyDay> StageDayAsync(Guid learnerId, DateTimeOffset at, CancellationToken ct)
     {
         var local = Days.Local.SingleOrDefault(day => day.LearnerId == learnerId && day.StartUtc <= at && at < day.EndUtc);
-        if (local is not null) return local;
+        if (local is not null)
+            return local;
         var existing = await Days.Include(day => day.Intervals)
             .SingleOrDefaultAsync(day => day.LearnerId == learnerId && day.StartUtc <= at && at < day.EndUtc, ct);
-        if (existing is not null) return existing;
+        if (existing is not null)
+            return existing;
         var previous = await Days.Where(day => day.LearnerId == learnerId && day.EndUtc <= at)
             .OrderByDescending(day => day.EndUtc).FirstOrDefaultAsync(ct);
         var staged = Days.Local.Where(day => day.LearnerId == learnerId && day.EndUtc <= at).MaxBy(day => day.EndUtc);
-        if (staged is not null && (previous is null || staged.EndUtc > previous.EndUtc)) previous = staged;
+        if (staged is not null && (previous is null || staged.EndUtc > previous.EndUtc))
+            previous = staged;
         var window = await PinAsync(learnerId, at, previous, ct);
         var day = new StudyDay(Guid.NewGuid(), learnerId, window);
         Days.Add(day);
@@ -169,7 +174,8 @@ internal sealed class StudyDayStore(StudyDbContext db, IUnitOfWork unitOfWork)
             .Select(p => new { p.TimeZoneId, p.DailyMinutes }).SingleAsync(ct);
         var window = StudyDayWindow.Pin(at, TimeZoneInfo.FindSystemTimeZoneById(profile.TimeZoneId), profile.DailyMinutes,
             previous?.Window);
-        if (!window.Contains(at)) throw new InvalidOperationException("Pinned study day must contain the observation.");
+        if (!window.Contains(at))
+            throw new InvalidOperationException("Pinned study day must contain the observation.");
         return window;
     }
 }

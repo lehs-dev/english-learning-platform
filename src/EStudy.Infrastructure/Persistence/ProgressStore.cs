@@ -35,7 +35,11 @@ internal sealed class ProgressStore(StudyDbContext db) : IProgressQueries, ILear
             orderby enrollment.EnrolledAt descending, enrollment.Id
             select new
             {
-                enrollment.Id, version.CourseId, enrollment.CourseVersionId, version.Number, version.Title,
+                enrollment.Id,
+                version.CourseId,
+                enrollment.CourseVersionId,
+                version.Number,
+                version.Title,
                 Total = version.Lessons.Count,
                 Completed = completed.Where(s => s.EnrollmentId == enrollment.Id).Select(s => s.LessonId).Distinct().Count(),
                 Passed = completed.Where(s => s.EnrollmentId == enrollment.Id && s.Completion!.Passed == true)
@@ -50,7 +54,8 @@ internal sealed class ProgressStore(StudyDbContext db) : IProgressQueries, ILear
         CancellationToken ct)
     {
         var enrollment = await OwnedEnrollmentAsync(userId, enrollmentId, ct);
-        if (enrollment is null) return null;
+        if (enrollment is null)
+            return null;
         var completed = CompletedSessions(db).Where(s => s.EnrollmentId == enrollmentId);
         var open = db.Sessions.AsNoTracking().Where(s => s.EnrollmentId == enrollmentId
             && s.CourseVersionId == enrollment.CourseVersionId && s.EndedAt == null
@@ -61,7 +66,13 @@ internal sealed class ProgressStore(StudyDbContext db) : IProgressQueries, ILear
             join section in db.Set<Section>().AsNoTracking() on lesson.SectionId equals section.Id
             where EF.Property<Guid>(lesson, "CourseVersionId") == enrollment.CourseVersionId
             orderby section.Position, lesson.Position, lesson.Id
-            select new { lesson.Id, lesson.Title, SectionPosition = section.Position, LessonPosition = lesson.Position };
+            select new
+            {
+                lesson.Id,
+                lesson.Title,
+                SectionPosition = section.Position,
+                LessonPosition = lesson.Position
+            };
         return await lessons.Skip(offset).Take(take).Select(lesson => new ProgressLessonDto(
             lesson.Id, lesson.Title, lesson.SectionPosition, lesson.LessonPosition,
             completed.Any(s => s.LessonId == lesson.Id),
@@ -76,7 +87,8 @@ internal sealed class ProgressStore(StudyDbContext db) : IProgressQueries, ILear
     public async Task<CourseProgressSummary?> CourseSummaryAsync(Guid userId, Guid enrollmentId, CancellationToken ct)
     {
         var enrollment = await OwnedEnrollmentAsync(userId, enrollmentId, ct);
-        if (enrollment is null) return null;
+        if (enrollment is null)
+            return null;
         var lessons = db.Set<Lesson>().AsNoTracking().Where(lesson =>
             EF.Property<Guid>(lesson, "CourseVersionId") == enrollment.CourseVersionId);
         var total = await lessons.CountAsync(ct);
@@ -92,7 +104,8 @@ internal sealed class ProgressStore(StudyDbContext db) : IProgressQueries, ILear
     public async Task<IReadOnlyList<ProgressActivityDto>?> ActivityAsync(Guid userId, Guid enrollmentId, int offset, int take,
         CancellationToken ct)
     {
-        if (await OwnedEnrollmentAsync(userId, enrollmentId, ct) is null) return null;
+        if (await OwnedEnrollmentAsync(userId, enrollmentId, ct) is null)
+            return null;
         return await CompletedSessions(db).Where(s => s.EnrollmentId == enrollmentId)
             .OrderByDescending(s => s.CompletedAt).ThenBy(s => s.Id).Skip(offset).Take(take)
             .Select(s => new ProgressActivityDto(s.Id, s.CourseVersionId, s.LessonId, s.LessonTitle, s.Mode.ToString(),

@@ -90,13 +90,16 @@ public sealed class VocabularyUseCaseTests
         });
         Assert.Empty((await service.EntriesAsync(actor, "missing", 1, default)).Items);
         Assert.Equal(400, (await Assert.ThrowsAsync<UseCaseException>(() => service.EntriesAsync(actor, "bank", 0, default))).Status);
-        Assert.Equal(400, (await Assert.ThrowsAsync<UseCaseException>(() => service.EntriesAsync(actor, new string('x',201), 1, default))).Status);
+        Assert.Equal(400, (await Assert.ThrowsAsync<UseCaseException>(() => service.EntriesAsync(actor, new string('x', 201), 1, default))).Status);
         Assert.Equal(400, (await Assert.ThrowsAsync<UseCaseException>(() => service.EntriesAsync(actor, "\u0000", 1, default))).Status);
     }
 
     private static Actor Actor() => new(Guid.NewGuid(), new HashSet<string>());
     private static VocabularyUseCases Service(Store store) => new(store, store, store, new LearnerOnboarding(store), new Clock());
-    private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow() => Now; }
+    private sealed class Clock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
 
     private sealed class Store : IVocabularyRepository, IVocabularyQueries, IVocabularyUnitOfWork, ILearningProfileRepository
     {

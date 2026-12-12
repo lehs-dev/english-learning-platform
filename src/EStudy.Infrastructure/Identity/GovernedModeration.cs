@@ -19,7 +19,8 @@ internal sealed class EngagementModerationAuthority(StudyDbContext db, Governanc
             _ => throw GovernanceAuthority.Denied()
         };
         var actor = await authority.RequireAsync(permission, false, true, ct);
-        if (actor.UserId != actorId) throw GovernanceAuthority.Denied();
+        if (actor.UserId != actorId)
+            throw GovernanceAuthority.Denied();
         await RequireTargetAsync(actor, learnerId, ct);
     }
 
@@ -39,11 +40,13 @@ internal sealed class GovernedModeration(StudyDbContext db, MfaSessionContext se
     public async Task<ModerationView> ReadAsync(Guid learnerId, int page, CancellationToken ct)
     {
         const int size = 30;
-        if (page < 1 || page > int.MaxValue / size) throw new UseCaseException(400, "identity.invalid_page", "Invalid page.");
+        if (page < 1 || page > int.MaxValue / size)
+            throw new UseCaseException(400, "identity.invalid_page", "Invalid page.");
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var actor = await authority.RequireAsync(Permissions.AdminAccess, false, false, ct);
         if (!actor.Grants.Contains(Permissions.ReverseXp) && !actor.Grants.Contains(Permissions.ExcludeLeaderboard) &&
-            !actor.Grants.Contains(Permissions.ReinstateLeaderboard)) throw GovernanceAuthority.Denied();
+            !actor.Grants.Contains(Permissions.ReinstateLeaderboard))
+            throw GovernanceAuthority.Denied();
         await scope.RequireTargetAsync(actor, learnerId, ct);
         var ledger = db.Set<XpLedgerEntry>().AsNoTracking();
         var grants = await ledger.Where(x => x.LearnerId == learnerId && x.Kind != XpGrantKind.Reversal)

@@ -29,13 +29,16 @@ public sealed class DemoMediaPolicyTests
         string environment, string? enabled, string server, string database, bool expected)
     {
         var values = new Dictionary<string, string?>();
-        if (enabled is not null) values["DevelopmentMedia:Enabled"] = enabled;
+        if (enabled is not null)
+            values["DevelopmentMedia:Enabled"] = enabled;
         var config = new ConfigurationBuilder().AddInMemoryCollection(values).Build();
         using var db = new StudyDbContext(new DbContextOptionsBuilder<StudyDbContext>()
             .UseSqlServer($"Server={server};Database={database};Integrated Security=true;TrustServerCertificate=true").Options);
         var policy = new DemoMediaPolicy(config, new TestEnvironment { EnvironmentName = environment }, db);
         Assert.Equal(expected, policy.Enabled);
-        if (expected) policy.RequireEnabled();
-        else Assert.Equal(503, Assert.Throws<UseCaseException>(() => policy.RequireEnabled()).Status);
+        if (expected)
+            policy.RequireEnabled();
+        else
+            Assert.Equal(503, Assert.Throws<UseCaseException>(() => policy.RequireEnabled()).Status);
     }
 }

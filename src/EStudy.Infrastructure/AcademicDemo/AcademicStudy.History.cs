@@ -39,7 +39,13 @@ public sealed partial class AcademicStudy
         var rows = await ReadHistoryAsync(learner, (page - 1) * pageSize, pageSize + 1, includeCourses,
             module ?? "", scope ?? "", activity ?? "", mode ?? "", ct);
         var items = rows.Take(pageSize).Select(row => details ? Project(Decode<State>(row.Payload!)) : Summarize(row));
-        return new { items, page, pageSize, hasMore = rows.Count > pageSize };
+        return new
+        {
+            items,
+            page,
+            pageSize,
+            hasMore = rows.Count > pageSize
+        };
     }
 
     public async Task<object> HistoryDetailAsync(Guid learner, Guid id, CancellationToken ct)
@@ -47,7 +53,8 @@ public sealed partial class AcademicStudy
         var row = await db.Set<AcademicSession>().AsNoTracking()
             .SingleOrDefaultAsync(s => s.LearnerId == learner && s.Id == id, ct) ?? throw Missing();
         var state = Decode<State>(row.Payload);
-        if (state.Status != "Completed") throw Missing();
+        if (state.Status != "Completed")
+            throw Missing();
         var learnerLedger = db.Set<XpLedgerEntry>().AsNoTracking().Where(grant => grant.LearnerId == learner);
         var awards = learnerLedger.Where(grant => grant.AcademicSessionId == id);
         if (state.Activity.Mode == "review" && state.Answers.Count > 0)
@@ -64,7 +71,9 @@ public sealed partial class AcademicStudy
             state.Activity.CompletionKey.StartsWith("tu-vung/set-", StringComparison.Ordinal) ? "PersonalSet" : "Completion";
         return new
         {
-            session = Project(state), xpAwards = xpAwards.Select(award => new { kind = award.Kind.ToString(), award.Delta }), xpReason
+            session = Project(state),
+            xpAwards = xpAwards.Select(award => new { kind = award.Kind.ToString(), award.Delta }),
+            xpReason
         };
     }
 

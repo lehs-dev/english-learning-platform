@@ -63,17 +63,30 @@ public static class ControlledGovernanceBootstrap
         foreach (var code in codes)
             if (Permissions.IsRuntimeSupported(code))
                 db.RoleClaims.Add(new IdentityRoleClaim<Guid> { RoleId = role.Id, ClaimType = "permission", ClaimValue = code });
-            else db.Set<GovernedRoleGrant>().Add(new(role.Id, code, targetId, now));
+            else
+                db.Set<GovernedRoleGrant>().Add(new(role.Id, code, targetId, now));
         db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = targetId, RoleId = role.Id });
         var governance = await db.Set<AccountGovernanceState>().SingleOrDefaultAsync(x => x.UserId == targetId, ct);
-        if (governance is null) { governance = new(targetId); db.Set<AccountGovernanceState>().Add(governance); }
+        if (governance is null)
+        {
+            governance = new(targetId);
+            db.Set<AccountGovernanceState>().Add(governance);
+        }
         governance.ChangeScopes(true, true);
         governance.Advance();
         user.SecurityStamp = Guid.NewGuid().ToString("N");
         user.ConcurrencyStamp = Guid.NewGuid().ToString("D");
         // Null actor identifies controlled local operator, not an impersonated target.
         db.Set<GovernanceAuditLog>().Add(new(null, Action, "Account", targetId, now, Guid.NewGuid(),
-            new { reason, source = "development-local-operator", roleId = role.Id, permissions = codes, allLearners = true, allTeachers = true }));
+            new
+            {
+                reason,
+                source = "development-local-operator",
+                roleId = role.Id,
+                permissions = codes,
+                allLearners = true,
+                allTeachers = true
+            }));
         await db.SaveChangesAsync(ct);
         await sp.GetRequiredService<GovernanceAuthority>().RequireLastEligibleAsync(ct);
         await tx.CommitAsync(ct);

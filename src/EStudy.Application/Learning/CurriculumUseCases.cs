@@ -70,7 +70,8 @@ public sealed class CurriculumUseCases(ICurriculumQueries queries, ICurriculumSe
     public async Task<CurriculumDetail> DetailAsync(Actor actor, Guid versionId, Guid? chapterId, CancellationToken ct)
     {
         await onboarding.RequireCompletedAsync(actor, ct);
-        if (versionId == Guid.Empty) throw VersionNotFound();
+        if (versionId == Guid.Empty)
+            throw VersionNotFound();
         var detail = await queries.DetailAsync(actor.Id, versionId, clock.GetUtcNow(), ct) ?? throw VersionNotFound();
         if (detail.Chapters.Count > MaxDetailChapters || detail.Chapters.Any(chapter => chapter.Items.Count > MaxDetailItemsPerChapter))
             throw new UseCaseException(409, "curriculum.content_limit", "This path exceeds the supported chapter or activity limit.");
@@ -88,14 +89,16 @@ public sealed class CurriculumUseCases(ICurriculumQueries queries, ICurriculumSe
         await onboarding.RequireCompletedAsync(actor, ct);
         if (actor.Id != expectedAccountId)
             throw new UseCaseException(409, "curriculum.account_changed", "Account changed. Reload before choosing a path.");
-        if (versionId == Guid.Empty) throw VersionNotFound();
+        if (versionId == Guid.Empty)
+            throw VersionNotFound();
 
         var selected = await selections.InTransactionAsync(actor.Id, async () =>
         {
             var current = await selections.FindActiveAsync(actor.Id, ct);
             if (current?.Id != expectedSelectionId)
                 throw new UseCaseException(409, "curriculum.selection_changed", "Reload the current path selection.");
-            if (current?.CurriculumVersionId == versionId) return current;
+            if (current?.CurriculumVersionId == versionId)
+                return current;
 
             var now = clock.GetUtcNow();
             var version = await selections.FindSelectableVersionAsync(versionId, now, ct) ?? throw VersionNotFound();
@@ -113,7 +116,8 @@ public sealed class CurriculumUseCases(ICurriculumQueries queries, ICurriculumSe
 
             // Release the filtered unique slot before inserting its replacement.
             // Both saves are inside the same learner-scoped transaction.
-            if (current is not null) await unitOfWork.CommitAsync(ct);
+            if (current is not null)
+                await unitOfWork.CommitAsync(ct);
             selections.Add(next);
             await unitOfWork.CommitAsync(ct);
             return next;
@@ -134,10 +138,12 @@ public sealed class CurriculumUseCases(ICurriculumQueries queries, ICurriculumSe
 
     private static ProficiencyLevel? ParseLevel(string? level)
     {
-        if (string.IsNullOrWhiteSpace(level)) return null;
+        if (string.IsNullOrWhiteSpace(level))
+            return null;
         var value = level.Trim();
         if (Enum.TryParse<ProficiencyLevel>(value, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) &&
-            string.Equals(parsed.ToString(), value, StringComparison.OrdinalIgnoreCase)) return parsed;
+            string.Equals(parsed.ToString(), value, StringComparison.OrdinalIgnoreCase))
+            return parsed;
         throw new UseCaseException(400, "curriculum.invalid_level", "Choose a level between A1 and C2.");
     }
 

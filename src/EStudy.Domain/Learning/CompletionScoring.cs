@@ -53,7 +53,8 @@ public static class CompletionScoring
                 || !seen.Add((attempt.ExerciseId, attempt.AttemptNumber)))
                 throw InvalidSnapshot();
 
-            if (!attempt.IsAcceptedFinal) continue;
+            if (!attempt.IsAcceptedFinal)
+                continue;
 
             if (attempt.EarnedPoints is not decimal earned || earned < 0m || earned > exercise.MaxPoints)
                 throw InvalidSnapshot();
@@ -67,7 +68,8 @@ public static class CompletionScoring
         decimal totalMax = 0m;
         foreach (var exercise in snapshot.Values)
         {
-            if (!exercise.Required && !exercise.IncludeWhenAttempted) continue;
+            if (!exercise.Required && !exercise.IncludeWhenAttempted)
+                continue;
             if (!latest.TryGetValue(exercise.ExerciseId, out var attempt))
             {
                 if (exercise.Required)

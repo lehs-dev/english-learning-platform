@@ -19,8 +19,13 @@ public sealed class ContentBlock
     internal ContentBlock(Guid id, Guid lessonId, BlockType type, int position, string payload, string schemaVersion,
         bool requiresAcknowledgment = false)
     {
-        Id = id; LessonId = lessonId; Type = type; Position = position; Payload = payload;
-        SchemaVersion = schemaVersion; RequiresAcknowledgment = requiresAcknowledgment;
+        Id = id;
+        LessonId = lessonId;
+        Type = type;
+        Position = position;
+        Payload = payload;
+        SchemaVersion = schemaVersion;
+        RequiresAcknowledgment = requiresAcknowledgment;
     }
     public Guid Id { get; private set; }
     public Guid LessonId { get; private set; }
@@ -47,8 +52,10 @@ public sealed class ContentBlock
         if (Type != BlockType.Instruction || Exercise is not null || Video is not null && !replace ||
             video.BlockId != Id)
             throw new DomainException("media.invalid_attachment", "An instruction block may have one media attachment.");
-        if (Video is null) Video = video;
-        else Video.ReplaceWith(video);
+        if (Video is null)
+            Video = video;
+        else
+            Video.ReplaceWith(video);
         Payload = MediaInstructionPayload(InstructionText(Payload), audio, video);
     }
 
@@ -63,8 +70,11 @@ public sealed class ContentBlock
     private static string MediaInstructionPayload(string text, bool audio, VideoAttachment attachment) =>
         JsonSerializer.Serialize(new
         {
-            text, hasVideo = true, mediaKind = audio ? "audio" : "video",
-            hasCaptions = attachment.CaptionsAssetId.HasValue, hasTranscript = attachment.TranscriptAssetId.HasValue
+            text,
+            hasVideo = true,
+            mediaKind = audio ? "audio" : "video",
+            hasCaptions = attachment.CaptionsAssetId.HasValue,
+            hasTranscript = attachment.TranscriptAssetId.HasValue
         });
 
     public static bool IsAudioPayload(string payload)
@@ -172,7 +182,16 @@ public sealed class Exercise
 {
     private Exercise() { }
     internal Exercise(Guid id, Guid blockId, string evaluatorVersion, string answerJson, string? feedback, bool required, int maxPoints, string? hint = null)
-    { Id = id; BlockId = blockId; EvaluatorVersion = evaluatorVersion; AnswerJson = answerJson; Feedback = feedback; Required = required; MaxPoints = maxPoints; Hint = hint; }
+    {
+        Id = id;
+        BlockId = blockId;
+        EvaluatorVersion = evaluatorVersion;
+        AnswerJson = answerJson;
+        Feedback = feedback;
+        Required = required;
+        MaxPoints = maxPoints;
+        Hint = hint;
+    }
     public Guid Id { get; private set; }
     public Guid BlockId { get; private set; }
     public string EvaluatorVersion { get; private set; } = null!;
@@ -226,10 +245,17 @@ public static class ExerciseSchema
                 throw Invalid("Exercise prompt and answer must be JSON objects.");
             switch (type)
             {
-                case ExerciseType.Mcq: ValidateMcq(prompt.RootElement, answer.RootElement); break;
-                case ExerciseType.FillBlank: ValidateFillBlank(prompt.RootElement, answer.RootElement); break;
-                case ExerciseType.Typing: ValidateTyping(prompt.RootElement, answer.RootElement); break;
-                default: throw Invalid("Unknown exercise type.");
+                case ExerciseType.Mcq:
+                    ValidateMcq(prompt.RootElement, answer.RootElement);
+                    break;
+                case ExerciseType.FillBlank:
+                    ValidateFillBlank(prompt.RootElement, answer.RootElement);
+                    break;
+                case ExerciseType.Typing:
+                    ValidateTyping(prompt.RootElement, answer.RootElement);
+                    break;
+                default:
+                    throw Invalid("Unknown exercise type.");
             }
         }
         catch (JsonException) { throw Invalid("Exercise content must be valid JSON."); }
@@ -262,9 +288,11 @@ public static class ExerciseSchema
     private static void ValidateFillBlank(JsonElement prompt, JsonElement answer)
     {
         var text = RequiredString(prompt, "prompt");
-        if (string.IsNullOrWhiteSpace(text)) throw Invalid("Fill-blank prompt is required.");
+        if (string.IsNullOrWhiteSpace(text))
+            throw Invalid("Fill-blank prompt is required.");
         var blanks = CountBlanks(text!);
-        if (blanks < 1) throw Invalid("Fill-blank prompt needs at least one blank (___).");
+        if (blanks < 1)
+            throw Invalid("Fill-blank prompt needs at least one blank (___).");
         if (!answer.TryGetProperty("acceptedAnswers", out var accepted) || accepted.ValueKind != JsonValueKind.Array || accepted.GetArrayLength() != blanks)
             throw Invalid("Fill-blank answers must cover every blank.");
         foreach (var perBlank in accepted.EnumerateArray())
@@ -291,7 +319,11 @@ public static class ExerciseSchema
     {
         var count = 0;
         var index = 0;
-        while ((index = text.IndexOf("___", index, StringComparison.Ordinal)) >= 0) { count++; index += 3; }
+        while ((index = text.IndexOf("___", index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += 3;
+        }
         return count;
     }
 

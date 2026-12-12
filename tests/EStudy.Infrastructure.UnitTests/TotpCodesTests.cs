@@ -44,7 +44,8 @@ public sealed class TotpCodesTests
         Assert.True(factor.ConsumeRecovery(codes[0], now));
         Assert.False(factor.ConsumeRecovery(codes[0], now));
         var throttle = new AdminMfaThrottle(Guid.NewGuid());
-        for (var i = 0; i < 5; i++) throttle.Failed(now.AddSeconds(i));
+        for (var i = 0; i < 5; i++)
+            throttle.Failed(now.AddSeconds(i));
         Assert.True(throttle.Limited(now.AddMinutes(4)));
         Assert.False(throttle.Limited(now.AddMinutes(5)));
     }

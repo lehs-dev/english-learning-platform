@@ -47,10 +47,13 @@ internal sealed class GovernanceAuthority(StudyDbContext db, IGovernanceProofSou
             throw Denied();
 
         var scopes = new HashSet<UserManagementScope>();
-        if (governance?.AllLearners == true) scopes.Add(UserManagementScope.AllLearners);
-        if (governance?.AllTeachers == true) scopes.Add(UserManagementScope.AllTeachers);
+        if (governance?.AllLearners == true)
+            scopes.Add(UserManagementScope.AllLearners);
+        if (governance?.AllTeachers == true)
+            scopes.Add(UserManagementScope.AllTeachers);
         var actor = new CurrentGovernanceActor(user.Id, grants, scopes, structural, proof);
-        if (stepUp) RequireStepUp(actor);
+        if (stepUp)
+            RequireStepUp(actor);
         return actor;
     }
 
@@ -75,9 +78,11 @@ internal sealed class GovernanceAuthority(StudyDbContext db, IGovernanceProofSou
                                 select new { User = user, State = state }).ToListAsync(ct);
         foreach (var candidate in candidates)
         {
-            if (!EligibleCredentials(candidate.User, candidate.State)) continue;
+            if (!EligibleCredentials(candidate.User, candidate.State))
+                continue;
             var grants = await CurrentIdentityGrants.ReadGovernanceAsync(db, candidate.User.Id, ct);
-            if (GovernancePolicy.IsStructuralSuperAdmin(grants, true, false, true)) return;
+            if (GovernancePolicy.IsStructuralSuperAdmin(grants, true, false, true))
+                return;
         }
         GovernancePolicy.RequireLastStructuralSuperAdmin(0);
     }

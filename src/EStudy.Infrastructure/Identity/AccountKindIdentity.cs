@@ -18,7 +18,8 @@ internal sealed class AccountKindUserValidator(IdentityErrorDescriber errors, St
     public override async Task<IdentityResult> ValidateAsync(UserManager<IdentityUser<Guid>> manager, IdentityUser<Guid> user)
     {
         var kind = await db.AccountStates.AsNoTracking().Where(x => x.UserId == user.Id).Select(x => x.AccountKind).SingleOrDefaultAsync();
-        if (kind != "Teacher" || user.Email is not null) return await base.ValidateAsync(manager, user);
+        if (kind != "Teacher" || user.Email is not null)
+            return await base.ValidateAsync(manager, user);
         var name = user.UserName;
         if (name is not { Length: 34 } || !name.StartsWith("t_", StringComparison.Ordinal) ||
             !name.Skip(2).All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f'))
@@ -37,7 +38,8 @@ internal sealed class AccountKindSignInManager(UserManager<IdentityUser<Guid>> u
     public override async Task<bool> CanSignInAsync(IdentityUser<Guid> user)
     {
         var state = await db.AccountStates.AsNoTracking().SingleOrDefaultAsync(x => x.UserId == user.Id);
-        if (state?.AccountKind != "Teacher") return await base.CanSignInAsync(user);
+        if (state?.AccountKind != "Teacher")
+            return await base.CanSignInAsync(user);
         return await TeacherCredentialEligibility.IsEligibleAsync(db, user, state, CancellationToken.None);
     }
 }

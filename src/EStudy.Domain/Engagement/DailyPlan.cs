@@ -3,7 +3,10 @@ using EStudy.Domain.Common;
 namespace EStudy.Domain.Engagement;
 
 [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<PlanTaskKind>))]
-public enum PlanTaskKind { Resume, Assignment, DueReview, CurriculumLesson, EnrollmentLesson, NewVocabulary }
+public enum PlanTaskKind
+{
+    Resume, Assignment, DueReview, CurriculumLesson, EnrollmentLesson, NewVocabulary
+}
 
 public sealed record PlanCandidate(PlanTaskKind Kind, string Scope, string Title, int? Seconds, Guid TargetId,
     Guid? CourseVersionId = null, Guid? LessonId = null, Guid? EnrollmentId = null, Guid? CycleRevision = null,
@@ -20,7 +23,10 @@ public static class PlanDurationV1
     {
         int? fallback = schema switch
         {
-            "instruction/1" => 60, "mcq/1" => 30, "fill-blank/1" => 45, "typing/1" or "typing/2" => 60,
+            "instruction/1" => 60,
+            "mcq/1" => 30,
+            "fill-blank/1" => 45,
+            "typing/1" or "typing/2" => 60,
             "quiz/1" => 180,
             _ => null
         };
@@ -31,9 +37,11 @@ public static class PlanDurationV1
         long total = 0;
         foreach (var seconds in activities)
         {
-            if (seconds is not > 0) return null;
+            if (seconds is not > 0)
+                return null;
             total += seconds.Value;
-            if (total > int.MaxValue) return null;
+            if (total > int.MaxValue)
+                return null;
         }
         return total > 0 ? (int)total : null;
     }
@@ -50,7 +58,8 @@ public static class DailyPlanner
         IEnumerable<PlanTask> previous, DateTimeOffset now)
     {
         var selection = new Selection(budgetSeconds, previous, now);
-        foreach (var candidate in candidates) selection.Consider(candidate);
+        foreach (var candidate in candidates)
+            selection.Consider(candidate);
         return selection.Finish();
     }
 
@@ -68,7 +77,8 @@ public static class DailyPlanner
 
         public Selection(int budgetSeconds, IEnumerable<PlanTask> previous, DateTimeOffset observedAt)
         {
-            if (budgetSeconds <= 0) throw new DomainException("plan.invalid_budget", "Positive budget required.");
+            if (budgetSeconds <= 0)
+                throw new DomainException("plan.invalid_budget", "Positive budget required.");
             budget = budgetSeconds;
             now = observedAt;
             var old = previous.ToArray();
@@ -82,7 +92,8 @@ public static class DailyPlanner
 
         public void Consider(PlanCandidate candidate)
         {
-            if (!seen.Add(candidate.Scope)) return;
+            if (!seen.Add(candidate.Scope))
+                return;
             if (candidate.Seconds is not > 0)
             {
                 skipped.Add(new(candidate.Scope, "missing_estimate"));
@@ -98,8 +109,13 @@ public static class DailyPlanner
                 return;
             }
             output.Add(existing is null ? new(Guid.NewGuid(), candidate, now, "Pending") :
-                existing with { Target = candidate with { Seconds = seconds }, Status = "Pending",
-                    AddedAt = existing.Status == "Unavailable" || !same ? now : existing.AddedAt, Reason = null });
+                existing with
+                {
+                    Target = candidate with { Seconds = seconds },
+                    Status = "Pending",
+                    AddedAt = existing.Status == "Unavailable" || !same ? now : existing.AddedAt,
+                    Reason = null
+                });
             used += seconds;
         }
 

@@ -27,18 +27,22 @@ public sealed partial class AcademicStudy
                                collection.Id == item.VocabularyCollectionId && collection.IsPublished
                            select new { row.Title, row.Level, collection.Slug }).Distinct().SingleOrDefaultAsync(ct) ?? throw Missing();
         var words = await new SqlVocabularyCollections(db).EntriesAsync(group.Slug, groupId, 0, 101, ct);
-        if (words is not { Count: > 0 }) throw Missing();
-        if (words.Count > 100) throw Invalid("Nhóm từ vượt giới hạn 100 mục cho một phiên học.");
+        if (words is not { Count: > 0 })
+            throw Missing();
+        if (words.Count > 100)
+            throw Invalid("Nhóm từ vượt giới hạn 100 mục cho một phiên học.");
         return new(CurriculumVocabularyPrefix + groupId.ToString("D"), group.Title, group.Level.ToString(), words);
     }
 
     private async Task<Activity> CurriculumVocabularyActivityAsync(Guid learner, StartInput input, CancellationToken ct)
     {
         if (!Guid.TryParseExact(input.ActivityId[CurriculumVocabularyPrefix.Length..], "D", out var groupId) ||
-            input.Mode is not ("flash" or "meaning" or "spell")) throw Missing();
+            input.Mode is not ("flash" or "meaning" or "spell"))
+            throw Missing();
         var group = await CurriculumVocabularyAsync(learner, groupId, ct);
         var meanings = group.Words.Select(word => word.Meaning).Distinct(StringComparer.Ordinal).ToArray();
-        if (input.Mode == "meaning" && meanings.Length < 2) throw Invalid("Nhóm này có thể học bằng thẻ hoặc gõ từ.");
+        if (input.Mode == "meaning" && meanings.Length < 2)
+            throw Invalid("Nhóm này có thể học bằng thẻ hoặc gõ từ.");
         var items = group.Words.Select(word =>
         {
             var id = word.Id.ToString("D");
@@ -66,7 +70,8 @@ public sealed partial class AcademicStudy
         var groups = new Dictionary<Guid, bool>();
         foreach (var state in payloads.Select(Decode<State>).Where(s => !s.IsRetry))
         {
-            if (!Guid.TryParseExact(state.Activity.CompletionKey[CurriculumVocabularyPrefix.Length..], "D", out var id)) continue;
+            if (!Guid.TryParseExact(state.Activity.CompletionKey[CurriculumVocabularyPrefix.Length..], "D", out var id))
+                continue;
             groups[id] = groups.GetValueOrDefault(id) || Grade(state).Percent >= ScoringPolicyVersion.DefaultThreshold;
         }
         return groups;
@@ -75,10 +80,18 @@ public sealed partial class AcademicStudy
     private async Task<object?> CurriculumProgressAsync(Guid learner, DateTimeOffset now, CancellationToken ct)
     {
         var selection = await curricula.ActiveSelectionAsync(learner, ct);
-        if (selection is null) return null;
+        if (selection is null)
+            return null;
         var detail = await curricula.DetailAsync(learner, selection.CurriculumVersionId, now, ct);
-        if (detail is null) return null;
+        if (detail is null)
+            return null;
         var items = detail.Chapters.SelectMany(chapter => chapter.Items).ToArray();
-        return new { detail.Version.Id, detail.Version.Title, total = items.Length, completed = items.Count(item => item.IsCompleted) };
+        return new
+        {
+            detail.Version.Id,
+            detail.Version.Title,
+            total = items.Length,
+            completed = items.Count(item => item.IsCompleted)
+        };
     }
 }

@@ -24,13 +24,17 @@ public static class AcademicSpeech
             {
                 StartInfo = new ProcessStartInfo("espeak-ng")
                 {
-                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
-                    RedirectStandardError = true, StandardInputEncoding = new UTF8Encoding(false),
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardInput = true,
+                    RedirectStandardError = true,
+                    StandardInputEncoding = new UTF8Encoding(false),
                 },
             };
             foreach (var argument in new[] { "--stdin", "-b", "1", "-v", input.Accent.ToLowerInvariant(), "-w", output })
                 process.StartInfo.ArgumentList.Add(argument);
-            if (!process.Start()) throw Unavailable();
+            if (!process.Start())
+                throw Unavailable();
             try
             {
                 var drainErrors = process.StandardError.BaseStream.CopyToAsync(Stream.Null, deadline.Token);
@@ -38,7 +42,8 @@ public static class AcademicSpeech
                 process.StandardInput.Close();
                 await process.WaitForExitAsync(deadline.Token);
                 await drainErrors;
-                if (process.ExitCode != 0 || new FileInfo(output).Length <= 44) throw Unavailable();
+                if (process.ExitCode != 0 || new FileInfo(output).Length <= 44)
+                    throw Unavailable();
                 return await File.ReadAllBytesAsync(output, deadline.Token);
             }
             finally

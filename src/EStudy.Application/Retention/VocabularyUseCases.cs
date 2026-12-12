@@ -42,9 +42,13 @@ public sealed class VocabularyUseCases(IVocabularyRepository repository, IVocabu
         await onboarding.RequireCompletedAsync(actor, ct);
         var skip = Skip(page);
         string? prefix;
-        try { prefix = string.IsNullOrEmpty(q) || (q.All(c => c == ' ')) ? null : VocabularyEntry.NormalizeTerm(q); }
+        try
+        {
+            prefix = string.IsNullOrEmpty(q) || (q.All(c => c == ' ')) ? null : VocabularyEntry.NormalizeTerm(q);
+        }
         catch (DomainException ex) { throw new UseCaseException(400, ex.Code, ex.Message); }
-        if (q is { Length: > 200 }) throw new UseCaseException(400, "retention.invalid_term", "Query is too long.");
+        if (q is { Length: > 200 })
+            throw new UseCaseException(400, "retention.invalid_term", "Query is too long.");
         var rows = await queries.EntriesAsync(null, prefix, skip, PageSize + 1, ct);
         return new(actor.Id, rows.Take(PageSize).ToArray(), rows.Count > PageSize);
     }
@@ -68,16 +72,21 @@ public sealed class VocabularyUseCases(IVocabularyRepository repository, IVocabu
         if (input.ExpectedAccountId != actor.Id)
             throw new UseCaseException(409, "retention.account_changed", "Account changed. Reload before saving.");
         var existing = await repository.FindAsync(actor.Id, entryId, ct);
-        if (existing is not null && !existing.IsSuspended) return ToDto(existing);
+        if (existing is not null && !existing.IsSuspended)
+            return ToDto(existing);
         var entry = await RequireEntryAsync(entryId, ct);
         if (existing is not null)
         {
             existing.SetSuspended(false, Guid.NewGuid());
-            try { await unitOfWork.CommitAsync(ct); }
+            try
+            {
+                await unitOfWork.CommitAsync(ct);
+            }
             catch (UseCaseException ex) when (ex.Code == "retention.bank_changed")
             {
                 var winner = await repository.FindAsync(actor.Id, entryId, ct);
-                if (winner is not null && !winner.IsSuspended) return ToDto(winner);
+                if (winner is not null && !winner.IsSuspended)
+                    return ToDto(winner);
                 throw;
             }
             return ToDto(existing);
@@ -85,11 +94,15 @@ public sealed class VocabularyUseCases(IVocabularyRepository repository, IVocabu
 
         var item = LearnerVocabulary.Add(Guid.NewGuid(), actor.Id, entry, Guid.NewGuid(), clock.GetUtcNow());
         repository.Add(item);
-        try { await unitOfWork.CommitAsync(ct); }
+        try
+        {
+            await unitOfWork.CommitAsync(ct);
+        }
         catch (UseCaseException ex) when (ex.Code == "retention.already_added")
         {
             var winner = await repository.FindAsync(actor.Id, entryId, ct);
-            if (winner is not null) return ToDto(winner);
+            if (winner is not null)
+                return ToDto(winner);
             throw;
         }
         return ToDto(item);

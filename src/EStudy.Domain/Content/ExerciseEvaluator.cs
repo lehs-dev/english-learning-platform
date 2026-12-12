@@ -19,14 +19,16 @@ public static class ExerciseEvaluator
         ValidateRubric(type, promptJson, rubricJson);
         using var prompt = JsonDocument.Parse(promptJson);
         using var rubric = JsonDocument.Parse(rubricJson);
-        if (string.IsNullOrWhiteSpace(responseJson)) throw InvalidAnswer();
+        if (string.IsNullOrWhiteSpace(responseJson))
+            throw InvalidAnswer();
         try
         {
             using var response = JsonDocument.Parse(responseJson);
             if (type == ExerciseType.Quiz)
             {
                 var quiz = QuizExercise.Read(promptJson, rubricJson);
-                if (quiz.Prompt.Questions.Length != maxPoints) throw InvalidRubric();
+                if (quiz.Prompt.Questions.Length != maxPoints)
+                    throw InvalidRubric();
                 var correctCount = quiz.Review(ReadArray(ResponseProperty(response.RootElement, "selectedOptionIds")))
                     .Count(answer => answer.Correct);
                 return new(evaluatorVersion, correctCount == maxPoints, correctCount);
@@ -74,7 +76,10 @@ public static class ExerciseEvaluator
 
     private static void ValidateRubric(ExerciseType type, string promptJson, string rubricJson)
     {
-        try { ExerciseSchema.Validate(type, promptJson, rubricJson); }
+        try
+        {
+            ExerciseSchema.Validate(type, promptJson, rubricJson);
+        }
         catch (InvalidOperationException) { throw InvalidRubric(); }
         catch (DomainException) { throw InvalidRubric(); }
     }
@@ -112,7 +117,8 @@ public static class ExerciseEvaluator
     {
         var submitted = ReadArray(ResponseProperty(response, "answers"));
         var accepted = rubric.GetProperty("acceptedAnswers").EnumerateArray().ToArray();
-        if (submitted.Length != accepted.Length) throw InvalidAnswer();
+        if (submitted.Length != accepted.Length)
+            throw InvalidAnswer();
         // Validate every answer even when an earlier blank is incorrect.
         var normalized = submitted.Select(Normalize).ToArray();
         var correct = true;
@@ -142,9 +148,11 @@ public static class ExerciseEvaluator
 
     private static JsonElement ResponseProperty(JsonElement response, string name)
     {
-        if (response.ValueKind != JsonValueKind.Object) throw InvalidAnswer();
+        if (response.ValueKind != JsonValueKind.Object)
+            throw InvalidAnswer();
         var properties = response.EnumerateObject().ToArray();
-        if (properties.Length != 1 || !properties[0].NameEquals(name)) throw InvalidAnswer();
+        if (properties.Length != 1 || !properties[0].NameEquals(name))
+            throw InvalidAnswer();
         return properties[0].Value;
     }
 
@@ -157,9 +165,11 @@ public static class ExerciseEvaluator
 
     private static string ReadText(JsonElement value)
     {
-        if (value.ValueKind != JsonValueKind.String) throw InvalidAnswer();
+        if (value.ValueKind != JsonValueKind.String)
+            throw InvalidAnswer();
         var text = value.GetString();
-        if (string.IsNullOrWhiteSpace(text)) throw InvalidAnswer();
+        if (string.IsNullOrWhiteSpace(text))
+            throw InvalidAnswer();
         return text;
     }
 
@@ -172,7 +182,10 @@ public static class ExerciseEvaluator
 
     private static string NormalizeRubric(string value)
     {
-        try { return Normalize(value); }
+        try
+        {
+            return Normalize(value);
+        }
         catch (ArgumentException) { throw InvalidRubric(); }
     }
 

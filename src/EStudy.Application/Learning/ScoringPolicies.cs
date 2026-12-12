@@ -30,11 +30,20 @@ public static class ScoringPolicyInput
     {
         switch (operation)
         {
-            case "create": Exact(input, "expectedAccountId", "policyType", "schemaVersion", "config", "reason"); break;
-            case "edit": Exact(input, "expectedAccountId", "revision", "policyType", "schemaVersion", "config", "reason"); break;
-            case "approve": Exact(input, "expectedAccountId", "revision", "reason"); break;
-            case "activate": Exact(input, "expectedAccountId", "revision", "expectedActiveId", "expectedActiveRevision", "reason"); break;
-            default: throw Invalid();
+            case "create":
+                Exact(input, "expectedAccountId", "policyType", "schemaVersion", "config", "reason");
+                break;
+            case "edit":
+                Exact(input, "expectedAccountId", "revision", "policyType", "schemaVersion", "config", "reason");
+                break;
+            case "approve":
+                Exact(input, "expectedAccountId", "revision", "reason");
+                break;
+            case "activate":
+                Exact(input, "expectedAccountId", "revision", "expectedActiveId", "expectedActiveRevision", "reason");
+                break;
+            default:
+                throw Invalid();
         }
         decimal? threshold = null;
         if (operation is "create" or "edit")
@@ -42,32 +51,38 @@ public static class ScoringPolicyInput
             var type = input.GetProperty("policyType");
             var schema = input.GetProperty("schemaVersion");
             if (type.ValueKind != JsonValueKind.String || type.GetString() != ScoringPolicyVersion.GlobalType ||
-                schema.ValueKind != JsonValueKind.Number || !schema.TryGetInt32(out var version) || version != 1) throw Invalid();
+                schema.ValueKind != JsonValueKind.Number || !schema.TryGetInt32(out var version) || version != 1)
+                throw Invalid();
             var config = input.GetProperty("config");
             Exact(config, "passThreshold");
             threshold = Threshold(config.GetProperty("passThreshold"));
         }
         var reasonValue = input.GetProperty("reason");
-        if (reasonValue.ValueKind != JsonValueKind.String || reasonValue.GetString()?.Trim() is not { Length: >= 1 and <= 500 } reason) throw Invalid();
+        if (reasonValue.ValueKind != JsonValueKind.String || reasonValue.GetString()?.Trim() is not { Length: >= 1 and <= 500 } reason)
+            throw Invalid();
         return new(Id(input, "expectedAccountId"), operation == "create" ? null : Id(input, "revision"), threshold, reason,
             operation == "activate" ? Id(input, "expectedActiveId") : null,
             operation == "activate" ? Id(input, "expectedActiveRevision") : null);
     }
     private static void Exact(JsonElement value, params string[] expected)
     {
-        if (value.ValueKind != JsonValueKind.Object) throw Invalid();
+        if (value.ValueKind != JsonValueKind.Object)
+            throw Invalid();
         var names = value.EnumerateObject().Select(p => p.Name).ToArray();
-        if (names.Length != expected.Length || !names.ToHashSet(StringComparer.Ordinal).SetEquals(expected)) throw Invalid();
+        if (names.Length != expected.Length || !names.ToHashSet(StringComparer.Ordinal).SetEquals(expected))
+            throw Invalid();
     }
     private static Guid Id(JsonElement input, string name)
     {
         var value = input.GetProperty(name);
-        if (value.ValueKind != JsonValueKind.String || !value.TryGetGuid(out var id) || id == Guid.Empty) throw Invalid();
+        if (value.ValueKind != JsonValueKind.String || !value.TryGetGuid(out var id) || id == Guid.Empty)
+            throw Invalid();
         return id;
     }
     private static decimal Threshold(JsonElement value)
     {
-        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out var threshold) || !ScoringPolicyVersion.IsThresholdValid(threshold)) throw Invalid();
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out var threshold) || !ScoringPolicyVersion.IsThresholdValid(threshold))
+            throw Invalid();
         return threshold;
     }
     private static UseCaseException Invalid() => new(400, "policy.invalid_config", "Only the exact scoring schema v1, valid revisions and 0–100 threshold are allowed.");

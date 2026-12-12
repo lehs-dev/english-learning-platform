@@ -42,7 +42,8 @@ public sealed record StudyDayWindow
     private static DateTimeOffset StartOfDay(DateOnly date, TimeZoneInfo zone)
     {
         var midnight = date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
-        if (MapLocal(midnight, zone) is { } exact) return exact;
+        if (MapLocal(midnight, zone) is { } exact)
+            return exact;
 
         // Locate the end of a gap that includes midnight, then refine to the
         // first valid tick. End boundaries also cover full skipped civil dates.
@@ -59,8 +60,10 @@ public sealed record StudyDayWindow
             while (high - low > 1)
             {
                 var middle = low + (high - low) / 2;
-                if (MapLocal(new DateTime(middle), zone) is null) low = middle;
-                else high = middle;
+                if (MapLocal(new DateTime(middle), zone) is null)
+                    low = middle;
+                else
+                    high = middle;
             }
             return MapLocal(new DateTime(high), zone)!.Value;
         }

@@ -26,7 +26,8 @@ internal static class AuthorizationEpochs
             var now = DateTimeOffset.UtcNow;
             foreach (var relation in activeRelations)
             {
-                if (relation.EndedAt.HasValue) continue;
+                if (relation.EndedAt.HasValue)
+                    continue;
                 relation.Revoke(Guid.NewGuid(), now < relation.ActivatedAt ? relation.ActivatedAt : now);
                 db.Set<GovernanceAuditLog>().Add(new(null, "teachers.relationship.revoke", "LearningRelationship", relation.Id,
                     relation.EndedAt!.Value, relation.Revision, new { reason = "authorization_changed" }));

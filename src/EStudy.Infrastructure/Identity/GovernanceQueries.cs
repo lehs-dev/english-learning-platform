@@ -115,6 +115,7 @@ internal sealed class GovernanceQueries(StudyDbContext db, GovernanceAuthority a
 
     private static void ValidatePage(int page)
     {
-        if (page < 1 || page > int.MaxValue / Size) throw new UseCaseException(400, "identity.invalid_page", "Invalid page.");
+        if (page < 1 || page > int.MaxValue / Size)
+            throw new UseCaseException(400, "identity.invalid_page", "Invalid page.");
     }
 }

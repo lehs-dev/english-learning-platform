@@ -53,26 +53,36 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
     public async Task<OwnCourseReviewDto> ReviewAsync(Guid versionId, ReviewInput input, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var actor = await ActorAsync(false, ct); Expect(actor.Id, input.ExpectedAccountId, input.RequestKey);
+        var actor = await ActorAsync(false, ct);
+        Expect(actor.Id, input.ExpectedAccountId, input.RequestKey);
         await studyDays.AcquireAsync(actor.Id, ct);
         var courseId = await LockVisibleAsync(versionId, ct);
         if (!await eligibility.HasActiveOrCompletedEnrollmentAsync(actor.Id, courseId, ct))
             throw new UseCaseException(403, "reviews.enrollment_required", "An eligible enrollment is required.");
         var body = Domain(() => CourseReview.Validate(input.Rating, input.Body));
-        var hash = Hash(new { courseId, input.ExpectedRevision, input.Rating, body });
+        var hash = Hash(new
+        {
+            courseId,
+            input.ExpectedRevision,
+            input.Rating,
+            body
+        });
         var replay = await ReviewReceipts.AsNoTracking().SingleOrDefaultAsync(r => r.UserId == actor.Id && r.RequestKey == input.RequestKey, ct);
         if (replay is not null)
         {
-            if (replay.CourseId != courseId || replay.PayloadHash != hash) throw Conflict();
+            if (replay.CourseId != courseId || replay.PayloadHash != hash)
+                throw Conflict();
             var current = await db.Set<CourseReview>().AsNoTracking().SingleAsync(r => r.Id == replay.ReviewId && r.UserId == actor.Id && r.CourseId == courseId, ct);
             await tx.CommitAsync(ct);
             return ReviewDto(current);
         }
         var now = clock.GetUtcNow();
-        if (await ReviewReceipts.CountAsync(r => r.UserId == actor.Id && r.CreatedAt > now.AddMinutes(-10), ct) >= 10) throw Limited();
+        if (await ReviewReceipts.CountAsync(r => r.UserId == actor.Id && r.CreatedAt > now.AddMinutes(-10), ct) >= 10)
+            throw Limited();
         var currentRevision = await db.Set<CourseReview>().Where(r => r.UserId == actor.Id && r.CourseId == courseId)
             .Select(r => (Guid?)r.Revision).SingleOrDefaultAsync(ct);
-        if (currentRevision != input.ExpectedRevision) throw new UseCaseException(409, "reviews.concurrent_update", "Reload the review before saving.");
+        if (currentRevision != input.ExpectedRevision)
+            throw new UseCaseException(409, "reviews.concurrent_update", "Reload the review before saving.");
         var result = await reviews.UpsertAsync(actor, input.ExpectedAccountId, versionId, input.Rating, body, input.ExpectedRevision, ct);
         ReviewReceipts.Add(new(actor.Id, input.RequestKey, courseId, result.Id, hash, now));
         db.Set<GovernanceAuditLog>().Add(new(actor.Id, "reviews.save", "CourseReview", result.Id, now, result.Revision, new { courseId, input.RequestKey }));
@@ -84,16 +94,20 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
     public async Task<ReportReceipt> ReportAsync(Guid targetId, bool dispute, ReportInput input, CancellationToken ct)
     {
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
-        var actor = await ActorAsync(dispute, ct); Expect(actor.Id, input.ExpectedAccountId, input.RequestKey);
-        Guid courseId, versionId; Guid? relationshipId = null;
+        var actor = await ActorAsync(dispute, ct);
+        Expect(actor.Id, input.ExpectedAccountId, input.RequestKey);
+        Guid courseId, versionId;
+        Guid? relationshipId = null;
         if (dispute)
         {
             var relation = actor.AccountKind == "Teacher"
                 ? await TeacherAssignmentQueries.Consent(db).SingleOrDefaultAsync(r => r.Id == targetId && r.TeacherId == actor.Id, ct)
                 : await db.Set<LearningRelationship>().AsNoTracking().SingleOrDefaultAsync(r => r.Id == targetId && r.LearnerId == actor.Id, ct);
-            if (relation is null) throw Missing();
+            if (relation is null)
+                throw Missing();
             await studyDays.AcquireAsync(relation.LearnerId, ct);
-            versionId = relation.CourseVersionId; relationshipId = relation.Id;
+            versionId = relation.CourseVersionId;
+            relationshipId = relation.Id;
             courseId = await db.CourseVersions.Where(v => v.Id == versionId).Select(v => v.CourseId).SingleAsync(ct);
             await publications.AcquireAsync(courseId, PublicationLock.Shared, ct);
         }
@@ -108,12 +122,14 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
         var replay = await Reports.AsNoTracking().SingleOrDefaultAsync(r => r.ReporterId == actor.Id && r.RequestKey == input.RequestKey, ct);
         if (replay is not null)
         {
-            if (replay.PayloadHash != hash || replay.CourseId != courseId || replay.RelationshipId != relationshipId) throw Conflict();
+            if (replay.PayloadHash != hash || replay.CourseId != courseId || replay.RelationshipId != relationshipId)
+                throw Conflict();
             await tx.CommitAsync(ct);
             return Receipt(replay);
         }
         var now = clock.GetUtcNow();
-        if (await Reports.CountAsync(r => r.ReporterId == actor.Id && r.CreatedAt > now.AddMinutes(-10), ct) >= 5) throw Limited();
+        if (await Reports.CountAsync(r => r.ReporterId == actor.Id && r.CreatedAt > now.AddMinutes(-10), ct) >= 5)
+            throw Limited();
         var report = new ReportCase(Guid.NewGuid(), actor.Id, courseId, versionId, relationshipId, input.RequestKey, hash, payload.Reason, now);
         Reports.Add(report);
         db.Set<GovernanceAuditLog>().Add(new(actor.Id, "reports.intake", "Report", report.Id, now, report.Revision,
@@ -143,7 +159,8 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
         var query = Scoped(actor.UserId).AsNoTracking();
         if (stage is not null)
         {
-            if (!Enum.GetNames<ModerationStage>().Contains(stage, StringComparer.Ordinal)) throw new UseCaseException(400, "reports.invalid_stage", "Invalid report state.");
+            if (!Enum.GetNames<ModerationStage>().Contains(stage, StringComparer.Ordinal))
+                throw new UseCaseException(400, "reports.invalid_stage", "Invalid report state.");
             var parsed = Enum.Parse<ModerationStage>(stage);
             query = query.Where(r => r.Stage == parsed);
         }
@@ -195,23 +212,36 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
         };
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var actor = await authority.RequireAsync(permission, false, true, ct);
-        if (!actor.Grants.Contains(Permissions.ReadReports)) throw GovernanceAuthority.Denied();
+        if (!actor.Grants.Contains(Permissions.ReadReports))
+            throw GovernanceAuthority.Denied();
         Expect(actor.UserId, input.ExpectedAccountId, input.RequestKey);
-        if (!await Scoped(actor.UserId).AnyAsync(r => r.Id == id, ct)) throw Missing();
+        if (!await Scoped(actor.UserId).AnyAsync(r => r.Id == id, ct))
+            throw Missing();
         var report = await Reports.AsTracking().SingleAsync(r => r.Id == id, ct);
-        if (actor.UserId == report.ReporterId || action != ModerationAction.Assign && report.AssigneeId != actor.UserId) throw Missing();
+        if (actor.UserId == report.ReporterId || action != ModerationAction.Assign && report.AssigneeId != actor.UserId)
+            throw Missing();
         var decision = Domain(() => ModerationDecision.Create(action, input.ExpectedRevision, input.Reason, input.Outcome, input.AssigneeId));
         if (input.Remediation is not null && (action != ModerationAction.Resolve ||
             input.Remediation is not ("EndRelationship" or "CloseOffering" or "HideProfile" or "SuspendTeacher") ||
             !input.ExpectedTargetRevision.HasValue || input.ExpectedTargetRevision == Guid.Empty) ||
             input.Remediation is null && input.ExpectedTargetRevision.HasValue)
             throw new UseCaseException(400, "reports.invalid_remediation", "Explicit resolution action and target revision required.");
-        var hash = Hash(new { id, input.ExpectedRevision, action, decision.Reason, decision.Outcome, decision.AssigneeId,
-            input.Remediation, input.ExpectedTargetRevision });
+        var hash = Hash(new
+        {
+            id,
+            input.ExpectedRevision,
+            action,
+            decision.Reason,
+            decision.Outcome,
+            decision.AssigneeId,
+            input.Remediation,
+            input.ExpectedTargetRevision
+        });
         var replay = await MutationReceipts.AsNoTracking().SingleOrDefaultAsync(r => r.ActorId == actor.UserId && r.RequestKey == input.RequestKey, ct);
         if (replay is not null)
         {
-            if (replay.ReportId != id || replay.PayloadHash != hash) throw Conflict();
+            if (replay.ReportId != id || replay.PayloadHash != hash)
+                throw Conflict();
             await tx.CommitAsync(ct);
             return Item(report, actor.UserId);
         }
@@ -226,25 +256,40 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
             await RemediateAsync(report, actor, input.Remediation, input.ExpectedTargetRevision!.Value, now, ct);
         MutationReceipts.Add(new(actor.UserId, input.RequestKey, id, hash, report.Revision, now));
         db.Set<GovernanceAuditLog>().Add(new(actor.UserId, "reports." + action.ToString().ToLowerInvariant(), "Report", id, now,
-            report.Revision, new { report.CourseId, kind = report.Kind.ToString(), previousStage = previousStage.ToString(), stage = report.Stage.ToString(),
-                previousRevision, revision = report.Revision, report.AssigneeId, requestKey = input.RequestKey, remediation = input.Remediation }));
+            report.Revision, new
+            {
+                report.CourseId,
+                kind = report.Kind.ToString(),
+                previousStage = previousStage.ToString(),
+                stage = report.Stage.ToString(),
+                previousRevision,
+                revision = report.Revision,
+                report.AssigneeId,
+                requestKey = input.RequestKey,
+                remediation = input.Remediation
+            }));
         await db.SaveChangesAsync(ct);
-        if (input.Remediation == "SuspendTeacher") await authority.RequireLastEligibleAsync(ct);
+        if (input.Remediation == "SuspendTeacher")
+            await authority.RequireLastEligibleAsync(ct);
         await tx.CommitAsync(ct);
         return Item(report, actor.UserId);
     }
 
     private async Task<DisputeRemediation[]> RemediationsAsync(ReportCase report, CurrentGovernanceActor actor, CancellationToken ct)
     {
-        if (report.RelationshipId is not Guid rid || report.Kind != ReportTargetKind.GuidedRelationship) return [];
+        if (report.RelationshipId is not Guid rid || report.Kind != ReportTargetKind.GuidedRelationship)
+            return [];
         var relation = await db.Set<LearningRelationship>().AsNoTracking().SingleOrDefaultAsync(r => r.Id == rid &&
             r.CourseVersionId == report.TargetVersionId, ct);
-        if (relation is null) return [];
+        if (relation is null)
+            return [];
         var options = new List<DisputeRemediation>();
-        if (relation.EndedAt == null) options.Add(new("EndRelationship", relation.Revision));
+        if (relation.EndedAt == null)
+            options.Add(new("EndRelationship", relation.Revision));
         var offering = await db.Set<TeacherOffering>().AsNoTracking().SingleOrDefaultAsync(o => o.Id == relation.OfferingId &&
             o.TeacherId == relation.TeacherId && o.CourseId == report.CourseId, ct);
-        if (offering?.IsOpen == true) options.Add(new("CloseOffering", offering.Revision));
+        if (offering?.IsOpen == true)
+            options.Add(new("CloseOffering", offering.Revision));
         // Global profile/account changes additionally require the independent
         // Teacher-wide authority, not merely one course case.
         if (actor.Scopes.Contains(UserManagementScope.AllTeachers) && actor.Grants.Contains(Permissions.TeacherProfileReview))
@@ -267,7 +312,8 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
         DateTimeOffset now, CancellationToken ct)
     {
         var options = await RemediationsAsync(report, actor, ct);
-        if (!options.Any(x => x.Action == action)) throw Missing();
+        if (!options.Any(x => x.Action == action))
+            throw Missing();
         if (!options.Any(x => x.Action == action && x.TargetRevision == expected))
             throw new UseCaseException(409, "reports.target_changed", "Remediation target changed. Refresh the case.");
         var relation = await db.Set<LearningRelationship>().AsTracking().SingleAsync(r => r.Id == report.RelationshipId &&
@@ -275,23 +321,27 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
         await studyDays.AcquireAsync(relation.LearnerId, ct);
         await publications.AcquireAsync(report.CourseId, PublicationLock.Shared, ct);
         var next = Guid.NewGuid();
-        Guid target; string type;
+        Guid target;
+        string type;
         switch (action)
         {
             case "EndRelationship":
                 Domain(() => { relation.EndForDispute(expected, next, now); return true; });
-                target = relation.Id; type = "LearningRelationship";
+                target = relation.Id;
+                type = "LearningRelationship";
                 break;
             case "CloseOffering":
                 var offering = await db.Set<TeacherOffering>().AsTracking().SingleAsync(x => x.Id == relation.OfferingId &&
                     x.CourseId == report.CourseId && x.TeacherId == relation.TeacherId, ct);
                 Domain(() => { offering.Change(expected, next, offering.Capacity, false); return true; });
-                target = offering.Id; type = "TeacherOffering";
+                target = offering.Id;
+                type = "TeacherOffering";
                 break;
             case "HideProfile":
                 var profile = await db.Set<TeacherPublicProfile>().AsTracking().SingleAsync(x => x.TeacherId == relation.TeacherId, ct);
                 Domain(() => { profile.Hide(expected, next); return true; });
-                target = profile.Id; type = "TeacherPublicProfile";
+                target = profile.Id;
+                type = "TeacherPublicProfile";
                 break;
             case "SuspendTeacher":
                 // Do not copy private dispute details into a broadly visible
@@ -299,13 +349,20 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
                 var suspension = await governance.StageSuspensionAsync(actor, relation.TeacherId, expected, true,
                     "Guided dispute moderation decision", ct);
                 next = suspension.Revision;
-                target = relation.TeacherId; type = "Account";
+                target = relation.TeacherId;
+                type = "Account";
                 break;
             default:
                 throw Missing();
         }
         db.Set<GovernanceAuditLog>().Add(new(actor.UserId, "reports.remediation." + action, type, target, now, next,
-            new { reportId = report.Id, report.CourseId, expectedRevision = expected, revision = next }));
+            new
+            {
+                reportId = report.Id,
+                report.CourseId,
+                expectedRevision = expected,
+                revision = next
+            }));
     }
 
     private IQueryable<ReportCase> Scoped(Guid moderatorId) => Reports.Where(r =>
@@ -321,7 +378,8 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
 
     private async Task<bool> EligibleAsync(Guid candidate, ReportCase report, CancellationToken ct)
     {
-        if (!await Scoped(candidate).AnyAsync(r => r.Id == report.Id, ct)) return false;
+        if (!await Scoped(candidate).AnyAsync(r => r.Id == report.Id, ct))
+            return false;
         var actor = await identity.GetActorAsync(candidate, ct);
         return actor is not null && actor.Has(Permissions.AdminAccess) && actor.Has(Permissions.ReadReports) &&
             actor.Has(Permissions.InvestigateReports) && (actor.Has(Permissions.ResolveReports) || actor.Has(Permissions.DismissReports)) &&
@@ -336,7 +394,8 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
         if (ticket.ExpiresAt <= clock.GetUtcNow() || actor.Has(Permissions.AdminAccess) ||
             !await db.Users.AnyAsync(u => u.Id == actor.Id && u.SecurityStamp == ticket.Stamp, ct))
             throw GovernanceAuthority.Denied();
-        if (actor.AccountKind == "Learner") await learners.RequireEligibleAsync(actor, ct);
+        if (actor.AccountKind == "Learner")
+            await learners.RequireEligibleAsync(actor, ct);
         else if (!teacherAllowed || actor.AccountKind != "Teacher" ||
             !await TeacherAccessQuery.EligibleTeachers(db, Permissions.ManageOwnTeacherRelationships).ContainsAsync(actor.Id, ct))
             throw GovernanceAuthority.Denied();
@@ -347,7 +406,8 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
     {
         var courseId = await eligibility.ResolveVisibleCourseAsync(versionId, ct) ?? throw Missing();
         await publications.AcquireAsync(courseId, PublicationLock.Shared, ct);
-        if (await eligibility.ResolveVisibleCourseAsync(versionId, ct) != courseId) throw Missing();
+        if (await eligibility.ResolveVisibleCourseAsync(versionId, ct) != courseId)
+            throw Missing();
         return courseId;
     }
 
@@ -356,20 +416,31 @@ internal sealed class CourseFeedbackStore(StudyDbContext db, MfaSessionContext s
     private static ModerationItem Item(ReportCase r, Guid actor) => new(r.Id, r.Kind.ToString(), r.CourseId, r.Stage.ToString(),
         r.AssigneeId == actor, r.Revision, r.CreatedAt, r.ResolvedAt);
     private static void Page(int page)
-    { if (page < 1 || page > 1000) throw new UseCaseException(400, "reports.invalid_page", "Invalid page."); }
+    {
+        if (page < 1 || page > 1000)
+            throw new UseCaseException(400, "reports.invalid_page", "Invalid page.");
+    }
     private static void Expect(Guid actor, Guid expected, Guid key)
     {
-        if (actor != expected) throw new UseCaseException(409, "identity.account_changed", "Refresh current account.");
-        if (key == Guid.Empty) throw new UseCaseException(400, "reports.invalid_request", "Request key required.");
+        if (actor != expected)
+            throw new UseCaseException(409, "identity.account_changed", "Refresh current account.");
+        if (key == Guid.Empty)
+            throw new UseCaseException(400, "reports.invalid_request", "Request key required.");
     }
     private static string Hash<T>(T value)
     {
-        try { return Convert.ToHexString(SHA256.HashData(new UTF8Encoding(false, true).GetBytes(JsonSerializer.Serialize(value)))); }
+        try
+        {
+            return Convert.ToHexString(SHA256.HashData(new UTF8Encoding(false, true).GetBytes(JsonSerializer.Serialize(value))));
+        }
         catch (EncoderFallbackException) { throw new UseCaseException(400, "reports.invalid_request", "Invalid text."); }
     }
     private static T Domain<T>(Func<T> action)
     {
-        try { return action(); }
+        try
+        {
+            return action();
+        }
         catch (DomainException ex)
         {
             throw new UseCaseException(ex.Code is "reports.concurrent_update" or "reports.terminal_state" or "reports.invalid_transition" or "guided.relationship_conflict" or "guided.stale_offering" or "teacher_profile.conflict" ? 409 : 400, ex.Code, ex.Message);

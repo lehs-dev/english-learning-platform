@@ -24,13 +24,16 @@ public sealed partial class AcademicStudy
         foreach (var card in existing.Values)
         {
             var suspend = !wanted.Contains(card.EntryId);
-            if (card.IsSuspended != suspend) card.SetSuspended(suspend, Guid.NewGuid());
+            if (card.IsSuspended != suspend)
+                card.SetSuspended(suspend, Guid.NewGuid());
         }
         var missing = wanted.Except(existing.Keys).ToArray();
-        if (missing.Length == 0) return;
+        if (missing.Length == 0)
+            return;
         var entries = await db.Set<VocabularyEntry>().AsNoTracking().Where(entry => missing.Contains(entry.Id) && entry.RetiredAt == null)
             .ToArrayAsync(ct);
-        if (entries.Length != missing.Length) throw BankConflict();
+        if (entries.Length != missing.Length)
+            throw BankConflict();
         foreach (var entry in entries)
             db.Set<LearnerVocabulary>().Add(LearnerVocabulary.Add(Guid.NewGuid(), learner, entry, Guid.NewGuid(), now));
     }
@@ -52,7 +55,8 @@ public sealed partial class AcademicStudy
         {
             var profile = Decode<Profile>(row.Payload);
             var legacy = profile.Bank.Where(pair => words.ContainsKey(pair.Key)).ToArray();
-            if (legacy.Length == 0) continue;
+            if (legacy.Length == 0)
+                continue;
             var entryIds = legacy.Select(pair => words[pair.Key]).ToArray();
             var cards = await db.Set<LearnerVocabulary>().Where(card => card.UserId == row.Id && entryIds.Contains(card.EntryId))
                 .ToDictionaryAsync(card => card.EntryId, ct);
@@ -65,7 +69,8 @@ public sealed partial class AcademicStudy
                 .ToDictionary(group => group.Key, group => group.Max(answer => (DateTimeOffset?)answer.Value.AnsweredAt), StringComparer.Ordinal);
             foreach (var pair in legacy)
             {
-                if (!entries.TryGetValue(words[pair.Key], out var entry)) continue;
+                if (!entries.TryGetValue(words[pair.Key], out var entry))
+                    continue;
                 var reviewedAt = reviews.GetValueOrDefault(pair.Key);
                 if (!cards.TryGetValue(entry.Id, out var card))
                 {

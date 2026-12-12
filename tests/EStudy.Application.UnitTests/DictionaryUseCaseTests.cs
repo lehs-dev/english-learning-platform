@@ -173,13 +173,15 @@ public sealed class DictionaryUseCaseTests
         {
             Calls++;
             Request = (languageCode, normalizedPrefix, take);
-            if (Fail) throw new DictionaryUnavailableException();
+            if (Fail)
+                throw new DictionaryUnavailableException();
             return Task.FromResult<IReadOnlyList<DictionarySense>>(IgnoreBound ? Rows : Rows.Take(take).ToArray());
         }
         public Task<DictionarySense?> FindAsync(Guid entryId, CancellationToken ct)
         {
             Calls++;
-            if (Fail) throw new DictionaryUnavailableException();
+            if (Fail)
+                throw new DictionaryUnavailableException();
             return Task.FromResult(Rows.SingleOrDefault(x => x.EntryId == entryId));
         }
     }

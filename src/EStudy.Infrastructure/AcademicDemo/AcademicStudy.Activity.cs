@@ -14,7 +14,8 @@ public sealed partial class AcademicStudy
         Guid[]? learnerIds, CancellationToken ct)
     {
         var query = context.Set<AcademicSession>().AsNoTracking().Where(row => row.UpdatedAt >= since);
-        if (learnerIds is not null) query = query.Where(row => learnerIds.Contains(row.LearnerId));
+        if (learnerIds is not null)
+            query = query.Where(row => learnerIds.Contains(row.LearnerId));
         var rows = await query.Select(row => new { row.LearnerId, row.Payload, row.UpdatedAt }).ToListAsync(ct);
         return rows.Select(row =>
         {
@@ -29,7 +30,8 @@ public sealed partial class AcademicStudy
         Guid? teacher, CancellationToken ct)
     {
         var courses = context.CourseVersions.AsNoTracking();
-        if (teacher.HasValue) courses = courses.Where(course => course.AuthorId == teacher.Value);
+        if (teacher.HasValue)
+            courses = courses.Where(course => course.AuthorId == teacher.Value);
         var query = from session in context.Sessions.AsNoTracking()
                     join enrollment in context.Enrollments.AsNoTracking() on session.EnrollmentId equals enrollment.Id
                     join course in courses on session.CourseVersionId equals course.Id

@@ -16,25 +16,42 @@ internal sealed class XpLedgerEntry
         OccurredAt = at.ToUniversalTime();
         switch (grant.Kind)
         {
-            case XpGrantKind.SelfStudyCompleted or XpGrantKind.SelfStudyReview: AcademicSessionId = sourceId; break;
-            case XpGrantKind.DueReview: ReviewLogId = sourceId; break;
-            case XpGrantKind.DailyGoal: StudyDayId = sourceId; break;
-            case XpGrantKind.LessonCompleted or XpGrantKind.LessonPerfect or XpGrantKind.SectionCompleted: SessionId = sourceId; break;
-            default: throw new ArgumentOutOfRangeException(nameof(grant));
+            case XpGrantKind.SelfStudyCompleted or XpGrantKind.SelfStudyReview:
+                AcademicSessionId = sourceId;
+                break;
+            case XpGrantKind.DueReview:
+                ReviewLogId = sourceId;
+                break;
+            case XpGrantKind.DailyGoal:
+                StudyDayId = sourceId;
+                break;
+            case XpGrantKind.LessonCompleted or XpGrantKind.LessonPerfect or XpGrantKind.SectionCompleted:
+                SessionId = sourceId;
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(grant));
         }
     }
 
     internal static XpLedgerEntry Reverse(XpLedgerEntry original, Guid actorId, Guid requestId, string reason, DateTimeOffset at)
     {
         var reversal = XpReversal.Create(original.Id, original.Kind, original.Delta, actorId, requestId, reason);
-        if (at < original.OccurredAt) throw new InvalidOperationException("Reversal cannot precede the grant.");
+        if (at < original.OccurredAt)
+            throw new InvalidOperationException("Reversal cannot precede the grant.");
         return new XpLedgerEntry
         {
-            Id = Guid.NewGuid(), LearnerId = original.LearnerId, SourceKey = reversal.SourceKey,
-            Kind = XpGrantKind.Reversal, Delta = reversal.Delta, OccurredAt = original.OccurredAt,
-            OriginalGrantId = original.Id, OriginalGrantDelta = original.Delta,
-            ModeratedBy = reversal.ActorId, ModerationRequestId = reversal.RequestId,
-            ModerationReason = reversal.Reason, RecordedAt = at.ToUniversalTime()
+            Id = Guid.NewGuid(),
+            LearnerId = original.LearnerId,
+            SourceKey = reversal.SourceKey,
+            Kind = XpGrantKind.Reversal,
+            Delta = reversal.Delta,
+            OccurredAt = original.OccurredAt,
+            OriginalGrantId = original.Id,
+            OriginalGrantDelta = original.Delta,
+            ModeratedBy = reversal.ActorId,
+            ModerationRequestId = reversal.RequestId,
+            ModerationReason = reversal.Reason,
+            RecordedAt = at.ToUniversalTime()
         };
     }
 

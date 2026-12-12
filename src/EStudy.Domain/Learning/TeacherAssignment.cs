@@ -16,12 +16,20 @@ public sealed class TeacherAssignment
         if (relationship.EndedAt.HasValue || relationship.Revision != expectedRelationshipRevision)
             throw Conflict();
         var text = instructions?.Trim() ?? "";
-        if (text.Length is < 1 or > 2000 || requirePass && !scored) throw Invalid();
-        Id = id; RelationshipId = relationship.Id; EnrollmentId = relationship.EnrollmentId;
-        CourseVersionId = relationship.CourseVersionId; LessonId = lessonId;
+        if (text.Length is < 1 or > 2000 || requirePass && !scored)
+            throw Invalid();
+        Id = id;
+        RelationshipId = relationship.Id;
+        EnrollmentId = relationship.EnrollmentId;
+        CourseVersionId = relationship.CourseVersionId;
+        LessonId = lessonId;
         RelationshipRevisionAtAssignment = expectedRelationshipRevision;
-        Instructions = text; DueAt = dueAt?.ToUniversalTime(); RequirePass = requirePass;
-        PreviousAssignmentId = previousAssignmentId; AssignedAt = now.ToUniversalTime(); Revision = id;
+        Instructions = text;
+        DueAt = dueAt?.ToUniversalTime();
+        RequirePass = requirePass;
+        PreviousAssignmentId = previousAssignmentId;
+        AssignedAt = now.ToUniversalTime();
+        Revision = id;
     }
 
     public Guid Id { get; private set; }
@@ -60,8 +68,10 @@ public sealed class TeacherAssignment
     {
         RequireChange(expectedRevision, nextRevision, now);
         var text = reason?.Trim();
-        if (completed || FeedbackAt.HasValue || text?.Length > 500) throw Conflict();
-        CancelledAt = now.ToUniversalTime(); CancelReason = string.IsNullOrEmpty(text) ? null : text;
+        if (completed || FeedbackAt.HasValue || text?.Length > 500)
+            throw Conflict();
+        CancelledAt = now.ToUniversalTime();
+        CancelReason = string.IsNullOrEmpty(text) ? null : text;
         Revision = nextRevision;
     }
 
@@ -69,9 +79,13 @@ public sealed class TeacherAssignment
     {
         RequireChange(expectedRevision, nextRevision, now);
         var text = feedback?.Trim() ?? "";
-        if (!completed) throw Conflict();
-        if (text.Length is < 1 or > 1000) throw Invalid();
-        Feedback = text; FeedbackAt = now.ToUniversalTime(); Revision = nextRevision;
+        if (!completed)
+            throw Conflict();
+        if (text.Length is < 1 or > 1000)
+            throw Invalid();
+        Feedback = text;
+        FeedbackAt = now.ToUniversalTime();
+        Revision = nextRevision;
     }
 
     private void RequireChange(Guid expected, Guid next, DateTimeOffset now)

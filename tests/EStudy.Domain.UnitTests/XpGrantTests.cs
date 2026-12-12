@@ -41,7 +41,9 @@ public sealed class XpGrantTests
     [InlineData(XpGrantKind.SectionCompleted, 50)]
     public void ReversalIsExactAndRequiresOriginalAndReason(XpGrantKind kind, int amount)
     {
-        var original = Guid.NewGuid(); var actor = Guid.NewGuid(); var key = Guid.NewGuid();
+        var original = Guid.NewGuid();
+        var actor = Guid.NewGuid();
+        var key = Guid.NewGuid();
         var reversal = XpReversal.Create(original, kind, amount, actor, key, " reviewed evidence ");
         Assert.Equal(-amount, reversal.Delta);
         Assert.Equal($"xp-reversal:{original:D}", reversal.SourceKey);

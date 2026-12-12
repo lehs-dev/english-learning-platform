@@ -12,7 +12,8 @@ public static class LocalBootstrap
 {
     public static async Task RunAsync(IServiceProvider services, string creatorEmail, string adminEmail, string? emergencyAdminEmail, string? teacherReviewAdminEmail = null)
     {
-        if (string.Equals(creatorEmail, adminEmail, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Use two different accounts.");
+        if (string.Equals(creatorEmail, adminEmail, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Use two different accounts.");
         if (emergencyAdminEmail is not null && (string.Equals(emergencyAdminEmail, creatorEmail, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(emergencyAdminEmail, adminEmail, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidOperationException("Use a distinct account for local emergency takedown.");
@@ -52,25 +53,35 @@ public static class LocalBootstrap
         await tx.CommitAsync();
         async Task EnsureMembership(IdentityUser<Guid> user, string name)
         {
-            if (await users.IsInRoleAsync(user, name)) return;
+            if (await users.IsInRoleAsync(user, name))
+                return;
             Check(await users.AddToRoleAsync(user, name));
             affected.Add(user.Id);
         }
         async Task EnsureRole(string name, string[] codes)
         {
             var role = await roles.FindByNameAsync(name);
-            if (role is null) { role = new IdentityRole<Guid>(name) { Id = Guid.NewGuid() }; Check(await roles.CreateAsync(role)); }
+            if (role is null)
+            {
+                role = new IdentityRole<Guid>(name) { Id = Guid.NewGuid() };
+                Check(await roles.CreateAsync(role));
+            }
             if (await db.Set<RoleGovernanceState>().AnyAsync(s => s.RoleId == role.Id && s.ArchivedAt != null) ||
                 await db.Set<GovernedRoleGrant>().AnyAsync(g => g.RoleId == role.Id))
                 throw new InvalidOperationException("Local bootstrap cannot modify an archived or governed role.");
             var claims = await roles.GetClaimsAsync(role);
             var missing = codes.Where(code => !claims.Any(c => c.Type == "permission" && c.Value == code)).ToArray();
-            if (missing.Length == 0) return;
+            if (missing.Length == 0)
+                return;
             foreach (var id in await db.UserRoles.AsNoTracking().Where(m => m.RoleId == role.Id).Select(m => m.UserId).ToListAsync())
                 affected.Add(id);
-            foreach (var code in missing) Check(await roles.AddClaimAsync(role, new Claim("permission", code)));
+            foreach (var code in missing)
+                Check(await roles.AddClaimAsync(role, new Claim("permission", code)));
         }
         static void Check(IdentityResult result)
-        { if (!result.Succeeded) throw new InvalidOperationException("Local role setup failed: " + string.Join(", ", result.Errors.Select(e => e.Code))); }
+        {
+            if (!result.Succeeded)
+                throw new InvalidOperationException("Local role setup failed: " + string.Join(", ", result.Errors.Select(e => e.Code)));
+        }
     }
 }

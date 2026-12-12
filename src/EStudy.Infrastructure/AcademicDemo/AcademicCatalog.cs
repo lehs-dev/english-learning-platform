@@ -44,8 +44,12 @@ public sealed class AcademicCatalog
         var other = levels.Where(candidate => candidate != level).SelectMany(Candidates).ToArray();
         var plan = preferred.Concat(other).DistinctBy(item => item.CompletionKey)
             .Where(item => todayDone.Contains(item.CompletionKey) || active.ContainsKey(item.CompletionKey))
-            .Select(item => new { Item = item, Remaining = todayDone.Contains(item.CompletionKey) ? 0 :
-                Math.Max(1, (int)Math.Ceiling(item.Minutes * active[item.CompletionKey])) }).ToList();
+            .Select(item => new
+            {
+                Item = item,
+                Remaining = todayDone.Contains(item.CompletionKey) ? 0 :
+                Math.Max(1, (int)Math.Ceiling(item.Minutes * active[item.CompletionKey]))
+            }).ToList();
         var included = plan.Select(row => row.Item.CompletionKey).ToHashSet(StringComparer.Ordinal);
         var remaining = Math.Max(0, minutes - plan.Sum(row => row.Item.Minutes));
         var queue = preferred.Where(item => !done.Contains(item.CompletionKey) && !included.Contains(item.CompletionKey)).ToArray();
@@ -54,7 +58,8 @@ public sealed class AcademicCatalog
                 .Where(item => !done.Contains(item.CompletionKey) && !included.Contains(item.CompletionKey)).ToArray();
         foreach (var item in queue)
         {
-            if (item.Minutes > remaining || !included.Add(item.CompletionKey)) continue;
+            if (item.Minutes > remaining || !included.Add(item.CompletionKey))
+                continue;
             plan.Add(new { Item = item, Remaining = item.Minutes });
             remaining -= item.Minutes;
         }
@@ -75,7 +80,8 @@ public sealed class AcademicCatalog
                 ("Video", "dictation") => new PlanItem("Video", activity.Title, activity.Id, 5, activity.CompletionKey),
                 _ => null,
             };
-            if (suggestion is not null) yield return suggestion;
+            if (suggestion is not null)
+                yield return suggestion;
         }
         if (words.Any(word => word.Level == level))
             yield return new("Từ vựng", $"Từ vựng {level}", $"tu-vung/mo-rong-{level.ToLowerInvariant()}", 5);
@@ -86,7 +92,8 @@ public sealed class AcademicCatalog
         if (language is not (null or "en" or "vi") || query is { Length: > 160 })
             throw AcademicStudy.Invalid("Chọn ngôn ngữ tra cứu hợp lệ và nhập không quá 160 ký tự.");
         var key = SearchKey(query ?? "");
-        if (key.Length == 0) return words;
+        if (key.Length == 0)
+            return words;
         return words.Select(word => (Word: word, Rank: DictionaryRank(word, key, language)))
             .Where(row => row.Rank < int.MaxValue).OrderBy(row => row.Rank).ThenBy(row => row.Word.En, StringComparer.Ordinal)
             .Select(row => row.Word).ToArray();
@@ -97,14 +104,20 @@ public sealed class AcademicCatalog
         if (language != "vi")
         {
             var term = SearchKey(word.En);
-            if (term == key) return 0;
-            if (word.Forms?.Any(form => SearchKey(form) == key) == true) return 1;
-            if (term.StartsWith(key, StringComparison.Ordinal)) return 2;
-            if (term.Contains(key, StringComparison.Ordinal) || SearchKey(word.Collocation ?? "").Contains(key, StringComparison.Ordinal)) return 4;
+            if (term == key)
+                return 0;
+            if (word.Forms?.Any(form => SearchKey(form) == key) == true)
+                return 1;
+            if (term.StartsWith(key, StringComparison.Ordinal))
+                return 2;
+            if (term.Contains(key, StringComparison.Ordinal) || SearchKey(word.Collocation ?? "").Contains(key, StringComparison.Ordinal))
+                return 4;
         }
-        if (language == "en") return int.MaxValue;
+        if (language == "en")
+            return int.MaxValue;
         var meaning = SearchKey(word.Vi);
-        if (meaning == key || word.Senses?.Any(sense => SearchKey(sense.Vi) == key) == true) return 3;
+        if (meaning == key || word.Senses?.Any(sense => SearchKey(sense.Vi) == key) == true)
+            return 3;
         return meaning.Contains(key, StringComparison.Ordinal) ||
             word.Senses?.Any(sense => SearchKey(sense.Vi).Contains(key, StringComparison.Ordinal)) == true ? 4 : int.MaxValue;
     }

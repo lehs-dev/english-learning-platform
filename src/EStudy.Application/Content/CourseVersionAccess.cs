@@ -29,7 +29,8 @@ public sealed class CourseVersionAccess(ICourseVersionAccess access)
 {
     public async Task RequireAsync(Guid versionId, CancellationToken ct)
     {
-        if (await access.IsBlockedAsync(versionId, ct)) throw Denied();
+        if (await access.IsBlockedAsync(versionId, ct))
+            throw Denied();
     }
 
     public Task<bool> IsBlockedAsync(Guid versionId, CancellationToken ct) => access.IsBlockedAsync(versionId, ct);
@@ -61,11 +62,15 @@ public sealed class CourseTakedownUseCases(ICoursePublications publications, ICo
         security.ExecuteAsync(actor, Permissions.Unpublish, async current =>
         {
             RequireGrant(current);
-            if (!current.Has(Permissions.Publish)) throw new UseCaseException(403, "access.denied", "Permission denied.");
+            if (!current.Has(Permissions.Publish))
+                throw new UseCaseException(403, "access.denied", "Permission denied.");
             if (input.ExpectedAccountId != current.Id)
                 throw new UseCaseException(409, "content.account_changed", "Account changed. Reload and retry.");
             string reason;
-            try { reason = CourseVersionAccessBlock.NormalizeReason(input.Reason); }
+            try
+            {
+                reason = CourseVersionAccessBlock.NormalizeReason(input.Reason);
+            }
             catch (DomainException ex) { throw new UseCaseException(400, ex.Code, ex.Message); }
 
             var courseId = await publications.FindCourseIdAsync(versionId, ct) ?? throw CourseVersionAccess.Denied();
@@ -77,7 +82,10 @@ public sealed class CourseTakedownUseCases(ICoursePublications publications, ICo
                     throw new UseCaseException(409, "content.restore_conflict", "Chỉ có thể khôi phục phiên bản hiện hành đang bị ẩn.");
                 var version = await versions.FindAsync(versionId, ct) ?? throw CourseVersionAccess.Denied();
                 await versions.RequireReadyMediaAsync(version, ct);
-                try { version.RestoreAccess(input.Revision, Guid.NewGuid(), current.Id); }
+                try
+                {
+                    version.RestoreAccess(input.Revision, Guid.NewGuid(), current.Id);
+                }
                 catch (DomainException ex) { throw new UseCaseException(409, ex.Code, ex.Message); }
                 store.RemoveWithAudit(block, current.Id, clock.GetUtcNow(), reason);
                 await unitOfWork.CommitAsync(ct);
@@ -94,7 +102,10 @@ public sealed class CourseTakedownUseCases(ICoursePublications publications, ICo
         if (input.Revision == Guid.Empty || key is not { Length: > 0 and <= 64 })
             throw new UseCaseException(400, "content.invalid_takedown", "A version revision and request key are required.");
         string reason;
-        try { reason = CourseVersionAccessBlock.NormalizeReason(input.Reason); }
+        try
+        {
+            reason = CourseVersionAccessBlock.NormalizeReason(input.Reason);
+        }
         catch (DomainException ex) { throw new UseCaseException(400, ex.Code, ex.Message); }
 
         var courseId = await publications.FindCourseIdAsync(versionId, ct) ?? throw CourseVersionAccess.Denied();
@@ -109,7 +120,10 @@ public sealed class CourseTakedownUseCases(ICoursePublications publications, ICo
             }
             var version = await versions.FindAsync(versionId, ct) ?? throw CourseVersionAccess.Denied();
             CourseVersionAccessBlock block;
-            try { block = CourseVersionAccessBlock.TakeDown(Guid.NewGuid(), version, input.Revision, actor.Id, key, reason, clock.GetUtcNow()); }
+            try
+            {
+                block = CourseVersionAccessBlock.TakeDown(Guid.NewGuid(), version, input.Revision, actor.Id, key, reason, clock.GetUtcNow());
+            }
             catch (DomainException ex) { throw new UseCaseException(409, ex.Code, ex.Message); }
             store.AddWithAudit(block);
             await unitOfWork.CommitAsync(ct);

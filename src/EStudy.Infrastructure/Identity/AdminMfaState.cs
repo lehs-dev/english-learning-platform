@@ -25,18 +25,21 @@ internal sealed class AdminMfaFactor
 
     internal void ConsumeStep(long step, DateTimeOffset now)
     {
-        if (step <= LastAcceptedStep) throw new InvalidOperationException("TOTP step already consumed.");
+        if (step <= LastAcceptedStep)
+            throw new InvalidOperationException("TOTP step already consumed.");
         LastAcceptedStep = step;
         UpdatedAt = now;
     }
 
     internal bool ConsumeRecovery(string? code, DateTimeOffset now)
     {
-        if (code is not { Length: 32 } || code.Any(c => !Uri.IsHexDigit(c))) return false;
+        if (code is not { Length: 32 } || code.Any(c => !Uri.IsHexDigit(c)))
+            return false;
         var hash = Convert.FromHexString(TotpCodes.RecoveryHash(code));
         var stored = JsonSerializer.Deserialize<List<string>>(RecoveryHashes) ?? [];
         var index = stored.FindIndex(value => CryptographicOperations.FixedTimeEquals(hash, Convert.FromHexString(value)));
-        if (index < 0) return false;
+        if (index < 0)
+            return false;
         stored.RemoveAt(index);
         RecoveryHashes = JsonSerializer.Serialize(stored);
         UpdatedAt = now;
@@ -49,7 +52,10 @@ internal sealed class AdminMfaSession
     private AdminMfaSession() { }
     internal AdminMfaSession(Guid sessionId, Guid userId, string stamp, long epoch)
     {
-        SessionId = sessionId; UserId = userId; SecurityStamp = stamp; AuthorizationEpoch = epoch;
+        SessionId = sessionId;
+        UserId = userId;
+        SecurityStamp = stamp;
+        AuthorizationEpoch = epoch;
     }
     public Guid SessionId { get; private set; }
     public Guid UserId { get; private set; }
@@ -70,34 +76,54 @@ internal sealed class AdminMfaSession
 
     internal void Rebind(string stamp, long epoch)
     {
-        if (RevokedAt.HasValue) throw new InvalidOperationException("Session revoked.");
-        SecurityStamp = stamp; AuthorizationEpoch = epoch;
-        ClearChallenge(); ClearProof();
+        if (RevokedAt.HasValue)
+            throw new InvalidOperationException("Session revoked.");
+        SecurityStamp = stamp;
+        AuthorizationEpoch = epoch;
+        ClearChallenge();
+        ClearProof();
     }
 
     internal void Start(Guid challengeId, string kind, DateTimeOffset now, string? protectedSecret, bool passwordVerified)
     {
-        ChallengeId = challengeId; ChallengeKind = kind; ChallengeExpiresAt = now.AddMinutes(5);
-        PendingProtectedSecret = protectedSecret; PasswordVerifiedAt = passwordVerified ? now : null;
+        ChallengeId = challengeId;
+        ChallengeKind = kind;
+        ChallengeExpiresAt = now.AddMinutes(5);
+        PendingProtectedSecret = protectedSecret;
+        PasswordVerifiedAt = passwordVerified ? now : null;
     }
 
     internal void IssueProof(long epoch, DateTimeOffset now, DateTimeOffset sessionExpiry)
     {
         AuthorizationEpoch = epoch;
-        ProofIssuedAt = now; ProofExpiresAt = now.AddHours(8) < sessionExpiry ? now.AddHours(8) : sessionExpiry;
+        ProofIssuedAt = now;
+        ProofExpiresAt = now.AddHours(8) < sessionExpiry ? now.AddHours(8) : sessionExpiry;
         StepUpAt = now;
         ClearChallenge();
     }
 
-    internal void Revoke(DateTimeOffset now) { RevokedAt = now; ClearChallenge(); ClearProof(); }
+    internal void Revoke(DateTimeOffset now)
+    {
+        RevokedAt = now;
+        ClearChallenge();
+        ClearProof();
+    }
 
     private void ClearChallenge()
     {
-        ChallengeId = null; ChallengeKind = null; ChallengeExpiresAt = null;
-        PendingProtectedSecret = null; PasswordVerifiedAt = null;
+        ChallengeId = null;
+        ChallengeKind = null;
+        ChallengeExpiresAt = null;
+        PendingProtectedSecret = null;
+        PasswordVerifiedAt = null;
     }
 
-    private void ClearProof() { ProofIssuedAt = null; ProofExpiresAt = null; StepUpAt = null; }
+    private void ClearProof()
+    {
+        ProofIssuedAt = null;
+        ProofExpiresAt = null;
+        StepUpAt = null;
+    }
 }
 
 internal sealed class AdminMfaThrottle
@@ -114,7 +140,8 @@ internal sealed class AdminMfaThrottle
     internal void Failed(DateTimeOffset now)
     {
         var recent = Recent(now);
-        if (recent.Count < 5) recent.Add(now);
+        if (recent.Count < 5)
+            recent.Add(now);
         Failures = JsonSerializer.Serialize(recent);
     }
 }

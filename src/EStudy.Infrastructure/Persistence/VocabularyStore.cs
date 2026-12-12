@@ -20,8 +20,10 @@ internal sealed class VocabularyStore(StudyDbContext db) : IVocabularyRepository
     public async Task<IReadOnlyList<VocabularyEntryDto>> EntriesAsync(string? languageCode, string? normalizedPrefix, int skip, int take, CancellationToken ct)
     {
         var query = AuthoredVocabulary.Available(db).Where(e => e.RetiredAt == null);
-        if (languageCode is not null) query = query.Where(e => e.LanguageCode == languageCode);
-        if (normalizedPrefix is not null) query = query.Where(e => e.NormalizedTerm.StartsWith(normalizedPrefix));
+        if (languageCode is not null)
+            query = query.Where(e => e.LanguageCode == languageCode);
+        if (normalizedPrefix is not null)
+            query = query.Where(e => e.NormalizedTerm.StartsWith(normalizedPrefix));
         var rows = await query.OrderBy(e => e.NormalizedTerm).ThenBy(e => e.LanguageCode).ThenBy(e => e.SenseKey).ThenBy(e => e.Id)
             .Skip(skip).Take(take).ToListAsync(ct);
         return rows.Select(VocabularyUseCases.ToDto).ToArray();
@@ -42,7 +44,10 @@ internal sealed class VocabularyStore(StudyDbContext db) : IVocabularyRepository
 
     public async Task CommitAsync(CancellationToken ct)
     {
-        try { await db.SaveChangesAsync(ct); }
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
         catch (DbUpdateConcurrencyException)
         {
             db.ChangeTracker.Clear();

@@ -32,7 +32,8 @@ public static class MediaValidation
         while (true)
         {
             var read = await privateStaging.ReadAsync(buffer.AsMemory(), ct);
-            if (read == 0) break;
+            if (read == 0)
+                break;
             if (read > maxBytes - count)
                 throw new UseCaseException(413, "media.too_large", "Media exceeds the permitted size.");
             count += read;

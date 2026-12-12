@@ -53,7 +53,8 @@ internal sealed class TeacherAnalyticsStore(StudyDbContext db, GovernanceAuthori
         var actor = await TeacherAsync(ct);
         var version = await Scoped(actor).SingleOrDefaultAsync(v => v.Id == versionId, ct) ?? throw Missing();
         await publications.AcquireAsync(version.CourseId, PublicationLock.Shared, ct);
-        if (!await Scoped(actor).AnyAsync(v => v.Id == versionId, ct)) throw Missing();
+        if (!await Scoped(actor).AnyAsync(v => v.Id == versionId, ct))
+            throw Missing();
         var slice = Slice(versionId, year, month);
         var row = await db.Set<TeacherAnalyticsSeal>().AsNoTracking().SingleOrDefaultAsync(x =>
             x.CourseVersionId == versionId && x.PeriodStartUtc == slice.PeriodStartUtc, ct);
@@ -70,10 +71,12 @@ internal sealed class TeacherAnalyticsStore(StudyDbContext db, GovernanceAuthori
         var actor = await authority.RequireAsync(Permissions.ReadTeacherAnalytics, true, true, ct);
         if (!actor.Scopes.Contains(UserManagementScope.AllLearners) || !actor.Scopes.Contains(UserManagementScope.AllTeachers))
             throw GovernanceAuthority.Denied();
-        if (actor.UserId != input.ExpectedAccountId) throw new UseCaseException(409, "identity.account_changed", "Refresh current account.");
+        if (actor.UserId != input.ExpectedAccountId)
+            throw new UseCaseException(409, "identity.account_changed", "Refresh current account.");
         var version = await Published().SingleOrDefaultAsync(v => v.Id == input.CourseVersionId, ct) ?? throw Missing();
         await publications.AcquireAsync(version.CourseId, PublicationLock.Exclusive, ct);
-        if (!await Published().AnyAsync(v => v.Id == version.Id, ct)) throw Missing();
+        if (!await Published().AnyAsync(v => v.Id == version.Id, ct))
+            throw Missing();
         var slice = Slice(version.Id, input.Year, input.Month);
         var seals = db.Set<TeacherAnalyticsSeal>();
         var existing = await seals.AsNoTracking().SingleOrDefaultAsync(x =>

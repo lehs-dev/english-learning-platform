@@ -26,7 +26,8 @@ internal static class TeacherGuidanceGrants
 
     internal static async Task UpgradeAsync(IServiceProvider services, string database, string version, string reason, CancellationToken ct)
     {
-        if (version is not (Version or ProgressVersion or AssignmentVersion)) throw Invalid();
+        if (version is not (Version or ProgressVersion or AssignmentVersion))
+            throw Invalid();
         var assignment = version == AssignmentVersion;
         var progress = version == ProgressVersion;
         var action = assignment ? "identity.bootstrap.upgrade.tg05.v1" : progress ? ProgressAction : GuidanceAction;
@@ -39,16 +40,22 @@ internal static class TeacherGuidanceGrants
         if (!sp.GetRequiredService<IHostEnvironment>().IsDevelopment() ||
             connection.DataSource.Split(',')[0] is not ("localhost" or "127.0.0.1") ||
             !connection.InitialCatalog.StartsWith("EStudy", StringComparison.Ordinal) ||
-            database != connection.InitialCatalog || reason.Length is < 1 or > 500) throw Invalid();
+            database != connection.InitialCatalog || reason.Length is < 1 or > 500)
+            throw Invalid();
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var audits = db.Set<GovernanceAuditLog>();
         var initial = await audits.AsNoTracking().SingleOrDefaultAsync(a => a.Action == ControlledGovernanceBootstrap.Action, ct) ?? throw Invalid();
-        if (await audits.AnyAsync(a => a.Action == action, ct)) { await tx.CommitAsync(ct); return; }
+        if (await audits.AnyAsync(a => a.Action == action, ct))
+        {
+            await tx.CommitAsync(ct);
+            return;
+        }
         using var details = JsonDocument.Parse(initial.SafeDetails!);
         var adminRoleId = details.RootElement.GetProperty("roleId").GetGuid();
         var target = initial.TargetId ?? throw Invalid();
         var normalizer = sp.GetRequiredService<ILookupNormalizer>();
-        if (!await db.Roles.AnyAsync(r => r.Id == adminRoleId && r.NormalizedName == normalizer.NormalizeName("ControlledInitialAdministrator"), ct)) throw Invalid();
+        if (!await db.Roles.AnyAsync(r => r.Id == adminRoleId && r.NormalizedName == normalizer.NormalizeName("ControlledInitialAdministrator"), ct))
+            throw Invalid();
         if (!await db.UserRoles.AnyAsync(m => m.UserId == target && m.RoleId == adminRoleId, ct) ||
             await db.UserRoles.AnyAsync(m => m.RoleId == adminRoleId && m.UserId != target, ct) ||
             !await db.Set<RoleGovernanceState>().AnyAsync(s => s.RoleId == adminRoleId && s.ArchivedAt == null, ct) ||
@@ -56,7 +63,8 @@ internal static class TeacherGuidanceGrants
             !await db.Users.AnyAsync(u => u.Id == target && u.EmailConfirmed && u.PasswordHash != null, ct))
             throw Invalid();
         var current = await CurrentIdentityGrants.ReadGovernanceAsync(db, target, ct);
-        if (!GovernancePolicy.HasSuperAdminCapabilities(current) || !current.Contains(Permissions.TeacherProfileReview)) throw Invalid();
+        if (!GovernancePolicy.HasSuperAdminCapabilities(current) || !current.Contains(Permissions.TeacherProfileReview))
+            throw Invalid();
         var role = await db.Roles.SingleOrDefaultAsync(r => r.NormalizedName == normalizer.NormalizeName(TeacherPartnershipStore.TeacherRole), ct);
         var changed = new List<string>();
         var affected = new List<Guid>();
@@ -74,18 +82,21 @@ internal static class TeacherGuidanceGrants
                 await db.UserRoles.AnyAsync(m => m.RoleId == role.Id &&
                     (!db.AccountStates.Any(s => s.UserId == m.UserId && s.AccountKind == "Teacher") ||
                      !db.Set<TeacherDecisionReceipt>().Any(r => r.TeacherId == m.UserId) ||
-                     !db.Set<TeacherAccountLink>().Any(l => l.TeacherId == m.UserId)), ct)) throw Invalid();
+                     !db.Set<TeacherAccountLink>().Any(l => l.TeacherId == m.UserId)), ct))
+                throw Invalid();
             var missing = required.Where(code => !codes.Contains(code)).ToArray();
             // A newly created current template is never repaired after revocation.
             // TG03 only upgrades an exact, proven TG02 template.
             if (missing.Length > 0)
             {
-                if (await audits.AnyAsync(a => a.Action == TemplateCreated && a.TargetId == role.Id, ct)) throw Invalid();
+                if (await audits.AnyAsync(a => a.Action == TemplateCreated && a.TargetId == role.Id, ct))
+                    throw Invalid();
                 var knownGuidance = await audits.AnyAsync(a => (a.Action == GuidanceCreated || a.Action == GuidanceAction)
                     && a.TargetId == role.Id, ct);
                 var knownProgress = await audits.AnyAsync(a => (a.Action == ProgressCreated || a.Action == ProgressAction) && a.TargetId == role.Id, ct);
                 if (assignment ? !knownProgress || !codes.SetEquals(ProgressTemplate) :
-                    progress ? !knownGuidance || knownProgress : knownGuidance || knownProgress) throw Invalid();
+                    progress ? !knownGuidance || knownProgress : knownGuidance || knownProgress)
+                    throw Invalid();
             }
             var now = sp.GetRequiredService<TimeProvider>().GetUtcNow();
             foreach (var code in missing)
@@ -101,7 +112,14 @@ internal static class TeacherGuidanceGrants
             }
         }
         audits.Add(new(null, action, "Role", role?.Id ?? adminRoleId, sp.GetRequiredService<TimeProvider>().GetUtcNow(), Guid.NewGuid(),
-            new { version, database, reason, changed, affectedAccounts = affected.Count }));
+            new
+            {
+                version,
+                database,
+                reason,
+                changed,
+                affectedAccounts = affected.Count
+            }));
         await db.SaveChangesAsync(ct);
         await sp.GetRequiredService<GovernanceAuthority>().RequireLastEligibleAsync(ct);
         await tx.CommitAsync(ct);

@@ -13,8 +13,10 @@ public sealed class RoleInventoryTests
     {
         var store = new Store();
         var permissions = new HashSet<string>();
-        if (admin) permissions.Add(Permissions.AdminAccess);
-        if (manage) permissions.Add(Permissions.ManageRoles);
+        if (admin)
+            permissions.Add(Permissions.AdminAccess);
+        if (manage)
+            permissions.Add(Permissions.ManageRoles);
         var ex = await Assert.ThrowsAsync<UseCaseException>(() =>
             new RoleInventoryUseCases(store).ListAsync(new Actor(Guid.NewGuid(), permissions), 1, default));
         Assert.Equal(403, ex.Status);

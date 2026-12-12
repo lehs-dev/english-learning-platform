@@ -127,7 +127,8 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
 
         builder.Entity<Topic>(b =>
         {
-            b.ToTable("Topics", "content"); b.HasKey(t => t.Id);
+            b.ToTable("Topics", "content");
+            b.HasKey(t => t.Id);
             b.Property(t => t.Id).ValueGeneratedNever();
             b.Property(t => t.Slug).IsRequired().HasMaxLength(160);
             b.Property(t => t.Name).IsRequired().HasMaxLength(160);
@@ -135,12 +136,32 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
             // Seed data must match Topic.Catalogue exactly (same Guids/slugs/names).
             b.HasData(
                 new { Id = Guid.Parse("574b9de6-8705-45dc-960b-5a1dc37002e2"), Slug = "grammar", Name = "Grammar" },
-                new { Id = Guid.Parse("d175a7d4-748d-4498-bdbe-32062fbd1cd1"), Slug = "vocabulary", Name = "Vocabulary" },
-                new { Id = Guid.Parse("318281e2-b1f3-464d-ba12-be2528166eeb"), Slug = "speaking", Name = "Speaking" },
-                new { Id = Guid.Parse("54c48f70-02ba-49c2-b91d-5c09c2fbcecb"), Slug = "listening", Name = "Listening" },
+                new
+                {
+                    Id = Guid.Parse("d175a7d4-748d-4498-bdbe-32062fbd1cd1"),
+                    Slug = "vocabulary",
+                    Name = "Vocabulary"
+                },
+                new
+                {
+                    Id = Guid.Parse("318281e2-b1f3-464d-ba12-be2528166eeb"),
+                    Slug = "speaking",
+                    Name = "Speaking"
+                },
+                new
+                {
+                    Id = Guid.Parse("54c48f70-02ba-49c2-b91d-5c09c2fbcecb"),
+                    Slug = "listening",
+                    Name = "Listening"
+                },
                 new { Id = Guid.Parse("24b888f2-9264-4885-87f5-d62b65d8d211"), Slug = "reading", Name = "Reading" },
                 new { Id = Guid.Parse("fa8a39c3-8913-49f2-bf79-40e33befb347"), Slug = "writing", Name = "Writing" },
-                new { Id = Guid.Parse("aec8acef-eafd-4dc4-a43a-b2f9057db846"), Slug = "pronunciation", Name = "Pronunciation" },
+                new
+                {
+                    Id = Guid.Parse("aec8acef-eafd-4dc4-a43a-b2f9057db846"),
+                    Slug = "pronunciation",
+                    Name = "Pronunciation"
+                },
                 new { Id = Guid.Parse("48bbe108-0f19-400d-81e6-db22a313c637"), Slug = "travel", Name = "Travel" });
         });
         builder.Entity<CourseVersion>(b =>
@@ -262,7 +283,9 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
         });
         builder.Entity<Section>(b =>
         {
-            b.ToTable("Sections", "content", t => t.HasCheckConstraint("CK_Sections_Position", "[Position] >= 1")); b.HasKey(s => s.Id); b.Property(s => s.Id).ValueGeneratedNever();
+            b.ToTable("Sections", "content", t => t.HasCheckConstraint("CK_Sections_Position", "[Position] >= 1"));
+            b.HasKey(s => s.Id);
+            b.Property(s => s.Id).ValueGeneratedNever();
             b.Property(s => s.Title).HasMaxLength(160).IsRequired();
             b.Property(s => s.Objective).HasMaxLength(1000);
             b.Property(s => s.IsDefault).IsRequired();
@@ -274,7 +297,9 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
         builder.Entity<Lesson>(b =>
         {
             b.ToTable("Lessons", "content", t => { t.HasCheckConstraint("CK_Lessons_Position", "[Position] >= 1"); t.HasCheckConstraint("CK_Lessons_Threshold", "[PassThresholdOverride] BETWEEN 0 AND 100"); });
-            b.Property(l => l.PassThresholdOverride).HasPrecision(9, 6); b.HasKey(l => l.Id); b.Property(l => l.Id).ValueGeneratedNever();
+            b.Property(l => l.PassThresholdOverride).HasPrecision(9, 6);
+            b.HasKey(l => l.Id);
+            b.Property(l => l.Id).ValueGeneratedNever();
             b.Property(l => l.Title).HasMaxLength(160).IsRequired();
             b.HasIndex(nameof(Lesson.SectionId), nameof(Lesson.Position)).IsUnique();
             b.HasIndex("CourseVersionId", nameof(Lesson.LogicalId)).IsUnique().HasFilter("[LogicalId] IS NOT NULL");
@@ -306,7 +331,9 @@ public sealed class StudyDbContext(DbContextOptions<StudyDbContext> options)
         });
         builder.Entity<Exercise>(b =>
         {
-            b.ToTable("Exercises", "content", t => t.HasCheckConstraint("CK_Exercises_MaxPoints", "[MaxPoints] BETWEEN 1 AND 100")); b.HasKey(e => e.Id); b.Property(e => e.Id).ValueGeneratedNever();
+            b.ToTable("Exercises", "content", t => t.HasCheckConstraint("CK_Exercises_MaxPoints", "[MaxPoints] BETWEEN 1 AND 100"));
+            b.HasKey(e => e.Id);
+            b.Property(e => e.Id).ValueGeneratedNever();
             b.Property(e => e.EvaluatorVersion).HasMaxLength(32).IsRequired();
             b.Property(e => e.AnswerJson).IsRequired();
             b.Property(e => e.Feedback).HasMaxLength(2000);

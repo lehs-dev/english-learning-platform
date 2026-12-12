@@ -94,8 +94,10 @@ public sealed class LearningProfileUseCases(ILearningProfileRepository repositor
         }
         catch (DomainException ex) { throw new UseCaseException(400, ex.Code, ex.Message); }
 
-        if (studyPreferencesChanged) await preferences.CommitAsync(actor.Id, now, ct);
-        else await unitOfWork.CommitAsync(ct);
+        if (studyPreferencesChanged)
+            await preferences.CommitAsync(actor.Id, now, ct);
+        else
+            await unitOfWork.CommitAsync(ct);
         return new(actor.Id, ToDto(profile));
     }
 

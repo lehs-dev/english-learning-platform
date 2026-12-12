@@ -26,7 +26,8 @@ internal static class TeacherPublicProfileMapping
                 t.HasCheckConstraint("CK_TeacherPublicProfiles_Status", "[Status] IN ('Draft','Pending','Approved','Rejected','Returned')");
                 t.HasCheckConstraint("CK_TeacherPublicProfiles_Visible", "[VisibleEpoch] IS NULL OR ([VisibleEpoch]>=0 AND [ApprovedSnapshotId] IS NOT NULL)");
             });
-            b.HasKey(x => x.Id); b.Property(x => x.Id).ValueGeneratedNever();
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
             b.HasIndex(x => x.TeacherId).IsUnique();
             b.HasIndex(x => new { x.Status, x.SubmittedAt, x.Id });
             b.Property(x => x.Revision).IsConcurrencyToken();
@@ -48,7 +49,8 @@ internal static class TeacherPublicProfileMapping
         {
             b.ToTable("TeacherProfileSnapshots", "identity", t =>
                 t.HasCheckConstraint("CK_TeacherProfileSnapshots_Outcome", "[Outcome] IN ('Approved','Rejected','Returned')"));
-            b.HasKey(x => x.Id); b.Property(x => x.Id).ValueGeneratedNever();
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
             b.HasAlternateKey(x => new { x.ProfileId, x.Id });
             b.HasIndex(x => new { x.ProfileId, x.SubmittedRevision }).IsUnique();
             b.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(16);

@@ -24,7 +24,9 @@ internal sealed class GovernanceMutationStore(StudyDbContext db, IGovernanceProo
         await RequireUniqueNameAsync(normalized, null, ct);
         var role = new IdentityRole<Guid>(name.Trim())
         {
-            Id = Guid.NewGuid(), NormalizedName = normalized, ConcurrencyStamp = NewRevision()
+            Id = Guid.NewGuid(),
+            NormalizedName = normalized,
+            ConcurrencyStamp = NewRevision()
         };
         db.Roles.Add(role);
         db.Set<RoleGovernanceState>().Add(new(role.Id));
@@ -60,7 +62,9 @@ internal sealed class GovernanceMutationStore(StudyDbContext db, IGovernanceProo
         role.ConcurrencyStamp = NewRevision();
         Audit(actor, "roles.update", "Role", role.Id, new
         {
-            previousRevision = revision, revision = role.ConcurrencyStamp, permissions = codes,
+            previousRevision = revision,
+            revision = role.ConcurrencyStamp,
+            permissions = codes,
             affectedUsers = oldCodes.SetEquals(codes) ? 0 : affected.Count
         });
         await CommitAsync(tx, ct);
@@ -94,7 +98,8 @@ internal sealed class GovernanceMutationStore(StudyDbContext db, IGovernanceProo
     {
         await using var tx = await BeginAsync(ct);
         var actor = await authority.RequireAsync(Permissions.AssignRoles, true, true, ct);
-        if (actor.UserId == userId) throw GovernanceAuthority.Denied();
+        if (actor.UserId == userId)
+            throw GovernanceAuthority.Denied();
         var role = await LoadRoleAsync(roleId, roleRevision, ct);
         _ = await ReadEditableClaimsAsync(actor, roleId, ct);
         var state = await db.AccountStates.AsNoTracking().SingleOrDefaultAsync(s => s.UserId == userId, ct)
@@ -104,19 +109,29 @@ internal sealed class GovernanceMutationStore(StudyDbContext db, IGovernanceProo
             !(state.AccountKind == "Learner" && actor.Scopes.Contains(UserManagementScope.AllLearners)) &&
             !(state.AccountKind == "Teacher" && actor.Scopes.Contains(UserManagementScope.AllTeachers)))
             throw Missing();
-        if (assign && (state.IsSuspended || state.ActivationState != "Active")) throw GovernanceAuthority.Denied();
+        if (assign && (state.IsSuspended || state.ActivationState != "Active"))
+            throw GovernanceAuthority.Denied();
         var epoch = await AuthorizationEpochs.ReadAsync(db, userId, ct);
-        if (epoch != expectedEpoch) throw Conflict("identity.stale_epoch", "Refresh the target account and retry.");
+        if (epoch != expectedEpoch)
+            throw Conflict("identity.stale_epoch", "Refresh the target account and retry.");
 
         var membership = await db.UserRoles.SingleOrDefaultAsync(m => m.UserId == userId && m.RoleId == roleId, ct);
         if (assign == (membership is not null))
             throw Conflict("identity.membership_conflict", "Membership already has the requested state.");
-        if (assign) db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
-        else db.UserRoles.Remove(membership!);
+        if (assign)
+            db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = userId, RoleId = roleId });
+        else
+            db.UserRoles.Remove(membership!);
         role.ConcurrencyStamp = NewRevision();
         await AuthorizationEpochs.AdvanceAsync(db, [userId], ct);
         Audit(actor, assign ? "roles.assign" : "roles.revoke", "Account", userId,
-            new { roleId, previousRoleRevision = roleRevision, roleRevision = role.ConcurrencyStamp, authorizationEpoch = checked(epoch + 1) });
+            new
+            {
+                roleId,
+                previousRoleRevision = roleRevision,
+                roleRevision = role.ConcurrencyStamp,
+                authorizationEpoch = checked(epoch + 1)
+            });
         await CommitAsync(tx, ct);
         return new(roleId, role.ConcurrencyStamp!, userId, checked(epoch + 1));
     }
@@ -137,17 +152,20 @@ internal sealed class GovernanceMutationStore(StudyDbContext db, IGovernanceProo
         Guid revision, bool suspend, string reason, CancellationToken ct)
     {
         await GovernanceSecurityTransaction.RequireHeldAsync(db, ct);
-        if (actor.UserId == userId) throw GovernanceAuthority.Denied();
+        if (actor.UserId == userId)
+            throw GovernanceAuthority.Denied();
         var targetKind = await db.AccountStates.AsNoTracking().Where(s => s.UserId == userId).Select(s => s.AccountKind).SingleOrDefaultAsync(ct)
             ?? throw Missing();
-        if (targetKind == "Learner") await studyDays.AcquireAsync(userId, ct);
+        if (targetKind == "Learner")
+            await studyDays.AcquireAsync(userId, ct);
         var state = await db.AccountStates.SingleOrDefaultAsync(s => s.UserId == userId, ct) ?? throw Missing();
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId, ct) ?? throw Missing();
         var grants = await CurrentIdentityGrants.ReadGovernanceAsync(db, userId, ct);
         if (!GovernancePolicy.CanManageAccount(actor.Grants, actor.StructuralSuperAdmin, actor.Scopes, grants,
                 state.AccountKind, suspend, false))
             throw Missing();
-        if (state.AccountKind == "Admin" || grants.Contains(Permissions.AdminAccess)) authority.RequireStepUp(actor);
+        if (state.AccountKind == "Admin" || grants.Contains(Permissions.AdminAccess))
+            authority.RequireStepUp(actor);
 
         var epoch = await AuthorizationEpochs.ReadAsync(db, userId, ct);
         var now = clock.GetUtcNow();
@@ -159,13 +177,20 @@ internal sealed class GovernanceMutationStore(StudyDbContext db, IGovernanceProo
         var change = new AccountSuspensionEvent(userId, actor.UserId, suspend, reason, revision, state.Rev, now);
         db.Set<AccountSuspensionEvent>().Add(change);
         Audit(actor, suspend ? Permissions.SuspendUsers : Permissions.ReinstateUsers, "Account", userId,
-            new { eventId = change.Id, previousRevision = revision, revision = state.Rev, authorizationEpoch = checked(epoch + 1) });
+            new
+            {
+                eventId = change.Id,
+                previousRevision = revision,
+                revision = state.Rev,
+                authorizationEpoch = checked(epoch + 1)
+            });
         return new(userId, state.Rev, suspend, checked(epoch + 1));
     }
 
     private async Task<IDbContextTransaction> BeginAsync(CancellationToken ct)
     {
-        if (db.ChangeTracker.HasChanges()) throw new InvalidOperationException("Governance requires a clean unit of work.");
+        if (db.ChangeTracker.HasChanges())
+            throw new InvalidOperationException("Governance requires a clean unit of work.");
         db.ChangeTracker.Clear();
         return await GovernanceSecurityTransaction.BeginAsync(db, ct);
     }
@@ -191,7 +216,8 @@ internal sealed class GovernanceMutationStore(StudyDbContext db, IGovernanceProo
     private async Task<IdentityRole<Guid>> LoadRoleAsync(Guid roleId, string revision, CancellationToken ct)
     {
         var role = await db.Roles.SingleOrDefaultAsync(r => r.Id == roleId, ct) ?? throw Missing();
-        if (role.NormalizedName == normalizer.NormalizeName("Learner") || role.NormalizedName == normalizer.NormalizeName(TeacherPartnershipStore.TeacherRole)) throw GovernanceAuthority.Denied();
+        if (role.NormalizedName == normalizer.NormalizeName("Learner") || role.NormalizedName == normalizer.NormalizeName(TeacherPartnershipStore.TeacherRole))
+            throw GovernanceAuthority.Denied();
         if (await db.Set<RoleGovernanceState>().AnyAsync(s => s.RoleId == roleId && s.ArchivedAt != null, ct))
             throw Conflict("identity.role_archived", "Archived role cannot be modified or assigned.");
         if (string.IsNullOrEmpty(revision) || !string.Equals(role.ConcurrencyStamp, revision, StringComparison.Ordinal))
@@ -237,14 +263,16 @@ internal sealed class GovernanceMutationStore(StudyDbContext db, IGovernanceProo
         var normalized = normalizer.NormalizeName(trimmed);
         if (trimmed.Length is < 1 or > 256 || string.IsNullOrWhiteSpace(normalized) || normalized.Length > 256)
             throw new UseCaseException(400, "identity.invalid_role_name", "Provide a valid role name.");
-        if (normalized == normalizer.NormalizeName("Learner") || normalized == normalizer.NormalizeName(TeacherPartnershipStore.TeacherRole)) throw GovernanceAuthority.Denied();
+        if (normalized == normalizer.NormalizeName("Learner") || normalized == normalizer.NormalizeName(TeacherPartnershipStore.TeacherRole))
+            throw GovernanceAuthority.Denied();
         return normalized;
     }
 
     private async Task RequireUniqueNameAsync(string normalized, Guid? except, CancellationToken ct)
     {
         var query = db.Roles.Where(r => r.NormalizedName == normalized);
-        if (except is { } id) query = query.Where(r => r.Id != id);
+        if (except is { } id)
+            query = query.Where(r => r.Id != id);
         if (await query.AnyAsync(ct))
             throw Conflict("identity.role_name_taken", "Role name is already reserved.");
     }
@@ -252,8 +280,10 @@ internal sealed class GovernanceMutationStore(StudyDbContext db, IGovernanceProo
     private void AddClaims(CurrentGovernanceActor actor, Guid roleId, IEnumerable<string> codes)
     {
         foreach (var code in codes)
-            if (Permissions.IsRuntimeSupported(code)) db.RoleClaims.Add(new IdentityRoleClaim<Guid> { RoleId = roleId, ClaimType = "permission", ClaimValue = code });
-            else db.Set<GovernedRoleGrant>().Add(new(roleId, code, actor.UserId, clock.GetUtcNow()));
+            if (Permissions.IsRuntimeSupported(code))
+                db.RoleClaims.Add(new IdentityRoleClaim<Guid> { RoleId = roleId, ClaimType = "permission", ClaimValue = code });
+            else
+                db.Set<GovernedRoleGrant>().Add(new(roleId, code, actor.UserId, clock.GetUtcNow()));
     }
 
     private void Audit(CurrentGovernanceActor actor, string action, string type, Guid target, object safeDetails) =>

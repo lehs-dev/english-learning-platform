@@ -55,7 +55,8 @@ public static partial class AcademicBootstrap
                 @LockOwner = N'Transaction', @LockTimeout = 15000;
             IF @result < 0 THROW 51071, 'Could not lock the academic fixture.', 1;
             """, ct);
-        if (await db.Set<CurriculumVersion>().AnyAsync(row => row.Id == pathId, ct)) return;
+        if (await db.Set<CurriculumVersion>().AnyAsync(row => row.Id == pathId, ct))
+            return;
 
         string[] names = ["Phương Thảo", "Quang Minh", "Gia Hân", "Tuấn Kiệt", "Hà My", "Thanh Phúc", "Đức Huy",
             "Hoàng Yến", "Khánh Linh", "Hải Đăng", "Bảo Trâm", "Anh Khoa", "Như Ý", "Ngọc Mai", "Trung Hiếu",

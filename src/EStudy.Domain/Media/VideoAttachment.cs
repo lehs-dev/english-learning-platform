@@ -24,7 +24,8 @@ public sealed class VideoAttachment
 
     internal void ReplaceWith(VideoAttachment next)
     {
-        if (next.BlockId != BlockId) throw new DomainException("media.invalid_attachment", "Attachment belongs to another block.");
+        if (next.BlockId != BlockId)
+            throw new DomainException("media.invalid_attachment", "Attachment belongs to another block.");
         VideoAssetId = next.VideoAssetId;
         CaptionsAssetId = next.CaptionsAssetId;
         TranscriptAssetId = next.TranscriptAssetId;

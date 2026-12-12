@@ -18,9 +18,13 @@ public sealed record AnswerResultDto(Guid SubmissionId, Guid ExerciseId, int Att
     public static AnswerResultDto FromSession(Session session, AnswerSubmission attempt, int? effectiveEarnedPoints = null)
     {
         var result = From(attempt, session.Mode, effectiveEarnedPoints);
-        if (session.Mode == SessionMode.Test || attempt.EvaluatorVersion != QuizExercise.Version) return result;
+        if (session.Mode == SessionMode.Test || attempt.EvaluatorVersion != QuizExercise.Version)
+            return result;
         var activity = session.Activities.Single(activity => activity.ExerciseId == attempt.ExerciseId);
-        return result with { QuizReview = ExerciseEvaluator.ReviewQuiz(activity.Payload, activity.AnswerJson!, attempt.ResponseJson) };
+        return result with
+        {
+            QuizReview = ExerciseEvaluator.ReviewQuiz(activity.Payload, activity.AnswerJson!, attempt.ResponseJson)
+        };
     }
 
     internal static AnswerResultDto[] QuizHistory(Session session)

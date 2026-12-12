@@ -23,7 +23,8 @@ internal sealed class RegistrationAccess(StudyDbContext db, UserManager<Identity
             var created = await users.CreateAsync(user, input.Password);
             if (!created.Succeeded)
             {
-                if (IsDuplicateIdentity(created)) return null;
+                if (IsDuplicateIdentity(created))
+                    return null;
                 if (created.Errors.Any(e => e.Code is "InvalidUserName" or "InvalidEmail"))
                     throw new UseCaseException(400, "identity.invalid_email", "Provide a supported email address.");
                 if (created.Errors.Any(e => e.Code.StartsWith("Password", StringComparison.Ordinal)))
@@ -50,9 +51,11 @@ internal sealed class RegistrationAccess(StudyDbContext db, UserManager<Identity
     {
         ct.ThrowIfCancellationRequested();
         var user = await users.FindByEmailAsync(email);
-        if (user is null || user.EmailConfirmed || user.Email is null) return null;
+        if (user is null || user.EmailConfirmed || user.Email is null)
+            return null;
         var state = await db.AccountStates.FindAsync([user.Id], ct);
-        if (state is not null && (state.IsSuspended || state.AccountKind != "Learner")) return null;
+        if (state is not null && (state.IsSuspended || state.AccountKind != "Learner"))
+            return null;
         // Also permits existing M0 email accounts to confirm without guessing their account kind.
         return await CreateConfirmationAsync(user);
     }
@@ -61,14 +64,20 @@ internal sealed class RegistrationAccess(StudyDbContext db, UserManager<Identity
     {
         ct.ThrowIfCancellationRequested();
         string decoded;
-        try { decoded = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(token)); }
+        try
+        {
+            decoded = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(token));
+        }
         catch (FormatException) { return false; }
         await using var tx = await GovernanceSecurityTransaction.BeginAsync(db, ct);
         var user = await users.FindByIdAsync(userId.ToString());
-        if (user is null || user.Email is null || user.EmailConfirmed) return false;
+        if (user is null || user.Email is null || user.EmailConfirmed)
+            return false;
         var state = await db.AccountStates.FindAsync([user.Id], ct);
-        if (state is not null && (state.IsSuspended || state.AccountKind != "Learner")) return false;
-        if (!(await users.ConfirmEmailAsync(user, decoded)).Succeeded) return false;
+        if (state is not null && (state.IsSuspended || state.AccountKind != "Learner"))
+            return false;
+        if (!(await users.ConfirmEmailAsync(user, decoded)).Succeeded)
+            return false;
         await AuthorizationEpochs.AdvanceAsync(db, [user.Id], ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

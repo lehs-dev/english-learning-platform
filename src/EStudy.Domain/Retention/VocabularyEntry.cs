@@ -62,14 +62,26 @@ public sealed class VocabularyEntry
 
         return new VocabularyEntry
         {
-            Id = id, Rev = revision, LanguageCode = language, SenseKey = Required(senseKey, 128, "sense_key"),
-            DisplayTerm = displayTerm, NormalizedTerm = normalized, Meaning = Required(meaning, 2000, "meaning"),
-            Source = Required(source, 1000, "source"), LicenseCode = Required(licenseCode, 128, "license"),
-            Attribution = Required(attribution, 1000, "attribution"), LicenseEvidence = Required(licenseEvidence, 1000, "license_evidence"),
-            Ipa = Optional(ipa, 200, "ipa"), PartOfSpeech = Optional(partOfSpeech, 32, "part_of_speech"),
-            Example = Optional(example, 2000, "example"), AudioUrl = audioUrl,
-            AudioAccent = Optional(audioAccent, 32, "audio_accent"), AudioSource = audioSource,
-            AudioLicenseCode = audioLicenseCode, AudioAttribution = audioAttribution, AudioLicenseEvidence = audioLicenseEvidence
+            Id = id,
+            Rev = revision,
+            LanguageCode = language,
+            SenseKey = Required(senseKey, 128, "sense_key"),
+            DisplayTerm = displayTerm,
+            NormalizedTerm = normalized,
+            Meaning = Required(meaning, 2000, "meaning"),
+            Source = Required(source, 1000, "source"),
+            LicenseCode = Required(licenseCode, 128, "license"),
+            Attribution = Required(attribution, 1000, "attribution"),
+            LicenseEvidence = Required(licenseEvidence, 1000, "license_evidence"),
+            Ipa = Optional(ipa, 200, "ipa"),
+            PartOfSpeech = Optional(partOfSpeech, 32, "part_of_speech"),
+            Example = Optional(example, 2000, "example"),
+            AudioUrl = audioUrl,
+            AudioAccent = Optional(audioAccent, 32, "audio_accent"),
+            AudioSource = audioSource,
+            AudioLicenseCode = audioLicenseCode,
+            AudioAttribution = audioAttribution,
+            AudioLicenseEvidence = audioLicenseEvidence
         };
     }
 

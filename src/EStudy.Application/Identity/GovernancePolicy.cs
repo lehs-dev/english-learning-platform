@@ -43,7 +43,8 @@ public static class GovernancePolicy
         string targetKind, bool suspend, bool self)
     {
         if (self || !HasExactGrant(actorGrants, Permissions.AdminAccess) ||
-            !HasExactGrant(actorGrants, suspend ? Permissions.SuspendUsers : Permissions.ReinstateUsers)) return false;
+            !HasExactGrant(actorGrants, suspend ? Permissions.SuspendUsers : Permissions.ReinstateUsers))
+            return false;
         // Admin capability wins over the underlying account kind.
         if (targetKind == "Admin" || HasExactGrant(targetGrants, Permissions.AdminAccess))
             return actorStructuralSuperAdmin && HasSuperAdminCapabilities(actorGrants);

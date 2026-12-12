@@ -14,7 +14,8 @@ internal sealed class AdminAnalyticsStore(StudyDbContext db, GovernanceAuthority
         // Enrollment is a committed Learner fact. The existing explicit AllLearners
         // scope is the only supported Admin analytics scope; no arbitrary selectors.
         // Do not reclassify historical facts on withdrawal or suspension.
-        if (!actor.Scopes.Contains(UserManagementScope.AllLearners)) throw GovernanceAuthority.Denied();
+        if (!actor.Scopes.Contains(UserManagementScope.AllLearners))
+            throw GovernanceAuthority.Denied();
         var window = AdminAnalyticsWindow.Parse(preset, from, to, clock.GetUtcNow());
         var enrollments = await db.Enrollments.AsNoTracking().LongCountAsync(e =>
             e.EnrolledAt >= window.FromUtc && e.EnrolledAt < window.ToUtc, ct);

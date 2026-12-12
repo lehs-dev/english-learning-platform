@@ -49,15 +49,20 @@ internal static class AcademicMaterialContent
     internal static StudyMaterialContent Normalize(string module, StudyMaterialContent data)
     {
         var level = Optional(data.Level, 3, "Trình độ");
-        if (level is not null && !Levels.Contains(level)) throw AcademicStudy.Invalid("Trình độ không hợp lệ.");
+        if (level is not null && !Levels.Contains(level))
+            throw AcademicStudy.Invalid("Trình độ không hợp lệ.");
         var topic = Optional(data.Topic, 120, "Chủ đề");
         if (module == "Vocabulary")
         {
             var word = data.Word ?? throw AcademicStudy.Invalid("Nhập nội dung từ vựng.");
             var term = Required(word.Term, 200, "Từ tiếng Anh");
-            try { VocabularyEntry.NormalizeTerm(term); }
+            try
+            {
+                VocabularyEntry.NormalizeTerm(term);
+            }
             catch (DomainException) { throw AcademicStudy.Invalid("Từ tiếng Anh có ký tự không hợp lệ."); }
-            if (topic is not null && !VocabularyTopics.Contains(topic)) throw AcademicStudy.Invalid("Chủ đề từ vựng không hợp lệ.");
+            if (topic is not null && !VocabularyTopics.Contains(topic))
+                throw AcademicStudy.Invalid("Chủ đề từ vựng không hợp lệ.");
             return new(term, level, topic, Word: new(term, SingleLine(word.Meaning, 1000, "Nghĩa tiếng Việt"),
                 SingleLine(word.PartOfSpeech, 32, "Từ loại"), SingleLine(word.Ipa, 120, "Phiên âm"),
                 SingleLine(word.Example, 800, "Ví dụ"), SingleLine(word.ExampleTranslation, 800, "Bản dịch ví dụ")));
@@ -66,13 +71,15 @@ internal static class AcademicMaterialContent
         var title = Required(data.Title, 160, "Tên bài");
         var pairs = Bounded(data.Pairs, 40, "40 đoạn hoặc cặp câu").Select(pair =>
         {
-            if (pair is null) throw AcademicStudy.Invalid("Cặp nội dung không hợp lệ.");
+            if (pair is null)
+                throw AcademicStudy.Invalid("Cặp nội dung không hợp lệ.");
             return new StudyMaterialPair(Optional(pair.En, 2000, "Nội dung tiếng Anh"),
                 Optional(pair.Vi, 2000, "Bản dịch hoặc từ đối chiếu"), Lines(pair.Alternates, 8, 2000, "Đáp án tham chiếu"));
         }).ToArray();
         var questions = Bounded(data.Questions, 40, "40 câu hỏi").Select(question =>
         {
-            if (question is null) throw AcademicStudy.Invalid("Câu hỏi không hợp lệ.");
+            if (question is null)
+                throw AcademicStudy.Invalid("Câu hỏi không hợp lệ.");
             return new StudyMaterialQuestion(Optional(question.Prompt, 1000, "Câu hỏi"),
                 Lines(question.Options, 6, 500, "Phương án"), Optional(question.Correct, 500, "Đáp án"),
                 Optional(question.Explanation, 1500, "Giải thích"));
@@ -164,7 +171,8 @@ internal static class AcademicMaterialContent
 
     private static Item[] VideoItems(StudyMaterialPair[] pairs, string mode)
     {
-        if (mode == "quiz" && pairs.Select(pair => pair.Vi).Distinct().Count() < 2) return [];
+        if (mode == "quiz" && pairs.Select(pair => pair.Vi).Distinct().Count() < 2)
+            return [];
         return pairs.Select((pair, index) =>
         {
             var id = $"cue-{index}";
@@ -203,7 +211,8 @@ internal static class AcademicMaterialContent
     private static string? SingleLine(string? value, int max, string name)
     {
         var text = Optional(value, max, name);
-        if (text?.Any(char.IsControl) == true) throw AcademicStudy.Invalid(name + " chỉ nhận văn bản một dòng.");
+        if (text?.Any(char.IsControl) == true)
+            throw AcademicStudy.Invalid(name + " chỉ nhận văn bản một dòng.");
         return text;
     }
 

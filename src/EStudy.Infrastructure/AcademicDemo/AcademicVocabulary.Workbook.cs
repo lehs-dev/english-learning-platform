@@ -30,7 +30,8 @@ public sealed partial class AcademicVocabulary
     {
         foreach (var (id, word) in Workbook.Value)
         {
-            if (!existingIds.Add(id)) continue;
+            if (!existingIds.Add(id))
+                continue;
             db.Add(VocabularyEntry.Create(id, "en", $"workbook-{id:N}", word.Term, word.Meaning,
                 WorkbookSource, WorkbookLicense, WorkbookAttribution, WorkbookEvidence,
                 Guid.NewGuid(), word.IpaUS, word.Part));

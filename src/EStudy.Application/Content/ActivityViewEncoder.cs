@@ -36,7 +36,8 @@ public static class ActivityViewEncoder
         ActivityViewDto Unsupported() => new(id, position, "unsupported", schemaVersion,
             Error: "Block không hợp lệ hoặc chưa được hỗ trợ.");
 
-        if (string.IsNullOrWhiteSpace(payloadJson)) return Unsupported();
+        if (string.IsNullOrWhiteSpace(payloadJson))
+            return Unsupported();
         try
         {
             using var document = JsonDocument.Parse(payloadJson);
@@ -60,12 +61,14 @@ public static class ActivityViewEncoder
                 QuizExercise.Version => ExerciseType.Quiz,
                 _ => (ExerciseType?)null
             };
-            if (type is null) return Unsupported();
+            if (type is null)
+                return Unsupported();
             ExerciseSchema.Validate(type.Value, payloadJson, answerJson);
             if (type == ExerciseType.Quiz)
             {
                 var quiz = QuizExercise.Read(payloadJson, answerJson);
-                if (quiz.Prompt.Questions.Length != maxPoints) return Unsupported();
+                if (quiz.Prompt.Questions.Length != maxPoints)
+                    return Unsupported();
                 return new(id, position, "quiz", schemaVersion, exerciseId, evaluatorVersion, quiz.Prompt.Prompt,
                     MaxPoints: maxPoints, Required: required, Questions: quiz.Prompt.Questions.Select(question =>
                         new QuizQuestionView(question.Id, question.Prompt, question.Options, question.Passage,

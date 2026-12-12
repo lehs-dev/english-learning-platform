@@ -97,7 +97,8 @@ internal sealed class AdminReviewStore(StudyDbContext db) : IAdminReviewQueries
             .Where(c => c.Id == item.CourseVersionId && c.Revision == item.Revision && matchingRows.Any())
             .Include(c => c.Sections).ThenInclude(s => s.Lessons).ThenInclude(l => l.Blocks).ThenInclude(b => b.Exercise)
             .Include(c => c.Topics).AsSingleQuery().SingleOrDefaultAsync(ct);
-        if (version is null) return null;
+        if (version is null)
+            return null;
         var activeVersionId = await db.Set<PublicationWindow>().AsNoTracking()
             .Where(window => window.CourseId == version.CourseId && window.EndedAt == null)
             .Select(window => (Guid?)window.CourseVersionId).SingleOrDefaultAsync(ct);

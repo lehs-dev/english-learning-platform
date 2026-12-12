@@ -22,7 +22,8 @@ public sealed record LeaderboardPeriod
 
     public static LeaderboardPeriod At(LeaderboardPeriodKind kind, DateTimeOffset instant)
     {
-        if (kind == LeaderboardPeriodKind.AllTime) return new(kind, null, null);
+        if (kind == LeaderboardPeriodKind.AllTime)
+            return new(kind, null, null);
         if (!Enum.IsDefined(kind))
             throw new DomainException("leaderboard.invalid_period", "Choose daily, weekly, monthly or all-time.");
 

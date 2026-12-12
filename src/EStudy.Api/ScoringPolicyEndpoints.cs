@@ -24,7 +24,8 @@ internal static class ScoringPolicyEndpoints
         group.MapPost("/{id:guid}/{operation}", (HttpContext ctx, Guid id, string operation, JsonElement input, IScoringPolicies service, CancellationToken ct) =>
         {
             ctx.Response.Headers.CacheControl = "no-store";
-            if (operation is not ("edit" or "approve" or "activate")) throw new UseCaseException(404, "policy.not_found", "Operation not found.");
+            if (operation is not ("edit" or "approve" or "activate"))
+                throw new UseCaseException(404, "policy.not_found", "Operation not found.");
             return service.ChangeAsync(operation, id, ScoringPolicyInput.Parse(input, operation), ct);
         });
     }

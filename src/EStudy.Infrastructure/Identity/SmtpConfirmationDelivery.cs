@@ -52,7 +52,10 @@ internal sealed class SmtpConfirmationDelivery(SmtpSettings settings,
         };
         if (settings.Username is { Length: > 0 } username)
             smtp.Credentials = new NetworkCredential(username, settings.Password);
-        try { await smtp.SendMailAsync(message, ct); }
+        try
+        {
+            await smtp.SendMailAsync(message, ct);
+        }
         catch (SmtpException)
         {
             // Database changes are already committed. Do not log exception text or message contents.
