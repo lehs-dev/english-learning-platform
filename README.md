@@ -2,16 +2,38 @@
 
 Ứng dụng học tiếng Anh chạy cục bộ với React, ASP.NET Core 10 và SQL Server.
 
-## Chạy bản demo
+## Phát triển local
 
-Nếu chưa có `.env`, sao chép `.env.example` thành `.env` và đặt mật khẩu riêng cho môi trường demo. Khởi động bằng `bash scripts/academic-demo.sh up` và dừng bằng `bash scripts/academic-demo.sh down`.
+Docker chỉ chạy SQL Server; API và Vite chạy trực tiếp trên máy để dễ debug và kiểm thử. Nếu chưa có `.env`, sao chép `.env.example` thành `.env` rồi đặt mật khẩu SQL local.
 
-| Vai trò | Địa chỉ mặc định |
-| --- | --- |
-| Khách | [localhost:5173](http://localhost:5173/) |
-| Học viên | [localhost:5174](http://localhost:5174/) |
-| Giảng viên | [localhost:5175](http://localhost:5175/) |
-| Quản trị viên | [localhost:5176/admin](http://localhost:5176/admin) |
+Trong terminal thứ nhất, khởi động database:
+
+```sh
+set -a
+source .env
+set +a
+bash scripts/academic-demo.sh sql
+```
+
+Trong terminal thứ hai, build backend, nạp dữ liệu demo lần đầu rồi chạy API local:
+
+```sh
+set -a
+source .env
+set +a
+dotnet build EStudy.slnx --configuration Release
+bash scripts/academic-demo.sh seed
+bash scripts/academic-demo.sh api
+```
+
+Trong terminal thứ ba, chạy frontend local:
+
+```sh
+npm --prefix client ci
+npm --prefix client run dev
+```
+
+Mở [localhost:5173](http://localhost:5173/). Vite proxy các request API đến API local tại `localhost:5080`. Dừng API và frontend bằng `Ctrl+C`; database giữ dữ liệu trong Docker volume.
 
 ## Cấu trúc mã nguồn
 
