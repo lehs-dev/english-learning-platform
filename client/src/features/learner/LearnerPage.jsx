@@ -1,10 +1,10 @@
+import { LoadState } from '../../shared/ui/LoadState.jsx';
 import {
   CourseHub,
   CurriculumPanel,
   CurriculumVocabularyPage,
-  LoadState,
-} from '../../academic-courses';
-import { contentDefault } from '../../authored';
+} from '../courses/index.js';
+import { contentDefault } from '../self-study/data/authoredCatalog.js';
 import {
   GrammarPage,
   PronunciationPage,
@@ -12,13 +12,17 @@ import {
   RoadmapStudy,
   TypingPage,
   VideoPage,
-} from '../../study/StudyPages';
-import { VocabularyPage } from '../../study/VocabularyPage';
-import { skillByRoute, StudyHero } from '../../study/StudyUI';
-import { Panel } from './Panel';
-import { Home } from './Home';
-import { LearningActivity, Ranking, History } from './Progress';
-import { Profile } from './Profile';
+} from '../self-study/studyPages.js';
+import { skillByRoute, StudyHero } from '../self-study/StudyUI.jsx';
+import { VocabularyPage } from '../self-study/VocabularyPage.jsx';
+import { LearnerHome } from './LearnerHome.jsx';
+import { LearnerPanel } from './LearnerPanel.jsx';
+import { LearnerProfile } from './LearnerProfile.jsx';
+import {
+  LearnerActivity,
+  LearnerHistory,
+  LearnerRanking,
+} from './LearnerProgress.jsx';
 
 const pages = {
   'go-cau': TypingPage,
@@ -61,7 +65,7 @@ export function LearnerPage({
       : undefined;
   if (!base || base === 'landing' || base === 'tu-dien')
     page = (
-      <Home
+      <LearnerHome
         {...{ data, catalog, site, check, busy, openDictionary, materials }}
       />
     );
@@ -124,18 +128,18 @@ export function LearnerPage({
           sub="Xem nhịp học 7 ngày, kết quả các buổi luyện và thứ hạng XP."
           action={{ to: '/lo-trinh', label: 'Mở lộ trình' }}
         />
-        <LearningActivity data={data} />
+        <LearnerActivity data={data} />
         <div className="study-progress-layout">
-          <Ranking account={account} />
-          <History data={data} />
+          <LearnerRanking account={account} />
+          <LearnerHistory data={data} />
         </div>
       </>
     );
   else if (base === 'cai-dat' && params.get('tab') === 'activity')
-    page = <History data={data} />;
+    page = <LearnerHistory data={data} />;
   else if (base === 'cai-dat')
     page = (
-      <Profile
+      <LearnerProfile
         data={data}
         refresh={refresh}
         notify={notify}
@@ -144,15 +148,15 @@ export function LearnerPage({
     );
   else if (base === 'phap-ly')
     page = (
-      <Panel title="Thông tin bản demo">
+      <LearnerPanel title="Thông tin bản demo">
         <p>{contentDefault.site.legal}</p>
-      </Panel>
+      </LearnerPanel>
     );
   else
     page = (
-      <Panel title="Không tìm thấy trang">
+      <LearnerPanel title="Không tìm thấy trang">
         <a href="#/">Về trang chủ →</a>
-      </Panel>
+      </LearnerPanel>
     );
 
   return skill ? (

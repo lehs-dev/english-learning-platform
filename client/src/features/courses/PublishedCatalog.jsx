@@ -1,13 +1,10 @@
 import { useId, useState } from 'react';
-import { useRemote } from '../../academic';
-import {
-  courseLevels,
-  courseSkills,
-  courseTopics,
-} from '../../course-metadata';
-import { FilterSelect, SearchField } from '../../v6/ui';
-import { LoadState } from '../../shared/LoadState';
-import { CourseTile } from './CourseTile';
+import { useRemote } from '../../shared/api/useRemote.js';
+import { courseLevels, courseSkills, courseTopics } from './courseMetadata.js';
+import { FilterSelect } from '../../shared/ui/FilterSelect.jsx';
+import { SearchField } from '../../shared/ui/SearchField.jsx';
+import { LoadState } from '../../shared/ui/LoadState.jsx';
+import { CourseTile } from './CourseTile.jsx';
 
 const emptyFilters = { q: '', level: '', skill: '', topic: '', teacher: '' };
 

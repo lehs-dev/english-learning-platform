@@ -1,4 +1,4 @@
-import { courseHref } from './routes';
+import { courseHref } from './courseRoutes.js';
 
 export function LessonContentCounts({ item, id }) {
   return (

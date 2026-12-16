@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { academic, useRemote } from '../../academic';
-import { savedVideoLinks } from '../../preferences';
-import { go } from '../../shared/navigation';
+import { requestApi, useRemote } from '../../shared/api/useRemote.js';
+import { savedVideoLinks } from './preferences.js';
+import { go } from '../../shared/navigation/useHashRoute.js';
 
 function readVideos(accountId) {
   try {
@@ -87,7 +87,7 @@ export function useLearner(account, materialModule, notify) {
           await home.reload();
         }
         if ('accent' in changes && current.current.accent !== changes.accent) {
-          await academic(
+          await requestApi(
             '/demo/profile',
             { ...current.current.preferences, accent: changes.accent },
             account.id
@@ -105,7 +105,7 @@ export function useLearner(account, materialModule, notify) {
             .map(key => [key, changes[key]])
         );
         if (!Object.keys(bank).length) return;
-        await academic('/demo/bank', bank, account.id);
+        await requestApi('/demo/bank', bank, account.id);
         current.current = { ...current.current, ...bank };
         await home.reload();
       });
@@ -115,7 +115,7 @@ export function useLearner(account, materialModule, notify) {
   }
 
   async function finishOnboarding(values) {
-    await academic(
+    await requestApi(
       '/demo/profile',
       { ...values, name: data.name, revision: data.preferences.revision },
       account.id
@@ -130,7 +130,7 @@ export function useLearner(account, materialModule, notify) {
     if (busy) return;
     setBusy(true);
     try {
-      await academic('/demo/check-in', {}, account.id);
+      await requestApi('/demo/check-in', {}, account.id);
       await home.reload();
       notify('Điểm danh thành công!');
     } catch (error) {

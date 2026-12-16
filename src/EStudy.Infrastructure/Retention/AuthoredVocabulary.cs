@@ -1,6 +1,7 @@
 using EStudy.Domain.Retention;
-using EStudy.Infrastructure.AcademicDemo;
 using EStudy.Infrastructure.Persistence;
+using EStudy.Infrastructure.Persistence.SelfStudy;
+using EStudy.Infrastructure.Retention.Library;
 using Microsoft.EntityFrameworkCore;
 
 namespace EStudy.Infrastructure.Retention;
@@ -24,28 +25,28 @@ internal static class AuthoredVocabulary
                         EF.Functions.Collate(
                             entry.Source,
                             "Latin1_General_100_BIN2"
-                        ) == LocalDemoVocabulary.Source
+                        ) == VocabularySourceMetadata.LegacySource
                         || includeAcademic
                             && EF.Functions.Collate(
                                 entry.Source,
                                 "Latin1_General_100_BIN2"
-                            ) == AcademicVocabulary.Source
+                            ) == VocabularySourceMetadata.AuthoredSource
                     )
                     && EF.Functions.Collate(
                         entry.LicenseCode,
                         "Latin1_General_100_BIN2"
-                    ) == LocalDemoVocabulary.LicenseCode
+                    ) == VocabularySourceMetadata.AuthoredLicense
                 )
                 || (
                     includeAcademic
                     && EF.Functions.Collate(
                         entry.Source,
                         "Latin1_General_100_BIN2"
-                    ) == AcademicVocabulary.WorkbookSource
+                    ) == VocabularySourceMetadata.WorkbookSource
                     && EF.Functions.Collate(
                         entry.LicenseCode,
                         "Latin1_General_100_BIN2"
-                    ) == AcademicVocabulary.WorkbookLicense
+                    ) == VocabularySourceMetadata.WorkbookLicense
                 )
             )
         );
@@ -54,7 +55,7 @@ internal static class AuthoredVocabulary
         db.Set<VocabularyEntry>()
             .AsNoTracking()
             .Where(entry =>
-                !db.Set<AcademicMaterialRow>()
+                !db.Set<StudyMaterialRow>()
                     .Any(row =>
                         row.VocabularyEntryId == entry.Id && row.IsArchived
                     )

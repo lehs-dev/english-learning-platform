@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import { academic, useRemote } from '../../../academic';
-import { LoadState } from '../../../shared/LoadState';
-import { Button, Card, Modal, SearchField } from '../../../v6/ui';
+import { requestApi, useRemote } from '../../../shared/api/useRemote.js';
+import { LoadState } from '../../../shared/ui/LoadState.jsx';
+import { Button } from '../../../shared/ui/Button.jsx';
+import { Card } from '../../../shared/ui/Card.jsx';
+import { Modal } from '../../../shared/ui/Modal.jsx';
+import { SearchField } from '../../../shared/ui/SearchField.jsx';
 
 export function usePublishedCourses(accountId) {
   const [publishedPage, setPublishedPage] = useState(1);
@@ -50,7 +53,7 @@ export function PublishedCourses({
     await perform(async () => {
       setTakedownError('');
       const restore = takedown.row.isBlocked;
-      await academic(
+      await requestApi(
         `/admin/courses/${takedown.row.id}/${restore ? 'restore' : 'takedown'}`,
         {
           expectedAccountId: accountId,

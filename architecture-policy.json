@@ -1,0 +1,37 @@
+{
+  "backend": {
+    "projectReferences": {
+      "EStudy.Domain": [],
+      "EStudy.Application": ["EStudy.Domain"],
+      "EStudy.Infrastructure": ["EStudy.Domain", "EStudy.Application"],
+      "EStudy.Api": ["EStudy.Application", "EStudy.Infrastructure"]
+    },
+    "innerLayers": ["EStudy.Domain", "EStudy.Application"],
+    "adapterNamespaces": [
+      "Microsoft.AspNetCore",
+      "Microsoft.EntityFrameworkCore",
+      "Microsoft.Data.SqlClient",
+      "SkiaSharp"
+    ],
+    "apiCompositionPaths": [
+      "src/EStudy.Api/Program.cs",
+      "src/EStudy.Api/Hosting/**"
+    ],
+    "developmentNamespace": "EStudy.Infrastructure.Development",
+    "developmentSourcePath": "src/EStudy.Infrastructure/Development/**",
+    "developmentCompositionPaths": ["src/EStudy.Infrastructure/DependencyInjection.cs"],
+    "retiredNamespaces": ["EStudy.Infrastructure.AcademicDemo"]
+  },
+  "frontend": {
+    "htmlEntry": "client/index.html",
+    "bootstrap": "client/src/main.jsx",
+    "sourceRoot": "client/src",
+    "compositionRoot": "client/src/app",
+    "featureRoot": "client/src/features",
+    "sharedRoot": "client/src/shared",
+    "publicRoot": "client/public",
+    "retiredPaths": ["client/src/study", "client/src/v6"],
+    "speechManifest": "client/src/features/self-study/speech-clips.json",
+    "speechAssetDirectory": "client/public/media/speech"
+  }
+}

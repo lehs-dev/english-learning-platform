@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Brand } from '../../Landing51';
-import { useAuthForm } from './useAuthForm';
+import { Brand } from '../../shared/ui/Brand.jsx';
+import { useAuthForm } from './useAuthForm.js';
 
 export function Auth({
   mode,

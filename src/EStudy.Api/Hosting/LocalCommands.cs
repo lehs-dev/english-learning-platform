@@ -1,4 +1,6 @@
-using EStudy.Infrastructure.AcademicDemo;
+using EStudy.Infrastructure.Development;
+using EStudy.Infrastructure.Development.Seeding;
+using EStudy.Infrastructure.Development.Upgrades;
 using EStudy.Infrastructure.Identity;
 using EStudy.Infrastructure.Persistence;
 using EStudy.Infrastructure.Retention;
@@ -11,9 +13,9 @@ internal static class LocalCommands
     > Commands = new(StringComparer.Ordinal)
     {
         ["--seed-demo"] = app =>
-            AcademicBootstrap.RunAsync(app.Services, reset: false),
+            DemoBootstrap.RunAsync(app.Services, reset: false),
         ["--reset-demo"] = app =>
-            AcademicBootstrap.RunAsync(app.Services, reset: true),
+            DemoBootstrap.RunAsync(app.Services, reset: true),
         ["--seed-demo-vocabulary"] = app =>
             LocalDemoVocabulary.SeedAsync(app.Services),
         ["--seed-demo-curriculum"] = app =>
@@ -35,8 +37,22 @@ internal static class LocalCommands
 
         return (
             args.Where(arg => !Commands.ContainsKey(arg)).ToArray(),
-            commands.Length == 0 ? null : Commands[commands[0]]
+            commands.Length == 0
+                ? null
+                : app => RunDevelopmentCommandAsync(app, Commands[commands[0]])
         );
+    }
+
+    private static Task RunDevelopmentCommandAsync(
+        WebApplication app,
+        Func<WebApplication, Task> command
+    )
+    {
+        if (!app.Environment.IsDevelopment())
+            throw new InvalidOperationException(
+                "Local commands require the Development environment."
+            );
+        return command(app);
     }
 
     private static Task SeedLocalAsync(WebApplication app)

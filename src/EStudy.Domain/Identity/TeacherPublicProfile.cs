@@ -52,10 +52,10 @@ public sealed class TeacherPublicProfile
         Check(expected, next);
         if (Status == TeacherProfileStatus.Pending)
             throw Conflict();
-        var n = Text(name, 160);
-        var i = Text(introduction, 2000);
-        var s = Text(specialties, 500);
-        var e = Text(experience, 2000);
+        var displayName = Text(name, 160);
+        var introductionText = Text(introduction, 2000);
+        var specialtyText = Text(specialties, 500);
+        var experienceText = Text(experience, 2000);
         string[] allowed = ["A1", "A2", "B1", "B2", "C1", "C2"];
         if (
             levels is null
@@ -73,10 +73,10 @@ public sealed class TeacherPublicProfile
                 "teacher_profile.invalid",
                 "Bằng cấp tối đa 1.000 ký tự."
             );
-        DisplayName = n;
-        Introduction = i;
-        Specialties = s;
-        Experience = e;
+        DisplayName = displayName;
+        Introduction = introductionText;
+        Specialties = specialtyText;
+        Experience = experienceText;
         if (credentials is not null)
             Qualifications = credentials;
         Levels =

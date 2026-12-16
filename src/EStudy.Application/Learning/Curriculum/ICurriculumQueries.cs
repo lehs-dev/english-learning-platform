@@ -5,14 +5,14 @@ namespace EStudy.Application.Learning;
 public interface ICurriculumQueries
 {
     // Latest published version per path as of now, then level filter, stable order and page.
-    Task<IReadOnlyList<CurriculumSummaryDto>> ListAsync(
+    Task<IReadOnlyList<CurriculumSummaryResponse>> ListAsync(
         ProficiencyLevel? level,
         DateTimeOffset now,
         int offset,
         int take,
         CancellationToken ct
     );
-    Task<PathSelectionDto?> ActiveSelectionAsync(
+    Task<LearningPathSelectionResponse?> ActiveSelectionAsync(
         Guid learnerId,
         CancellationToken ct
     );
@@ -20,7 +20,7 @@ public interface ICurriculumQueries
     // Current published version or a published version the learner selected in the past.
     // Order by position then ID. Project owned pinned lesson facts and live resource availability.
     // Bound projections at MaxDetailChapters + 1 and MaxDetailItemsPerChapter + 1 for overflow detection.
-    Task<CurriculumDetailData?> DetailAsync(
+    Task<CurriculumDetailProjection?> DetailAsync(
         Guid learnerId,
         Guid versionId,
         DateTimeOffset now,

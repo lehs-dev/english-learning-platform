@@ -2,21 +2,34 @@ namespace EStudy.Application.Engagement;
 
 public interface IDailyPlanStore
 {
-    Task<DailyPlanView> GetAsync(
+    Task<DailyPlanState?> ReadForDateAsync(
         Guid learnerId,
-        DateOnly? date,
+        DateOnly date,
         CancellationToken ct
     );
-    Task<DailyPlanView> ChangeAsync(
+    Task<DailyPlanState?> FindForUpdateAsync(
         Guid learnerId,
-        DailyPlanInput input,
-        bool regenerate,
+        DateOnly date,
         CancellationToken ct
     );
-    Task<DailyPlanLaunch> ResolveAsync(
+    Task<DailyPlanState?> ReadAsync(
         Guid learnerId,
         Guid planId,
-        Guid taskId,
         CancellationToken ct
     );
+    Task<DailyPlanReceiptSnapshot?> FindReceiptAsync(
+        Guid learnerId,
+        Guid requestId,
+        CancellationToken ct
+    );
+    void Add(DailyPlanState plan);
+    void Replace(DailyPlanState plan);
+    void AddReceipt(
+        Guid learnerId,
+        Guid requestId,
+        Guid planId,
+        DateOnly date,
+        Guid? expectedRevision
+    );
+    Task SaveAsync(CancellationToken ct);
 }

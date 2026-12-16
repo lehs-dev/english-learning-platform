@@ -1,70 +1,117 @@
 # EStudy
 
-Ứng dụng học tiếng Anh chạy cục bộ với React, ASP.NET Core 10 và SQL Server.
+Nền tảng học tiếng Anh với React, ASP.NET Core 10 và SQL Server. Host hiện phục vụ phát triển và trình diễn cục bộ; triển khai production chưa được bật.
 
-## Phát triển local
+## Bắt đầu đọc mã nguồn
 
-Docker chỉ chạy SQL Server; API và Vite chạy trực tiếp trên máy để dễ debug và kiểm thử. Nếu chưa có `.env`, sao chép `.env.example` thành `.env` rồi đặt mật khẩu SQL local.
+Đọc [kiến trúc và quy ước](docs/architecture.md) để biết ranh giới các tầng, cách tìm một chức năng và cách thay đổi hợp đồng API. Đọc [database](docs/database.md) trước khi tạo hoặc thay đổi schema.
 
-Trong terminal thứ nhất, khởi động database:
+| Vị trí | Trách nhiệm |
+| --- | --- |
+| `src/EStudy.Domain` | Trạng thái, quy tắc và bất biến nghiệp vụ; không phụ thuộc framework |
+| `src/EStudy.Application` | Điều phối thao tác, kiểm tra quyền theo ngữ cảnh, khai báo các cổng truy cập dữ liệu/dịch vụ |
+| `src/EStudy.Infrastructure` | EF Core, Identity, media, email và các adapter; dữ liệu/công cụ demo riêng trong `Development/` |
+| `src/EStudy.Api/Endpoints` | HTTP, request/response và gọi Application |
+| `src/EStudy.Api/Hosting` | Cấu hình host, middleware và composition root |
+| `client/src/app` | Ghép ứng dụng và chọn màn hình |
+| `client/src/features` | Giao diện theo tính năng; tự học nằm trong `self-study/` |
+| `client/src/shared` | Thành phần dùng chung, HTTP client và contract sinh từ OpenAPI |
+| `client/src/styles` | CSS đặt tên theo mục đích |
+| `contracts/EStudy.Api.json` | OpenAPI sinh từ chính endpoint của backend |
 
-```sh
+## Chạy cục bộ
+
+Cài SDK được chỉ định trong `global.json` và Node.js 22. Docker dùng để chạy SQL Server.
+
+Sao chép `.env.example` thành `.env` và điền mật khẩu SQL Server cùng mật khẩu các tài khoản demo. Mật khẩu SQL phải thỏa chính sách của SQL Server.
+
+Nếu dùng `.env` từ phiên bản cũ, đổi tiền tố các biến tài khoản `AcademicDemo__` thành `LocalDemo__`.
+
+Khởi động SQL Server từ thư mục gốc và chờ server sẵn sàng:
+
+```bash
+docker compose up -d
+docker compose logs -f sqlserver
+```
+
+Trong terminal chạy API, nạp cấu hình và chọn database demo:
+
+```bash
 set -a
 source .env
 set +a
-bash scripts/academic-demo.sh sql
+export Application__Mode=LocalDemo
+export LocalDemo__SqlPassword="$MSSQL_SA_PASSWORD"
+export ConnectionStrings__StudyDb="Server=tcp:127.0.0.1,${MSSQL_PORT:-1433};Database=EStudyDemo;User Id=sa;Encrypt=True;TrustServerCertificate=True"
+export DevelopmentMedia__Enabled=true
+export DevelopmentMedia__AllowTeacherUploads=true
 ```
 
-Trong terminal thứ hai, build backend, nạp dữ liệu demo lần đầu rồi chạy API local:
+Tạo database và dữ liệu demo lần đầu, rồi chạy API:
 
-```sh
-set -a
-source .env
-set +a
-dotnet build EStudy.slnx --configuration Release
-bash scripts/academic-demo.sh seed
-bash scripts/academic-demo.sh api
+```bash
+dotnet run --project src/EStudy.Api -- --seed-demo
+dotnet run --project src/EStudy.Api
 ```
 
-Trong terminal thứ ba, chạy frontend local:
+Trong terminal khác, chạy giao diện:
 
-```sh
+```bash
 npm --prefix client ci
 npm --prefix client run dev
 ```
 
-Mở [localhost:5173](http://localhost:5173/). Vite proxy các request API đến API local tại `localhost:5080`. Dừng API và frontend bằng `Ctrl+C`; database giữ dữ liệu trong Docker volume.
+Mở [localhost:5173](http://localhost:5173/). Vite chuyển tiếp API đến [localhost:5080](http://localhost:5080/). Dừng SQL Server bằng `docker compose down`. Dữ liệu được giữ trong volume `estudy-demo_estudy-sql`.
 
-## Cấu trúc mã nguồn
+### Cấu hình demo và database mới
 
-- `src/EStudy.Domain` định nghĩa thực thể và quy tắc nghiệp vụ.
-- `src/EStudy.Application` điều phối các ca sử dụng và khai báo các giao diện truy cập dữ liệu.
-- `src/EStudy.Infrastructure` triển khai lưu trữ, Identity và các dịch vụ dành cho bản demo.
-- `src/EStudy.Api` cấu hình máy chủ trong `Hosting/` và đăng ký các nhóm HTTP trong `ApiEndpoints.cs`.
-- `client/src/main.jsx` khởi động giao diện. Các màn hình theo vai trò nằm trong `features/`, các bài luyện nằm trong `study/`.
-- Mỗi khai báo class, record, struct, enum, interface hoặc type của C# và TypeScript nằm trong một file riêng, đặt tên theo type.
+Cấu hình trên chọn `Application__Mode=LocalDemo` và database `EStudyDemo`. Profile `http` của API chọn môi trường `Development`. Các biến tài khoản có tiền tố `LocalDemo__`, ví dụ `LocalDemo__StudentEmail`.
 
-## Build và kiểm tra
+Migration `InitialSchema` dành cho database mới. Lệnh `--reset-demo` xóa và tạo lại database demo. Chi tiết và cách kiểm tra SQL nằm trong [hướng dẫn database](docs/database.md). Build, kiểm tra model và sinh OpenAPI không yêu cầu SQL Server đang chạy.
 
-Từ thư mục gốc, dùng .NET SDK 10 và Node.js 22 hoặc mới hơn. API yêu cầu runtime .NET 10.0.16 hoặc bản vá mới hơn của .NET 10.
+## Kiểm tra thay đổi
 
-```sh
-dotnet build EStudy.slnx -c Release
+Các lệnh sau tương ứng với các cổng kiểm tra trong CI:
+
+```bash
+dotnet tool restore
+python3 scripts/check-architecture.py
+python3 -m unittest discover -s tests/architecture -v
+dotnet csharpier check src tests/EStudy.Core.Tests
+dotnet build EStudy.slnx -c Release -p:OpenApiGenerateDocumentsOnBuild=true
+dotnet run --project tests/EStudy.Core.Tests -c Release --no-build
+dotnet ef migrations has-pending-model-changes --project src/EStudy.Infrastructure --startup-project src/EStudy.Api -c Release --no-build
 npm --prefix client ci
-npm --prefix client run build
-npm --prefix client test
-node scripts/export-v62-catalog.mjs --check
-```
-
-## Định dạng mã nguồn
-
-CSharpier và Prettier dùng độ rộng mục tiêu 80 ký tự. Các danh sách tham số dài được trình bày theo chiều dọc. Để một dòng trống giữa các endpoint. CSharpier bỏ qua các migration do EF Core sinh.
-
-Chạy `dotnet tool restore` khi thiết lập dự án. Dùng các lệnh sau để kiểm tra định dạng.
-
-```sh
-dotnet csharpier check src
+npm --prefix client run architecture:check
+npm --prefix client run contracts:check
 npm --prefix client run format:check
+npm --prefix client run typecheck
+npm --prefix client test
+node scripts/export-study-catalog.mjs --check
+npm --prefix client run build
 ```
 
-Để áp dụng định dạng, chạy `dotnet csharpier format src` và `npm --prefix client run format`.
+`Core.Tests` là chương trình kiểm tra hành vi Domain/Application có mã thoát khác 0 khi thất bại. Nó không cần SQL Server. Bộ kiểm tra này chưa thay thế kiểm thử tích hợp SQL Server hoặc kiểm thử trình duyệt.
+
+## Cập nhật hợp đồng API
+
+Sau khi thay đổi request/response/endpoint:
+
+```bash
+dotnet build src/EStudy.Api -c Release -p:OpenApiGenerateDocumentsOnBuild=true
+npm --prefix client run contracts:generate
+npm --prefix client run typecheck
+```
+
+Commit cùng lúc schema và TypeScript được sinh. Không sửa tay `client/src/shared/api/generated/schema.d.ts`. Một số màn hình vẫn dùng JSX: `typecheck` kiểm tra TypeScript được giữ lại, không có nghĩa toàn bộ JavaScript đã được kiểm tra tĩnh.
+
+## Định dạng
+
+CSharpier và Prettier là nguồn quy tắc định dạng. Migration do EF sinh được loại khỏi CSharpier.
+
+```bash
+dotnet csharpier format src tests/EStudy.Core.Tests
+npm --prefix client run format
+```
+
+Tên file C# trùng type cấp cao nhất; mỗi file một type. Frontend dùng PascalCase cho component, camelCase cho hook/helper; alias contract có thể gom trong một module theo ngữ cảnh. Quy tắc chi tiết và các ngoại lệ được ghi trong [tài liệu kiến trúc](docs/architecture.md).

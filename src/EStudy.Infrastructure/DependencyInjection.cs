@@ -1,16 +1,47 @@
 using EStudy.Application.Analytics;
 using EStudy.Application.Common;
 using EStudy.Application.Content;
+using EStudy.Application.Content.Authoring;
+using EStudy.Application.Content.EditorialReview;
+using EStudy.Application.Content.Materials;
+using EStudy.Application.Content.QuestionBank;
+using EStudy.Application.Discussions;
 using EStudy.Application.Engagement;
-using EStudy.Application.Governance;
+using EStudy.Application.Feedback;
 using EStudy.Application.Identity;
+using EStudy.Application.Identity.Accounts;
+using EStudy.Application.Identity.Administration;
+using EStudy.Application.Identity.TeacherApplications;
 using EStudy.Application.Learning;
 using EStudy.Application.Media;
 using EStudy.Application.Retention;
-using EStudy.Infrastructure.AcademicDemo;
+using EStudy.Application.Site;
+using EStudy.Application.Speech;
+using EStudy.Infrastructure.Analytics;
+using EStudy.Infrastructure.Configuration;
+using EStudy.Infrastructure.Content;
+using EStudy.Infrastructure.Content.Authoring;
+using EStudy.Infrastructure.Content.EditorialReview;
+using EStudy.Infrastructure.Content.Materials;
+using EStudy.Infrastructure.Content.QuestionBank;
+using EStudy.Infrastructure.Development;
+using EStudy.Infrastructure.Development.Seeding;
+using EStudy.Infrastructure.Discussions;
+using EStudy.Infrastructure.Feedback;
 using EStudy.Infrastructure.Identity;
+using EStudy.Infrastructure.Identity.Access;
+using EStudy.Infrastructure.Identity.Accounts;
+using EStudy.Infrastructure.Identity.Administration;
+using EStudy.Infrastructure.Identity.Authorization.Mutations;
+using EStudy.Infrastructure.Identity.Authorization.Queries;
+using EStudy.Infrastructure.Identity.Teachers.Partnership;
+using EStudy.Infrastructure.Learning;
+using EStudy.Infrastructure.Media;
 using EStudy.Infrastructure.Persistence;
 using EStudy.Infrastructure.Retention;
+using EStudy.Infrastructure.SelfStudy;
+using EStudy.Infrastructure.Site;
+using EStudy.Infrastructure.Speech;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -37,6 +68,16 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork, StudyUnitOfWork>();
         services.AddSingleton(TimeProvider.System);
         services.AddHttpContextAccessor();
+        services.AddSingleton(
+            ApplicationRuntimeOptions.Read(config, environment)
+        );
+        services.AddScoped<
+            ITrialAccountProvider,
+            DevelopmentTrialAccountProvider
+        >();
+        services.AddScoped<StudyFixtureSeed>();
+        services.AddScoped<DemoVocabularyLibrarySeed>();
+        services.AddScoped<LegacyVocabularyBankImport>();
 
         var keys = DataProtectionDirectory.Open(config, environment);
         services
@@ -52,7 +93,17 @@ public static class DependencyInjection
         AddLearning(services);
         AddEngagement(services);
         AddVocabulary(services);
-        AddAcademicDemo(services);
+        services.AddDiscussions();
+        services.AddAccountAdministration();
+        services.AddContentAuthoring();
+        services.AddAccountServices();
+        services.AddSelfStudy();
+        services.AddScoped<SiteQueries>();
+        services.AddScoped<ISiteQueries>(provider =>
+            provider.GetRequiredService<SiteQueries>()
+        );
+        services.AddWorkspaceReports();
+        services.AddScoped<ISpeechSynthesizer, LocalSpeechSynthesizer>();
         return services;
     }
 
@@ -93,7 +144,7 @@ public static class DependencyInjection
         services.Configure<DataProtectionTokenProviderOptions>(o =>
             o.TokenLifespan = TimeSpan.FromHours(24)
         );
-        services.AddScoped<IRegistrationAccess, RegistrationAccess>();
+        services.AddIdentityAccessServices();
         services.AddScoped<SmtpConfirmationDelivery>();
         services.AddScoped<IConfirmationDelivery>(s =>
             s.GetRequiredService<SmtpConfirmationDelivery>()
@@ -104,76 +155,88 @@ public static class DependencyInjection
         services.AddScoped<ITeacherRecoveryDelivery>(s =>
             s.GetRequiredService<SmtpConfirmationDelivery>()
         );
-        services.AddSingleton<PasswordRecoveryThrottle>();
-        services.AddScoped<IPasswordRecoveryAccess, PasswordRecoveryAccess>();
-        services.AddScoped<PasswordRecoveryUseCases>();
-        services.AddScoped<RegistrationUseCases>();
-        services.AddScoped<IIdentityAccess, IdentityAccess>();
+        services.AddScoped<PasswordRecoveryService>();
+        services.AddScoped<RegistrationService>();
     }
 
     private static void AddGovernance(IServiceCollection services)
     {
         services.AddScoped<MfaSessionContext>();
         services.AddScoped<IGovernanceProofSource, AdminMfaProofSource>();
-        services.AddScoped<GovernanceAuthority>();
-        services.AddScoped<EngagementModerationAuthority>();
-        services.AddScoped<IEngagementModerationAuthority>(s =>
-            s.GetRequiredService<EngagementModerationAuthority>()
-        );
-        services.AddScoped<EngagementModerationStore>();
-        services.AddScoped<IGovernedModeration, GovernedModeration>();
-        services.AddScoped<GovernanceMutationStore>();
-        services.AddScoped<IGovernanceMutations>(s =>
-            s.GetRequiredService<GovernanceMutationStore>()
-        );
-        services.AddScoped<IGovernanceQueries, GovernanceQueries>();
-        services.AddScoped<IGovernedAdminRead, GovernedAdminRead>();
+        services.AddScoped<
+            IGovernanceAuthorityStore,
+            SqlGovernanceAuthorityStore
+        >();
+        services.AddScoped<AccountGovernanceAuthority>();
+        services.AddEngagementModeration();
+        services.AddGovernanceMutations();
+        services.AddAccountGovernanceQueries();
+        services.AddScoped<IAuthorizationContext, SqlAuthorizationContext>();
+        services.AddScoped<IGovernedAdminRead, GovernedAdminReadService>();
+        services.AddScoped<ISessionIdentity, SessionIdentitySource>();
+        services.AddScoped<IAdminMfaIdentityContext, IdentityAdminMfaContext>();
+        services.AddScoped<IAdminMfaStateStore, SqlAdminMfaStateStore>();
+        services.AddScoped<
+            IAdminMfaSecretProvider,
+            DataProtectedAdminMfaSecrets
+        >();
         services.AddScoped<IAdminMfa, AdminMfaService>();
         services.AddScoped<
             IPrivilegedContentTransaction,
-            LegacyContentMutationBoundary
+            PrivilegedContentTransactionService
         >();
         services.AddScoped<IRoleInventory, RoleInventory>();
-        services.AddScoped<RoleInventoryUseCases>();
-        services.AddScoped<IAdminAnalytics, AdminAnalyticsStore>();
+        services.AddScoped<RoleInventoryService>();
+        services.AddScoped<IAdminAnalytics, AdminAnalyticsService>();
+        services.AddScoped<IAdminAnalyticsQueries, SqlAdminAnalyticsQueries>();
     }
 
     private static void AddTeachers(IServiceCollection services)
     {
         services.AddScoped<ITeacherApplicationStore, TeacherApplicationStore>();
-        services.AddScoped<ITeacherPublicProfiles, TeacherPublicProfileStore>();
-        services.AddScoped<TeacherPublicProfileUseCases>();
-        services.AddScoped<TeacherPartnershipStore>();
-        services.AddScoped<ITeacherPartnershipStore>(sp =>
-            sp.GetRequiredService<TeacherPartnershipStore>()
+        services.AddTeacherProfiles();
+        services.AddTeacherPartnership();
+        services.AddScoped<TeacherRecoveryService>();
+        services.AddScoped<TeacherApplicationService>();
+        services.AddScoped<
+            ITeacherCourseScopeStore,
+            SqlTeacherCourseScopeStore
+        >();
+        services.AddScoped<SqlTeacherIdentityFacts>();
+        services.AddScoped<ITeacherCourseScopeIdentity>(provider =>
+            provider.GetRequiredService<SqlTeacherIdentityFacts>()
         );
-        services.AddScoped<IAcademicTeacherDecisions>(sp =>
-            sp.GetRequiredService<TeacherPartnershipStore>()
+        services.AddScoped<ITeacherSessionIdentity>(provider =>
+            provider.GetRequiredService<SqlTeacherIdentityFacts>()
         );
-        services.AddScoped<TeacherPartnershipUseCases>();
-        services.AddScoped<ITeacherRecoveryStore, TeacherRecoveryStore>();
-        services.AddScoped<TeacherRecoveryUseCases>();
-        services.AddScoped<TeacherApplicationUseCases>();
-        services.AddScoped<ITeacherCourseScopes, TeacherCourseScopeStore>();
-        services.AddScoped<TeacherCourseScopeUseCases>();
-        services.AddScoped<ITeacherAnalytics, TeacherAnalyticsStore>();
-        services.AddScoped<TeacherAnalyticsUseCases>();
-        services.AddScoped<ITeacherGuidance, TeacherGuidanceStore>();
-        services.AddScoped<TeacherGuidanceUseCases>();
+        services.AddScoped<
+            ITeacherCourseScopeUnitOfWork,
+            SqlTeacherCourseScopeUnitOfWork
+        >();
+        services.AddScoped<TeacherCourseScopeService>();
+        services.AddScoped<ITeacherAnalyticsStore, SqlTeacherAnalyticsStore>();
+        services.AddScoped<
+            ITeacherAnalyticsUnitOfWork,
+            SqlTeacherAnalyticsUnitOfWork
+        >();
+        services.AddScoped<TeacherAnalyticsService>();
+        services.AddTeacherGuidance();
     }
 
     private static void AddCourses(IServiceCollection services)
     {
         services.AddScoped<ICourseRepository, CourseStore>();
-        services.AddScoped<ICourseReviewAuditWriter, CourseReviewAuditWriter>();
+        services.AddScoped<
+            IEditorialReviewAuditWriter,
+            EditorialReviewAuditWriter
+        >();
         services.AddScoped<ICourseOrderCommit, CourseOrderCommit>();
         services.AddScoped<IStudioCourseQueries, StudioCourseQueries>();
         services.AddScoped<CourseCatalogStore>();
         services.AddScoped<ICourseCatalogReader>(sp =>
             sp.GetRequiredService<CourseCatalogStore>()
         );
-        services.AddScoped<CourseUseCases>();
-        services.AddScoped<CourseCatalogQueries>();
+        services.AddScoped<CourseCatalogService>();
 
         services.AddScoped<CoursePublicationStore>();
         services.AddScoped<ICoursePublications>(s =>
@@ -187,24 +250,27 @@ public static class DependencyInjection
             s.GetRequiredService<CourseVersionAccessStore>()
         );
         services.AddScoped<CourseVersionAccess>();
-        services.AddScoped<CourseTakedownUseCases>();
-        services.AddScoped<IScoringPolicies, ScoringPolicyStore>();
-        services.AddScoped<DemoMediaPolicy>();
-        services.AddScoped<IStudyMedia, StudyMediaStore>();
+        services.AddScoped<CourseAvailabilityService>();
+        services.AddScoped<IScoringPolicyStore, SqlScoringPolicyStore>();
+        services.AddScoped<ScoringPolicyService>();
+        services.AddStudyMedia();
         services.AddScoped<IDraftPreviewReader, DraftPreviewReader>();
-        services.AddScoped<DraftPreviewUseCases>();
-        services.AddScoped<IAdminReviewQueries, AdminReviewStore>();
-        services.AddScoped<AdminReviewQueue>();
+        services.AddScoped<DraftPreviewService>();
+        services.AddScoped<
+            IEditorialReviewQueries,
+            EditorialReviewQueryStore
+        >();
+        services.AddScoped<EditorialReviewService>();
 
-        services.AddScoped<CourseReviewEligibilityStore>();
-        services.AddScoped<ICourseReviewEligibility>(s =>
-            s.GetRequiredService<CourseReviewEligibilityStore>()
+        services.AddScoped<CourseRatingStore>();
+        services.AddScoped<ICourseRatingEligibility>(s =>
+            s.GetRequiredService<CourseRatingStore>()
         );
-        services.AddScoped<ICourseReviewRepository>(s =>
-            s.GetRequiredService<CourseReviewEligibilityStore>()
+        services.AddScoped<ICourseRatingRepository>(s =>
+            s.GetRequiredService<CourseRatingStore>()
         );
-        services.AddScoped<CourseReviewUseCases>();
-        services.AddScoped<ICourseFeedback, CourseFeedbackStore>();
+        services.AddScoped<CourseRatingService>();
+        services.AddFeedback();
     }
 
     private static void AddLearning(IServiceCollection services)
@@ -216,10 +282,10 @@ public static class DependencyInjection
         services.AddScoped<IEnrollmentQueries>(s =>
             s.GetRequiredService<EnrollmentStore>()
         );
-        services.AddScoped<EnrollmentUseCases>();
+        services.AddScoped<EnrollmentService>();
         services.AddScoped<ILearningProfileRepository, LearningProfileStore>();
-        services.AddScoped<LearnerOnboarding>();
-        services.AddScoped<LearningProfileUseCases>();
+        services.AddScoped<LearnerOnboardingService>();
+        services.AddScoped<LearningProfileService>();
 
         services.AddScoped<SessionStore>();
         services.AddScoped<ISessionRepository>(s =>
@@ -228,11 +294,9 @@ public static class DependencyInjection
         services.AddScoped<ISessionQueries>(s =>
             s.GetRequiredService<SessionStore>()
         );
-        services.AddScoped<SessionUseCases>();
-        services.AddScoped<
-            ILessonCompletionUnitOfWork,
-            LessonCompletionStore
-        >();
+        services.AddCourseSessions();
+        services.AddScoped<ILessonCompletionStore, SqlLessonCompletionStore>();
+        services.AddScoped<LessonCompletionService>();
 
         services.AddScoped<ProgressStore>();
         services.AddScoped<IProgressQueries>(s =>
@@ -241,8 +305,8 @@ public static class DependencyInjection
         services.AddScoped<ILearnerHomeQueries>(s =>
             s.GetRequiredService<ProgressStore>()
         );
-        services.AddScoped<ProgressUseCases>();
-        services.AddScoped<LearnerHomeUseCases>();
+        services.AddScoped<ProgressService>();
+        services.AddScoped<LearnerHomeService>();
         services.AddScoped<SqlCurriculumStore>();
         services.AddScoped<ICurriculumQueries>(s =>
             s.GetRequiredService<SqlCurriculumStore>()
@@ -250,30 +314,16 @@ public static class DependencyInjection
         services.AddScoped<ICurriculumSelections>(s =>
             s.GetRequiredService<SqlCurriculumStore>()
         );
-        services.AddScoped<CurriculumUseCases>();
+        services.AddScoped<CurriculumService>();
     }
 
     private static void AddEngagement(IServiceCollection services)
     {
-        services.AddScoped<StudyDayStore>();
-        services.AddScoped<IDailyPlanStore, DailyPlanStore>();
-        services.AddScoped<DailyPlanUseCases>();
-        services.AddScoped<IStudyDayQueries>(s =>
-            s.GetRequiredService<StudyDayStore>()
-        );
-        services.AddScoped<IStudyDayCheckIn>(s =>
-            s.GetRequiredService<StudyDayStore>()
-        );
-        services.AddScoped<StudyDayCheckInUseCases>();
-        services.AddScoped<IStudyActivityCommit>(s =>
-            s.GetRequiredService<StudyDayStore>()
-        );
-        services.AddScoped<IStudyPreferenceCommit>(s =>
-            s.GetRequiredService<StudyDayStore>()
-        );
+        services.AddStudyDays();
+        services.AddDailyPlanning();
         services.AddSingleton<ITimeZoneCatalogue, IanaTimeZoneCatalogue>();
         services.AddScoped<ILeaderboardQueries, SqlLeaderboardQueries>();
-        services.AddScoped<LeaderboardUseCases>();
+        services.AddScoped<LeaderboardService>();
     }
 
     private static void AddVocabulary(IServiceCollection services)
@@ -288,40 +338,14 @@ public static class DependencyInjection
         services.AddScoped<IVocabularyUnitOfWork>(s =>
             s.GetRequiredService<VocabularyStore>()
         );
-        services.AddScoped<VocabularyUseCases>();
+        services.AddScoped<VocabularyService>();
         services.AddScoped<
             IVocabularyCollectionQueries,
             SqlVocabularyCollections
         >();
-        services.AddScoped<VocabularyCollectionUseCases>();
-        services.AddScoped<ReviewStore>();
-        services.AddScoped<IReviewStore>(s =>
-            s.GetRequiredService<ReviewStore>()
-        );
-        services.AddScoped<IReviewQueries>(s =>
-            s.GetRequiredService<ReviewStore>()
-        );
-        services.AddScoped<ReviewUseCases>();
+        services.AddScoped<VocabularyCollectionService>();
+        services.AddVocabularyReviews();
         services.AddScoped<IDictionaryCatalogue, SqlDictionaryCatalogue>();
-        services.AddScoped<DictionaryUseCases>();
-    }
-
-    private static void AddAcademicDemo(IServiceCollection services)
-    {
-        services.AddSingleton<AcademicCatalog>();
-        services.AddSingleton<AcademicMaterialCatalog>();
-        services.AddScoped<AcademicMaterials>();
-        services.AddScoped<AcademicVocabulary>();
-        services.AddScoped<AcademicAccounts>();
-        services.AddAcademicStudy();
-        services.AddScoped<AcademicSiteQueries>();
-        services.AddScoped<AcademicTeacherQueries>();
-        services.AddScoped<AcademicAdminQueries>();
-        services.AddScoped<AcademicAdminCommands>();
-        services.AddScoped<AcademicDraftEditor>();
-        services.AddScoped<AcademicDiscussions>();
-        services.AddScoped<AcademicQuestionBank>();
-        services.AddScoped<AcademicAdminReports>();
-        services.AddScoped<AcademicCourseReviewAssignments>();
+        services.AddScoped<DictionaryService>();
     }
 }

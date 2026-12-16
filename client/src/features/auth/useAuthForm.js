@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { academic } from '../../academic';
-import { passwordError, registrationErrors } from '../../academic-auth.mjs';
+import { requestApi } from '../../shared/api/useRemote.js';
+import { passwordError, registrationErrors } from './validation.js';
 
 function validationErrors(mode, values) {
   if (mode === 'register') return registrationErrors(values);
@@ -67,7 +67,7 @@ export function useAuthForm({
     const { name, email, password, confirmation } = values;
     try {
       if (register) {
-        await academic('/auth/demo-register', {
+        await requestApi('/auth/demo-register', {
           name,
           email,
           password,
@@ -78,12 +78,12 @@ export function useAuthForm({
           'Yêu cầu đăng ký đã được tiếp nhận. Nếu bạn đã có tài khoản, hãy đăng nhập hoặc khôi phục mật khẩu.'
         );
       } else if (forgot) {
-        await academic('/auth/forgot-password', { email: email.trim() });
+        await requestApi('/auth/forgot-password', { email: email.trim() });
         setNotice(
           'Nếu email đủ điều kiện, liên kết sẽ có trong hộp thư demo Mailpit.'
         );
       } else if (reset) {
-        await academic('/auth/reset-password', {
+        await requestApi('/auth/reset-password', {
           userId,
           token,
           newPassword: password,

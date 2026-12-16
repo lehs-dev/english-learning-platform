@@ -1,8 +1,8 @@
-import { academic, useRemote } from '../../academic';
-import { useExclusiveAction } from '../../shared/useExclusiveAction';
-import { LoadState } from '../../shared/LoadState';
-import { isRouteId, courseHref } from './routes';
-import { enrollInCourse } from './enrollment';
+import { requestApi, useRemote } from '../../shared/api/useRemote.js';
+import { useExclusiveAction } from '../../shared/hooks/useExclusiveAction.js';
+import { LoadState } from '../../shared/ui/LoadState.jsx';
+import { isRouteId, courseHref } from './courseRoutes.js';
+import { enrollInCourse } from './useEnrollment.js';
 
 export function CurriculumPanel({ account, parts, notify, refresh }) {
   const list = useRemote('/curricula', account.id);
@@ -18,7 +18,7 @@ export function CurriculumPanel({ account, parts, notify, refresh }) {
   const selected = list.value?.selection?.curriculumVersionId === versionId;
 
   async function select() {
-    await academic('/curriculum-enrollments', {
+    await requestApi('/curriculum-enrollments', {
       versionId,
       expectedAccountId: account.id,
       expectedSelectionId: list.value?.selection?.id || null,
@@ -30,7 +30,7 @@ export function CurriculumPanel({ account, parts, notify, refresh }) {
   }
 
   async function launch(chapter, item) {
-    const { target } = await academic(
+    const { target } = await requestApi(
       '/curricula/' +
         versionId +
         '/chapters/' +

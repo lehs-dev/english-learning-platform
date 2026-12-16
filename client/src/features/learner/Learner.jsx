@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Brand } from '../../Landing51';
-import Onboarding61 from '../../Onboarding61';
-import OwlAssistant from '../../OwlAssistant';
-import GuidedTour, { learnerSteps, useGuidedTour } from '../../GuidedTour';
-import { go } from '../../shared/navigation';
-import { useLearner } from './useLearner';
-import { materialForPage, LearnerPage } from './LearnerPage';
-import { LearnerLayout } from './LearnerLayout';
+import { Brand } from '../../shared/ui/Brand.jsx';
+import OnboardingPage from '../onboarding/OnboardingPage.jsx';
+import OwlAssistant from '../assistant/OwlAssistant.jsx';
+import GuidedTour, {
+  learnerSteps,
+  useGuidedTour,
+} from '../onboarding/GuidedTour.jsx';
+import { go } from '../../shared/navigation/useHashRoute.js';
+import { useLearner } from './useLearner.js';
+import { materialForPage, LearnerPage } from './LearnerPage.jsx';
+import { LearnerLayout } from './LearnerLayout.jsx';
 
 export function Learner({
   account,
@@ -91,7 +94,7 @@ export function Learner({
     );
   if (setup)
     return (
-      <Onboarding61
+      <OnboardingPage
         data={data}
         userId={account.id}
         required={!data.onboarded}

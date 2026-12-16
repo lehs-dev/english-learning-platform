@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { academic } from '../../academic';
+import { requestApi } from '../../shared/api/useRemote.js';
 
 export function LearnerAvatar({ data, refresh }) {
   const [busy, setBusy] = useState(false);
@@ -63,7 +63,7 @@ export function LearnerAvatar({ data, refresh }) {
     };
     try {
       if (!removing) {
-        const { token } = await academic('/auth/csrf');
+        const { token } = await requestApi('/auth/csrf');
         const query = new URLSearchParams({ expectedAccountId: data.id });
         if (data.avatarRevision)
           query.set('expectedRevision', data.avatarRevision);
@@ -77,7 +77,7 @@ export function LearnerAvatar({ data, refresh }) {
           const problem = await response.json().catch(() => ({}));
           throw new Error(problem.title || 'Không lưu được ảnh đại diện.');
         }
-      } else await academic(path + '/remove', command, data.id);
+      } else await requestApi(path + '/remove', command, data.id);
       clearPhoto();
       await refresh();
       setMessage(removing ? 'Đã gỡ ảnh đại diện.' : 'Đã lưu ảnh đại diện.');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { savedVideoLinks } from '../src/preferences.js';
+import { savedVideoLinks } from '../src/features/learner/preferences.js';
 
 test('keeps usable saved video links from older local preferences', () => {
   const first = 'https://youtu.be/demo-first';

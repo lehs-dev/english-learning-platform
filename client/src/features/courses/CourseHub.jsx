@@ -1,10 +1,10 @@
-import { useRemote } from '../../academic';
-import { LoadState } from '../../shared/LoadState';
-import { isRouteId } from './routes';
-import { useCatalogFilters, PublishedCatalog } from './PublishedCatalog';
-import { TeacherDirectory } from './TeacherDirectory';
-import { CourseTile } from './CourseTile';
-import { CourseDetail } from './CourseDetail';
+import { useRemote } from '../../shared/api/useRemote.js';
+import { LoadState } from '../../shared/ui/LoadState.jsx';
+import { isRouteId } from './courseRoutes.js';
+import { useCatalogFilters, PublishedCatalog } from './PublishedCatalog.jsx';
+import { TeacherDirectory } from './TeacherDirectory.jsx';
+import { CourseTile } from './CourseTile.jsx';
+import { CourseDetail } from './CourseDetail.jsx';
 
 export function CourseHub({
   parts,

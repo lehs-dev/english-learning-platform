@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -17,18 +17,64 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Build backend
-        run: dotnet build EStudy.slnx --configuration Release
-
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: client/package-lock.json
 
+      - name: Restore repository tools
+        run: dotnet tool restore
+
+      - name: Check architecture boundaries
+        run: |
+          python3 scripts/check-architecture.py
+          python3 -m unittest discover -s tests/architecture -v
+
+      - name: Check C# formatting
+        run: dotnet csharpier check src tests/EStudy.Core.Tests
+
+      - name: Build backend and regenerate OpenAPI
+        run: dotnet build EStudy.slnx --configuration Release -p:OpenApiGenerateDocumentsOnBuild=true
+
+      - name: Check application behavior
+        run: dotnet run --project tests/EStudy.Core.Tests --configuration Release --no-build
+
+      - name: Check database model snapshot
+        run: >-
+          dotnet ef migrations has-pending-model-changes
+          --project src/EStudy.Infrastructure
+          --startup-project src/EStudy.Api
+          --configuration Release
+          --no-build
+
+      - name: Check committed API contract
+        run: git diff --exit-code -- contracts/
+
       - name: Install frontend dependencies
         working-directory: client
         run: npm ci
+
+      - name: Check frontend reachability and cycles
+        working-directory: client
+        run: npm run architecture:check
+
+      - name: Check generated TypeScript contract
+        working-directory: client
+        run: npm run contracts:check
+
+      - name: Check frontend formatting and types
+        working-directory: client
+        run: |
+          npm run format:check
+          npm run typecheck
+
+      - name: Check frontend behavior
+        working-directory: client
+        run: npm test
+
+      - name: Check embedded study catalog
+        run: node scripts/export-study-catalog.mjs --check
 
       - name: Build frontend
         working-directory: client

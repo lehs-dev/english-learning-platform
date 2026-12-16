@@ -1,7 +1,6 @@
 using EStudy.Application.Common;
 
-internal sealed class TeacherWorkspaceFilter(bool academicDemo)
-    : IEndpointFilter
+internal sealed class TeacherWorkspaceFilter(bool localDemo) : IEndpointFilter
 {
     public async ValueTask<object?> InvokeAsync(
         EndpointFilterInvocationContext context,
@@ -35,8 +34,5 @@ internal sealed class TeacherWorkspaceFilter(bool academicDemo)
         || path.StartsWithSegments("/api/v1/teacher")
         || path.StartsWithSegments("/api/v1/studio")
         || path.StartsWithSegments("/api/v1/catalog")
-        || (
-            academicDemo
-            && path.StartsWithSegments("/api/v1/lesson-discussions")
-        );
+        || (localDemo && path.StartsWithSegments("/api/v1/lesson-discussions"));
 }

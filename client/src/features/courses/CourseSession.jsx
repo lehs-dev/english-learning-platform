@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { academic, useRemote } from '../../academic';
-import { CourseDiscussion } from '../../CourseDiscussion';
-import { LearningActivities } from '../../app/LearningActivities';
-import { CompletionResult } from '../../app/CompletionResult';
-import { LoadState } from '../../shared/LoadState';
-import { courseHref } from './routes';
-import { LessonContentCounts, LessonNavigation } from './LessonOutline';
+import { requestApi, useRemote } from '../../shared/api/useRemote.js';
+import { LoadState } from '../../shared/ui/LoadState.jsx';
+import { CourseDiscussion } from '../discussions/CourseDiscussion.jsx';
+import { courseHref } from './courseRoutes.js';
+import { LessonContentCounts, LessonNavigation } from './LessonOutline.jsx';
+import { CompletionResult } from './session/CompletionResult.tsx';
+import { LearningActivities } from './session/LearningActivities.tsx';
 
 function useSessionCommands(id, accountId, refresh) {
   const remote = useRemote('/sessions/' + id, accountId);
@@ -31,7 +31,7 @@ function useSessionCommands(id, accountId, refresh) {
       const intent = JSON.stringify([path, input]);
       if (retry.current?.intent !== intent)
         retry.current = { intent, requestKey: crypto.randomUUID() };
-      const answer = await academic(
+      const answer = await requestApi(
         '/sessions/' + id + '/' + path,
         { ...input, requestKey: retry.current.requestKey },
         accountId

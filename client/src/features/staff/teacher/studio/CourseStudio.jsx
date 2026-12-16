@@ -1,18 +1,21 @@
 import { useState } from 'react';
-import { useRemote } from '../../../../academic';
-import { LoadState } from '../../../../shared/LoadState';
-import { Button, Card, ConfirmAction, Table } from '../../../../v6/ui';
+import { useRemote } from '../../../../shared/api/useRemote.js';
+import { LoadState } from '../../../../shared/ui/LoadState.jsx';
+import { Button } from '../../../../shared/ui/Button.jsx';
+import { Card } from '../../../../shared/ui/Card.jsx';
+import { ConfirmAction } from '../../../../shared/ui/ConfirmAction.jsx';
+import { DataTable } from '../../../../shared/ui/DataTable.jsx';
 import {
   studioState,
   studioStateLabel,
   studioCourseRoute,
   selectVersion,
   versionRows,
-} from './versions';
-import { courseRoot, studioActions } from './studioActions';
-import { CourseSummary } from './CourseSummary';
-import { CourseOutline } from './CourseOutline';
-import { StudioDialog } from './StudioDialog';
+} from './courseVersions.js';
+import { courseRoot, studioActions } from './studioActions.js';
+import { CourseSummary } from './CourseSummary.jsx';
+import { CourseOutline } from './CourseOutline.jsx';
+import { StudioDialog } from './StudioDialog.jsx';
 
 export function CourseStudio({
   accountId,
@@ -140,7 +143,7 @@ function CourseList({ rows, courseId, onCreate, showHistory, setShowHistory }) {
           ? 'Xem lại các phiên bản đã thay thế, lưu trữ hoặc bị ẩn.'
           : 'Mở bản nháp để soạn bài, theo dõi bản gửi duyệt hoặc xem bản đang nhận ghi danh.'}
       </p>
-      <Table
+      <DataTable
         key={String(showHistory)}
         rows={shownRows}
         search={row => row.title}

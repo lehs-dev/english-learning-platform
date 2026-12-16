@@ -1,5 +1,6 @@
-import { Card, Metrics } from '../../../v6/ui';
-import { StaffActivity } from '../StaffActivity';
+import { Card } from '../../../shared/ui/Card.jsx';
+import { Metrics } from '../../../shared/ui/Metrics.jsx';
+import { StaffActivity } from '../StaffActivity.jsx';
 
 export function AdminOverview({ data, link }) {
   const go = key => {

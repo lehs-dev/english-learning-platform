@@ -1,14 +1,14 @@
-import { CourseDiscussion } from '../../CourseDiscussion';
-import { LoadState } from '../../shared/LoadState';
-import { isRouteId, teacherHref, courseHref } from './routes';
-import { useEnrollment } from './enrollment';
-import { EnrollmentPanel } from './EnrollmentPanel';
+import { LoadState } from '../../shared/ui/LoadState.jsx';
+import { CourseDiscussion } from '../discussions/CourseDiscussion.jsx';
+import { courseHref, isRouteId, teacherHref } from './courseRoutes.js';
+import { CourseSession } from './CourseSession.jsx';
+import { EnrollmentPanel } from './EnrollmentPanel.jsx';
 import {
   LessonContentCounts,
-  LessonOutline,
   LessonNavigation,
-} from './LessonOutline';
-import { CourseSession } from './CourseSession';
+  LessonOutline,
+} from './LessonOutline.jsx';
+import { useEnrollment } from './useEnrollment.js';
 
 export function CourseDetail({
   id,
