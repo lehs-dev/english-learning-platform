@@ -5,7 +5,7 @@ namespace EStudy.Application.SelfStudy.Catalog;
 
 public static class StudyCatalogPolicy
 {
-    public static object[] ModuleProgress(
+    public static StudyModuleProgress[] ModuleProgress(
         IReadOnlyList<StudyActivityDefinition> available,
         IReadOnlySet<string> done,
         int vocabularyCompleted
@@ -22,22 +22,13 @@ public static class StudyCatalogPolicy
                         .ToArray()
                 )
             )
-            .Select(group =>
-                (object)
-                    new
-                    {
-                        module = group.Module,
-                        completed = group.Keys.Count(done.Contains),
-                        total = (int?)group.Keys.Length,
-                    }
-            )
+            .Select(group => new StudyModuleProgress(
+                group.Module,
+                group.Keys.Count(done.Contains),
+                group.Keys.Length
+            ))
             .Append(
-                new
-                {
-                    module = "Vocabulary",
-                    completed = vocabularyCompleted,
-                    total = (int?)null,
-                }
+                new StudyModuleProgress("Vocabulary", vocabularyCompleted, null)
             )
             .ToArray();
 

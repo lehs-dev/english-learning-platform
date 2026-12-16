@@ -11,7 +11,7 @@ internal static class MediaEndpoints
             "/enabled",
             async (
                 CurrentAccount account,
-                IStudyMedia service,
+                MediaAssetService service,
                 CancellationToken ct
             ) =>
                 new StudioMediaAvailabilityResponse(
@@ -32,7 +32,7 @@ internal static class MediaEndpoints
                     bool? ownsRights,
                     string? attribution,
                     CurrentAccount account,
-                    IStudyMedia service,
+                    MediaAssetService service,
                     CancellationToken ct
                 ) =>
                     await service.UploadAsync(
@@ -53,7 +53,7 @@ internal static class MediaEndpoints
                 Guid id,
                 MediaRevisionInput input,
                 CurrentAccount account,
-                IStudyMedia service,
+                MediaAssetService service,
                 CancellationToken ct
             ) =>
                 await service.ScanAsync(
@@ -69,7 +69,7 @@ internal static class MediaEndpoints
             async (
                 Guid id,
                 CurrentAccount account,
-                IStudyMedia service,
+                MediaAssetService service,
                 CancellationToken ct
             ) =>
                 File(
@@ -92,7 +92,7 @@ internal static class MediaEndpoints
                 Guid blockId,
                 VideoAttachInput input,
                 CurrentAccount account,
-                IStudyMedia service,
+                CourseMediaAuthoringService service,
                 CancellationToken ct
             ) =>
                 await service.AttachAsync(
@@ -111,7 +111,7 @@ internal static class MediaEndpoints
                 Guid blockId,
                 MediaRevisionInput input,
                 CurrentAccount account,
-                IStudyMedia service,
+                CourseMediaAuthoringService service,
                 CancellationToken ct
             ) =>
                 await service.DetachAsync(
@@ -131,7 +131,7 @@ internal static class MediaEndpoints
                     Guid blockId,
                     VideoAttachInput input,
                     CurrentAccount account,
-                    IStudyMedia service,
+                    CourseMediaAuthoringService service,
                     CancellationToken ct
                 ) =>
                     await service.AddLessonMediaAsync(
@@ -154,7 +154,7 @@ internal static class MediaEndpoints
             (
                 Guid id,
                 MediaQuarantineInput input,
-                IStudyMedia service,
+                MediaAssetService service,
                 CancellationToken ct
             ) => service.QuarantineAsync(id, input, ct)
         );
@@ -170,7 +170,7 @@ internal static class MediaEndpoints
                 Guid blockId,
                 string slot,
                 CurrentAccount account,
-                IStudyMedia service,
+                EditorialMediaService service,
                 CancellationToken ct
             ) =>
                 File(
@@ -196,7 +196,7 @@ internal static class MediaEndpoints
                 Guid sessionId,
                 Guid blockId,
                 CurrentAccount account,
-                IStudyMedia service,
+                SessionMediaService service,
                 CancellationToken ct
             ) =>
                 await service.PlaybackAsync(
@@ -214,7 +214,7 @@ internal static class MediaEndpoints
                 Guid blockId,
                 string slot,
                 CurrentAccount account,
-                IStudyMedia service,
+                SessionMediaService service,
                 CancellationToken ct
             ) =>
                 File(
@@ -240,7 +240,7 @@ internal static class MediaEndpoints
                 Guid blockId,
                 string questionId,
                 CurrentAccount account,
-                IStudyMedia service,
+                CourseMediaAuthoringService service,
                 CancellationToken ct
             ) =>
                 File(
@@ -263,7 +263,7 @@ internal static class MediaEndpoints
                 Guid blockId,
                 string questionId,
                 CurrentAccount account,
-                IStudyMedia service,
+                EditorialMediaService service,
                 CancellationToken ct
             ) =>
                 File(
@@ -284,7 +284,7 @@ internal static class MediaEndpoints
                 Guid blockId,
                 string questionId,
                 CurrentAccount account,
-                IStudyMedia service,
+                SessionMediaService service,
                 CancellationToken ct
             ) =>
                 File(

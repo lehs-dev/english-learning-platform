@@ -80,7 +80,8 @@ public sealed record CompletionResultDto(
                 ? ReadSubmission(attempt, activity)
                 : null;
             var comparison =
-                attempt.EvaluatorVersion is "typing/1" or "typing/2"
+                ExerciseSchema.TypeForVersion(attempt.EvaluatorVersion)
+                    == ExerciseType.Typing
                 && submitted is { Count: 1 }
                 && references is { Count: 1 }
                     ? new TypingComparisonDto(

@@ -12,7 +12,7 @@ namespace EStudy.Application.Media;
 
 public sealed class SessionMediaService(
     StudyMediaPolicy policy,
-    IMediaSessionIdentity sessionIdentity,
+    ISessionIdentity sessionIdentity,
     IIdentityAccess identity,
     ICoursePublications publications,
     IStudyMediaUnitOfWork unitOfWork,

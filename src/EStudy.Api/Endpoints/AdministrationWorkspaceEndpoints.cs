@@ -1,5 +1,4 @@
 using EStudy.Application.Analytics.Administration;
-using EStudy.Application.Common;
 using EStudy.Application.Content.Materials;
 using EStudy.Application.Identity;
 using EStudy.Application.Identity.Accounts;
@@ -15,95 +14,12 @@ internal static class AdministrationWorkspaceEndpoints
             "",
             (
                 HttpContext http,
-                IAdministrationQueries queries,
+                AdminDashboardService dashboard,
                 CancellationToken ct
-            ) => queries.AdminDashboardAsync(http.WorkspaceActor(), ct)
+            ) => dashboard.ReadAsync(http.WorkspaceActor(), ct)
         );
 
-        var reports = admin
-            .MapGroup("")
-            .AddEndpointFilter(
-                (context, next) =>
-                {
-                    if (
-                        !context
-                            .HttpContext.WorkspaceActor()
-                            .Has(Permissions.Review)
-                    )
-                        throw new UseCaseException(
-                            403,
-                            "academic.admin_report_forbidden",
-                            "Bạn không có quyền xem báo cáo quản trị."
-                        );
-                    return next(context);
-                }
-            );
-
-        reports.MapGet(
-            "/courses",
-            (
-                string? q,
-                string? status,
-                DateOnly? start,
-                DateOnly? end,
-                string? sort,
-                int? page,
-                IAdministrationQueries queries,
-                CancellationToken ct
-            ) =>
-                queries.AdminCourseRecordsAsync(
-                    q,
-                    status,
-                    start,
-                    end,
-                    sort,
-                    page ?? 1,
-                    ct
-                )
-        );
-
-        reports.MapGet(
-            "/enrollments",
-            (
-                string? q,
-                string? status,
-                string? source,
-                DateOnly? start,
-                DateOnly? end,
-                string? sort,
-                int? page,
-                IAdministrationQueries queries,
-                CancellationToken ct
-            ) =>
-                queries.AdminEnrollmentRecordsAsync(
-                    q,
-                    status,
-                    source,
-                    start,
-                    end,
-                    sort,
-                    page ?? 1,
-                    ct
-                )
-        );
-
-        reports.MapGet(
-            "/analytics",
-            (int? days, IAdministrationReports service, CancellationToken ct) =>
-                service.AnalyticsAsync(days ?? 7, ct)
-        );
-
-        reports.MapGet(
-            "/audit",
-            (
-                string? action,
-                Guid? targetId,
-                DateOnly? day,
-                int? page,
-                IAdministrationReports service,
-                CancellationToken ct
-            ) => service.ReadAuditAsync(action, targetId, day, page ?? 1, ct)
-        );
+        AdministrationReportEndpoints.Map(admin);
 
         admin.MapPost(
             "/users",
@@ -249,7 +165,7 @@ internal static class AdministrationWorkspaceEndpoints
             "",
             (
                 HttpContext http,
-                IStudyMaterialQueries service,
+                StudyMaterialQueryService service,
                 CancellationToken ct
             ) => service.ListAsync(http.WorkspaceActor(), ct)
         );
@@ -259,7 +175,7 @@ internal static class AdministrationWorkspaceEndpoints
             (
                 HttpContext http,
                 string? id,
-                IStudyMaterialQueries service,
+                StudyMaterialQueryService service,
                 CancellationToken ct
             ) => service.DetailAsync(http.WorkspaceActor(), id, ct)
         );

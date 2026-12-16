@@ -9,4 +9,19 @@ public sealed record StudyActivityDefinition(
     string Mode,
     int Version,
     StudyQuestion[] Items
-);
+)
+{
+    internal StudyActivityDefinition Copy() =>
+        this with
+        {
+            Items = Items
+                .Select(item =>
+                    item with
+                    {
+                        Accepted = item.Accepted?.ToArray(),
+                        Options = item.Options?.ToArray(),
+                    }
+                )
+                .ToArray(),
+        };
+}

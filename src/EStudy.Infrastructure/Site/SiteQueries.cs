@@ -32,7 +32,9 @@ public sealed class SiteQueries(StudyDbContext db) : ISiteQueries
             .SingleOrDefaultAsync(ct)
         ?? "";
 
-    public async Task<object> TeacherDirectoryAsync(CancellationToken ct)
+    public async Task<IEnumerable<TeacherDirectoryEntry>> TeacherDirectoryAsync(
+        CancellationToken ct
+    )
     {
         var rows = await (
             from course in PublishedCourses
@@ -112,30 +114,27 @@ public sealed class SiteQueries(StudyDbContext db) : ISiteQueries
                         : applicantProfiles.GetValueOrDefault(
                             group.Key.TeacherId
                         );
-                return new
-                {
-                    id = group.Key.TeacherId,
-                    name = profile?.DisplayName ?? group.Key.Name,
-                    introduction = profile?.Introduction ?? application?.Bio,
-                    experience = profile?.Experience
-                        ?? application?.TeachingExperience,
-                    specialties = profile?.Specialties,
-                    qualifications = profile?.Qualifications
+                return new TeacherDirectoryEntry(
+                    group.Key.TeacherId,
+                    profile?.DisplayName ?? group.Key.Name,
+                    profile?.Introduction ?? application?.Bio,
+                    profile?.Experience ?? application?.TeachingExperience,
+                    profile?.Specialties,
+                    profile?.Qualifications
                         ?? application?.QualificationSummary,
-                    avatarUrl = profile?.AvatarId is null
+                    profile?.AvatarId is null
                         ? null
                         : $"/api/v1/catalog/teachers/{profile.ProfileId:D}/avatar",
-                    levels = profile?.Levels.Split(
+                    profile?.Levels.Split(
                         '|',
                         StringSplitOptions.RemoveEmptyEntries
                     ) ?? [],
-                    courses = group.Select(course => new
-                    {
+                    group.Select(course => new TeacherDirectoryCourse(
                         course.Id,
                         course.Title,
-                        level = course.Level.ToString(),
-                    }),
-                };
+                        course.Level.ToString()
+                    ))
+                );
             });
     }
 }

@@ -21,7 +21,7 @@ internal sealed class SqlStudySessionStore(StudyDbContext db)
                 row => row.Id == sessionId && row.LearnerId == learnerId,
                 ct
             );
-        return row is null ? null : Decode<SelfStudySession>(row.Payload);
+        return row is null ? null : DecodeSession(row.Payload);
     }
 
     public async Task<SelfStudySession?> FindInProgressAsync(
@@ -46,7 +46,7 @@ internal sealed class SqlStudySessionStore(StudyDbContext db)
             .OrderByDescending(row => row.UpdatedAt)
             .ThenBy(row => row.Id)
             .FirstOrDefaultAsync(ct);
-        return row is null ? null : Decode<SelfStudySession>(row.Payload);
+        return row is null ? null : DecodeSession(row.Payload);
     }
 
     public async Task InsertAsync(
@@ -63,7 +63,7 @@ internal sealed class SqlStudySessionStore(StudyDbContext db)
                     Id = session.Id,
                     LearnerId = learnerId,
                     UpdatedAt = now,
-                    Payload = Encode(session),
+                    Payload = Encode(session.Capture()),
                 }
             );
         await db.SaveChangesAsync(ct);
@@ -86,7 +86,7 @@ internal sealed class SqlStudySessionStore(StudyDbContext db)
                     ct
                 )
             ?? throw SelfStudyErrors.Missing();
-        row.Payload = Encode(session);
+        row.Payload = Encode(session.Capture());
         row.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
     }

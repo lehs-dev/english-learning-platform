@@ -10,6 +10,8 @@ internal static class DailyPlanningRegistration
     )
     {
         services.AddScoped<IDailyPlanStore, SqlDailyPlanStore>();
+        services.AddScoped<DailyPlanData>();
+        services.AddScoped<IDailyPlanCandidates, DailyPlanCandidates>();
         services.AddScoped<IDailyPlanQueries, DailyPlanQueries>();
         services.AddScoped<DailyPlanService>();
         return services;

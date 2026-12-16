@@ -40,9 +40,6 @@ export function FlashCardRound({
   const ipa = word?.ipaUS || item.ipa || word?.ipa;
   const type = word?.type;
   const progress = session.result;
-  const canDefer = session.items.some(
-    candidate => candidate.id !== item.id && !session.answers[candidate.id]
-  );
 
   function flip() {
     const from = flipped ? backButton : frontButton;
@@ -269,7 +266,7 @@ export function FlashCardRound({
             >
               {flipped ? '✓ Đã học từ này' : '✓ Biết rồi'}
             </button>
-            {canDefer && (
+            {onDefer && (
               <button
                 type="button"
                 className="btn"

@@ -12,9 +12,9 @@ internal static class SelfStudyEndpoints
             "/home",
             (
                 HttpContext http,
-                IStudyDashboardQuery study,
+                StudyDashboardService study,
                 CancellationToken ct
-            ) => study.DashboardAsync(http.WorkspaceActor().Id, ct)
+            ) => study.ReadAsync(http.WorkspaceActor().Id, ct)
         );
 
         learner.MapGet(
@@ -52,7 +52,7 @@ internal static class SelfStudyEndpoints
             (
                 HttpContext http,
                 string? module,
-                IStudyMaterialQueries materials,
+                StudyMaterialQueryService materials,
                 CancellationToken ct
             ) =>
                 materials.LearnerLessonsAsync(

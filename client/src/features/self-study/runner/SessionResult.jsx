@@ -3,7 +3,7 @@ import { StudyHistory, StudyXp } from '../StudyHistory.jsx';
 
 export function SessionResult({
   activity,
-  data,
+  accountId,
   back,
   practice,
   completedDetail,
@@ -62,17 +62,17 @@ export function SessionResult({
         </p>
       )}
       <StudyHistory
-        accountId={data.id}
+        accountId={accountId}
         activity={activity.id}
         mode={activity.mode}
         hideWhenEmpty
       />
       <h3>Chi tiết từng câu</h3>
-      {session.items.map(i => {
-        const response = session.answers[i.id];
+      {session.items.map(question => {
+        const response = session.answers[question.id];
         return (
           <details
-            key={i.id}
+            key={question.id}
             className="study-review"
           >
             <summary>
@@ -81,7 +81,7 @@ export function SessionResult({
                 : response?.correct === false
                   ? '○'
                   : '•'}{' '}
-              {i.prompt}
+              {question.prompt}
             </summary>
             <p>Bạn trả lời: {response?.value || '(Bỏ qua)'}</p>
             {response?.assisted && (
@@ -89,10 +89,12 @@ export function SessionResult({
                 {response.correct ? 'Đúng · ' : ''}Đã xem đáp án hỗ trợ · 0 điểm
               </p>
             )}
-            {i.reference && <p>{i.reference}</p>}
-            {i.correct && <p>Đáp án: {i.correct}</p>}
-            {i.accepted && <p>Đáp án tham chiếu: {i.accepted.join(' / ')}</p>}
-            {i.explanation && <small>{i.explanation}</small>}
+            {question.reference && <p>{question.reference}</p>}
+            {question.correct && <p>Đáp án: {question.correct}</p>}
+            {question.accepted && (
+              <p>Đáp án tham chiếu: {question.accepted.join(' / ')}</p>
+            )}
+            {question.explanation && <small>{question.explanation}</small>}
           </details>
         );
       })}

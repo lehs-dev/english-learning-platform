@@ -1,5 +1,6 @@
 using System.Text.Json;
 using EStudy.Application.Analytics;
+using EStudy.Application.Analytics.Teaching;
 using EStudy.Application.Identity;
 using EStudy.Core.Tests.Shared;
 using static EStudy.Core.Tests.Analytics.InMemoryAnalytics;
@@ -12,6 +13,10 @@ internal static class AnalyticsCharacterizationTests
     internal static Task<int> RunAsync() =>
         TestCaseRunner.RunAsync(
             "Analytics characterization",
+            (
+                "Teacher reports pin Vietnam dates and validate the requested lesson scope",
+                () => Sync(ReportFilters)
+            ),
             (
                 "Analytics page and seal inputs fail synchronously before transaction work",
                 InvalidInput
@@ -89,6 +94,58 @@ internal static class AnalyticsCharacterizationTests
                 FailedAdministratorQuery
             )
         );
+
+    private static void ReportFilters()
+    {
+        var now = new DateTimeOffset(2026, 12, 12, 17, 0, 0, TimeSpan.Zero);
+        var today = new DateOnly(2026, 12, 13);
+        var filter = TeacherReportFilter.Create(
+            null,
+            null,
+            null,
+            null,
+            null,
+            now
+        );
+        Equal(today, filter.Last);
+        Equal(today.AddDays(-29), filter.First);
+        Equal(now.AddDays(-29), filter.Beginning);
+        Equal(now.AddDays(1), filter.Until);
+        var first = today.AddDays(-365);
+        Equal(
+            first,
+            TeacherReportFilter
+                .Create(first, today, null, null, "Published", now)
+                .First
+        );
+        UseCaseError(400, "academic.invalid", () =>
+            TeacherReportFilter.Create(
+                first.AddDays(-1),
+                today,
+                null,
+                null,
+                null,
+                now
+            )
+        );
+        UseCaseError(400, "academic.invalid", () =>
+            TeacherReportFilter.Create(null, null, null, null, "1", now)
+        );
+        var course = new ReportCourse(Guid.NewGuid(), "Course", 1, "Published");
+        var lesson = new ReportLesson(Guid.NewGuid(), "Lesson", course.Id);
+        var scoped = filter with { LessonId = lesson.Id };
+        Equal<Guid?>(course.Id, scoped.ResolveVersion([course], [lesson]));
+        UseCaseError(404, "academic.not_found", () =>
+            scoped.ResolveVersion([course], [])
+        );
+        var other = course with { Id = Guid.NewGuid() };
+        UseCaseError(404, "academic.not_found", () =>
+            (scoped with { CourseVersionId = other.Id }).ResolveVersion(
+                [course, other],
+                [lesson]
+            )
+        );
+    }
 
     private static Task InvalidInput() =>
         Sync(() =>

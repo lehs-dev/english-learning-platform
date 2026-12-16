@@ -4,6 +4,14 @@ export const frontendGraph = {
   applicationEntries: ['index.html'],
   toolingEntries: [
     {
+      path: 'tests/study-session.test.mjs',
+      reason: 'Practice selection, question order and write retries.',
+    },
+    {
+      path: 'tests/account-filters.test.mjs',
+      reason: 'Account state, role and date filters.',
+    },
+    {
       path: 'tests/video-playback.html',
       reason: 'Browser video contract fixture.',
     },

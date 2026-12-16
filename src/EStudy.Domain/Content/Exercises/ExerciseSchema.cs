@@ -11,7 +11,7 @@ public static class ExerciseSchema
     private const string TypingVersion = "typing/1";
     internal const string NormalizedTypingVersion = "typing/2";
 
-    internal static ExerciseType? TypeForVersion(string version) =>
+    public static ExerciseType? TypeForVersion(string version) =>
         version switch
         {
             MultipleChoiceVersion => ExerciseType.Mcq,
@@ -74,31 +74,39 @@ public static class ExerciseSchema
             }
             using var prompt = JsonDocument.Parse(promptJson);
             using var answer = JsonDocument.Parse(answerJson);
-            if (
-                prompt.RootElement.ValueKind != JsonValueKind.Object
-                || answer.RootElement.ValueKind != JsonValueKind.Object
-            )
-                throw Invalid(
-                    "Exercise prompt and answer must be JSON objects."
-                );
-            switch (type)
-            {
-                case ExerciseType.Mcq:
-                    ValidateMcq(prompt.RootElement, answer.RootElement);
-                    break;
-                case ExerciseType.FillBlank:
-                    ValidateFillBlank(prompt.RootElement, answer.RootElement);
-                    break;
-                case ExerciseType.Typing:
-                    ValidateTyping(prompt.RootElement, answer.RootElement);
-                    break;
-                default:
-                    throw Invalid("Unknown exercise type.");
-            }
+            ValidateFields(type, prompt.RootElement, answer.RootElement);
         }
         catch (JsonException)
         {
             throw Invalid("Exercise content must be valid JSON.");
+        }
+    }
+
+    // QuizExercise validates its own typed questions and answer keys.
+    public static void ValidateFields(
+        ExerciseType type,
+        JsonElement prompt,
+        JsonElement answer
+    )
+    {
+        if (
+            prompt.ValueKind != JsonValueKind.Object
+            || answer.ValueKind != JsonValueKind.Object
+        )
+            throw Invalid("Exercise prompt and answer must be JSON objects.");
+        switch (type)
+        {
+            case ExerciseType.Mcq:
+                ValidateMcq(prompt, answer);
+                break;
+            case ExerciseType.FillBlank:
+                ValidateFillBlank(prompt, answer);
+                break;
+            case ExerciseType.Typing:
+                ValidateTyping(prompt, answer);
+                break;
+            default:
+                throw Invalid("Unknown exercise type.");
         }
     }
 

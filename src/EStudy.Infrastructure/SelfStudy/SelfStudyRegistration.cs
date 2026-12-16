@@ -20,6 +20,13 @@ internal static class SelfStudyRegistration
         this IServiceCollection services
     )
     {
+        services.AddSingleton<EmbeddedStudyCatalog>();
+        services.AddSingleton<EmbeddedMaterialCatalog>();
+        services.AddScoped<VocabularyLibrary>();
+        services.AddScoped<
+            IVocabularyLibraryQueries,
+            VocabularyLibraryService
+        >();
         services.AddScoped<LearnerStudyProfileStore>();
         services.AddScoped<ILearnerStudyProfileStore>(provider =>
             provider.GetRequiredService<LearnerStudyProfileStore>()
@@ -34,7 +41,7 @@ internal static class SelfStudyRegistration
         services.AddScoped<IStudyAttendance>(provider =>
             provider.GetRequiredService<LearnerStudyProfileService>()
         );
-        services.AddScoped<LearnerAvatarStore>();
+        services.AddScoped<ILearnerAvatarStorage, LearnerAvatarStore>();
         services.AddScoped<IVocabularyWordSource>(provider =>
             provider.GetRequiredService<VocabularyLibrary>()
         );
@@ -52,6 +59,9 @@ internal static class SelfStudyRegistration
         services.AddScoped<IVocabularyBankCommands, VocabularyBankService>();
         services.AddScoped<VocabularyStudyActivityService>();
         services.AddScoped<CurriculumStudyQueries>();
+        services.AddScoped<ICurriculumStudyQueries>(provider =>
+            provider.GetRequiredService<CurriculumStudyQueries>()
+        );
         services.AddScoped<StudySessionService>();
         services.AddScoped<IStudySessionStore, SqlStudySessionStore>();
         services.AddScoped<IStudyActivitySource, StudyActivitySource>();
@@ -70,7 +80,11 @@ internal static class SelfStudyRegistration
             SqlStudySessionTransactions
         >();
         services.AddScoped<StudyHistoryQueries>();
-        services.AddScoped<StudyDashboardQuery>();
+        services.AddScoped<IStudyHistoryQueries>(provider =>
+            provider.GetRequiredService<StudyHistoryQueries>()
+        );
+        services.AddScoped<IStudyDashboardReader, StudyDashboardReader>();
+        services.AddScoped<StudyDashboardService>();
         return services;
     }
 }

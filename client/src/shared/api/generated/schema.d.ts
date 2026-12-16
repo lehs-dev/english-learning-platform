@@ -527,7 +527,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['AdminDashboard'];
           };
         };
       };
@@ -564,7 +564,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['AdminActivityReport'];
           };
         };
       };
@@ -680,7 +680,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['AdminAuditPage'];
           };
         };
       };
@@ -722,7 +722,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['AdminRecordPageOfAdminCourseRecord'];
           };
         };
       };
@@ -917,7 +917,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['AdminRecordPageOfAdminEnrollmentRecord'];
           };
         };
       };
@@ -989,7 +989,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['StudyMaterialList'];
           };
         };
       };
@@ -3424,7 +3424,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['TeacherDirectoryEntry'][];
           };
         };
       };
@@ -4070,7 +4070,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['StudyHistoryPage'];
           };
         };
       };
@@ -4107,7 +4107,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['StudyHistoryDetail'];
           };
         };
       };
@@ -4142,7 +4142,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['StudyDashboard'];
           };
         };
       };
@@ -4423,7 +4423,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['LearnerLesson'][];
           };
         };
       };
@@ -4500,7 +4500,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['VocabularyOverview'];
           };
         };
       };
@@ -7405,7 +7405,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['TeacherDashboard'];
           };
         };
       };
@@ -7869,7 +7869,7 @@ export interface paths {
             [name: string]: unknown;
           };
           content: {
-            'application/json': unknown;
+            'application/json': components['schemas']['TeacherReport'];
           };
         };
       };
@@ -9002,11 +9002,22 @@ export interface components {
       /** Format: int32 */
       page: number | string;
     };
+    AccountKindCount: {
+      /** Format: int32 */
+      count: number | string;
+      kind: string;
+    };
     AccountSessionResponse: {
       accountKind: string;
       /** Format: uuid */
       id: string;
       permissions: string[];
+    };
+    AccountStatusCount: {
+      /** Format: int32 */
+      count: number | string;
+      kind: string;
+      status: string;
     };
     ActivityOptionDto: {
       id: string;
@@ -9066,6 +9077,32 @@ export interface components {
       revision: string;
       text: string;
     };
+    AdminAccountRow: {
+      /** Format: int32 */
+      accessFailedCount: number | string;
+      activationState: string;
+      canCreateCourses: boolean;
+      /** Format: date-time */
+      createdAt: null | string;
+      email: null | string;
+      /** Format: uuid */
+      id: string;
+      isLocked: boolean;
+      isSuspended: boolean;
+      kind: string;
+      name: null | string;
+      /** Format: uuid */
+      revision: string;
+      teacherLinkUnavailable: boolean;
+    };
+    AdminActivityReport: {
+      accounts: components['schemas']['AccountStatusCount'][];
+      courses: components['schemas']['StatusCount'][];
+      /** Format: int32 */
+      distinctLearners: number | string;
+      teacherCourses: components['schemas']['TeacherCourseTotals'][];
+      timeline: components['schemas']['StudyActivityDay'][];
+    };
     AdminAnalyticsResult: {
       /** Format: date-time */
       fromUtc: string;
@@ -9075,6 +9112,87 @@ export interface components {
       sessionStarts: number | string;
       /** Format: date-time */
       toUtc: string;
+    };
+    AdminAuditEntry: {
+      action: string;
+      /** Format: uuid */
+      actorId: null | string;
+      details: null | string;
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      occurredAt: string;
+      outcome: string;
+      /** Format: uuid */
+      targetId: null | string;
+      targetType: string;
+    };
+    AdminAuditPage: {
+      hasMore: boolean;
+      items: components['schemas']['AdminAuditEntry'][];
+      /** Format: int32 */
+      page: number | string;
+    };
+    AdminCourseRecord: {
+      author: null | string;
+      /** Format: uuid */
+      authorId: string;
+      /** Format: uuid */
+      courseId: string;
+      dateKind: string;
+      /** Format: uuid */
+      id: string;
+      level: string;
+      /** Format: int32 */
+      number: number | string;
+      /** Format: date-time */
+      recordedAt: null | string;
+      status: string;
+      title: string;
+    };
+    AdminDashboard: {
+      accountKinds: components['schemas']['AccountKindCount'][];
+      accounts: components['schemas']['AdminAccountRow'][];
+      announcement: string;
+      applications: components['schemas']['TeacherApplicationRow'][];
+      applicationStatuses: components['schemas']['StatusCount'][];
+      canManageAccounts: boolean;
+      canManageDemoAdminStatus: boolean;
+      /** Format: int32 */
+      courses: number | string;
+      /** Format: int32 */
+      courseSessions: number | string;
+      courseStatuses: components['schemas']['StatusCount'][];
+      /** Format: int32 */
+      enrollments: number | string;
+      moduleUsage: components['schemas']['ModuleUsage'][];
+      /** Format: int32 */
+      pending: number | string;
+      /** Format: int32 */
+      published: number | string;
+      recentActivity: components['schemas']['RecentStudyActivity'][];
+      results: components['schemas']['RecentStudyActivity'][];
+      /** Format: int32 */
+      studySessions: number | string;
+    };
+    AdminEnrollmentRecord: {
+      /** Format: uuid */
+      authorId: string;
+      course: string;
+      /** Format: uuid */
+      courseId: string;
+      /** Format: uuid */
+      courseVersionId: string;
+      /** Format: date-time */
+      enrolledAt: string;
+      /** Format: uuid */
+      id: string;
+      /** Format: uuid */
+      learnerId: string;
+      name: null | string;
+      source: string;
+      status: string;
+      teacher: null | string;
     };
     AdminMfaChallengeView: {
       /** Format: uuid */
@@ -9109,6 +9227,28 @@ export interface components {
       method: null | string;
       oldCode: null | string;
       oldMethod: null | string;
+    };
+    AdminRecordPageOfAdminCourseRecord: {
+      items: components['schemas']['AdminCourseRecord'][];
+      /** Format: int32 */
+      page: number | string;
+      /** Format: int32 */
+      pageSize: number | string;
+      /** Format: int32 */
+      total: number | string;
+      /** Format: int32 */
+      totalPages: number | string;
+    };
+    AdminRecordPageOfAdminEnrollmentRecord: {
+      items: components['schemas']['AdminEnrollmentRecord'][];
+      /** Format: int32 */
+      page: number | string;
+      /** Format: int32 */
+      pageSize: number | string;
+      /** Format: int32 */
+      total: number | string;
+      /** Format: int32 */
+      totalPages: number | string;
     };
     AnonymousTypeOfstring: {
       announcement: null | string;
@@ -9391,6 +9531,18 @@ export interface components {
       passedLessons: number | string;
       /** Format: int32 */
       totalLessons: number | string;
+    };
+    CourseReportRow: {
+      /** Format: int32 */
+      completed: number | string;
+      /** Format: int32 */
+      enrollments: number | string;
+      /** Format: uuid */
+      id: string;
+      /** Format: int32 */
+      number: number | string;
+      status: string;
+      title: string;
     };
     CourseSessionActionRequest: {
       requestKey: string;
@@ -10034,6 +10186,61 @@ export interface components {
       status: string;
       teacherName: string;
     };
+    IStudyHistoryEntry:
+      | components['schemas']['IStudyHistoryEntryStudyHistoryItem']
+      | components['schemas']['IStudyHistoryEntryStudySessionResponse'];
+    IStudyHistoryEntryStudyHistoryItem: {
+      /** Format: date-time */
+      completedAt: string;
+      courseTitle: null | string;
+      /** Format: int64 */
+      durationSeconds: number | string;
+      /** Format: uuid */
+      id: string;
+      /** @default false */
+      isRetry?: boolean;
+      mode?: null | string;
+      module: string;
+      /** Format: double */
+      percent: null | number | string;
+      title: string;
+    };
+    IStudyHistoryEntryStudySessionResponse: {
+      activityId: string;
+      answers: {
+        [key: string]: components['schemas']['StudyAnswer'];
+      };
+      /** Format: date-time */
+      completedAt: null | string;
+      completionKey: string;
+      drafts: {
+        [key: string]: string;
+      };
+      /** Format: int64 */
+      durationSeconds: null | number | string;
+      hints: {
+        [key: string]: boolean;
+      };
+      /** Format: uuid */
+      id: string;
+      /** Format: int32 */
+      index: number | string;
+      intent: string;
+      isRetry: boolean;
+      items: components['schemas']['StudyQuestion'][];
+      level: null | string;
+      mode: string;
+      module: string;
+      /** Format: date-time */
+      pausedAt: null | string;
+      result: components['schemas']['StudyScore'];
+      /** Format: uuid */
+      revision: string;
+      /** Format: date-time */
+      startedAt: string;
+      status: string;
+      title: string;
+    };
     JsonElement: unknown;
     LeaderboardView: {
       /** Format: uuid */
@@ -10062,6 +10269,26 @@ export interface components {
       studyDay: components['schemas']['StudyDaySummary'];
       /** Format: int64 */
       totalXp: number | string;
+    };
+    LearnerLesson: {
+      body: null | string;
+      examples: null | string[];
+      id: string;
+      isArchived: boolean;
+      /** Format: int32 */
+      itemCount: number | string;
+      level: null | string;
+      modes: string[];
+      module: string;
+      notes: null | string[];
+      pairs: null | components['schemas']['LessonTranslation'][];
+      practice: null | {
+        [key: string]: components['schemas']['LessonPractice'];
+      };
+      symbol: null | string;
+      title: null | string;
+      topic: null | string;
+      video: null | components['schemas']['LessonVideo'];
     };
     LearnerVocabularyDto: {
       /** Format: date-time */
@@ -10101,6 +10328,14 @@ export interface components {
       revision: null | string;
       timeZoneId: null | string;
     };
+    LessonCaption: {
+      en: null | string;
+      /** Format: double */
+      end: number | string;
+      /** Format: double */
+      start: number | string;
+      vi: null | string;
+    };
     LessonDto: {
       blocks: components['schemas']['ContentBlockDto'][];
       /** Format: uuid */
@@ -10112,6 +10347,47 @@ export interface components {
       /** Format: uuid */
       sectionId: string;
       title: string;
+    };
+    LessonPractice: {
+      /** Format: int32 */
+      count: number | string;
+      sample: null | components['schemas']['PracticeSample'];
+      scored: boolean;
+    };
+    LessonReportRow: {
+      /** Format: double */
+      averageQuiz: null | number | string;
+      /** Format: int32 */
+      completed: number | string;
+      /** Format: int32 */
+      enrollments: number | string;
+      /** Format: uuid */
+      id: string;
+      /** Format: int32 */
+      passed: number | string;
+      /** Format: int32 */
+      quizAttempts: number | string;
+      title: string;
+      /** Format: int32 */
+      unanswered: number | string;
+      /** Format: uuid */
+      versionId: string;
+    };
+    LessonTranslation: {
+      en: null | string;
+      vi: null | string;
+    };
+    LessonVideo: {
+      cues: components['schemas']['LessonCaption'][];
+      customCaptions: boolean;
+      /** Format: int32 */
+      duration: number | string;
+      media: string;
+    };
+    LevelCount: {
+      /** Format: int32 */
+      count: number | string;
+      level: string;
     };
     MediaAssetView: {
       attribution: string;
@@ -10219,6 +10495,11 @@ export interface components {
       /** Format: uuid */
       id: string;
       label: string;
+    };
+    ModuleUsage: {
+      /** Format: int32 */
+      count: number | string;
+      module: string;
     };
     MoveCourseLessonRequest: {
       /** Format: int32 */
@@ -10337,6 +10618,12 @@ export interface components {
       | 'CurriculumLesson'
       | 'EnrollmentLesson'
       | 'NewVocabulary';
+    PracticeSample: {
+      audio: null | string;
+      /** Format: int32 */
+      cue: null | number | string;
+      id: string;
+    };
     PreviewLessonDto: {
       /**
        * Format: int32
@@ -10570,6 +10857,20 @@ export interface components {
       /** Format: int32 */
       count: number | string;
     };
+    RecentStudyActivity: {
+      /** Format: date-time */
+      completedAt: null | string;
+      /** Format: uuid */
+      id: string;
+      module: string;
+      name: null | string;
+      /** Format: double */
+      percent: null | number | string;
+      status: string;
+      title: string;
+      /** Format: date-time */
+      updatedAt: string;
+    };
     RegisterAccountRequest: {
       confirmPassword: null | string;
       email: null | string;
@@ -10593,6 +10894,14 @@ export interface components {
       /** Format: uuid */
       revision: string;
     };
+    ReportCourse: {
+      /** Format: uuid */
+      id: string;
+      /** Format: int32 */
+      number: number | string;
+      status: string;
+      title: string;
+    };
     ReportDiscussionCommentRequest: {
       reason: null | string;
       /** Format: uuid */
@@ -10604,6 +10913,13 @@ export interface components {
       reason: null | string;
       /** Format: uuid */
       requestKey: string;
+    };
+    ReportLesson: {
+      /** Format: uuid */
+      id: string;
+      title: string;
+      /** Format: uuid */
+      versionId: string;
     };
     ReportReceipt: {
       /** Format: uuid */
@@ -10668,6 +10984,13 @@ export interface components {
       expectedRevision: string;
       rating: null | string;
       requestKey: null | string;
+    };
+    SavedCardProgress: {
+      due: string;
+      /** Format: date-time */
+      dueAt: string;
+      /** Format: int32 */
+      stage: number | string;
     };
     SavedVocabularySet: {
       id: string;
@@ -10900,8 +11223,27 @@ export interface components {
       retrySessionId: null | string;
       wordIds: null | string[];
     };
+    StatusCount: {
+      /** Format: int32 */
+      count: number | string;
+      status: string;
+    };
     StudioMediaAvailabilityResponse: {
       enabled: boolean;
+    };
+    StudyActivityDay: {
+      /** Format: date */
+      day: string;
+      /** Format: int32 */
+      discussionReports: number | string;
+      /** Format: int32 */
+      enrollments: number | string;
+      /** Format: int32 */
+      guidedCompletions: number | string;
+      /** Format: int32 */
+      quizAttempts: number | string;
+      /** Format: int32 */
+      selfStudyCompletions: number | string;
     };
     StudyAnswer: {
       /** Format: date-time */
@@ -10912,6 +11254,50 @@ export interface components {
       earned: null | number | string;
       skipped: boolean;
       value: string;
+    };
+    StudyCurriculumProgress: {
+      /** Format: int32 */
+      completed: number | string;
+      /** Format: uuid */
+      id: string;
+      title: string;
+      /** Format: int32 */
+      total: number | string;
+    };
+    StudyDashboard: {
+      /** Format: uuid */
+      avatarRevision: null | string;
+      /** Format: date-time */
+      calculatedAt: string;
+      curriculum: null | components['schemas']['StudyCurriculumProgress'];
+      customSets: components['schemas']['SavedVocabularySet'][];
+      dailyPlan: components['schemas']['StudyPlanItem'][];
+      day: string;
+      dictionaryHistory: string[];
+      done: string[];
+      /** Format: int32 */
+      dueWords: number | string;
+      /** Format: int64 */
+      durationSeconds: number | string;
+      history: components['schemas']['StudyHistoryItem'][];
+      moduleProgress: components['schemas']['StudyModuleProgress'][];
+      moduleStatistics: {
+        [key: string]: components['schemas']['StudyModuleStatistics'];
+      };
+      preferences: components['schemas']['StudyPreferences'];
+      saved: string[];
+      savedWords: components['schemas']['VocabularyWord'][];
+      sessions: components['schemas']['StudySessionResponse'][];
+      srs: {
+        [key: string]: components['schemas']['SavedCardProgress'];
+      };
+      /** Format: int32 */
+      streak: number | string;
+      timeZoneId: string;
+      todayDone: string[];
+      weeklyActivity: components['schemas']['WeeklyStudyActivity'][];
+      /** Format: int64 */
+      xp: number | string;
     };
     StudyDayCheckInInput: {
       /** Format: uuid */
@@ -10939,6 +11325,35 @@ export interface components {
       streakDays: number | string;
       timeZoneId: string;
     };
+    StudyHistoryDetail: {
+      session: components['schemas']['StudySessionResponse'];
+      xpAwards: components['schemas']['StudyXpAward'][];
+      xpReason: string;
+    };
+    StudyHistoryItem: {
+      /** Format: date-time */
+      completedAt: string;
+      courseTitle: null | string;
+      /** Format: int64 */
+      durationSeconds: number | string;
+      /** Format: uuid */
+      id: string;
+      /** @default false */
+      isRetry?: boolean;
+      mode?: null | string;
+      module: string;
+      /** Format: double */
+      percent: null | number | string;
+      title: string;
+    };
+    StudyHistoryPage: {
+      hasMore: boolean;
+      items: components['schemas']['IStudyHistoryEntry'][];
+      /** Format: int32 */
+      page: number | string;
+      /** Format: int32 */
+      pageSize: number | string;
+    };
     StudyMaterialContent: {
       body?: null | string;
       examples?: null | string[];
@@ -10955,6 +11370,12 @@ export interface components {
     StudyMaterialDetailResponse: {
       data: components['schemas']['StudyMaterialContent'];
       item: components['schemas']['StudyMaterialSummary'];
+    };
+    StudyMaterialList: {
+      canArchive: boolean;
+      canEdit: boolean;
+      items: components['schemas']['StudyMaterialSummary'][];
+      videos: components['schemas']['StudyMaterialVideo'][];
     };
     StudyMaterialPair: {
       alternates?: null | string[];
@@ -10978,6 +11399,41 @@ export interface components {
       title: string;
       /** Format: date-time */
       updatedAt: null | string;
+    };
+    StudyMaterialVideo: {
+      cues: components['schemas']['StudyVideoCue'][];
+      key: string;
+      pairs: null | components['schemas']['StudyMaterialPair'][];
+      title: string;
+    };
+    StudyModuleProgress: {
+      /** Format: int32 */
+      completed: number | string;
+      module: string;
+      /** Format: int32 */
+      total: null | number | string;
+    };
+    StudyModuleStatistics: {
+      /** Format: int32 */
+      completed: number | string;
+      /** Format: int32 */
+      earned: number | string;
+      /** Format: int32 */
+      inProgress: number | string;
+      module: string;
+      /** Format: int32 */
+      total: number | string;
+    };
+    StudyPlanItem: {
+      activityCompletionKey?: null | string;
+      completionKey?: null | string;
+      id: string;
+      /** Format: int32 */
+      minutes: number | string;
+      /** Format: int32 */
+      remainingMinutes?: null | number | string;
+      title: string;
+      type: string;
     };
     StudyPreferences: {
       accent: string;
@@ -11069,6 +11525,12 @@ export interface components {
       /** Format: int32 */
       xpGranted: number | string;
     };
+    StudyVideoCue: {
+      /** Format: double */
+      end: number | string;
+      /** Format: double */
+      start: number | string;
+    };
     StudyWordContent: {
       example: null | string;
       exampleTranslation: null | string;
@@ -11076,6 +11538,11 @@ export interface components {
       meaning: null | string;
       partOfSpeech: null | string;
       term: null | string;
+    };
+    StudyXpAward: {
+      /** Format: int32 */
+      delta: number | string;
+      kind: string;
     };
     SubmitCourseAnswerRequest: {
       answer: components['schemas']['JsonElement'];
@@ -11203,6 +11670,20 @@ export interface components {
       /** Format: int32 */
       page: number | string;
     };
+    TeacherApplicationRow: {
+      bio: string;
+      decisionReason: null | string;
+      /** Format: uuid */
+      id: string;
+      motivation: string;
+      name: string;
+      needsProvisioning: boolean;
+      qualificationSummary: string;
+      /** Format: uuid */
+      revision: string;
+      status: string;
+      teachingExperience: string;
+    };
     TeacherApplicationView: {
       /** Format: uuid */
       accountId: string;
@@ -11242,6 +11723,38 @@ export interface components {
       /** Format: uuid */
       teacherId: string;
     };
+    TeacherCourseTotals: {
+      /** Format: int32 */
+      courses: number | string;
+      /** Format: uuid */
+      id: string;
+      /** Format: int32 */
+      published: number | string;
+      teacher: null | string;
+      /** Format: int32 */
+      versions: number | string;
+    };
+    TeacherDashboard: {
+      /** Format: double */
+      averageScore: null | number | string;
+      canCreateCourses: boolean;
+      /** Format: int32 */
+      completedCourseEnrollments: number | string;
+      /** Format: int32 */
+      courseCount: number | string;
+      /** Format: int32 */
+      enrollmentCount: number | string;
+      enrollmentStatuses: components['schemas']['StatusCount'][];
+      /** Format: int32 */
+      learnerCount: number | string;
+      levels: components['schemas']['LevelCount'][];
+      /** Format: int32 */
+      publishedCourseCount: number | string;
+      recentActivity: components['schemas']['RecentStudyActivity'][];
+      roster: components['schemas']['TeacherRosterEntry'][];
+      /** Format: int32 */
+      scoredSessions: number | string;
+    };
     TeacherDecisionInput: {
       /** Format: uuid */
       expectedAccountId: string;
@@ -11259,6 +11772,24 @@ export interface components {
       status: string;
       /** Format: uuid */
       teacherId: null | string;
+    };
+    TeacherDirectoryCourse: {
+      /** Format: uuid */
+      id: string;
+      level: string;
+      title: string;
+    };
+    TeacherDirectoryEntry: {
+      avatarUrl: null | string;
+      courses: components['schemas']['TeacherDirectoryCourse'][];
+      experience: null | string;
+      /** Format: uuid */
+      id: string;
+      introduction: null | string;
+      levels: string[];
+      name: string;
+      qualifications: null | string;
+      specialties: null | string;
     };
     TeacherGrantView: {
       /** Format: date-time */
@@ -11367,6 +11898,45 @@ export interface components {
       reason: null | string;
       /** Format: uuid */
       requestId: string;
+    };
+    TeacherReport: {
+      courseRows: components['schemas']['CourseReportRow'][];
+      courses: components['schemas']['ReportCourse'][];
+      /** Format: int32 */
+      enrollments: number | string;
+      /** Format: date */
+      first: string;
+      /** Format: date */
+      last: string;
+      /** Format: int32 */
+      learners: number | string;
+      lessons: components['schemas']['ReportLesson'][];
+      rows: components['schemas']['LessonReportRow'][];
+    };
+    TeacherRosterEntry: {
+      /** Format: double */
+      bestQuizPercent: null | number | string;
+      /** Format: int32 */
+      completed: number | string;
+      /** Format: date-time */
+      completedAt: null | string;
+      /** Format: int32 */
+      completedLessons: number | string;
+      courseTitle: string;
+      /** Format: date-time */
+      enrolledAt: string;
+      /** Format: uuid */
+      id: string;
+      /** Format: date-time */
+      lastActivity: null | string;
+      /** Format: uuid */
+      learnerId: string;
+      name: null | string;
+      status: string;
+      /** Format: int32 */
+      totalLessons: number | string;
+      /** Format: uuid */
+      versionId: string;
     };
     TeacherSignInRequest: {
       password: null | string;
@@ -11486,6 +12056,12 @@ export interface components {
       slug: string;
       title: string;
     };
+    VocabularyCount: {
+      /** Format: int32 */
+      learned: number | string;
+      /** Format: int32 */
+      total: number | string;
+    };
     VocabularyEntryDto: {
       attribution: string;
       audioAccent: null | string;
@@ -11526,6 +12102,18 @@ export interface components {
       /** Format: int32 */
       pages: number | string;
       suggestions: components['schemas']['VocabularyWord'][];
+      /** Format: int32 */
+      total: number | string;
+    };
+    VocabularyOverview: {
+      advanced: components['schemas']['VocabularyCount'];
+      core: components['schemas']['VocabularyCount'];
+      levels: {
+        [key: string]: components['schemas']['VocabularyCount'];
+      };
+      topics: {
+        [key: string]: components['schemas']['VocabularyCount'];
+      };
       /** Format: int32 */
       total: number | string;
     };
@@ -11579,6 +12167,15 @@ export interface components {
       trans: null | string;
       type: null | string;
       vi: string;
+    };
+    WeeklyStudyActivity: {
+      checkedIn: boolean;
+      /** Format: date */
+      date: string;
+      /** Format: int64 */
+      durationSeconds: number | string;
+      /** Format: int32 */
+      sessions: number | string;
     };
   };
   responses: never;

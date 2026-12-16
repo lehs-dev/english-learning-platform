@@ -1,8 +1,10 @@
+using EStudy.Application.Retention;
 using EStudy.Application.SelfStudy;
 using EStudy.Application.SelfStudy.Catalog;
 using EStudy.Application.SelfStudy.Profiles;
 using EStudy.Application.SelfStudy.Vocabulary;
 using EStudy.Core.Tests.Shared;
+using EStudy.Domain.Common;
 using EStudy.Domain.Retention;
 using EStudy.Domain.SelfStudy;
 using static EStudy.Core.Tests.Shared.TestAssert;
@@ -27,6 +29,10 @@ internal static class VocabularyBankCharacterizationTests
     internal static Task<int> RunAsync() =>
         TestCaseRunner.RunAsync(
             "Vocabulary-bank characterization",
+            (
+                "Vocabulary audio retains local asset identity and independent source attribution",
+                () => Sync(AudioSource)
+            ),
             (
                 "Saving vocabulary suspends removed cards and normalizes saved sets and history",
                 SaveBank
@@ -74,10 +80,7 @@ internal static class VocabularyBankCharacterizationTests
                 term,
                 term,
                 meaning,
-                "test",
-                "test",
-                "test",
-                "test",
+                new VocabularyLicense("test", "test", "test", "test"),
                 Guid.NewGuid()
             );
             store.Entries.Add(entry.Id, entry);
@@ -145,6 +148,63 @@ internal static class VocabularyBankCharacterizationTests
         );
         store.Cards.Add(card);
         return card;
+    }
+
+    private static void AudioSource()
+    {
+        var asset = Guid.NewGuid();
+        var path = $"/api/v1/media/{asset:D}";
+        Equal(path, VocabularyAudioPath.Format(asset));
+        Equal<Guid?>(asset, VocabularyAudioPath.Parse(path));
+        foreach (
+            var invalid in new string?[]
+            {
+                null,
+                "https://example.com" + path,
+                path + "?q=1",
+                $"/api/v1/media/{Guid.Empty:D}",
+            }
+        )
+            Equal<Guid?>(null, VocabularyAudioPath.Parse(invalid));
+        var license = new VocabularyLicense(
+            "entry",
+            "license",
+            "author",
+            "evidence"
+        );
+        VocabularyEntry WithAudio(Guid id) =>
+            VocabularyEntry.Create(
+                Guid.NewGuid(),
+                "en",
+                "noun",
+                "sample",
+                "mẫu",
+                license,
+                Guid.NewGuid(),
+                audio: new VocabularyAudio(
+                    id,
+                    "US",
+                    license with
+                    {
+                        Source = "recording",
+                    }
+                )
+            );
+        var word = WithAudio(asset);
+        Equal("entry", word.Source);
+        Equal("recording", word.AudioSource);
+        Equal<Guid?>(asset, word.AudioAssetId);
+        try
+        {
+            WithAudio(Guid.Empty);
+            throw new InvalidOperationException(
+                "An empty audio asset was accepted."
+            );
+        }
+        catch (DomainException error)
+        {
+            Equal("retention.invalid_audio_url", error.Code);
+        }
     }
 
     private static async Task SaveBank()

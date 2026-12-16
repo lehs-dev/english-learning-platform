@@ -43,35 +43,16 @@ public sealed class CourseVersion
     public IReadOnlyList<Topic> Topics => _topics.AsReadOnly();
     public IReadOnlyList<EditorialReviewRequest> ReviewRequests =>
         _reviewRequests.AsReadOnly();
-    public Guid? OpenReviewRequestId => OpenReviewRequest?.Id;
-    public Guid? ApprovedReviewRequestId => ApprovedReviewRequest?.Id;
+    public Guid? OpenReviewRequestId =>
+        Status == PublicationStatus.InReview
+            ? CourseReviewPolicy.Current(this)?.Id
+            : null;
+    public Guid? ApprovedReviewRequestId =>
+        Status == PublicationStatus.Approved
+            ? CourseReviewPolicy.Current(this)?.Id
+            : null;
     public Section? DefaultSection =>
         _sections.FirstOrDefault(s => s.IsDefault);
-
-    private EditorialReviewRequest? LatestReviewRequest =>
-        _reviewRequests.MaxBy(request => request.Round);
-    private EditorialReviewRequest? OpenReviewRequest =>
-        Status == PublicationStatus.InReview
-        && LatestReviewRequest is { Status: EditorialReviewStatus.Open } request
-        && request.CourseVersionId == Id
-        && request.SubmittedRevision == Revision
-        && request.Revision == Revision
-            ? request
-            : null;
-    private EditorialReviewRequest? ApprovedReviewRequest =>
-        Status == PublicationStatus.Approved
-        && LatestReviewRequest
-            is { Status: EditorialReviewStatus.Approved } request
-        && request.CourseVersionId == Id
-        && request.Revision == Revision
-        && request.DecidedAt.HasValue
-        && request.DecidedBy is { } reviewer
-        && reviewer == ReviewerId
-        && IsIndependent(reviewer)
-        && request.Reason is null
-        && ReviewNote is null
-            ? request
-            : null;
 
     public static CourseVersion Create(
         Guid courseId,
@@ -103,7 +84,7 @@ public sealed class CourseVersion
                 "Invalid level."
             );
         CheckPrice(priceVnd);
-        var validatedTopics = ValidateTopics(topics);
+        var validatedTopics = Topic.ValidateSelection(topics);
         var version = new CourseVersion
         {
             Id = versionId,
@@ -188,31 +169,6 @@ public sealed class CourseVersion
         }
 
         return draft;
-    }
-
-    private static List<Topic> ValidateTopics(IReadOnlyList<Topic>? topics)
-    {
-        if (topics is null || topics.Count == 0)
-            return [];
-        if (topics.Count > Topic.MaxPerCourse)
-            throw new DomainException(
-                "content.invalid_topic",
-                $"Choose at most {Topic.MaxPerCourse} topics."
-            );
-        if (
-            topics.Any(t => t is null)
-            || topics.Select(t => t.Id).Distinct().Count() != topics.Count
-        )
-            throw new DomainException(
-                "content.invalid_topic",
-                "Topics must be distinct."
-            );
-        if (topics.Any(t => !Topic.IsCatalogueTopic(t)))
-            throw new DomainException(
-                "content.invalid_topic",
-                "Topics must come from the predefined list."
-            );
-        return topics.ToList();
     }
 
     public void AddSection(
@@ -353,7 +309,9 @@ public sealed class CourseVersion
             );
         if (priceVnd.HasValue)
             CheckPrice(priceVnd.Value);
-        var validatedTopics = topics is null ? null : ValidateTopics(topics);
+        var validatedTopics = topics is null
+            ? null
+            : Topic.ValidateSelection(topics);
         CheckRevision(revision);
         Title = validatedTitle;
         Summary = validatedSummary;
@@ -639,15 +597,7 @@ public sealed class CourseVersion
         foreach (var lesson in _lessons)
             lesson.ValidateForReview();
         CheckRevision(revision);
-        if (_reviewRequests.Any(r => r.Status == EditorialReviewStatus.Open))
-            throw new DomainException(
-                "content.invalid_transition",
-                "A review request is already open."
-            );
-        var round =
-            _reviewRequests.Count == 0
-                ? 1
-                : checked(_reviewRequests.Max(r => r.Round) + 1);
+        var round = CourseReviewPolicy.NextRound(_reviewRequests);
         var submitter = submittedBy ?? AuthorId;
         if (submitter == Guid.Empty)
             throw new DomainException(
@@ -677,9 +627,10 @@ public sealed class CourseVersion
         Guid? requestId = null
     )
     {
-        RequireReview(reviewer);
+        CourseReviewPolicy.RequireReviewer(this, reviewer);
         CheckRevision(revision);
-        RequireReviewRequest(OpenReviewRequest, requestId)
+        CourseReviewPolicy
+            .RequireCurrent(this, requestId)
             .Decide(reviewer, null, revision, now);
         Status = PublicationStatus.Approved;
         ReviewerId = reviewer;
@@ -695,12 +646,13 @@ public sealed class CourseVersion
         Guid? requestId = null
     )
     {
-        RequireReview(reviewer);
+        CourseReviewPolicy.RequireReviewer(this, reviewer);
         var validated = Required(note, 2000);
         CheckRevision(revision);
         // A legacy return lets the author resubmit without fabricating a historical round.
         if (_reviewRequests.Count > 0 || requestId.HasValue)
-            RequireReviewRequest(OpenReviewRequest, requestId)
+            CourseReviewPolicy
+                .RequireCurrent(this, requestId)
                 .Decide(reviewer, validated, revision, now);
         Status = PublicationStatus.ChangesRequested;
         ReviewNote = validated;
@@ -710,7 +662,7 @@ public sealed class CourseVersion
 
     public void ReopenApprovedForEditing(Guid author, Guid revision)
     {
-        if (author != AuthorId || ApprovedReviewRequest is null)
+        if (author != AuthorId || ApprovedReviewRequestId is null)
             throw new DomainException(
                 "content.invalid_transition",
                 "Chỉ tác giả có thể mở lại bản đã duyệt để biên soạn."
@@ -721,27 +673,6 @@ public sealed class CourseVersion
         Revision = revision;
     }
 
-    private EditorialReviewRequest RequireReviewRequest(
-        EditorialReviewRequest? current,
-        Guid? requestId
-    )
-    {
-        if (_reviewRequests.Count == 0 && !requestId.HasValue)
-            throw new DomainException(
-                "content.review_round_required",
-                "Submit the version for a new review round."
-            );
-        if (
-            current is null
-            || (requestId.HasValue && requestId.Value != current.Id)
-        )
-            throw new DomainException(
-                "content.review_request_mismatch",
-                "The review request does not match the current version."
-            );
-        return current;
-    }
-
     public void Publish(
         Guid publisher,
         DateTimeOffset now,
@@ -749,19 +680,9 @@ public sealed class CourseVersion
         Guid? requestId = null
     )
     {
-        if (Status != PublicationStatus.Approved)
-            throw new DomainException(
-                "content.invalid_transition",
-                "Approval is required before publication."
-            );
-        if (!IsIndependent(publisher))
-            throw new DomainException(
-                "content.self_publish",
-                "Contributors cannot publish this content."
-            );
-        RequireContributorProvenance();
+        CourseReviewPolicy.RequirePublisher(this, publisher);
         CheckRevision(revision);
-        RequireReviewRequest(ApprovedReviewRequest, requestId);
+        CourseReviewPolicy.RequireCurrent(this, requestId);
         Status = PublicationStatus.Published;
         PublishedAt = now;
         Revision = revision;
@@ -876,25 +797,10 @@ public sealed class CourseVersion
             );
     }
 
-    private void RequireReview(Guid reviewer)
-    {
-        if (Status != PublicationStatus.InReview)
-            throw new DomainException(
-                "content.invalid_transition",
-                "Version is not under review."
-            );
-        if (!IsIndependent(reviewer))
-            throw new DomainException(
-                "content.self_review",
-                "Contributors cannot review this content."
-            );
-        RequireContributorProvenance();
-    }
-
     public bool IsIndependent(Guid actor) =>
         actor != Guid.Empty
         && actor != AuthorId
-        && !_contributors.Any(c => c.UserId == actor)
+        && !_contributors.Any(contributor => contributor.UserId == actor)
         && !_reviewRequests.Any(request => request.SubmittedBy == actor);
 
     // Application calls only for a successful authorized authoring mutation.
@@ -912,20 +818,8 @@ public sealed class CourseVersion
                 "content.invalid_contributor",
                 "A valid contribution to editable content is required."
             );
-        if (!_contributors.Any(c => c.UserId == actor))
+        if (!_contributors.Any(contributor => contributor.UserId == actor))
             _contributors.Add(new CourseContributor(Id, actor, Id));
-    }
-
-    private void RequireContributorProvenance()
-    {
-        if (
-            !ContributorProvenanceComplete
-            || !_contributors.Any(c => c.UserId == AuthorId)
-        )
-            throw new DomainException(
-                "content.contributor_provenance_required",
-                "Contributor history requires verified remediation before review or publication."
-            );
     }
 
     private void CheckRevision(Guid revision)

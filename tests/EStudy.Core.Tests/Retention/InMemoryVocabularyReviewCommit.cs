@@ -29,10 +29,7 @@ internal sealed class InMemoryVocabularyReviewCommit(InMemoryStudyDays days)
             "word",
             "word",
             "meaning",
-            "source",
-            "source",
-            "source",
-            "source",
+            new VocabularyLicense("source", "source", "source", "source"),
             Guid.NewGuid()
         );
         Card = LearnerVocabulary.Add(

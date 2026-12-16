@@ -2,7 +2,7 @@ namespace EStudy.Application.SelfStudy;
 
 public interface IStudyHistoryQueries
 {
-    Task<object> HistoryAsync(
+    Task<StudyHistoryPage> HistoryAsync(
         Guid learner,
         int page,
         int pageSize,
@@ -13,7 +13,7 @@ public interface IStudyHistoryQueries
         string? mode,
         CancellationToken ct
     );
-    Task<object> HistoryDetailAsync(
+    Task<StudyHistoryDetail> HistoryDetailAsync(
         Guid learner,
         Guid id,
         CancellationToken ct

@@ -4,7 +4,7 @@ import { ConfirmAction } from '../../../shared/ui/ConfirmAction.jsx';
 
 export function SessionSetup({
   activity,
-  data,
+  accountId,
   back,
   selection,
   practice,
@@ -13,7 +13,14 @@ export function SessionSetup({
   itemCount,
   errorView,
 }) {
-  const { active, activeRetry, activeVideoTest, intent, setIntent } = selection;
+  const {
+    active,
+    activeRetry,
+    activeVideoTest,
+    hasStarted,
+    intent,
+    setIntent,
+  } = selection;
   const {
     busy,
     begin,
@@ -25,11 +32,10 @@ export function SessionSetup({
     error,
   } = practice;
   const { speechRequired, audioBlocked, player } = audio;
-  const history = data.sessions || [];
-  const videoTest = activity.module === 'Video';
+  const isVideo = activity.module === 'Video';
   const isScored =
     activity.preview?.scored ??
-    activity.items.some(i => i.type === 'choice' || i.type === 'text');
+    activity.items.some(item => item.type === 'choice' || item.type === 'text');
   return (
     <>
       <section className="study-card study-setup">
@@ -97,16 +103,12 @@ export function SessionSetup({
             </small>
           </div>
         )}
-        {!active &&
-          history.some(
-            entry =>
-              entry.activityId === activity.id && entry.status === 'InProgress'
-          ) && (
-            <p>
-              Có phiên đang học ở hình thức hoặc chế độ khác. Đổi lại lựa chọn
-              để tiếp tục.
-            </p>
-          )}
+        {!active && hasStarted && (
+          <p>
+            Có phiên đang học ở hình thức hoặc chế độ khác. Đổi lại lựa chọn để
+            tiếp tục.
+          </p>
+        )}
         {active && (
           <p>
             Đã trả lời {Object.keys(active.answers).length}/
@@ -119,7 +121,7 @@ export function SessionSetup({
                 Bắt đầu lại
               </Button>
             )}
-            {videoTest && active.intent === 'Test' && (
+            {isVideo && active.intent === 'Test' && (
               <Button
                 disabled={busy}
                 onClick={() => cancelTest(active)}
@@ -138,7 +140,7 @@ export function SessionSetup({
         {!restart && errorView}
       </section>
       <StudyHistory
-        accountId={data.id}
+        accountId={accountId}
         activity={activity.id}
         mode={activity.mode}
         hideWhenEmpty

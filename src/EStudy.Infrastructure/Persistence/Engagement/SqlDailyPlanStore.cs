@@ -1,7 +1,5 @@
-using EStudy.Application.Common;
 using EStudy.Application.Engagement;
 using EStudy.Domain.Engagement;
-using EStudy.Infrastructure.Persistence.Transactions;
 using Microsoft.EntityFrameworkCore;
 
 namespace EStudy.Infrastructure.Persistence;
@@ -9,13 +7,6 @@ namespace EStudy.Infrastructure.Persistence;
 internal sealed class SqlDailyPlanStore(StudyDbContext db) : IDailyPlanStore
 {
     private DbSet<DailyPlanRow> Plans => db.Set<DailyPlanRow>();
-
-    public async Task<IApplicationTransaction> BeginAsync(
-        CancellationToken ct
-    ) =>
-        new SqlApplicationTransaction(
-            await GovernanceSecurityTransaction.BeginAsync(db, ct)
-        );
 
     public async Task<DailyPlanState?> ReadForDateAsync(
         Guid learnerId,

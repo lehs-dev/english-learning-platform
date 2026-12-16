@@ -6,13 +6,14 @@ public static class StudySessionProjection
 {
     public static StudySessionResponse Project(SelfStudySession session)
     {
+        var snapshot = session.Capture();
         var completed = session.Status == "Completed";
         var showFeedback = completed || session.Intent != "Test";
         var result = showFeedback
             ? session.Grade()
             : new StudyScore(
-                session.Answers.Count,
-                session.Activity.Items.Length,
+                snapshot.Answers.Count,
+                snapshot.Activity.Items.Length,
                 null,
                 null,
                 null,
@@ -20,12 +21,12 @@ public static class StudySessionProjection
                 []
             );
         var answers = showFeedback
-            ? session.Answers
-            : session.Answers.ToDictionary(
+            ? snapshot.Answers
+            : snapshot.Answers.ToDictionary(
                 pair => pair.Key,
                 pair => pair.Value with { Correct = null, Earned = null }
             );
-        var items = session
+        var items = snapshot
             .Activity.Items.Select(item =>
             {
                 var reveal =
@@ -33,8 +34,8 @@ public static class StudySessionProjection
                     || (
                         showFeedback
                         && (
-                            session.Answers.ContainsKey(item.Id)
-                            || session.Hints.ContainsKey(item.Id)
+                            snapshot.Answers.ContainsKey(item.Id)
+                            || snapshot.Hints.ContainsKey(item.Id)
                         )
                     )
                     || (item.Visible && session.Intent != "Test");
@@ -48,8 +49,8 @@ public static class StudySessionProjection
                         Explanation = null,
                         Translation = null,
                         Audio =
-                            session.Activity.Module == "Video"
-                            || session.Activity.Mode == "translate"
+                            snapshot.Activity.Module == "Video"
+                            || snapshot.Activity.Mode == "translate"
                                 ? null
                                 : item.Audio,
                     };
@@ -57,12 +58,12 @@ public static class StudySessionProjection
             .ToArray();
         return new(
             session.Id,
-            session.Activity.Id,
-            session.Activity.CompletionKey,
-            session.Activity.Module,
-            session.Activity.Mode,
-            session.Activity.Title,
-            session.Activity.Level,
+            snapshot.Activity.Id,
+            snapshot.Activity.CompletionKey,
+            snapshot.Activity.Module,
+            snapshot.Activity.Mode,
+            snapshot.Activity.Title,
+            snapshot.Activity.Level,
             session.Intent,
             session.Index,
             session.Status,
@@ -74,8 +75,8 @@ public static class StudySessionProjection
             session.CompletedAt is { } end ? session.DurationUntil(end) : null,
             result,
             answers,
-            session.Drafts,
-            session.Hints,
+            snapshot.Drafts,
+            snapshot.Hints,
             items
         );
     }

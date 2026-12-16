@@ -1,4 +1,5 @@
 using EStudy.Application.Common;
+using EStudy.Domain.Identity;
 
 namespace EStudy.Application.Identity;
 
@@ -34,40 +35,14 @@ public interface IAdminMfaStateStore
         Guid userId,
         CancellationToken ct
     );
-    Task RecordFailureAsync(
+    void WriteFailureHistory(
         Guid userId,
-        DateTimeOffset now,
-        CancellationToken ct
+        IReadOnlyList<DateTimeOffset> failures
     );
+    AdminMfaSessionState AddSession(MfaSessionIdentity identity, long epoch);
 
-    void AddSession(MfaSessionIdentity identity, long epoch);
-    Task RebindSessionAsync(
-        Guid sessionId,
-        string stamp,
-        long epoch,
-        CancellationToken ct
-    );
-    Task<AdminMfaSessionState> StartChallengeAsync(
-        Guid sessionId,
-        Guid challengeId,
-        string operation,
-        DateTimeOffset now,
-        string? protectedSecret,
-        bool passwordVerified,
-        CancellationToken ct
-    );
-    Task<AdminMfaSessionState> IssueProofAsync(
-        Guid sessionId,
-        long epoch,
-        DateTimeOffset now,
-        DateTimeOffset sessionExpiry,
-        CancellationToken ct
-    );
-    Task RevokeSessionAsync(
-        Guid sessionId,
-        DateTimeOffset now,
-        CancellationToken ct
-    );
+    // The session must be loaded for update or added in the current transaction.
+    void UpdateSession(AdminMfaSessionState session);
     void AddFactor(Guid userId);
     Task<string[]> ReplaceFactorAsync(
         Guid userId,

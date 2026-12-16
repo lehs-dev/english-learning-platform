@@ -24,15 +24,18 @@ internal static class CourseSessionCommandPolicy
                 "learning.invalid_revision",
                 "Session revision is required."
             );
-        if (
-            string.IsNullOrWhiteSpace(requestKey)
-            || requestKey.Trim().Length > 64
-        )
+        return RequireRequestKey(requestKey);
+    }
+
+    internal static string RequireRequestKey(string requestKey)
+    {
+        var key = requestKey?.Trim();
+        if (string.IsNullOrEmpty(key) || key.Length > 64)
             throw new UseCaseException(
                 400,
                 "learning.invalid_request_key",
                 "A request key is required."
             );
-        return requestKey.Trim();
+        return key;
     }
 }

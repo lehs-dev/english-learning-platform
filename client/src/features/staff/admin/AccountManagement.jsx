@@ -7,6 +7,31 @@ import { Modal } from '../../../shared/ui/Modal.jsx';
 import { DataTable } from '../../../shared/ui/DataTable.jsx';
 import { formField } from '../../../shared/ui/formFields.js';
 import { staffStatusLabel } from '../staffStatusLabels.js';
+import {
+  accountState,
+  filterAccounts,
+  linkedLearners,
+} from './accountFilters.js';
+
+const kinds = ['Learner', 'Teacher', 'Admin'].map(value => ({
+  value,
+  title: staffStatusLabel(value),
+}));
+const stateLabels = {
+  Active: 'Hoạt động',
+  Locked: 'Khóa đăng nhập',
+  Disabled: 'Vô hiệu hóa',
+  PendingActivation: 'Chờ kích hoạt',
+};
+const accountStates = Object.entries(stateLabels).map(([value, title]) => ({
+  value,
+  title,
+}));
+
+function AccountStatus({ row }) {
+  const state = accountState(row);
+  return <span className={'v6-status v6-' + state}>{stateLabels[state]}</span>;
+}
 
 export function AccountManagement({
   accountId,
@@ -20,33 +45,7 @@ export function AccountManagement({
 }) {
   const [dialog, setDialog] = useState(null);
   const [createdDay, setCreatedDay] = useState('');
-  const people = rows.filter(
-    row =>
-      (!roles || row.kind !== 'Learner') &&
-      (!createdDay ||
-        (row.createdAt &&
-          new Date(Date.parse(row.createdAt) + 7 * 3600000)
-            .toISOString()
-            .slice(0, 10) === createdDay))
-  );
-  const kinds = ['Learner', 'Teacher', 'Admin'].map(value => ({
-    value,
-    title: staffStatusLabel(value),
-  }));
-  const accountStates = [
-    { value: 'Active', title: 'Hoạt động' },
-    { value: 'Locked', title: 'Khóa đăng nhập' },
-    { value: 'Disabled', title: 'Vô hiệu hóa' },
-    { value: 'PendingActivation', title: 'Chờ kích hoạt' },
-  ];
-  const accountState = row =>
-    row.isSuspended
-      ? 'Disabled'
-      : row.activationState !== 'Active'
-        ? row.activationState
-        : row.isLocked
-          ? 'Locked'
-          : 'Active';
+  const people = filterAccounts(rows, roles, createdDay);
   const close = () => {
     if (!busy) setDialog(null);
   };
@@ -54,14 +53,6 @@ export function AccountManagement({
     setDialog(null);
     await reload();
   };
-  const learners = rows
-    .filter(
-      row =>
-        row.kind === 'Learner' &&
-        accountState(row) === 'Active' &&
-        !row.teacherLinkUnavailable
-    )
-    .map(row => ({ value: row.id, title: `${row.name} · ${row.email}` }));
   return (
     <Card
       title={roles ? 'Vai trò tài khoản' : 'Tài khoản demo'}
@@ -120,18 +111,7 @@ export function AccountManagement({
                 ? dateTimeFormatter.format(new Date(row.createdAt))
                 : '—',
           ],
-          [
-            'Trạng thái',
-            row => (
-              <span className={'v6-status v6-' + accountState(row)}>
-                {
-                  accountStates.find(
-                    option => option.value === accountState(row)
-                  )?.title
-                }
-              </span>
-            ),
-          ],
+          ['Trạng thái', row => <AccountStatus row={row} />],
           ...(roles
             ? [
                 [
@@ -236,78 +216,85 @@ export function AccountManagement({
           ],
         ]}
       />
-      {dialog?.type === 'new' && (
-        <Modal
-          title="Tạo tài khoản demo"
+      {dialog && (
+        <AccountDialog
+          dialog={dialog}
+          rows={rows}
+          busy={busy}
+          run={run}
+          accountId={accountId}
           close={close}
-        >
-          <Form
-            busy={busy}
-            onCancel={close}
-            submit="Tạo tài khoản"
-            fields={values => [
-              formField('Vai trò', 'kind', 'select', kinds, true),
-              {
-                ...formField('Tên hiển thị', 'name', 'text', null, true),
-                maxLength: 40,
-              },
-              {
-                ...formField(
-                  'Email @estudy.test',
-                  'email',
-                  'email',
-                  null,
-                  true
-                ),
-                maxLength: 254,
-              },
-              ...(values.kind === 'Teacher'
-                ? [
-                    formField(
-                      'Học viên liên kết',
-                      'linkedLearnerId',
-                      'select',
-                      learners,
-                      true
-                    ),
-                  ]
-                : []),
-              {
-                ...formField('Mật khẩu', 'password', 'password', null, true),
-                maxLength: 128,
-              },
-              {
-                ...formField(
-                  'Xác nhận mật khẩu',
-                  'confirmPassword',
-                  'password',
-                  null,
-                  true
-                ),
-                maxLength: 128,
-              },
-            ]}
-            onSave={values =>
-              run(
-                '/admin/demo/users',
-                {
-                  ...values,
-                  expectedAccountId: accountId,
-                  linkedLearnerId:
-                    values.kind === 'Teacher' ? values.linkedLearnerId : null,
-                },
-                done,
-                'Đã tạo tài khoản demo.'
-              )
-            }
-          />
-        </Modal>
+          done={done}
+        />
       )}
-      {dialog?.row && (
-        <Modal
-          title={dialog.title}
-          close={close}
-        >
+    </Card>
+  );
+}
+
+function AccountDialog({ dialog, rows, busy, run, accountId, close, done }) {
+  const creating = dialog.type === 'new';
+  return (
+    <Modal
+      title={creating ? 'Tạo tài khoản demo' : dialog.title}
+      close={close}
+    >
+      {creating ? (
+        <Form
+          busy={busy}
+          onCancel={close}
+          submit="Tạo tài khoản"
+          fields={values => [
+            formField('Vai trò', 'kind', 'select', kinds, true),
+            {
+              ...formField('Tên hiển thị', 'name', 'text', null, true),
+              maxLength: 40,
+            },
+            {
+              ...formField('Email @estudy.test', 'email', 'email', null, true),
+              maxLength: 254,
+            },
+            ...(values.kind === 'Teacher'
+              ? [
+                  formField(
+                    'Học viên liên kết',
+                    'linkedLearnerId',
+                    'select',
+                    linkedLearners(rows),
+                    true
+                  ),
+                ]
+              : []),
+            {
+              ...formField('Mật khẩu', 'password', 'password', null, true),
+              maxLength: 128,
+            },
+            {
+              ...formField(
+                'Xác nhận mật khẩu',
+                'confirmPassword',
+                'password',
+                null,
+                true
+              ),
+              maxLength: 128,
+            },
+          ]}
+          onSave={values =>
+            run(
+              '/admin/demo/users',
+              {
+                ...values,
+                expectedAccountId: accountId,
+                linkedLearnerId:
+                  values.kind === 'Teacher' ? values.linkedLearnerId : null,
+              },
+              done,
+              'Đã tạo tài khoản demo.'
+            )
+          }
+        />
+      ) : (
+        <>
           <p>
             {dialog.row.name} · {dialog.row.email}
           </p>
@@ -342,8 +329,8 @@ export function AccountManagement({
               )
             }
           />
-        </Modal>
+        </>
       )}
-    </Card>
+    </Modal>
   );
 }

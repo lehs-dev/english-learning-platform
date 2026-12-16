@@ -28,16 +28,12 @@ public sealed class AnswerSubmission
 
     internal static AnswerSubmission Create(
         Guid id,
-        Guid sessionId,
-        Guid blockId,
-        Guid exerciseId,
+        SessionActivity activity,
         string key,
         string hash,
         int number,
         string responseJson,
         ExerciseEvaluation evaluation,
-        int maxPoints,
-        string? feedback,
         Guid revision,
         DateTimeOffset now,
         bool hintUsed,
@@ -46,9 +42,9 @@ public sealed class AnswerSubmission
         new()
         {
             Id = id,
-            SessionId = sessionId,
-            BlockId = blockId,
-            ExerciseId = exerciseId,
+            SessionId = activity.SessionId,
+            BlockId = activity.BlockId,
+            ExerciseId = activity.ExerciseId!.Value,
             RequestKey = key,
             PayloadHash = hash,
             AttemptNumber = number,
@@ -58,8 +54,8 @@ public sealed class AnswerSubmission
             HintUsed = hintUsed,
             Revealed = revealed,
             EarnedPoints = revealed ? 0 : evaluation.EarnedPoints,
-            MaxPoints = maxPoints,
-            Feedback = feedback,
+            MaxPoints = activity.MaxPoints,
+            Feedback = activity.Feedback,
             ResultRevision = revision,
             OccurredAt = now,
         };

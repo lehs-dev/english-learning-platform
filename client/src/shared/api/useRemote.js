@@ -5,6 +5,10 @@ export async function requestApi(path, body, accountId, signal) {
   return api(path, body, signal, accountId);
 }
 
+/**
+ * @template T
+ * @returns {{value:T|null, error:string, loading:boolean, reload:()=>Promise<T|null>}}
+ */
 export function useRemote(path, accountId) {
   const [state, setState] = useState({
     path,

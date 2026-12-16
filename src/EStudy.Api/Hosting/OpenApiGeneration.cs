@@ -6,6 +6,20 @@ internal static class OpenApiGeneration
 {
     internal static void Configure(OpenApiOptions options)
     {
+        // Untagged polymorphism is represented by anyOf alone on the wire.
+        options.AddSchemaTransformer(
+            (schema, context, _) =>
+            {
+                if (
+                    context.JsonTypeInfo.PolymorphismOptions is { } polymorphism
+                    && polymorphism.DerivedTypes.All(type =>
+                        type.TypeDiscriminator is null
+                    )
+                )
+                    schema.Discriminator = null;
+                return Task.CompletedTask;
+            }
+        );
         options.AddOperationTransformer(
             (operation, context, cancellationToken) =>
             {

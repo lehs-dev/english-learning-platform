@@ -94,16 +94,7 @@ public sealed class DictionaryService(
         if (
             row.Audio is { } audio
             && (
-                !audio.Path.StartsWith(
-                    "/api/v1/media/",
-                    StringComparison.Ordinal
-                )
-                || !Guid.TryParseExact(
-                    audio.Path["/api/v1/media/".Length..],
-                    "D",
-                    out var asset
-                )
-                || asset == Guid.Empty
+                VocabularyAudioPath.Parse(audio.Path) is null
                 || string.IsNullOrWhiteSpace(audio.Accent)
                 || string.IsNullOrWhiteSpace(audio.Source)
                 || string.IsNullOrWhiteSpace(audio.Attribution)

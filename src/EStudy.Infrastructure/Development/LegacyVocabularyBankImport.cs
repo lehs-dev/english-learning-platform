@@ -66,7 +66,7 @@ internal sealed class LegacyVocabularyBankImport(
                 .Select(session => session.Payload)
                 .ToArrayAsync(ct);
             var reviews = payloads
-                .Select(Decode<SelfStudySession>)
+                .Select(DecodeSession)
                 .SelectMany(session => session.Answers)
                 .GroupBy(answer => answer.Key, StringComparer.Ordinal)
                 .ToDictionary(

@@ -185,7 +185,7 @@ public sealed class VocabularyService(
             entry.Source,
             entry.LicenseCode,
             entry.Attribution,
-            entry.AudioUrl,
+            VocabularyAudioPath.Format(entry.AudioAssetId),
             entry.AudioAccent,
             entry.AudioSource,
             entry.AudioLicenseCode,

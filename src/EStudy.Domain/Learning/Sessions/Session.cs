@@ -90,19 +90,7 @@ public sealed class Session
                 "learning.invalid_mode",
                 "Invalid session mode."
             );
-        if (
-            string.IsNullOrWhiteSpace(requestKey)
-            || requestKey.Trim().Length > 64
-        )
-            throw new DomainException(
-                "learning.invalid_request_key",
-                "A request key is required."
-            );
-        if (string.IsNullOrWhiteSpace(payloadHash) || payloadHash.Length > 64)
-            throw new DomainException(
-                "learning.invalid_request",
-                "A payload hash is required."
-            );
+        var key = SessionStartRequest.ValidateKey(requestKey, payloadHash);
         if (
             !ScoringPolicyVersion.IsThresholdValid(threshold)
             || !Enum.IsDefined(thresholdSource)
@@ -126,7 +114,7 @@ public sealed class Session
             ScorePolicyId = scorePolicyId,
             LessonTitle = RequireText(lessonTitle, 160),
             LessonInstruction = RequireText(lessonInstruction, 4000),
-            StartRequestKey = requestKey.Trim(),
+            StartRequestKey = key,
             StartPayloadHash = payloadHash,
             StartedAt = now,
             LastActivityAt = now,
@@ -153,27 +141,7 @@ public sealed class Session
         bool courseLesson = false
     )
     {
-        if (!version.Lessons.Contains(lesson))
-            throw new DomainException(
-                "learning.invalid_snapshot",
-                "Lesson does not belong to the version."
-            );
-        var blocks = lesson.Blocks.OrderBy(b => b.Position).ToArray();
-        if (
-            blocks.Length == 0
-            || blocks.Any(b => b.LessonId != lesson.Id)
-            || blocks.Select(b => b.Id).Distinct().Count() != blocks.Length
-            || blocks.Where((b, index) => b.Position != index + 1).Any()
-            || blocks
-                .Where(b => b.Exercise is not null)
-                .Select(b => b.Exercise!.Id)
-                .Distinct()
-                .Count() != blocks.Count(b => b.Exercise is not null)
-        )
-            throw new DomainException(
-                "learning.invalid_snapshot",
-                "Lesson activity order is invalid."
-            );
+        var activities = SessionActivity.CaptureLesson(id, version, lesson);
         var session = Create(
             id,
             enrollmentId,
@@ -190,9 +158,7 @@ public sealed class Session
             thresholdSource,
             scorePolicyId
         );
-        session._activities.AddRange(
-            blocks.Select(b => SessionActivity.Capture(id, b))
-        );
+        session._activities.AddRange(activities);
         session.SnapshotVersion = courseLesson
             ? CourseLessonSnapshotVersion
             : 1;
@@ -448,13 +414,7 @@ public sealed class Session
                 "learning.assistance_not_allowed",
                 "Hints and reveals are unavailable in Test mode."
             );
-        var activity = _activities.SingleOrDefault(a =>
-            a.Type == BlockType.Exercise && a.ExerciseId == exerciseId
-        )
-            ?? throw new DomainException(
-                "learning.exercise_not_in_snapshot",
-                "Exercise not found in this session snapshot."
-            );
+        var activity = RequireExercise(exerciseId);
         if (activity.SchemaVersion == QuizExercise.Version)
             throw new DomainException(
                 "learning.assistance_not_allowed",
@@ -477,20 +437,7 @@ public sealed class Session
                     "learning.answer_already_credited",
                     "Câu này đã có điểm. Đáp án sẽ xuất hiện trong kết quả hoàn thành."
                 );
-            if (
-                activity.EvaluatorVersion is null
-                || activity.EvaluatorVersion != activity.SchemaVersion
-                || activity.AnswerJson is null
-            )
-                throw new DomainException(
-                    "content.invalid_exercise",
-                    "Exercise snapshot is invalid."
-                );
-            _ = ExerciseEvaluator.RevealAnswer(
-                activity.EvaluatorVersion,
-                activity.Payload,
-                activity.AnswerJson
-            );
+            activity.ValidateReveal();
         }
         return activity;
     }
@@ -618,38 +565,19 @@ public sealed class Session
     private CompletionScore ScoreForCompletion(Guid expectedRevision)
     {
         RequireActiveSnapshot(expectedRevision);
-        if (
-            _activities.Any(a =>
-                a.RequiresAcknowledgment && a.AcknowledgedAt is null
-            )
-        )
-            throw new DomainException(
-                "learning.required_activity_incomplete",
-                "Acknowledge the required instructions before completing."
-            );
-        return CompletionScoring.Calculate(
-            _activities
-                .Where(a => a.ExerciseId.HasValue)
-                .Select(a =>
-                {
-                    var optionalQuiz =
-                        IsCourseLesson
-                        && a.SchemaVersion == QuizExercise.Version;
-                    return new CompletionExercise(
-                        a.ExerciseId!.Value,
-                        a.Required && !optionalQuiz,
-                        a.MaxPoints,
-                        optionalQuiz
-                    );
-                }),
-            _answerSubmissions.Select(a => new CompletionAttempt(
-                a.ExerciseId,
-                a.AttemptNumber,
+        var attempts = _answerSubmissions.Select(
+            attempt => new CompletionAttempt(
+                attempt.ExerciseId,
+                attempt.AttemptNumber,
                 true,
-                EffectiveEarnedPoints(a)
-            )),
+                EffectiveEarnedPoints(attempt)
+            )
+        );
+        return CompletionScoring.ForSession(
+            _activities,
+            attempts,
             EffectivePassThreshold,
-            classifyPass: !IsCourseLesson
+            IsCourseLesson
         );
     }
 
@@ -670,6 +598,11 @@ public sealed class Session
                 "learning.invalid_id",
                 "A new revision is required."
             );
+        RequireRequestKey(requestKey);
+    }
+
+    private static void RequireRequestKey(string requestKey)
+    {
         if (
             string.IsNullOrWhiteSpace(requestKey)
             || requestKey.Length > 64
@@ -690,8 +623,27 @@ public sealed class Session
         Guid submissionId,
         Guid nextRevision,
         DateTimeOffset now
+    ) =>
+        SubmitAnswer(
+            new SessionAnswer(exerciseId, expectedRevision, responseJson),
+            requestKey,
+            payloadHash,
+            submissionId,
+            nextRevision,
+            now
+        );
+
+    public SubmitAnswerOutcome SubmitAnswer(
+        SessionAnswer answer,
+        string requestKey,
+        string payloadHash,
+        Guid submissionId,
+        Guid nextRevision,
+        DateTimeOffset now
     )
     {
+        var exerciseId = answer.ExerciseId;
+        var expectedRevision = answer.ExpectedRevision;
         if (
             exerciseId == Guid.Empty
             || expectedRevision == Guid.Empty
@@ -703,15 +655,7 @@ public sealed class Session
                 "learning.invalid_id",
                 "Exercise, submission and revision identifiers are required."
             );
-        if (
-            string.IsNullOrWhiteSpace(requestKey)
-            || requestKey.Length > 64
-            || requestKey != requestKey.Trim()
-        )
-            throw new DomainException(
-                "learning.invalid_request_key",
-                "A valid request key is required."
-            );
+        RequireRequestKey(requestKey);
         if (string.IsNullOrWhiteSpace(payloadHash) || payloadHash.Length != 64)
             throw new DomainException(
                 "learning.invalid_request",
@@ -721,11 +665,8 @@ public sealed class Session
         var replay = FindAnswerReplay(requestKey, payloadHash);
         if (replay is not null)
             return new(replay, true, false);
-        var (activity, grade) = ValidateNewAnswer(
-            exerciseId,
-            expectedRevision,
-            responseJson
-        );
+        var activity = RequireAnswerableExercise(exerciseId, expectedRevision);
+        var grade = answer.Evaluate(activity);
         if (AutoPauseIfIdle(now, nextRevision))
             return new(null, false, true);
         var number = checked(
@@ -734,16 +675,12 @@ public sealed class Session
         var acceptedAt = now < LastActivityAt ? LastActivityAt : now;
         var attempt = AnswerSubmission.Create(
             submissionId,
-            Id,
-            activity.BlockId,
-            exerciseId,
+            activity,
             requestKey,
             payloadHash,
             number,
-            responseJson,
+            answer.ResponseJson,
             grade,
-            activity.MaxPoints,
-            activity.Feedback,
             nextRevision,
             acceptedAt,
             HasUsedAssistance(exerciseId, AssistanceKind.Hint),
@@ -754,34 +691,40 @@ public sealed class Session
         return new(attempt, false, false);
     }
 
-    // Pure preflight before the shared Application idle guard. This prevents
-    // malformed/foreign-snapshot/stale requests from persisting any mutation.
-    public void ValidateAnswerForSubmission(
+    // Only the frozen exercise is graded in preflight. State is checked again on submission.
+    public SessionAnswer ValidateAnswerForSubmission(
         Guid exerciseId,
         Guid expectedRevision,
         string responseJson
-    ) => _ = ValidateNewAnswer(exerciseId, expectedRevision, responseJson);
+    ) =>
+        new(
+            RequireAnswerableExercise(exerciseId, expectedRevision),
+            expectedRevision,
+            responseJson
+        );
 
-    private (
-        SessionActivity Activity,
-        ExerciseEvaluation Grade
-    ) ValidateNewAnswer(
-        Guid exerciseId,
-        Guid expectedRevision,
-        string responseJson
-    )
+    private SessionActivity RequireExercise(Guid exerciseId)
     {
-        RequireActiveRevision(expectedRevision);
         var activity = HasActivitySnapshot
-            ? _activities.SingleOrDefault(a =>
-                a.Type == BlockType.Exercise && a.ExerciseId == exerciseId
+            ? _activities.SingleOrDefault(activity =>
+                activity.Type == BlockType.Exercise
+                && activity.ExerciseId == exerciseId
             )
             : null;
-        if (activity is null)
-            throw new DomainException(
+        return activity
+            ?? throw new DomainException(
                 "learning.exercise_not_in_snapshot",
                 "Exercise not found in this session snapshot."
             );
+    }
+
+    private SessionActivity RequireAnswerableExercise(
+        Guid exerciseId,
+        Guid expectedRevision
+    )
+    {
+        RequireActiveRevision(expectedRevision);
+        var activity = RequireExercise(exerciseId);
         if (
             Mode == SessionMode.Test
             && LatestValidAttempt(exerciseId) is not null
@@ -790,24 +733,7 @@ public sealed class Session
                 "learning.test_attempt_finalized",
                 "This exercise already has a final answer in this test."
             );
-        if (
-            activity.EvaluatorVersion != activity.SchemaVersion
-            || activity.AnswerJson is null
-        )
-            throw new DomainException(
-                "content.invalid_exercise",
-                "Exercise snapshot is invalid."
-            );
-
-        // Validate fully before changing session or consuming a request key.
-        var grade = ExerciseEvaluator.Evaluate(
-            activity.EvaluatorVersion!,
-            activity.Payload,
-            activity.AnswerJson,
-            activity.MaxPoints,
-            responseJson
-        );
-        return (activity, grade);
+        return activity;
     }
 
     private void RequireActiveRevision(Guid expectedRevision)

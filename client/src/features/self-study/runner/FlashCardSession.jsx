@@ -1,10 +1,12 @@
 import { AudioButton, Button, Link } from '../StudyControls.jsx';
 import { StudyXp } from '../StudyHistory.jsx';
 import { FlashCardRound } from '../VocabularyFlashCard.jsx';
+import { nextUnansweredIndex } from './sessionNavigation.ts';
 
 export function FlashCardSession({
   activity,
-  ctx,
+  data,
+  notify,
   back,
   flashCards,
   practice,
@@ -13,15 +15,8 @@ export function FlashCardSession({
   saveWord,
   errorView,
 }) {
-  const { data, notify } = ctx;
-  const { session, item, graded, busy, begin, command, advance, next, pause } =
+  const { session, item, graded, busy, begin, markFlash, moveTo, next, pause } =
     practice;
-  async function markFlash(value) {
-    if (!item || graded || busy) return;
-    const result = await command('answer', { itemId: item.id, value });
-    if (result?.session.status === 'InProgress') await advance(result.session);
-  }
-
   if (!session || session.status === 'Abandoned')
     return (
       <section className="study-card vocab-focus-loading">
@@ -88,6 +83,7 @@ export function FlashCardSession({
         {errorView}
       </section>
     );
+  const deferredIndex = nextUnansweredIndex(session);
   return (
     <FlashCardRound
       title={activity.title}
@@ -126,7 +122,9 @@ export function FlashCardSession({
       onSave={saveWord}
       onMark={markFlash}
       onContinue={next}
-      onDefer={() => advance(session)}
+      onDefer={
+        deferredIndex === undefined ? undefined : () => moveTo(deferredIndex)
+      }
       onPause={async () => {
         if ((await pause()) && back) location.hash = back;
       }}

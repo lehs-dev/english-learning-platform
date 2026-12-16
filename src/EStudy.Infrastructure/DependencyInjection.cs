@@ -1,6 +1,4 @@
 using EStudy.Application.Analytics;
-using EStudy.Application.Analytics.Administration;
-using EStudy.Application.Analytics.Teaching;
 using EStudy.Application.Common;
 using EStudy.Application.Content;
 using EStudy.Application.Content.Authoring;
@@ -17,13 +15,9 @@ using EStudy.Application.Identity.TeacherApplications;
 using EStudy.Application.Learning;
 using EStudy.Application.Media;
 using EStudy.Application.Retention;
-using EStudy.Application.SelfStudy;
-using EStudy.Application.SelfStudy.Profiles;
-using EStudy.Application.SelfStudy.Vocabulary;
 using EStudy.Application.Site;
 using EStudy.Application.Speech;
-using EStudy.Infrastructure.Analytics.Administration;
-using EStudy.Infrastructure.Analytics.Teaching;
+using EStudy.Infrastructure.Analytics;
 using EStudy.Infrastructure.Configuration;
 using EStudy.Infrastructure.Content;
 using EStudy.Infrastructure.Content.Authoring;
@@ -45,14 +39,7 @@ using EStudy.Infrastructure.Learning;
 using EStudy.Infrastructure.Media;
 using EStudy.Infrastructure.Persistence;
 using EStudy.Infrastructure.Retention;
-using EStudy.Infrastructure.Retention.Library;
 using EStudy.Infrastructure.SelfStudy;
-using EStudy.Infrastructure.SelfStudy.Catalog;
-using EStudy.Infrastructure.SelfStudy.Curricula;
-using EStudy.Infrastructure.SelfStudy.Dashboard;
-using EStudy.Infrastructure.SelfStudy.History;
-using EStudy.Infrastructure.SelfStudy.Profiles;
-using EStudy.Infrastructure.SelfStudy.Vocabulary;
 using EStudy.Infrastructure.Site;
 using EStudy.Infrastructure.Speech;
 using Microsoft.AspNetCore.DataProtection;
@@ -106,7 +93,17 @@ public static class DependencyInjection
         AddLearning(services);
         AddEngagement(services);
         AddVocabulary(services);
-        AddFeatureAdapters(services);
+        services.AddDiscussions();
+        services.AddAccountAdministration();
+        services.AddContentAuthoring();
+        services.AddAccountServices();
+        services.AddSelfStudy();
+        services.AddScoped<SiteQueries>();
+        services.AddScoped<ISiteQueries>(provider =>
+            provider.GetRequiredService<SiteQueries>()
+        );
+        services.AddWorkspaceReports();
+        services.AddScoped<ISpeechSynthesizer, LocalSpeechSynthesizer>();
         return services;
     }
 
@@ -176,10 +173,7 @@ public static class DependencyInjection
         services.AddAccountGovernanceQueries();
         services.AddScoped<IAuthorizationContext, SqlAuthorizationContext>();
         services.AddScoped<IGovernedAdminRead, GovernedAdminReadService>();
-        services.AddScoped<
-            IContentSessionIdentity,
-            ContentSessionIdentitySource
-        >();
+        services.AddScoped<ISessionIdentity, SessionIdentitySource>();
         services.AddScoped<IAdminMfaIdentityContext, IdentityAdminMfaContext>();
         services.AddScoped<IAdminMfaStateStore, SqlAdminMfaStateStore>();
         services.AddScoped<
@@ -353,53 +347,5 @@ public static class DependencyInjection
         services.AddVocabularyReviews();
         services.AddScoped<IDictionaryCatalogue, SqlDictionaryCatalogue>();
         services.AddScoped<DictionaryService>();
-    }
-
-    private static void AddFeatureAdapters(IServiceCollection services)
-    {
-        services.AddDiscussions();
-        services.AddAccountAdministration();
-        services.AddContentAuthoring();
-        services.AddSingleton<EmbeddedStudyCatalog>();
-        services.AddSingleton<EmbeddedMaterialCatalog>();
-        services.AddScoped<VocabularyLibrary>();
-        services.AddAccountServices();
-        services.AddSelfStudy();
-        services.AddScoped<SiteQueries>();
-        services.AddScoped<TeacherDashboardQueries>();
-        services.AddScoped<AdminDashboardQueries>();
-        services.AddScoped<AdminReportingQueries>();
-        services.AddScoped<LocalSpeechSynthesizer>();
-        services.AddScoped<IAdministrationQueries>(services =>
-            services.GetRequiredService<AdminDashboardQueries>()
-        );
-        services.AddScoped<IAdministrationReports>(services =>
-            services.GetRequiredService<AdminReportingQueries>()
-        );
-        services.AddScoped<ITeacherReportingQueries>(services =>
-            services.GetRequiredService<TeacherDashboardQueries>()
-        );
-        services.AddScoped<ISiteQueries>(services =>
-            services.GetRequiredService<SiteQueries>()
-        );
-        services.AddScoped<
-            IVocabularyLibraryQueries,
-            VocabularyLibraryService
-        >();
-        services.AddScoped<ILearnerAvatarStorage>(services =>
-            services.GetRequiredService<LearnerAvatarStore>()
-        );
-        services.AddScoped<ICurriculumStudyQueries>(services =>
-            services.GetRequiredService<CurriculumStudyQueries>()
-        );
-        services.AddScoped<IStudyDashboardQuery>(services =>
-            services.GetRequiredService<StudyDashboardQuery>()
-        );
-        services.AddScoped<IStudyHistoryQueries>(services =>
-            services.GetRequiredService<StudyHistoryQueries>()
-        );
-        services.AddScoped<ISpeechSynthesizer>(services =>
-            services.GetRequiredService<LocalSpeechSynthesizer>()
-        );
     }
 }

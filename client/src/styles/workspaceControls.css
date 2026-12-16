@@ -1,12 +1,3 @@
-/* V6 uses existing EStudy pastel cards, typography and blue workspace controls. */
-.v6-workspace {
-  display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
-  min-height: 100vh;
-  background: #edf4f8;
-  color: #263747;
-}
-
 .v6-nav {
   position: sticky;
   top: 0;
@@ -24,8 +15,7 @@
   font-size: 25px;
 }
 
-.v6-nav > small,
-.v6-top small {
+.v6-nav > small {
   font-size: 11px;
   letter-spacing: 0.12em;
   font-weight: 700;
@@ -62,24 +52,6 @@
   align-self: start;
 }
 
-.v6-top,
-.v6-card-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.v6-top {
-  margin-bottom: 18px;
-}
-
-.v6-top h1 {
-  margin: 4px 0;
-  font-size: 28px;
-}
-
 .v6-card {
   background: var(--paper, #fff);
   border: 1px solid #d3e0e8;
@@ -88,15 +60,6 @@
   padding: 20px;
   min-width: 0;
   color: inherit;
-}
-
-.v6-card-title {
-  margin-bottom: 16px;
-}
-
-.v6-card-title h2 {
-  font-size: 21px;
-  margin: 0;
 }
 
 .v6-card p {
@@ -120,16 +83,11 @@
   background: #fff1ee !important;
 }
 
-.v6-actions,
-.v6-toolbar {
+.v6-actions {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-
-.v6-toolbar {
-  margin: 12px 0;
 }
 
 .v6-toolbar input {
@@ -216,11 +174,12 @@
 
 .v6-status {
   display: inline-block;
-  padding: 4px 9px;
+  padding: 5px 9px;
   border-radius: 20px;
   background: #e9eff4;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11.5px;
+  font-weight: 680;
+  line-height: 1.3;
   white-space: normal;
 }
 
@@ -423,11 +382,6 @@
 .v6-learner .ws-table-wrap,
 .v6-workspace .ws-table-wrap {
   overflow-x: auto;
-}
-
-.v6-learner .ws-table,
-.v6-workspace .ws-table {
-  min-width: 540px;
 }
 
 .v6-learner audio {

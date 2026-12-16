@@ -33,6 +33,14 @@ internal static class DailyPlanCharacterizationTests
         TestCaseRunner.RunAsync(
             "Daily-plan characterization",
             (
+                "Resumes outrank matching lessons and cannot follow a replacement session",
+                ResumePriority
+            ),
+            (
+                "Reviews must match the cycle and fall within the pinned task window",
+                ReviewWindow
+            ),
+            (
                 "Daily plan validates account and request before acquiring locks",
                 Validation
             ),
@@ -88,6 +96,7 @@ internal static class DailyPlanCharacterizationTests
                 store,
                 store,
                 store,
+                store,
                 new LearnerOnboardingService(profiles),
                 new TestClock(Now)
             ),
@@ -109,6 +118,117 @@ internal static class DailyPlanCharacterizationTests
             Guid.NewGuid(),
             CycleRevision: Guid.NewGuid()
         );
+
+    private static async Task ResumePriority()
+    {
+        var (service, store) = Create();
+        var version = Guid.NewGuid();
+        var lesson = Guid.NewGuid();
+        var enrollment = Guid.NewGuid();
+        var resume = new PlanCandidate(
+            PlanTaskKind.Resume,
+            "lesson",
+            "L",
+            60,
+            Guid.NewGuid(),
+            version,
+            lesson,
+            enrollment
+        );
+        store.Resumes = [resume];
+        store.Lessons =
+        [
+            resume with
+            {
+                Kind = PlanTaskKind.EnrollmentLesson,
+                TargetId = lesson,
+            },
+        ];
+        PlanTaskFacts OpenSession(Guid session) =>
+            new()
+            {
+                Open = [(session, version, lesson, enrollment, Now)],
+                Enrollments =
+                [
+                    Enrollment.Create(
+                        enrollment,
+                        Learner,
+                        version,
+                        Guid.NewGuid(),
+                        Now
+                    ),
+                ],
+            };
+        store.Facts = OpenSession(resume.TargetId);
+        var result = await service.ChangeAsync(
+            Actor,
+            Request(store),
+            false,
+            default
+        );
+        var task = result.Plan!.Tasks.Single();
+        Equal(resume, task.Target);
+        Equal("InProgress", task.Status);
+        var launch = await service.ResolveAsync(
+            Actor,
+            result.Plan.Id,
+            task.Id,
+            default
+        );
+        Equal<Guid?>(resume.TargetId, launch.OpenSessionId);
+        Equal<Guid?>(enrollment, launch.Target.EnrollmentId);
+        store.Facts = OpenSession(Guid.NewGuid());
+        var refreshed = await service.GetAsync(Actor, null, default);
+        Equal("Unavailable", refreshed.Plan!.Tasks.Single().Status);
+        await UseCaseErrorAsync(404, "plan.task_not_found", () =>
+            service.ResolveAsync(Actor, result.Plan.Id, task.Id, default)
+        );
+    }
+
+    private static async Task ReviewWindow()
+    {
+        var (service, store) = Create();
+        var review = Candidate("review", 30);
+        store.Candidates = [review];
+        var view = await service.ChangeAsync(
+            Actor,
+            Request(store),
+            false,
+            default
+        );
+        var task = view.Plan!.Tasks.Single();
+        var fact = Guid.NewGuid();
+        async Task<PlanTask> WithReview(DateTimeOffset at, Guid? revision)
+        {
+            store.Facts = new PlanTaskFacts
+            {
+                Reviews = [(fact, review.TargetId, revision, at)],
+            };
+            return (
+                await service.GetAsync(Actor, null, default)
+            ).Plan!.Tasks.Single();
+        }
+        var completed = await WithReview(task.AddedAt, review.CycleRevision);
+        Equal("Completed", completed.Status);
+        Equal<Guid?>(fact, completed.CompletionFactId);
+        Equal(
+            "Unavailable",
+            (
+                await WithReview(
+                    task.AddedAt.AddTicks(-1),
+                    review.CycleRevision
+                )
+            ).Status
+        );
+        Equal(
+            "Unavailable",
+            (await WithReview(view.Plan.EndUtc, review.CycleRevision)).Status
+        );
+        Equal(
+            "Unavailable",
+            (await WithReview(task.AddedAt, Guid.NewGuid())).Status
+        );
+    }
 
     private static async Task Validation()
     {
@@ -145,7 +265,7 @@ internal static class DailyPlanCharacterizationTests
         var request = Request(store);
         var first = await service.ChangeAsync(Actor, request, false, default);
         Equal(
-            "security,study-day-lock,receipt,stage-day,save,commit",
+            "shared-security,study-day-lock,receipt,stage-day,save,commit",
             string.Join(',', store.Events)
         );
         var revision = Guid.NewGuid();
@@ -174,7 +294,7 @@ internal static class DailyPlanCharacterizationTests
         Equal(1, store.Writes);
         Equal(1, store.StagedDays);
         Equal(
-            "security,study-day-lock,receipt,commit",
+            "shared-security,study-day-lock,receipt,commit",
             string.Join(',', store.Events)
         );
     }

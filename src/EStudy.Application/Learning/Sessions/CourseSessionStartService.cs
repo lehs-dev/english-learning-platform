@@ -4,6 +4,7 @@ using EStudy.Application.Common;
 using EStudy.Application.Content;
 using EStudy.Application.Identity;
 using EStudy.Domain.Learning;
+using static EStudy.Application.Learning.CourseSessionCommandPolicy;
 
 namespace EStudy.Application.Learning;
 
@@ -18,14 +19,7 @@ public sealed class CourseSessionStartService(
     CourseSessionAccess sessionAccess
 )
 {
-    // UC-06 (FR-05, BR-019–020, BR-025; P-02): start a lesson session
-    // pinned to the enrollment + lesson version. A retry with the same
-    // request key returns the same session; the same key with a different
-    // payload is a 409. The key is recorded for a resume too, so a key
-    // spent on a resume cannot later start a different lesson. An open
-    // session for the same enrollment + lesson is resumed when the mode
-    // matches; a different mode is a 409 unless the learner explicitly
-    // starts over.
+    // A committed request key takes precedence over a subsequent mode or revision conflict.
     public async Task<SessionDto> StartAsync(
         Actor actor,
         Guid enrollmentId,
@@ -43,15 +37,7 @@ public sealed class CourseSessionStartService(
                 "learning.invalid_mode",
                 "Mode must be Study, Practice or Test."
             );
-        if (
-            string.IsNullOrWhiteSpace(requestKey)
-            || requestKey.Trim().Length > 64
-        )
-            throw new UseCaseException(
-                400,
-                "learning.invalid_request_key",
-                "A request key is required."
-            );
+        var key = RequireRequestKey(requestKey);
         var enrollment =
             enrollmentId == Guid.Empty
                 ? null
@@ -71,24 +57,13 @@ public sealed class CourseSessionStartService(
                 "content.not_found",
                 "Lesson not found."
             );
-        var key = requestKey.Trim();
         var payloadHash = ComputeHash(lessonId, sessionMode, forceNew);
-        var recorded = await repository.FindRequestAsync(enrollmentId, key, ct);
-        if (recorded is not null)
-        {
-            if (recorded.PayloadHash != payloadHash)
-                throw new UseCaseException(
-                    409,
-                    "learning.conflicting_request",
-                    "The same request key was used with a different lesson, mode or restart choice."
-                );
-            var answered = await repository.FindByIdAsync(
-                recorded.SessionId,
-                ct
-            );
-            if (answered is not null)
-                return await sessionAccess.ObserveAsync(answered, ct);
-        }
+        var request = new StartKey(enrollmentId, key, payloadHash);
+        if (
+            await ReplayAsync(request, ct, allowMissingSession: true) is
+            { } replay
+        )
+            return replay;
         var courseLesson = await repository.IsAcademicTeacherAsync(
             version!.AuthorId,
             ct
@@ -98,46 +73,9 @@ public sealed class CourseSessionStartService(
         if (open is not null && !forceNew)
         {
             if (!courseLesson && open.Mode != sessionMode)
-            {
-                // UC-06 race fix: spent key wins over mode conflict.
-                if (
-                    await repository.FindRequestAsync(enrollmentId, key, ct)
-                    is not null
-                )
-                    return await ResolveKeyConflict(
-                        enrollmentId,
-                        key,
-                        payloadHash,
-                        ct
-                    );
-                throw new UseCaseException(
-                    409,
-                    "learning.session_mode_conflict",
-                    "An open session for this lesson uses a different mode. Resume it or start over.",
-                    new Dictionary<string, object?>
-                    {
-                        ["existingMode"] = open.Mode.ToString(),
-                    }
-                );
-            }
-            open.AutoPauseIfIdle(now, Guid.NewGuid());
-            repository.AddRequest(
-                SessionStartRequest.Create(
-                    Guid.NewGuid(),
-                    enrollmentId,
-                    key,
-                    open.Id,
-                    payloadHash,
-                    now
-                )
-            );
-            var resolved = await CommitResolvingKeyConflict(
-                enrollmentId,
-                key,
-                payloadHash,
-                ct
-            );
-            return resolved ?? SessionDto.FromSession(open);
+                return await ReplayAsync(request, ct)
+                    ?? throw ModeConflict(open.Mode);
+            return await ResumeAsync(open, request, now, now, ct);
         }
         var policy = await repository.ReadActiveScoringPolicyAsync(ct);
         var threshold = lesson.PassThresholdOverride
@@ -165,42 +103,25 @@ public sealed class CourseSessionStartService(
         if (open is not null)
             open.Abandon(now, Guid.NewGuid());
         repository.Add(session);
-        repository.AddRequest(
-            SessionStartRequest.Create(
-                Guid.NewGuid(),
-                enrollmentId,
-                key,
-                session.Id,
-                payloadHash,
-                now
-            )
-        );
+        repository.AddRequest(request.Record(session.Id, now));
         try
         {
             await unitOfWork.CommitAsync(ct);
+            return SessionDto.FromSession(session);
         }
-        catch (UseCaseException ex) when (ex.Code == "learning.session_exists")
-        {
-            // A concurrent start committed first. The winner is returned
-            // only when its mode matches this request (P-02); a different
-            // mode is a 409, the same as the sequential flow. The loser's
-            // key is recorded against the winner before returning 200, so
-            // retrying that key later returns the same session instead of
-            // creating a new one after a restart.
-            // SQL may report the open-session index before the request-key
-            // index. Resolve an already committed key first, regardless of mode.
-            if (
-                await repository.FindRequestAsync(enrollmentId, key, ct)
-                is not null
+        catch (UseCaseException ex)
+            when (ex.Code
+                    is "learning.session_exists"
+                        or "learning.request_key_conflict"
+                        or "learning.session_concurrent_update"
             )
-                return await ResolveKeyConflict(
-                    enrollmentId,
-                    key,
-                    payloadHash,
-                    ct
-                );
-            // A distinct explicit restart must not silently become a resume.
-            if (forceNew)
+        {
+            // SQL can report either unique index first. Re-read once after the failed commit.
+            if (await ReplayAsync(request, ct) is { } winnerByKey)
+                return winnerByKey;
+            if (ex.Code == "learning.request_key_conflict")
+                throw KeyConflict();
+            if (ex.Code != "learning.session_exists" || forceNew)
                 throw;
             var winner = await repository.FindOpenAsync(
                 enrollmentId,
@@ -210,69 +131,27 @@ public sealed class CourseSessionStartService(
             if (winner is null)
                 throw;
             if (!courseLesson && winner.Mode != sessionMode)
-                throw new UseCaseException(
-                    409,
-                    "learning.session_mode_conflict",
-                    "An open session for this lesson uses a different mode. Resume it or start over.",
-                    new Dictionary<string, object?>
-                    {
-                        ["existingMode"] = winner.Mode.ToString(),
-                    }
-                );
-            winner.AutoPauseIfIdle(clock.GetUtcNow(), Guid.NewGuid());
-            repository.AddRequest(
-                SessionStartRequest.Create(
-                    Guid.NewGuid(),
-                    enrollmentId,
-                    key,
-                    winner.Id,
-                    payloadHash,
-                    now
-                )
-            );
-            var resolved = await CommitResolvingKeyConflict(
-                enrollmentId,
-                key,
-                payloadHash,
+                throw ModeConflict(winner.Mode);
+            return await ResumeAsync(
+                winner,
+                request,
+                now,
+                clock.GetUtcNow(),
                 ct
             );
-            return resolved ?? SessionDto.FromSession(winner);
         }
-        catch (UseCaseException ex)
-            when (ex.Code == "learning.request_key_conflict")
-        {
-            return await ResolveKeyConflict(enrollmentId, key, payloadHash, ct);
-        }
-        catch (UseCaseException ex)
-            when (ex.Code == "learning.session_concurrent_update")
-        {
-            // UC-06 same-key restart can lose the old revision race.
-            if (
-                await repository.FindRequestAsync(enrollmentId, key, ct)
-                is not null
-            )
-                return await ResolveKeyConflict(
-                    enrollmentId,
-                    key,
-                    payloadHash,
-                    ct
-                );
-            throw;
-        }
-        return SessionDto.FromSession(session);
     }
 
-    // A request-key conflict means a concurrent request with the same key
-    // committed first. Re-read its recorded answer: same payload returns
-    // that session, a different payload is a 409. Null means the commit
-    // succeeded and the caller keeps its own result.
-    private async Task<SessionDto?> CommitResolvingKeyConflict(
-        Guid enrollmentId,
-        string key,
-        string payloadHash,
+    private async Task<SessionDto> ResumeAsync(
+        Session session,
+        StartKey request,
+        DateTimeOffset requestedAt,
+        DateTimeOffset observedAt,
         CancellationToken ct
     )
     {
+        session.AutoPauseIfIdle(observedAt, Guid.NewGuid());
+        repository.AddRequest(request.Record(session.Id, requestedAt));
         try
         {
             await unitOfWork.CommitAsync(ct);
@@ -280,64 +159,84 @@ public sealed class CourseSessionStartService(
         catch (UseCaseException ex)
             when (ex.Code == "learning.request_key_conflict")
         {
-            return await ResolveKeyConflict(enrollmentId, key, payloadHash, ct);
+            return await ReplayAsync(request, ct) ?? throw KeyConflict();
         }
-        return null;
+        return SessionDto.FromSession(session);
     }
 
-    private async Task<SessionDto> ResolveKeyConflict(
-        Guid enrollmentId,
-        string key,
-        string payloadHash,
-        CancellationToken ct
+    private async Task<SessionDto?> ReplayAsync(
+        StartKey request,
+        CancellationToken ct,
+        bool allowMissingSession = false
     )
     {
-        var recorded = await repository.FindRequestAsync(enrollmentId, key, ct);
-        if (recorded is not null)
-        {
-            if (recorded.PayloadHash != payloadHash)
-                throw new UseCaseException(
-                    409,
-                    "learning.conflicting_request",
-                    "The same request key was used with a different lesson, mode or restart choice."
-                );
-            var answered = await repository.FindByIdAsync(
-                recorded.SessionId,
-                ct
+        var recorded = await repository.FindRequestAsync(
+            request.EnrollmentId,
+            request.Key,
+            ct
+        );
+        if (recorded is null)
+            return null;
+        if (recorded.PayloadHash != request.PayloadHash)
+            throw new UseCaseException(
+                409,
+                "learning.conflicting_request",
+                "The same request key was used with a different lesson, mode or restart choice."
             );
-            if (answered is not null)
-                return await sessionAccess.ObserveAsync(answered, ct);
-        }
-        throw new UseCaseException(
+        var session = await repository.FindByIdAsync(recorded.SessionId, ct);
+        if (session is null)
+            return allowMissingSession ? null : throw KeyConflict();
+        return await sessionAccess.ObserveAsync(session, ct);
+    }
+
+    private sealed record StartKey(
+        Guid EnrollmentId,
+        string Key,
+        string PayloadHash
+    )
+    {
+        public SessionStartRequest Record(
+            Guid sessionId,
+            DateTimeOffset requestedAt
+        ) =>
+            SessionStartRequest.Create(
+                Guid.NewGuid(),
+                EnrollmentId,
+                Key,
+                sessionId,
+                PayloadHash,
+                requestedAt
+            );
+    }
+
+    private static UseCaseException ModeConflict(SessionMode mode) =>
+        new(
+            409,
+            "learning.session_mode_conflict",
+            "An open session for this lesson uses a different mode. Resume it or start over.",
+            new Dictionary<string, object?>
+            {
+                ["existingMode"] = mode.ToString(),
+            }
+        );
+
+    private static UseCaseException KeyConflict() =>
+        new(
             409,
             "learning.request_key_conflict",
             "The same request key was used concurrently."
         );
-    }
 
-    // Strict names only: Enum.TryParse would also accept "0" and "1".
+    // Enum.TryParse also accepts numeric values and composite names.
     private static bool TryParseMode(string? mode, out SessionMode parsed)
     {
-        parsed = SessionMode.Study;
-        if (string.IsNullOrWhiteSpace(mode))
-            return false;
-        var name = mode.Trim();
-        if (name.Equals("Study", StringComparison.OrdinalIgnoreCase))
-        {
-            parsed = SessionMode.Study;
-            return true;
-        }
-        if (name.Equals("Practice", StringComparison.OrdinalIgnoreCase))
-        {
-            parsed = SessionMode.Practice;
-            return true;
-        }
-        if (name.Equals("Test", StringComparison.OrdinalIgnoreCase))
-        {
-            parsed = SessionMode.Test;
-            return true;
-        }
-        return false;
+        var name = mode?.Trim();
+        return Enum.TryParse(name, true, out parsed)
+            && string.Equals(
+                Enum.GetName(parsed),
+                name,
+                StringComparison.OrdinalIgnoreCase
+            );
     }
 
     private static string ComputeHash(
@@ -345,11 +244,9 @@ public sealed class CourseSessionStartService(
         SessionMode mode,
         bool forceNew
     ) =>
-        Convert
-            .ToHexString(
-                SHA256.HashData(
-                    Encoding.UTF8.GetBytes($"{lessonId:D}|{mode}|{forceNew}")
-                )
+        Convert.ToHexStringLower(
+            SHA256.HashData(
+                Encoding.UTF8.GetBytes($"{lessonId:D}|{mode}|{forceNew}")
             )
-            .ToLowerInvariant();
+        );
 }

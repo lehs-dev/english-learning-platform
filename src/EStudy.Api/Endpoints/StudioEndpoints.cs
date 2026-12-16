@@ -36,7 +36,7 @@ internal static class StudioEndpoints
                         input.Summary,
                         input.Objective,
                         input.Topics,
-                        localDemo ? 0 : input.PriceVnd
+                        input.PriceVnd
                     )
                 )
         );

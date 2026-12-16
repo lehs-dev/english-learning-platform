@@ -13,6 +13,8 @@ builder.Services.AddScoped<CurrentAccount>();
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(OpenApiGeneration.Configure);
+if (OpenApiGeneration.IsActive)
+    builder.Services.AddOpenApi("standard", OpenApiGeneration.Configure);
 builder.Services.AddHealthChecks();
 builder.Services.AddApiCookies(builder.Environment);
 builder.Services.AddRateLimiter(ApiRateLimits.Configure);

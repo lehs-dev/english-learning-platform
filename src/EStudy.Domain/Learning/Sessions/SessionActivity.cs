@@ -28,6 +28,38 @@ public sealed class SessionActivity
     public string? AcknowledgmentKey { get; private set; }
     public Guid? AcknowledgmentExpectedRevision { get; private set; }
 
+    internal ExerciseEvaluation Evaluate(string responseJson)
+    {
+        var (version, rubric) = RequireRubric();
+        return ExerciseEvaluator.Evaluate(
+            version,
+            Payload,
+            rubric,
+            MaxPoints,
+            responseJson
+        );
+    }
+
+    internal void ValidateReveal()
+    {
+        var (version, rubric) = RequireRubric();
+        _ = ExerciseEvaluator.RevealAnswer(version, Payload, rubric);
+    }
+
+    private (string Version, string Rubric) RequireRubric()
+    {
+        if (
+            EvaluatorVersion is null
+            || EvaluatorVersion != SchemaVersion
+            || AnswerJson is null
+        )
+            throw new DomainException(
+                "content.invalid_exercise",
+                "Exercise snapshot is invalid."
+            );
+        return (EvaluatorVersion, AnswerJson);
+    }
+
     internal void Acknowledge(
         DateTimeOffset now,
         string requestKey,
@@ -39,7 +71,41 @@ public sealed class SessionActivity
         AcknowledgmentExpectedRevision = expectedRevision;
     }
 
-    internal static SessionActivity Capture(Guid sessionId, ContentBlock block)
+    internal static IEnumerable<SessionActivity> CaptureLesson(
+        Guid sessionId,
+        CourseVersion version,
+        Lesson lesson
+    )
+    {
+        if (!version.Lessons.Contains(lesson))
+            throw new DomainException(
+                "learning.invalid_snapshot",
+                "Lesson does not belong to the version."
+            );
+        var blocks = lesson.Blocks.OrderBy(block => block.Position).ToArray();
+        var blockIds = new HashSet<Guid>();
+        var exerciseIds = new HashSet<Guid>();
+        if (blocks.Length == 0)
+            throw InvalidOrder();
+        for (var index = 0; index < blocks.Length; index++)
+        {
+            var block = blocks[index];
+            if (
+                block.LessonId != lesson.Id
+                || block.Position != index + 1
+                || !blockIds.Add(block.Id)
+                || block.Exercise is { } exercise
+                    && !exerciseIds.Add(exercise.Id)
+            )
+                throw InvalidOrder();
+        }
+        return blocks.Select(block => Capture(sessionId, block));
+    }
+
+    private static DomainException InvalidOrder() =>
+        new("learning.invalid_snapshot", "Lesson activity order is invalid.");
+
+    private static SessionActivity Capture(Guid sessionId, ContentBlock block)
     {
         var exercise = block.Exercise;
         if (

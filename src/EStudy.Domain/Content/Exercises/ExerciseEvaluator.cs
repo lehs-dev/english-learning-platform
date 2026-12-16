@@ -17,17 +17,14 @@ public static class ExerciseEvaluator
         var type = TypeFor(evaluatorVersion);
         if (maxPoints is < 1 or > 100)
             throw InvalidRubric();
-        ValidateRubric(type, promptJson, rubricJson);
-        using var prompt = JsonDocument.Parse(promptJson);
-        using var rubric = JsonDocument.Parse(rubricJson);
+        var (prompt, rubric, quiz) = ReadRubric(type, promptJson, rubricJson);
         if (string.IsNullOrWhiteSpace(responseJson))
             throw InvalidAnswer();
         try
         {
             using var response = JsonDocument.Parse(responseJson);
-            if (type == ExerciseType.Quiz)
+            if (quiz is not null)
             {
-                var quiz = QuizExercise.Read(promptJson, rubricJson);
                 if (quiz.Prompt.Questions.Length != maxPoints)
                     throw InvalidRubric();
                 var correctCount = quiz.Review(
@@ -48,17 +45,17 @@ public static class ExerciseEvaluator
             var correct = type switch
             {
                 ExerciseType.Mcq => GradeMcq(
-                    prompt.RootElement,
-                    rubric.RootElement,
+                    prompt,
+                    rubric,
                     response.RootElement
                 ),
                 ExerciseType.FillBlank => GradeFillBlank(
-                    rubric.RootElement,
+                    rubric,
                     response.RootElement
                 ),
                 ExerciseType.Typing => GradeTyping(
                     evaluatorVersion,
-                    rubric.RootElement,
+                    rubric,
                     response.RootElement
                 ),
                 _ => throw InvalidRubric(),
@@ -87,27 +84,21 @@ public static class ExerciseEvaluator
     )
     {
         var type = TypeFor(evaluatorVersion);
-        ValidateRubric(type, promptJson, rubricJson);
-        using var prompt = JsonDocument.Parse(promptJson);
-        using var rubric = JsonDocument.Parse(rubricJson);
+        var (prompt, rubric, quiz) = ReadRubric(type, promptJson, rubricJson);
+        if (quiz is not null)
+            return quiz.ReferenceAnswers();
         return type switch
         {
-            ExerciseType.Mcq => CorrectOptionTexts(
-                prompt.RootElement,
-                rubric.RootElement
-            ),
+            ExerciseType.Mcq => CorrectOptionTexts(prompt, rubric),
             ExerciseType.FillBlank => rubric
-                .RootElement.GetProperty("acceptedAnswers")
+                .GetProperty("acceptedAnswers")
                 .EnumerateArray()
                 .Select(blank => blank[0].GetString()!)
                 .ToArray(),
             ExerciseType.Typing =>
             [
-                rubric.RootElement.GetProperty("expected").GetString()!,
+                rubric.GetProperty("expected").GetString()!,
             ],
-            ExerciseType.Quiz => QuizExercise
-                .Read(promptJson, rubricJson)
-                .ReferenceAnswers(),
             _ => throw InvalidRubric(),
         };
     }
@@ -119,15 +110,33 @@ public static class ExerciseEvaluator
             "Unsupported evaluator version."
         );
 
-    private static void ValidateRubric(
-        ExerciseType type,
-        string promptJson,
-        string rubricJson
-    )
+    private static (
+        JsonElement Prompt,
+        JsonElement Rubric,
+        QuizExercise? Quiz
+    ) ReadRubric(ExerciseType type, string promptJson, string rubricJson)
     {
+        if (
+            string.IsNullOrWhiteSpace(promptJson)
+            || string.IsNullOrWhiteSpace(rubricJson)
+        )
+            throw InvalidRubric();
         try
         {
-            ExerciseSchema.Validate(type, promptJson, rubricJson);
+            if (type == ExerciseType.Quiz)
+                return (
+                    default,
+                    default,
+                    QuizExercise.Read(promptJson, rubricJson)
+                );
+            var prompt = JsonElement.Parse(promptJson);
+            var rubric = JsonElement.Parse(rubricJson);
+            ExerciseSchema.ValidateFields(type, prompt, rubric);
+            return (prompt, rubric, null);
+        }
+        catch (JsonException)
+        {
+            throw InvalidRubric();
         }
         catch (InvalidOperationException)
         {

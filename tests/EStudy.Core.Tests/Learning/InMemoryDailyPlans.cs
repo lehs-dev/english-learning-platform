@@ -9,6 +9,7 @@ namespace EStudy.Core.Tests.Learning;
 internal sealed class InMemoryDailyPlans(StudyDay day)
     : IDailyPlanStore,
         IDailyPlanQueries,
+        IDailyPlanCandidates,
         IStudyDayTransactions,
         IStudyDayQueries,
         IStudyDayStaging
@@ -20,6 +21,8 @@ internal sealed class InMemoryDailyPlans(StudyDay day)
         get;
         private set;
     } = [];
+    internal PlanCandidate[] Resumes { get; set; } = [];
+    internal PlanCandidate[] Lessons { get; set; } = [];
     internal PlanCandidate[] Candidates { get; set; } = [];
     internal string? Meaning { get; set; } = "Meaning";
     internal bool FailSave { get; set; }
@@ -30,9 +33,11 @@ internal sealed class InMemoryDailyPlans(StudyDay day)
     internal List<string> Events { get; } = [];
     internal TestApplicationTransaction? Transaction { get; private set; }
 
-    public Task<IApplicationTransaction> BeginAsync(CancellationToken ct)
+    public Task<IApplicationTransaction> BeginSharedGovernanceAsync(
+        CancellationToken ct
+    )
     {
-        Events.Add("security");
+        Events.Add("shared-security");
         var before = Plan;
         var receipts = new Dictionary<Guid, DailyPlanReceiptSnapshot>(Receipts);
         Transaction = new(
@@ -58,9 +63,10 @@ internal sealed class InMemoryDailyPlans(StudyDay day)
 
     public bool HasTransaction => Transaction is { Disposed: false };
 
-    public Task<IApplicationTransaction> BeginSharedGovernanceAsync(
-        CancellationToken ct
-    ) => throw new NotSupportedException();
+    public Task<IApplicationTransaction> BeginAsync(CancellationToken ct) =>
+        throw new InvalidOperationException(
+            "Daily plans require governance before the learner lock."
+        );
 
     public Task<StudyDaySummary> CurrentAsync(
         Guid learnerId,
@@ -145,23 +151,52 @@ internal sealed class InMemoryDailyPlans(StudyDay day)
         return Task.CompletedTask;
     }
 
-    public Task<PlanTask[]> ProjectAsync(
+    internal PlanTaskFacts? Facts { get; set; }
+
+    public Task<PlanTaskFacts> LoadFactsAsync(
         DailyPlanState plan,
+        PlanTask[] pending,
         DateTimeOffset now,
-        CancellationToken ct,
-        Guid? taskId = null
+        CancellationToken ct
     ) =>
         Task.FromResult(
-            plan.Selection.Tasks.Where(task =>
-                    !taskId.HasValue || task.Id == taskId
-                )
-                .ToArray()
+            Facts
+                ?? new PlanTaskFacts
+                {
+                    Due = pending
+                        .Where(t => t.Target.Kind == PlanTaskKind.DueReview)
+                        .Select(t =>
+                            (t.Target.TargetId, t.Target.CycleRevision!.Value)
+                        )
+                        .ToHashSet(),
+                }
         );
 
-    public async IAsyncEnumerable<PlanCandidate> CandidatesAsync(
+    public IAsyncEnumerable<PlanCandidate> ResumesAsync(
+        Guid learnerId,
+        CancellationToken ct
+    ) => Resumes.ToAsyncEnumerable();
+
+    public IAsyncEnumerable<PlanCandidate> AssignmentsAsync(
+        Guid learnerId,
+        DateTimeOffset endUtc,
+        CancellationToken ct
+    ) => AsyncEnumerable.Empty<PlanCandidate>();
+
+    public IAsyncEnumerable<PlanCandidate> CurriculumAsync(
         Guid learnerId,
         DateTimeOffset now,
-        DateTimeOffset endUtc,
+        CancellationToken ct
+    ) => AsyncEnumerable.Empty<PlanCandidate>();
+
+    public IAsyncEnumerable<PlanCandidate> EnrollmentLessonsAsync(
+        Guid learnerId,
+        CancellationToken ct
+    ) => Lessons.ToAsyncEnumerable();
+
+    public async IAsyncEnumerable<PlanCandidate> DueReviewsAsync(
+        Guid learnerId,
+        DateTimeOffset now,
         [EnumeratorCancellation] CancellationToken ct
     )
     {
@@ -185,23 +220,4 @@ internal sealed class InMemoryDailyPlans(StudyDay day)
         Guid entryId,
         CancellationToken ct
     ) => Task.FromResult(Meaning);
-
-    public Task<DateTimeOffset?> ReadAssignmentTimeAsync(
-        Guid learnerId,
-        Guid assignmentId,
-        CancellationToken ct
-    ) => Task.FromResult<DateTimeOffset?>(null);
-
-    public Task<Guid?> FindOpenSessionAsync(
-        Guid learnerId,
-        PlanCandidate target,
-        DateTimeOffset? assignedAt,
-        CancellationToken ct
-    ) => Task.FromResult<Guid?>(null);
-
-    public Task<Guid?> FindEnrollmentAsync(
-        Guid learnerId,
-        Guid? versionId,
-        CancellationToken ct
-    ) => Task.FromResult<Guid?>(null);
 }

@@ -1,6 +1,6 @@
-using System.Text.Json;
 using EStudy.Application.Common;
 using EStudy.Application.Identity;
+using EStudy.Domain.Identity;
 using EStudy.Infrastructure.Persistence;
 using EStudy.Infrastructure.Persistence.Transactions;
 using Microsoft.EntityFrameworkCore;
@@ -98,69 +98,41 @@ internal sealed class SqlAdminMfaStateStore(StudyDbContext db)
     > GetOrCreateFailureHistoryAsync(Guid userId, CancellationToken ct)
     {
         var throttle = await GetOrCreateThrottleAsync(userId, ct);
-        return JsonSerializer.Deserialize<List<DateTimeOffset>>(
-            throttle.Failures
-        ) ?? [];
+        return throttle.ReadHistory();
     }
 
-    public async Task RecordFailureAsync(
+    public void WriteFailureHistory(
         Guid userId,
-        DateTimeOffset now,
-        CancellationToken ct
-    ) => (await GetOrCreateThrottleAsync(userId, ct)).Failed(now);
+        IReadOnlyList<DateTimeOffset> failures
+    ) =>
+        db.Set<AdminMfaThrottle>()
+            .Local.Single(row => row.UserId == userId)
+            .SetHistory(failures);
 
-    public void AddSession(MfaSessionIdentity identity, long epoch) =>
-        db.Set<AdminMfaSession>()
-            .Add(
-                new(identity.SessionId, identity.UserId, identity.Stamp, epoch)
-            );
-
-    public async Task RebindSessionAsync(
-        Guid sessionId,
-        string stamp,
-        long epoch,
-        CancellationToken ct
-    ) => (await RequireSessionAsync(sessionId, ct)).Rebind(stamp, epoch);
-
-    public async Task<AdminMfaSessionState> StartChallengeAsync(
-        Guid sessionId,
-        Guid challengeId,
-        string operation,
-        DateTimeOffset now,
-        string? protectedSecret,
-        bool passwordVerified,
-        CancellationToken ct
+    public AdminMfaSessionState AddSession(
+        MfaSessionIdentity identity,
+        long epoch
     )
     {
-        var session = await RequireSessionAsync(sessionId, ct);
-        session.Start(
-            challengeId,
-            operation,
-            now,
-            protectedSecret,
-            passwordVerified
+        var row = new AdminMfaSession(
+            identity.SessionId,
+            identity.UserId,
+            identity.Stamp,
+            epoch
         );
-        return Snapshot(session);
+        db.Set<AdminMfaSession>().Add(row);
+        return Snapshot(row);
     }
 
-    public async Task<AdminMfaSessionState> IssueProofAsync(
-        Guid sessionId,
-        long epoch,
-        DateTimeOffset now,
-        DateTimeOffset sessionExpiry,
-        CancellationToken ct
-    )
+    public void UpdateSession(AdminMfaSessionState session)
     {
-        var session = await RequireSessionAsync(sessionId, ct);
-        session.IssueProof(epoch, now, sessionExpiry);
-        return Snapshot(session);
+        var row = db.Set<AdminMfaSession>()
+            .Local.Single(row =>
+                row.SessionId == session.SessionId
+                && row.UserId == session.UserId
+            );
+        db.Entry(row).CurrentValues.SetValues(session);
     }
-
-    public async Task RevokeSessionAsync(
-        Guid sessionId,
-        DateTimeOffset now,
-        CancellationToken ct
-    ) => (await RequireSessionAsync(sessionId, ct)).Revoke(now);
 
     public void AddFactor(Guid userId) =>
         db.Set<AdminMfaFactor>().Add(new(userId));
@@ -207,15 +179,6 @@ internal sealed class SqlAdminMfaStateStore(StudyDbContext db)
                 )
             );
 
-    private async Task<AdminMfaSession> RequireSessionAsync(
-        Guid sessionId,
-        CancellationToken ct
-    ) =>
-        db.Set<AdminMfaSession>()
-            .Local.SingleOrDefault(x => x.SessionId == sessionId)
-        ?? await db.Set<AdminMfaSession>()
-            .SingleAsync(x => x.SessionId == sessionId, ct);
-
     private async Task<AdminMfaFactor> RequireFactorAsync(
         Guid userId,
         CancellationToken ct
@@ -246,15 +209,17 @@ internal sealed class SqlAdminMfaStateStore(StudyDbContext db)
             session.SessionId,
             session.UserId,
             session.SecurityStamp,
-            session.AuthorizationEpoch,
-            session.RevokedAt,
-            session.ChallengeId,
-            session.ChallengeKind,
-            session.ChallengeExpiresAt,
-            session.PendingProtectedSecret,
-            session.PasswordVerifiedAt,
-            session.ProofIssuedAt,
-            session.ProofExpiresAt,
-            session.StepUpAt
-        );
+            session.AuthorizationEpoch
+        )
+        {
+            RevokedAt = session.RevokedAt,
+            ChallengeId = session.ChallengeId,
+            ChallengeKind = session.ChallengeKind,
+            ChallengeExpiresAt = session.ChallengeExpiresAt,
+            PendingProtectedSecret = session.PendingProtectedSecret,
+            PasswordVerifiedAt = session.PasswordVerifiedAt,
+            ProofIssuedAt = session.ProofIssuedAt,
+            ProofExpiresAt = session.ProofExpiresAt,
+            StepUpAt = session.StepUpAt,
+        };
 }

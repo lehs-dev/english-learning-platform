@@ -28,12 +28,16 @@ internal sealed class StudyFixtureSeed(
         CancellationToken ct
     )
     {
-        var state = new SelfStudySession(
+        var snapshot = new SelfStudySessionSnapshot(
             id,
             activity,
             "Study",
             at.AddMinutes(-minutes)
-        );
+        )
+        {
+            Status = completed ? "Completed" : "InProgress",
+            CompletedAt = completed ? at : null,
+        };
         var count = completed
             ? activity.Items.Length
             : Math.Min(1, activity.Items.Length - 1);
@@ -50,9 +54,9 @@ internal sealed class StudyFixtureSeed(
                         ?? "I am still learning."
                     : correct;
             var answeredAt =
-                state.StartedAt
-                + (at - state.StartedAt) * ((i + 1d) / (count + 1));
-            state.Answers[item.Id] = StudyAnswer.Evaluate(
+                snapshot.StartedAt
+                + (at - snapshot.StartedAt) * ((i + 1d) / (count + 1));
+            snapshot.Answers[item.Id] = StudyAnswer.Evaluate(
                 item,
                 answer,
                 false,
@@ -60,8 +64,7 @@ internal sealed class StudyFixtureSeed(
                 answeredAt
             );
         }
-        if (completed)
-            state.Complete(at);
+        var state = SelfStudySession.Restore(snapshot);
         if (state.Status == "Completed")
             await rewards.GrantAsync(learner, state, at, ct);
         await sessions.InsertAsync(learner, state, at, ct);

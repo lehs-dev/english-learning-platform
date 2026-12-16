@@ -10,10 +10,14 @@ internal static class ApiEndpoints
         api.AddEndpointFilter(new TeacherWorkspaceFilter(localDemo));
 
         if (localDemo)
-            api.MapLearningPlatform();
+            (
+                OpenApiGeneration.IsActive
+                    ? api.MapGroup("").WithGroupName("v1")
+                    : api
+            ).MapLearningPlatform();
 
         AuthenticationEndpoints.Map(api);
-        CatalogEndpoints.Map(api, localDemo);
+        CatalogEndpoints.Map(api);
         ProfileEndpoints.Map(api);
         TeacherPartnershipEndpoints.Map(api);
         EnrollmentEndpoints.Map(api);
@@ -25,7 +29,10 @@ internal static class ApiEndpoints
         StudioEndpoints.Map(api, localDemo);
         GovernanceEndpoints.Map(api);
         TeacherProfileEndpoints.Map(api);
-        TeacherGuidanceEndpoints.Map(api, includeAssignments: !localDemo);
+        TeacherGuidanceEndpoints.Map(
+            api,
+            includeAssignments: !localDemo || OpenApiGeneration.IsActive
+        );
         CourseFeedbackEndpoints.Map(api);
         TeacherCourseScopeEndpoints.Map(api);
         TeacherAnalyticsEndpoints.Map(api);

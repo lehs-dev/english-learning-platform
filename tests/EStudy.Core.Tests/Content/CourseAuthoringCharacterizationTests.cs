@@ -1,6 +1,7 @@
 using EStudy.Application.Common;
 using EStudy.Application.Content;
 using EStudy.Application.Identity;
+using EStudy.Application.Learning;
 using EStudy.Core.Tests.Shared;
 using EStudy.Domain.Content;
 using static EStudy.Core.Tests.Content.InMemoryCourseAuthoring;
@@ -13,6 +14,9 @@ internal static class CourseAuthoringCharacterizationTests
     internal static Task<int> RunAsync() =>
         TestCaseRunner.RunAsync(
             "Course-authoring characterization",
+            ("Disabling tuition removes both prices and paid filters", () =>
+                Sync(Tuition)
+            ),
             (
                 "Draft mutation authorizes and records the refreshed actor",
                 RefreshedAuthor
@@ -51,6 +55,14 @@ internal static class CourseAuthoringCharacterizationTests
                 EditorialDecisions
             ),
             (
+                "An earlier approval cannot authorize a reopened version",
+                ReviewRoundIsolation
+            ),
+            (
+                "Historical contributors cannot approve or publish a version",
+                ContributorIndependence
+            ),
+            (
                 "Publication operations enter the security boundary before checking current permissions",
                 PublicationAuthority
             ),
@@ -71,6 +83,19 @@ internal static class CourseAuthoringCharacterizationTests
                 FailedSave
             )
         );
+
+    private static void Tuition()
+    {
+        var demo = new CourseTuitionPolicy(false);
+        var standard = new CourseTuitionPolicy(true);
+        Equal(0, demo.Price(50000));
+        Equal(50000, standard.Price(50000));
+        foreach (var paid in new bool?[] { true, false, null })
+        {
+            Equal<bool?>(null, demo.PaidFilter(paid));
+            Equal(paid, standard.PaidFilter(paid));
+        }
+    }
 
     private static async Task RefreshedAuthor()
     {
@@ -426,6 +451,100 @@ internal static class CourseAuthoringCharacterizationTests
             )
         );
         Equal(1, returned.Saves);
+    }
+
+    private static async Task ReviewRoundIsolation()
+    {
+        var context = new InMemoryCourseAuthoring { CurrentActor = Reviewer };
+        context.PrepareReview();
+        var version = context.Course;
+        var former = version.ReviewRequests.Single();
+        version.Approve(ReviewerId, Guid.NewGuid(), Now.AddDays(-2), former.Id);
+        Equal<Guid?>(former.Id, version.ApprovedReviewRequestId);
+        version.ReopenApprovedForEditing(AuthorId, Guid.NewGuid());
+        Equal<Guid?>(null, version.ApprovedReviewRequestId);
+
+        var next = Guid.NewGuid();
+        var revision = Guid.NewGuid();
+        version.SubmitForReview(revision, next, Now.AddDays(-1));
+        Equal<Guid?>(next, version.OpenReviewRequestId);
+        Equal(
+            2,
+            version.ReviewRequests.Single(request => request.Id == next).Round
+        );
+        await UseCaseErrorAsync(409, "content.review_request_mismatch", () =>
+            context
+                .Decisions()
+                .ApproveAsync(
+                    Reviewer,
+                    version.Id,
+                    revision,
+                    default,
+                    former.Id
+                )
+        );
+        Equal(revision, version.Revision);
+        Equal<Guid?>(next, version.OpenReviewRequestId);
+        Equal(EditorialReviewStatus.Approved, former.Status);
+
+        var approval = Guid.NewGuid();
+        version.Approve(ReviewerId, approval, Now, next);
+        context.CurrentActor = Publisher;
+        await UseCaseErrorAsync(409, "content.review_request_mismatch", () =>
+            context
+                .Publications()
+                .PublishAsync(
+                    Publisher,
+                    version.Id,
+                    approval,
+                    default,
+                    former.Id
+                )
+        );
+        Equal(approval, version.Revision);
+        Equal<Guid?>(next, version.ApprovedReviewRequestId);
+        Equal<Guid?>(null, version.OpenReviewRequestId);
+        Equal(0, context.Audits.Count);
+        Equal(0, context.Saves);
+    }
+
+    private static async Task ContributorIndependence()
+    {
+        var context = new InMemoryCourseAuthoring { CurrentActor = Reviewer };
+        var version = context.Course;
+        version.RecordContribution(ReviewerId);
+        version.RecordContribution(PublisherId);
+        context.PrepareReview();
+        var round = version.OpenReviewRequestId;
+        await UseCaseErrorAsync(409, "content.self_review", () =>
+            context
+                .Decisions()
+                .ApproveAsync(
+                    Reviewer,
+                    version.Id,
+                    version.Revision,
+                    default,
+                    round
+                )
+        );
+        Equal(round, version.OpenReviewRequestId);
+
+        version.Approve(Guid.NewGuid(), Guid.NewGuid(), Now, round);
+        context.CurrentActor = Publisher;
+        await UseCaseErrorAsync(409, "content.self_publish", () =>
+            context
+                .Publications()
+                .PublishAsync(
+                    Publisher,
+                    version.Id,
+                    version.Revision,
+                    default,
+                    round
+                )
+        );
+        Equal(round, version.ApprovedReviewRequestId);
+        Equal(0, context.AddedPublications.Count);
+        Equal(0, context.Saves);
     }
 
     private static async Task PublicationAuthority()

@@ -55,7 +55,7 @@ internal static class StudyRewardCharacterizationTests
             retry,
             Now
         );
-        session.Complete(Now);
+        session.Apply(new("finish", null, null, false, null), Now, null);
         return session;
     }
 
@@ -146,10 +146,7 @@ internal static class StudyRewardCharacterizationTests
             "hello",
             "hello",
             "xin chào",
-            "test",
-            "test",
-            "test",
-            "test",
+            new VocabularyLicense("test", "test", "test", "test"),
             Guid.NewGuid()
         );
         return LearnerVocabulary.Add(

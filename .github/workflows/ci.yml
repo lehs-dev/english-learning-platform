@@ -49,7 +49,7 @@ jobs:
           --no-build
 
       - name: Check committed API contract
-        run: git diff --exit-code -- contracts/EStudy.Api.json
+        run: git diff --exit-code -- contracts/
 
       - name: Install frontend dependencies
         working-directory: client

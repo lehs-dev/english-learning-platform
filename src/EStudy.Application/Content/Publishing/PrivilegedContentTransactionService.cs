@@ -5,7 +5,7 @@ namespace EStudy.Application.Content;
 
 public sealed class PrivilegedContentTransactionService(
     IAuthorizationContext context,
-    IContentSessionIdentity session,
+    ISessionIdentity session,
     IIdentityAccess identity,
     AccountGovernanceAuthority authority
 ) : IPrivilegedContentTransaction

@@ -39,7 +39,8 @@ internal static class ContentAuthoringRegistration
         services.AddScoped<ICourseQuizAuthoring, CourseQuizAuthoringService>();
 
         services.AddScoped<StudyMaterialQueries>();
-        services.AddScoped<IStudyMaterialQueries>(provider =>
+        services.AddScoped<StudyMaterialQueryService>();
+        services.AddScoped<IStudyMaterialReader>(provider =>
             provider.GetRequiredService<StudyMaterialQueries>()
         );
         services.AddScoped<IStudyMaterialCatalog>(provider =>

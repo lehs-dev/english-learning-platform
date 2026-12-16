@@ -1,3 +1,5 @@
+using EStudy.Domain.Content;
+
 namespace EStudy.Domain.Engagement;
 
 public static class PlanDurationV1
@@ -6,15 +8,17 @@ public static class PlanDurationV1
 
     public static int? Activity(string schema, int? authoredSeconds = null)
     {
-        int? fallback = schema switch
-        {
-            "instruction/1" => 60,
-            "mcq/1" => 30,
-            "fill-blank/1" => 45,
-            "typing/1" or "typing/2" => 60,
-            "quiz/1" => 180,
-            _ => null,
-        };
+        int? fallback =
+            schema == "instruction/1"
+                ? 60
+                : ExerciseSchema.TypeForVersion(schema) switch
+                {
+                    ExerciseType.Mcq => 30,
+                    ExerciseType.FillBlank => 45,
+                    ExerciseType.Typing => 60,
+                    ExerciseType.Quiz => 180,
+                    _ => null,
+                };
         return fallback is null ? null
             : authoredSeconds is > 0 ? authoredSeconds
             : fallback;

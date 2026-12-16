@@ -60,26 +60,31 @@ public static class ActivityResponseMapper
             return Unsupported();
         try
         {
-            using var document = JsonDocument.Parse(payloadJson);
-            var payload = document.RootElement;
-            if (
-                blockType == BlockType.Instruction
-                && schemaVersion == "instruction/1"
-                && exerciseId is null
-                && payload.ValueKind == JsonValueKind.Object
-                && payload.TryGetProperty("text", out var instruction)
-                && instruction.ValueKind == JsonValueKind.String
-                && !string.IsNullOrWhiteSpace(instruction.GetString())
-            )
-                return new(
-                    id,
-                    position,
-                    "instruction",
-                    schemaVersion,
-                    Text: instruction.GetString(),
-                    Required: required
-                );
+            if (blockType == BlockType.Instruction)
+            {
+                var instructionBody = JsonElement.Parse(payloadJson);
+                if (
+                    schemaVersion == "instruction/1"
+                    && exerciseId is null
+                    && instructionBody.ValueKind == JsonValueKind.Object
+                    && instructionBody.TryGetProperty(
+                        "text",
+                        out var instruction
+                    )
+                    && instruction.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(instruction.GetString())
+                )
+                    return new(
+                        id,
+                        position,
+                        "instruction",
+                        schemaVersion,
+                        Text: instruction.GetString(),
+                        Required: required
+                    );
 
+                return Unsupported();
+            }
             if (
                 blockType != BlockType.Exercise
                 || exerciseId is null
@@ -90,17 +95,9 @@ public static class ActivityResponseMapper
             )
                 return Unsupported();
 
-            var type = schemaVersion switch
-            {
-                "mcq/1" => ExerciseType.Mcq,
-                "fill-blank/1" => ExerciseType.FillBlank,
-                "typing/1" or "typing/2" => ExerciseType.Typing,
-                QuizExercise.Version => ExerciseType.Quiz,
-                _ => (ExerciseType?)null,
-            };
+            var type = ExerciseSchema.TypeForVersion(schemaVersion);
             if (type is null)
                 return Unsupported();
-            ExerciseSchema.Validate(type.Value, payloadJson, answerJson);
             if (type == ExerciseType.Quiz)
             {
                 var quiz = QuizExercise.Read(payloadJson, answerJson);
@@ -128,6 +125,12 @@ public static class ActivityResponseMapper
                         .ToArray()
                 );
             }
+            var payload = JsonElement.Parse(payloadJson);
+            ExerciseSchema.ValidateFields(
+                type.Value,
+                payload,
+                JsonElement.Parse(answerJson)
+            );
             var prompt = payload.GetProperty("prompt").GetString()!;
             IReadOnlyList<ActivityOptionDto>? options =
                 type == ExerciseType.Mcq

@@ -106,14 +106,12 @@ public sealed class CurriculumStudyQueries(
             .ToListAsync(ct);
         var groups = new Dictionary<Guid, bool>();
         foreach (
-            var state in payloads
-                .Select(Decode<SelfStudySession>)
-                .Where(s => !s.IsRetry)
+            var state in payloads.Select(DecodeSession).Where(s => !s.IsRetry)
         )
         {
             if (
                 !Guid.TryParseExact(
-                    state.Activity.CompletionKey[
+                    state.CompletionKey[
                         CurriculumVocabularyActivityFactory
                             .ActivityPrefix
                             .Length..
@@ -131,7 +129,7 @@ public sealed class CurriculumStudyQueries(
         return groups;
     }
 
-    internal async Task<object?> CurriculumProgressAsync(
+    internal async Task<StudyCurriculumProgress?> CurriculumProgressAsync(
         Guid learner,
         DateTimeOffset now,
         CancellationToken ct
@@ -151,12 +149,11 @@ public sealed class CurriculumStudyQueries(
         var items = detail
             .Chapters.SelectMany(chapter => chapter.Items)
             .ToArray();
-        return new
-        {
+        return new StudyCurriculumProgress(
             detail.Version.Id,
             detail.Version.Title,
-            total = items.Length,
-            completed = items.Count(item => item.IsCompleted),
-        };
+            items.Length,
+            items.Count(item => item.IsCompleted)
+        );
     }
 }

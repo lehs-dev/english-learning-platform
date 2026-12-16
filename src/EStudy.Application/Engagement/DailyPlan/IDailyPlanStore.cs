@@ -1,10 +1,7 @@
-using EStudy.Application.Common;
-
 namespace EStudy.Application.Engagement;
 
 public interface IDailyPlanStore
 {
-    Task<IApplicationTransaction> BeginAsync(CancellationToken ct);
     Task<DailyPlanState?> ReadForDateAsync(
         Guid learnerId,
         DateOnly date,

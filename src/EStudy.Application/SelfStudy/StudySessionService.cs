@@ -81,8 +81,6 @@ public sealed class StudySessionService(
                 request.RetrySessionId.HasValue,
                 now
             );
-            if (session.Status == "Completed")
-                await rewards.GrantAsync(learnerId, session, now, ct);
             await sessions.InsertAsync(learnerId, session, now, ct);
             await transaction.CommitAsync(ct);
             return StudySessionProjection.Project(session);

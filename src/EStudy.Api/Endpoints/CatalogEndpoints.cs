@@ -2,7 +2,7 @@ using EStudy.Application.Content;
 
 internal static class CatalogEndpoints
 {
-    internal static void Map(RouteGroupBuilder api, bool localDemo)
+    internal static void Map(RouteGroupBuilder api)
     {
         api.MapGet(
             "/catalog",
@@ -34,45 +34,28 @@ internal static class CatalogEndpoints
                     )
                         learnerId = actor.Id;
                 }
-                var result = await catalog.CatalogAsync(
+                return await catalog.CatalogAsync(
                     level,
                     q,
                     page ?? 1,
                     ct,
                     topic,
                     teacher,
-                    localDemo ? null : paid,
+                    paid,
                     skill,
                     learnerId
                 );
-                return localDemo
-                    ? result with
-                    {
-                        Items = result
-                            .Items.Select(course =>
-                                course with
-                                {
-                                    PriceVnd = 0,
-                                }
-                            )
-                            .ToArray(),
-                    }
-                    : result;
             }
         );
 
         api.MapGet(
             "/catalog/{id:guid}",
-            async (
+            (
                 Guid id,
                 string? topic,
                 CourseCatalogService catalog,
                 CancellationToken ct
-            ) =>
-            {
-                var preview = await catalog.PreviewAsync(id, ct, topic);
-                return localDemo ? preview with { PriceVnd = 0 } : preview;
-            }
+            ) => catalog.PreviewAsync(id, ct, topic)
         );
     }
 }

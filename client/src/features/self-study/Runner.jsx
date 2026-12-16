@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRemote } from '../../shared/api/useRemote.js';
 import { Button } from './StudyControls.jsx';
 import { FlashCardSession } from './runner/FlashCardSession.jsx';
@@ -6,10 +6,26 @@ import { SessionResult } from './runner/SessionResult.jsx';
 import { SessionSetup } from './runner/SessionSetup.jsx';
 import { StudyQuestion } from './runner/StudyQuestion.jsx';
 import { useStudyAudio } from './runner/useStudyAudio.jsx';
-import {
-  usePracticeIntent,
-  useStudySession,
-} from './runner/useStudySession.js';
+import { openSessions } from './runner/sessionNavigation.ts';
+import { useStudySession } from './runner/useStudySession.ts';
+
+function usePracticeIntent(activity, history) {
+  const { matching, activeRetry, activeVideoTest, hasStarted } = openSessions(
+    activity,
+    history
+  );
+  const [selectedIntent, setIntent] = useState(matching[0]?.intent ?? 'Study');
+  const intent = activeVideoTest ? 'Test' : selectedIntent;
+  const active = matching.find(entry => entry.intent === intent);
+  return {
+    active,
+    activeRetry,
+    activeVideoTest,
+    hasStarted,
+    intent,
+    setIntent,
+  };
+}
 
 export function Runner({
   activity,
@@ -21,13 +37,15 @@ export function Runner({
   flashCards,
   onSessionHeadingChange,
 }) {
-  const { data, patch, notify } = ctx;
+  const { data, patch, notify, refresh, openDictionary } = ctx;
   const selection = usePracticeIntent(activity, data.sessions || []);
   const { active, activeRetry, intent } = selection;
   const practice = useStudySession({
     activity,
     intent,
-    ctx,
+    accountId: data.id,
+    notify,
+    refresh,
     onTestState,
     onComplete,
   });
@@ -104,7 +122,8 @@ export function Runner({
       <FlashCardSession
         {...{
           activity,
-          ctx,
+          data,
+          notify,
           back,
           flashCards,
           practice,
@@ -127,7 +146,6 @@ export function Runner({
       <SessionSetup
         {...{
           activity,
-          data,
           back,
           selection,
           practice,
@@ -135,6 +153,7 @@ export function Runner({
           title,
           errorView,
         }}
+        accountId={data.id}
         itemCount={sessionItemCount ?? itemCount}
       />
     );
@@ -149,13 +168,16 @@ export function Runner({
   if (session.status === 'Completed')
     return (
       <SessionResult
-        {...{ activity, data, back, practice, completedDetail, errorView }}
+        {...{ activity, back, practice, completedDetail, errorView }}
+        accountId={data.id}
       />
     );
 
   return (
     <StudyQuestion
-      {...{ activity, ctx, practice, audio, saveWord, errorView }}
+      {...{ activity, openDictionary, practice, audio, saveWord, errorView }}
+      saved={item.word && data.saved.includes(item.word)}
+      reviewDue={data.srs?.[item.word]?.due}
     />
   );
 }

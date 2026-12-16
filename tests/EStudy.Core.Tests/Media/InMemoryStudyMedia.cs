@@ -15,7 +15,7 @@ internal sealed class InMemoryStudyMedia
     : IMediaAssetStore,
         IStudyMediaUnitOfWork,
         IStudyMediaReadStore,
-        IMediaSessionIdentity,
+        ISessionIdentity,
         IStudyMediaConfiguration,
         IMediaVerifier,
         IMediaUploadStager,
@@ -110,10 +110,7 @@ internal sealed class InMemoryStudyMedia
     internal string? InstructionPayload;
     internal VideoAttachment? Attachment;
     internal FrozenQuizMedia? Quiz;
-    internal MediaSessionIdentity? SessionIdentity = new(
-        LearnerId,
-        "CurrentStamp"
-    );
+    internal SessionIdentity? SessionIdentity = new(LearnerId, "CurrentStamp");
     internal string? CurrentStamp = "CurrentStamp";
     internal GovernanceSessionProof Proof = new(
         AdminId,
@@ -605,7 +602,7 @@ internal sealed class InMemoryStudyMedia
         return Task.FromResult(Attachment);
     }
 
-    public MediaSessionIdentity? ReadCurrent()
+    public SessionIdentity? ReadCurrent()
     {
         Events.Add("session:proof");
         return SessionIdentity;

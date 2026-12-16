@@ -70,6 +70,7 @@ public sealed class AdminMfaService(
         {
             await PersistDeniedAttemptAsync(
                 identity.UserId,
+                failures,
                 now,
                 transaction,
                 ct
@@ -78,29 +79,25 @@ public sealed class AdminMfaService(
         }
 
         if (session is null)
-            store.AddSession(identity, epoch);
+            session = store.AddSession(identity, epoch);
         else if (!AdminMfaPolicy.Matches(session, identity, epoch))
-            await store.RebindSessionAsync(
-                identity.SessionId,
-                identity.Stamp,
-                epoch,
-                ct
-            );
+        {
+            session = session.Rebind(identity.Stamp, epoch);
+            store.UpdateSession(session);
+        }
 
         using var secret =
             input.Operation == "Verify"
                 ? null
                 : secrets.CreateEnrollment(identity.UserId);
         var challengeId = Guid.NewGuid();
-        session = await store.StartChallengeAsync(
-            identity.SessionId,
+        session = session.StartChallenge(
             challengeId,
             input.Operation,
             now,
-            secret?.ProtectedSecret,
-            input.Operation != "Verify",
-            ct
+            secret?.ProtectedSecret
         );
+        store.UpdateSession(session);
         await store.SaveAsync(ct);
         await transaction.CommitAsync(ct);
         // Reveal the setup key only after its protected challenge has been committed.
@@ -201,6 +198,7 @@ public sealed class AdminMfaService(
         {
             await PersistDeniedAttemptAsync(
                 identity.UserId,
+                failures,
                 now,
                 transaction,
                 ct
@@ -208,13 +206,8 @@ public sealed class AdminMfaService(
             throw InvalidCode();
         }
 
-        session = await store.IssueProofAsync(
-            identity.SessionId,
-            epoch,
-            now,
-            identity.ExpiresAt,
-            ct
-        );
+        session = session.IssueProof(epoch, now, identity.ExpiresAt);
+        store.UpdateSession(session);
         store.AddAudit(
             new(
                 identity.UserId,
@@ -280,11 +273,7 @@ public sealed class AdminMfaService(
         );
         if (session is not null)
         {
-            await store.RevokeSessionAsync(
-                identity.SessionId,
-                clock.GetUtcNow(),
-                ct
-            );
+            store.UpdateSession(session.Revoke(clock.GetUtcNow()));
             await store.SaveAsync(ct);
         }
         await transaction.CommitAsync(ct);
@@ -347,12 +336,16 @@ public sealed class AdminMfaService(
 
     private async Task PersistDeniedAttemptAsync(
         Guid userId,
+        IReadOnlyList<DateTimeOffset> failures,
         DateTimeOffset now,
         IApplicationTransaction transaction,
         CancellationToken ct
     )
     {
-        await store.RecordFailureAsync(userId, now, ct);
+        store.WriteFailureHistory(
+            userId,
+            AdminMfaPolicy.AfterFailure(failures, now)
+        );
         store.AddAudit(
             new(
                 userId,

@@ -33,8 +33,15 @@ public sealed record SessionDto(
     public static SessionDto FromSession(Session session)
     {
         var legacy = session.SnapshotVersion is null;
-        var current = session.Activities.SingleOrDefault(a =>
-            a.Position == session.Cursor + 1
+        var activities = legacy
+            ? new[] { SessionActivityDto.Legacy(session.LessonInstruction) }
+            : session
+                .Activities.Select(activity =>
+                    SessionActivityDto.FromActivity(activity, session)
+                )
+                .ToArray();
+        var current = activities.SingleOrDefault(activity =>
+            activity.Position == session.Cursor + 1
         );
         var quizAttempts =
             session.Mode == SessionMode.Test
@@ -55,30 +62,15 @@ public sealed record SessionDto(
             session.StartedAt,
             session.LastActivityAt,
             session.SnapshotVersion,
-            legacy ? 1 : session.Activities.Count,
-            legacy
-                    ? (
-                        session.Cursor == 0
-                            ? SessionActivityDto.Legacy(
-                                session.LessonInstruction
-                            )
-                            : null
-                    )
-                : current is null ? null
-                : SessionActivityDto.FromActivity(current, session),
+            activities.Length,
+            current,
             session.IdleTimeoutSeconds is int idle
             && session.AttemptSelection is string selection
                 ? new SessionModeSettingsDto(idle, selection)
                 : null,
             session.PausedAt,
             session.Revision,
-            legacy
-                ? [SessionActivityDto.Legacy(session.LessonInstruction)]
-                : session
-                    .Activities.Select(a =>
-                        SessionActivityDto.FromActivity(a, session)
-                    )
-                    .ToArray(),
+            activities,
             session
                 .AnswerSubmissions.GroupBy(a => a.ExerciseId)
                 .Select(g =>

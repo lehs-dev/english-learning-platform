@@ -99,4 +99,29 @@ public sealed class Topic
 
     internal static bool IsCatalogueTopic(Topic topic) =>
         CatalogueEntries.Any(e => e.Id == topic.Id && e.Slug == topic.Slug);
+
+    internal static List<Topic> ValidateSelection(IReadOnlyList<Topic>? topics)
+    {
+        if (topics is null || topics.Count == 0)
+            return [];
+        if (topics.Count > Topic.MaxPerCourse)
+            throw new DomainException(
+                "content.invalid_topic",
+                $"Choose at most {Topic.MaxPerCourse} topics."
+            );
+        if (
+            topics.Any(t => t is null)
+            || topics.Select(t => t.Id).Distinct().Count() != topics.Count
+        )
+            throw new DomainException(
+                "content.invalid_topic",
+                "Topics must be distinct."
+            );
+        if (topics.Any(t => !Topic.IsCatalogueTopic(t)))
+            throw new DomainException(
+                "content.invalid_topic",
+                "Topics must come from the predefined list."
+            );
+        return topics.ToList();
+    }
 }

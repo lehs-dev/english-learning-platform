@@ -33,6 +33,10 @@ internal static class StudyMaterialCharacterizationTests
         TestCaseRunner.RunAsync(
             "Study-material characterization",
             (
+                "Reviewers can read materials without editing, and archived modes remain pinned",
+                MaterialReads
+            ),
+            (
                 "Creating a material is idempotent only for the same normalized content",
                 DraftRequestIdentity
             ),
@@ -115,6 +119,72 @@ internal static class StudyMaterialCharacterizationTests
                 default
             )
         );
+    }
+
+    private static async Task MaterialReads()
+    {
+        var (commands, store, _) = Create();
+        var queries = new StudyMaterialQueryService(store, store, store);
+        var reviewer = Administrator with
+        {
+            Permissions = new HashSet<string>
+            {
+                Permissions.AdminAccess,
+                Permissions.Review,
+            },
+        };
+        var unauthorized = reviewer with { AccountKind = "Teacher" };
+        await UseCaseErrorAsync(403, "academic.material_denied", () =>
+            queries.ListAsync(unauthorized, default)
+        );
+        await UseCaseErrorAsync(403, "academic.material_denied", () =>
+            queries.DetailAsync(unauthorized, null, default)
+        );
+        await UseCaseErrorAsync(400, "academic.invalid", () =>
+            queries.DetailAsync(reviewer, "", default)
+        );
+        await UseCaseErrorAsync(400, "academic.invalid", () =>
+            queries.LearnerLessonsAsync(Guid.NewGuid(), "Vocabulary", default)
+        );
+        var draft = await commands.SaveDraftAsync(
+            Administrator.Id,
+            Draft(),
+            default
+        );
+        var list = await queries.ListAsync(reviewer, default);
+        Equal(false, list.CanEdit);
+        Equal(false, list.CanArchive);
+        Equal(draft.Item, list.Items.Single());
+        var detail = await queries.DetailAsync(
+            reviewer,
+            draft.Item.Id,
+            default
+        );
+        Equal(draft.Item, detail.Item);
+        var learner = Guid.NewGuid();
+        Task<IReadOnlyList<LearnerLesson>> Lessons() =>
+            queries.LearnerLessonsAsync(learner, "Typing", default);
+        Equal(0, (await Lessons()).Count);
+        var published = await commands.SetPublicationAsync(
+            Administrator.Id,
+            new(draft.Item.Id, draft.Item.Revision),
+            false,
+            default
+        );
+        var lesson = (await Lessons()).Single();
+        Equal(false, lesson.IsArchived);
+        await commands.SetPublicationAsync(
+            Administrator.Id,
+            new(published.Item.Id, published.Item.Revision),
+            true,
+            default
+        );
+        Equal(0, (await Lessons()).Count);
+        store.PinnedModes[draft.Item.Id] = [lesson.Modes.First()];
+        var archived = (await Lessons()).Single();
+        Equal(true, archived.IsArchived);
+        Equal(lesson.Modes.First(), archived.Modes.Single());
+        Equal(true, archived.Practice is null);
     }
 
     private static async Task PublicationLifecycle()

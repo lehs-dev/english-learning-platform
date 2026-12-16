@@ -7,6 +7,7 @@ namespace EStudy.Application.Engagement;
 public sealed class DailyPlanService(
     IDailyPlanStore store,
     IDailyPlanQueries queries,
+    IDailyPlanCandidates sources,
     IStudyDayTransactions dayTransactions,
     IStudyDayQueries studyDays,
     IStudyDayStaging staging,
@@ -21,7 +22,8 @@ public sealed class DailyPlanService(
     )
     {
         await onboarding.RequireCompletedAsync(actor, ct);
-        await using var transaction = await store.BeginAsync(ct);
+        await using var transaction =
+            await dayTransactions.BeginSharedGovernanceAsync(ct);
         await dayTransactions.AcquireAsync(actor.Id, ct);
         var now = clock.GetUtcNow();
         var currentDate = (
@@ -63,7 +65,8 @@ public sealed class DailyPlanService(
                 "plan.invalid_request",
                 "Date, request ID and appropriate revision are required."
             );
-        await using var transaction = await store.BeginAsync(ct);
+        await using var transaction =
+            await dayTransactions.BeginSharedGovernanceAsync(ct);
         await dayTransactions.AcquireAsync(actor.Id, ct);
         var now = clock.GetUtcNow();
         var replay = await store.FindReceiptAsync(
@@ -112,7 +115,7 @@ public sealed class DailyPlanService(
         {
             var previous = plan is null
                 ? Array.Empty<PlanTask>()
-                : await queries.ProjectAsync(plan, now, ct);
+                : await ProjectAsync(plan, now, ct);
             if (plan is null)
             {
                 plan = DailyPlanState.Create(actor.Id, day);
@@ -132,14 +135,14 @@ public sealed class DailyPlanService(
                 previous,
                 now
             );
-            await foreach (
-                var candidate in queries.CandidatesAsync(
-                    actor.Id,
-                    now,
-                    plan.EndUtc,
-                    ct
-                )
-            )
+            // Priority is part of planner/1. Each source streams in its own stable order.
+            var candidates = sources
+                .ResumesAsync(actor.Id, ct)
+                .Concat(sources.AssignmentsAsync(actor.Id, plan.EndUtc, ct))
+                .Concat(sources.DueReviewsAsync(actor.Id, now, ct))
+                .Concat(sources.CurriculumAsync(actor.Id, now, ct))
+                .Concat(sources.EnrollmentLessonsAsync(actor.Id, ct));
+            await foreach (var candidate in candidates)
             {
                 var remainingBefore = selection.RemainingSeconds;
                 selection.Consider(candidate);
@@ -174,19 +177,23 @@ public sealed class DailyPlanService(
     )
     {
         await onboarding.RequireCompletedAsync(actor, ct);
-        await using var transaction = await store.BeginAsync(ct);
+        await using var transaction =
+            await dayTransactions.BeginSharedGovernanceAsync(ct);
         await dayTransactions.AcquireAsync(actor.Id, ct);
         var now = clock.GetUtcNow();
         var plan = await store.ReadAsync(actor.Id, planId, ct);
         if (plan is null || now < plan.StartUtc || now >= plan.EndUtc)
             throw NotFound();
-        var task = (
-            await queries.ProjectAsync(plan, now, ct, taskId)
-        ).SingleOrDefault();
-        if (task is null || task.Status is not ("Pending" or "InProgress"))
+        var stored = plan.Selection.Tasks.SingleOrDefault(task =>
+            task.Id == taskId
+        );
+        if (stored is null || stored.IsTerminal())
+            throw NotFound();
+        var facts = await queries.LoadFactsAsync(plan, [stored], now, ct);
+        var (task, open, enrollment) = facts.Project(stored, plan.EndUtc);
+        if (task.Status is not ("Pending" or "InProgress"))
             throw NotFound();
         var target = task.Target;
-        Guid? open = null;
         string? meaning = null;
         if (target.Kind == PlanTaskKind.DueReview)
             meaning = await queries.ReadDueMeaningAsync(
@@ -199,41 +206,38 @@ public sealed class DailyPlanService(
             meaning = await queries.ReadNewMeaningAsync(target.TargetId, ct)
                 ?? throw NotFound();
         else
-        {
-            var assignedAt =
-                target.Kind == PlanTaskKind.Assignment
-                    ? await queries.ReadAssignmentTimeAsync(
-                        actor.Id,
-                        target.TargetId,
-                        ct
-                    )
-                    : null;
-            open = await queries.FindOpenSessionAsync(
-                actor.Id,
-                target,
-                assignedAt,
-                ct
-            );
-            var enrollment = await queries.FindEnrollmentAsync(
-                actor.Id,
-                target.CourseVersionId,
-                ct
-            );
             target = target with { EnrollmentId = enrollment };
-        }
         await transaction.CommitAsync(ct);
         return new(actor.Id, planId, taskId, target, open, meaning);
+    }
+
+    private async Task<PlanTask[]> ProjectAsync(
+        DailyPlanState plan,
+        DateTimeOffset now,
+        CancellationToken ct
+    )
+    {
+        var tasks = plan.Selection.Tasks.ToArray();
+        for (var offset = 0; offset < tasks.Length; offset += 128)
+        {
+            var end = Math.Min(offset + 128, tasks.Length);
+            var pending = tasks[offset..end]
+                .Where(task => !task.IsTerminal())
+                .ToArray();
+            if (pending.Length == 0)
+                continue;
+            var facts = await queries.LoadFactsAsync(plan, pending, now, ct);
+            for (var index = offset; index < end; index++)
+                tasks[index] = facts.Project(tasks[index], plan.EndUtc).Task;
+        }
+        return tasks;
     }
 
     private async Task<DailyPlanDetail> ViewAsync(
         DailyPlanState plan,
         DateTimeOffset now,
         CancellationToken ct
-    ) =>
-        DailyPlanProjection.Project(
-            plan,
-            await queries.ProjectAsync(plan, now, ct)
-        );
+    ) => DailyPlanProjection.Project(plan, await ProjectAsync(plan, now, ct));
 
     private static UseCaseException NotFound() =>
         new(404, "plan.task_not_found", "Task is not available.");

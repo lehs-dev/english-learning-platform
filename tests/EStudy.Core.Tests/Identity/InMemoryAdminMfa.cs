@@ -1,6 +1,7 @@
 using EStudy.Application.Common;
 using EStudy.Application.Identity;
 using EStudy.Core.Tests.Shared;
+using EStudy.Domain.Identity;
 
 namespace EStudy.Core.Tests.Identity;
 
@@ -46,6 +47,7 @@ internal sealed class InMemoryAdminMfa
         false
     );
     internal AdminMfaSessionState? Session;
+    internal List<AdminMfaSessionState> SessionWrites { get; } = [];
     internal AdminMfaFactorState? Factor;
     internal GovernanceSessionProof Proof = new(
         UserId,
@@ -89,20 +91,16 @@ internal sealed class InMemoryAdminMfa
     {
         if (enrolled && Factor is null)
             Factor = new(UserId, "old-factor", 99);
-        Session = new(
+        Session = new AdminMfaSessionState(
             SessionId,
             UserId,
             "stamp",
-            Epoch,
-            null,
+            Epoch
+        ).StartChallenge(
             Guid.NewGuid(),
             operation,
-            Now.AddMinutes(5),
-            operation == "Verify" ? null : "new-factor",
-            operation == "Verify" ? null : Now,
-            null,
-            null,
-            null
+            Now,
+            operation == "Verify" ? null : "new-factor"
         );
     }
 
@@ -243,128 +241,38 @@ internal sealed class InMemoryAdminMfa
         return Task.FromResult<IReadOnlyList<DateTimeOffset>>(Failures);
     }
 
-    public Task RecordFailureAsync(
+    public void WriteFailureHistory(
         Guid userId,
-        DateTimeOffset now,
-        CancellationToken ct
+        IReadOnlyList<DateTimeOffset> failures
     )
     {
         Events.Add("failure");
-        Failures = Failures.Where(at => at > now.AddMinutes(-5)).ToList();
-        if (Failures.Count < 5)
-            Failures.Add(now);
-        return Task.CompletedTask;
+        Failures = failures.ToList();
     }
 
-    public void AddSession(MfaSessionIdentity identity, long epoch) =>
+    public AdminMfaSessionState AddSession(
+        MfaSessionIdentity identity,
+        long epoch
+    ) =>
         Session = new(
             identity.SessionId,
             identity.UserId,
             identity.Stamp,
-            epoch,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null
+            epoch
         );
 
-    public Task RebindSessionAsync(
-        Guid sessionId,
-        string stamp,
-        long epoch,
-        CancellationToken ct
-    )
+    public void UpdateSession(AdminMfaSessionState session)
     {
-        Events.Add("rebind");
-        Session = RequireSession() with
-        {
-            SecurityStamp = stamp,
-            AuthorizationEpoch = epoch,
-            ChallengeId = null,
-            ChallengeKind = null,
-            ChallengeExpiresAt = null,
-            PendingProtectedSecret = null,
-            PasswordVerifiedAt = null,
-            ProofIssuedAt = null,
-            ProofExpiresAt = null,
-            StepUpAt = null,
-        };
-        return Task.CompletedTask;
-    }
-
-    public Task<AdminMfaSessionState> StartChallengeAsync(
-        Guid sessionId,
-        Guid challengeId,
-        string operation,
-        DateTimeOffset now,
-        string? protectedSecret,
-        bool passwordVerified,
-        CancellationToken ct
-    )
-    {
-        Events.Add("challenge");
-        Session = RequireSession() with
-        {
-            ChallengeId = challengeId,
-            ChallengeKind = operation,
-            ChallengeExpiresAt = now.AddMinutes(5),
-            PendingProtectedSecret = protectedSecret,
-            PasswordVerifiedAt = passwordVerified ? now : null,
-        };
-        return Task.FromResult(Session);
-    }
-
-    public Task<AdminMfaSessionState> IssueProofAsync(
-        Guid sessionId,
-        long epoch,
-        DateTimeOffset now,
-        DateTimeOffset sessionExpiry,
-        CancellationToken ct
-    )
-    {
-        Events.Add("proof");
-        Session = RequireSession() with
-        {
-            AuthorizationEpoch = epoch,
-            ProofIssuedAt = now,
-            ProofExpiresAt =
-                now.AddHours(8) < sessionExpiry
-                    ? now.AddHours(8)
-                    : sessionExpiry,
-            StepUpAt = now,
-            ChallengeId = null,
-            ChallengeKind = null,
-            ChallengeExpiresAt = null,
-            PendingProtectedSecret = null,
-            PasswordVerifiedAt = null,
-        };
-        return Task.FromResult(Session);
-    }
-
-    public Task RevokeSessionAsync(
-        Guid sessionId,
-        DateTimeOffset now,
-        CancellationToken ct
-    )
-    {
-        Session = RequireSession() with
-        {
-            RevokedAt = now,
-            ChallengeId = null,
-            ChallengeKind = null,
-            ChallengeExpiresAt = null,
-            PendingProtectedSecret = null,
-            PasswordVerifiedAt = null,
-            ProofIssuedAt = null,
-            ProofExpiresAt = null,
-            StepUpAt = null,
-        };
-        return Task.CompletedTask;
+        if (
+            Session?.SessionId != session.SessionId
+            || Session.UserId != session.UserId
+        )
+            throw new InvalidOperationException(
+                "A matching session is required."
+            );
+        Events.Add("write-session");
+        SessionWrites.Add(session);
+        Session = session;
     }
 
     public void AddFactor(Guid userId) => Factor = new(userId, "", -1);
@@ -496,8 +404,4 @@ internal sealed class InMemoryAdminMfa
         throw new InvalidOperationException(
             "MFA does not enumerate administrator candidates."
         );
-
-    private AdminMfaSessionState RequireSession() =>
-        Session
-        ?? throw new InvalidOperationException("A session is required.");
 }

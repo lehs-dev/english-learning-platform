@@ -23,7 +23,7 @@ public sealed class VocabularyEntry
     public string LicenseCode { get; private set; } = null!;
     public string Attribution { get; private set; } = null!;
     public string LicenseEvidence { get; private set; } = null!;
-    public string? AudioUrl { get; private set; }
+    public Guid? AudioAssetId { get; private set; }
     public string? AudioAccent { get; private set; }
     public string? AudioSource { get; private set; }
     public string? AudioLicenseCode { get; private set; }
@@ -38,20 +38,12 @@ public sealed class VocabularyEntry
         string senseKey,
         string term,
         string meaning,
-        string source,
-        string licenseCode,
-        string attribution,
-        string licenseEvidence,
+        VocabularyLicense license,
         Guid revision,
         string? ipa = null,
         string? partOfSpeech = null,
         string? example = null,
-        string? audioUrl = null,
-        string? audioAccent = null,
-        string? audioSource = null,
-        string? audioLicenseCode = null,
-        string? audioAttribution = null,
-        string? audioLicenseEvidence = null
+        VocabularyAudio? audio = null
     )
     {
         if (id == Guid.Empty || revision == Guid.Empty)
@@ -68,47 +60,20 @@ public sealed class VocabularyEntry
                 "retention.invalid_language",
                 "Language code is invalid."
             );
-        if (audioUrl is not null)
-        {
-            audioUrl = Required(audioUrl, 1000, "audio_url");
-            const string mediaPrefix = "/api/v1/media/";
-            if (
-                !audioUrl.StartsWith(mediaPrefix, StringComparison.Ordinal)
-                || !Guid.TryParseExact(
-                    audioUrl[mediaPrefix.Length..],
-                    "D",
-                    out var assetId
-                )
-                || assetId == Guid.Empty
-            )
-                throw new DomainException(
-                    "retention.invalid_audio_url",
-                    "Audio must reference an approved same-origin media asset."
-                );
-            audioSource = Required(audioSource, 1000, "audio_source");
-            audioLicenseCode = Required(audioLicenseCode, 128, "audio_license");
-            audioAttribution = Required(
-                audioAttribution,
-                1000,
-                "audio_attribution"
+        if (audio?.AssetId == Guid.Empty)
+            throw new DomainException(
+                "retention.invalid_audio_url",
+                "Audio must reference an approved same-origin media asset."
             );
-            audioLicenseEvidence = Required(
-                audioLicenseEvidence,
-                1000,
-                "audio_license_evidence"
+        if (license is null)
+            throw new DomainException(
+                "retention.invalid_source",
+                "Vocabulary source is required."
             );
-            audioAccent = Required(audioAccent, 32, "audio_accent");
-        }
-        else if (
-            audioAccent is not null
-            || audioSource is not null
-            || audioLicenseCode is not null
-            || audioAttribution is not null
-            || audioLicenseEvidence is not null
-        )
+        if (audio is { License: null })
             throw new DomainException(
                 "retention.invalid_audio_metadata",
-                "Audio metadata requires an audio asset."
+                "License metadata is required."
             );
 
         return new VocabularyEntry
@@ -120,23 +85,41 @@ public sealed class VocabularyEntry
             DisplayTerm = displayTerm,
             NormalizedTerm = normalized,
             Meaning = Required(meaning, 2000, "meaning"),
-            Source = Required(source, 1000, "source"),
-            LicenseCode = Required(licenseCode, 128, "license"),
-            Attribution = Required(attribution, 1000, "attribution"),
+            Source = Required(license.Source, 1000, "source"),
+            LicenseCode = Required(license.Code, 128, "license"),
+            Attribution = Required(license.Attribution, 1000, "attribution"),
             LicenseEvidence = Required(
-                licenseEvidence,
+                license.Evidence,
                 1000,
                 "license_evidence"
             ),
             Ipa = Optional(ipa, 200, "ipa"),
             PartOfSpeech = Optional(partOfSpeech, 32, "part_of_speech"),
             Example = Optional(example, 2000, "example"),
-            AudioUrl = audioUrl,
-            AudioAccent = Optional(audioAccent, 32, "audio_accent"),
-            AudioSource = audioSource,
-            AudioLicenseCode = audioLicenseCode,
-            AudioAttribution = audioAttribution,
-            AudioLicenseEvidence = audioLicenseEvidence,
+            AudioAssetId = audio?.AssetId,
+            AudioAccent = audio is null
+                ? null
+                : Required(audio.Accent, 32, "audio_accent"),
+            AudioSource = audio is null
+                ? null
+                : Required(audio.License.Source, 1000, "audio_source"),
+            AudioLicenseCode = audio is null
+                ? null
+                : Required(audio.License.Code, 128, "audio_license"),
+            AudioAttribution = audio is null
+                ? null
+                : Required(
+                    audio.License.Attribution,
+                    1000,
+                    "audio_attribution"
+                ),
+            AudioLicenseEvidence = audio is null
+                ? null
+                : Required(
+                    audio.License.Evidence,
+                    1000,
+                    "audio_license_evidence"
+                ),
         };
     }
 

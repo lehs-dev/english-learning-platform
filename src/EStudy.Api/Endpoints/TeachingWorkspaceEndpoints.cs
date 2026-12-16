@@ -11,9 +11,9 @@ internal static class TeachingWorkspaceEndpoints
             "",
             (
                 HttpContext http,
-                ITeacherReportingQueries queries,
+                TeacherDashboardService dashboard,
                 CancellationToken ct
-            ) => queries.TeacherDashboardAsync(http.WorkspaceActor(), ct)
+            ) => dashboard.ReadAsync(http.WorkspaceActor(), ct)
         );
 
         teacher.MapGet(
@@ -25,16 +25,20 @@ internal static class TeachingWorkspaceEndpoints
                 Guid? courseVersionId,
                 Guid? lessonId,
                 string? courseStatus,
-                ITeacherReportingQueries queries,
+                TimeProvider clock,
+                TeacherReportService report,
                 CancellationToken ct
             ) =>
-                queries.TeacherReportAsync(
-                    http.WorkspaceActor(),
-                    start,
-                    end,
-                    courseVersionId,
-                    lessonId,
-                    courseStatus,
+                report.ReadAsync(
+                    http.WorkspaceActor().Id,
+                    TeacherReportFilter.Create(
+                        start,
+                        end,
+                        courseVersionId,
+                        lessonId,
+                        courseStatus,
+                        clock.GetUtcNow()
+                    ),
                     ct
                 )
         );

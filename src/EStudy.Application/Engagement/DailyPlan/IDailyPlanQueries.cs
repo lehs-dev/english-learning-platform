@@ -4,16 +4,10 @@ namespace EStudy.Application.Engagement;
 
 public interface IDailyPlanQueries
 {
-    Task<PlanTask[]> ProjectAsync(
+    Task<PlanTaskFacts> LoadFactsAsync(
         DailyPlanState plan,
+        PlanTask[] pending,
         DateTimeOffset now,
-        CancellationToken ct,
-        Guid? taskId = null
-    );
-    IAsyncEnumerable<PlanCandidate> CandidatesAsync(
-        Guid learnerId,
-        DateTimeOffset now,
-        DateTimeOffset endUtc,
         CancellationToken ct
     );
     Task<string?> ReadDueMeaningAsync(
@@ -23,20 +17,4 @@ public interface IDailyPlanQueries
         CancellationToken ct
     );
     Task<string?> ReadNewMeaningAsync(Guid entryId, CancellationToken ct);
-    Task<DateTimeOffset?> ReadAssignmentTimeAsync(
-        Guid learnerId,
-        Guid assignmentId,
-        CancellationToken ct
-    );
-    Task<Guid?> FindOpenSessionAsync(
-        Guid learnerId,
-        PlanCandidate target,
-        DateTimeOffset? assignedAt,
-        CancellationToken ct
-    );
-    Task<Guid?> FindEnrollmentAsync(
-        Guid learnerId,
-        Guid? versionId,
-        CancellationToken ct
-    );
 }

@@ -242,7 +242,7 @@ internal static class AuthorizationBoundaryCharacterizationTests
 
     private sealed class BoundaryContext
         : IAuthorizationContext,
-            IContentSessionIdentity,
+            ISessionIdentity,
             IGovernanceAuthorityStore,
             IGovernanceProofSource
     {
@@ -264,7 +264,7 @@ internal static class AuthorizationBoundaryCharacterizationTests
             )
         );
         internal Actor Actor => Identity.Current;
-        internal ContentSessionIdentity? Session = new(UserId, "stamp");
+        internal SessionIdentity? Session = new(UserId, "stamp");
         internal string? CurrentStamp = "stamp";
         internal bool Initialized;
         internal bool ProofAvailable = true;
@@ -295,7 +295,7 @@ internal static class AuthorizationBoundaryCharacterizationTests
             return Task.FromResult(Initialized);
         }
 
-        public ContentSessionIdentity? ReadCurrent()
+        public SessionIdentity? ReadCurrent()
         {
             Events.Add("cookie");
             return Session;

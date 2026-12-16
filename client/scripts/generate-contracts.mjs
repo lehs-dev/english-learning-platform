@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import openapiTS, { astToString } from 'openapi-typescript';
 import { format, resolveConfig } from 'prettier';
 
+// This client signs in through LocalDemo. Standard has its own server contract.
 const schemaUrl = new URL('../../contracts/EStudy.Api.json', import.meta.url);
 const outputUrl = new URL(
   '../src/shared/api/generated/schema.d.ts',
@@ -10,6 +11,9 @@ const outputUrl = new URL(
 );
 const check = process.argv.includes('--check');
 const schema = JSON.parse(await readFile(schemaUrl, 'utf8'));
+if (!schema.paths['/api/v1/auth/demo-account']?.get) {
+  throw new Error('The React client requires the LocalDemo OpenAPI document.');
+}
 const declarations = await openapiTS(schema, {
   alphabetize: true,
   defaultNonNullable: false,

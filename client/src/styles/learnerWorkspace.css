@@ -28,6 +28,7 @@
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
   align-items: start;
+  min-height: 100vh;
   min-height: 100dvh;
   background:
     radial-gradient(ellipse at 95% 0, #e5f1ed 0, transparent 36%),
@@ -241,13 +242,21 @@
   width: 100%;
 }
 
+.v6-top,
+.v6-card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
 .v6-top {
+  gap: 12px;
   position: relative;
   isolation: isolate;
   min-height: 106px;
   margin: 0 0 22px;
   padding: 18px 23px;
-  align-items: center;
   background: linear-gradient(112deg, #fffefa 0, #f4f8ef 65%, #e6f0e5);
   border: 1px solid #e0e9df;
   border-radius: 20px;
@@ -270,6 +279,7 @@
 }
 
 .v6-top small {
+  font-weight: 700;
   font-size: 10px;
   letter-spacing: 0.14em;
   color: #527c6a;
@@ -311,6 +321,7 @@
 }
 
 .v6-card-title h2 {
+  margin: 0;
   font-size: clamp(18px, 1.6vw, 22px);
   letter-spacing: -0.025em;
   color: inherit;
@@ -361,13 +372,6 @@
   background: #fff5f1;
   color: #a04737;
   border-color: #efc9c0 !important;
-}
-
-.v6-status {
-  padding: 5px 9px;
-  font-weight: 680;
-  font-size: 11.5px;
-  line-height: 1.3;
 }
 
 .v6-workspace .ws-table,

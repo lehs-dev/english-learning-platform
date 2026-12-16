@@ -2,13 +2,7 @@ using EStudy.Domain.Common;
 
 namespace EStudy.Domain.Learning;
 
-// UC-06 review fix (PR #12 item 1): a start request's key must be
-// recorded for every outcome, not only when a session is created.
-// A resume returns an existing session, so without this row the key
-// would stay free and could later be reused for a different lesson.
-// The row maps (EnrollmentId, RequestKey) to the session that answered
-// the request plus the payload hash, so a retry returns the same
-// session and a conflicting reuse is a 409.
+// A request key is spent on both a new session and a resume.
 public sealed class SessionStartRequest
 {
     private SessionStartRequest() { }
@@ -38,6 +32,20 @@ public sealed class SessionStartRequest
                 "learning.invalid_id",
                 "Identifiers are required."
             );
+        var key = ValidateKey(requestKey, payloadHash);
+        return new SessionStartRequest
+        {
+            Id = id,
+            EnrollmentId = enrollmentId,
+            RequestKey = key,
+            SessionId = sessionId,
+            PayloadHash = payloadHash,
+            CreatedAt = now,
+        };
+    }
+
+    internal static string ValidateKey(string requestKey, string payloadHash)
+    {
         if (
             string.IsNullOrWhiteSpace(requestKey)
             || requestKey.Trim().Length > 64
@@ -51,14 +59,6 @@ public sealed class SessionStartRequest
                 "learning.invalid_request",
                 "A payload hash is required."
             );
-        return new SessionStartRequest
-        {
-            Id = id,
-            EnrollmentId = enrollmentId,
-            RequestKey = requestKey.Trim(),
-            SessionId = sessionId,
-            PayloadHash = payloadHash,
-            CreatedAt = now,
-        };
+        return requestKey.Trim();
     }
 }

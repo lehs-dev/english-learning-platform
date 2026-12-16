@@ -86,10 +86,12 @@ internal sealed class DemoVocabularyLibrarySeed(
                             key,
                             word.En,
                             meaning,
-                            VocabularySourceMetadata.AuthoredSource,
-                            VocabularySourceMetadata.AuthoredLicense,
-                            VocabularySourceMetadata.AuthoredAttribution,
-                            VocabularySourceMetadata.AuthoredEvidence,
+                            new VocabularyLicense(
+                                VocabularySourceMetadata.AuthoredSource,
+                                VocabularySourceMetadata.AuthoredLicense,
+                                VocabularySourceMetadata.AuthoredAttribution,
+                                VocabularySourceMetadata.AuthoredEvidence
+                            ),
                             Guid.NewGuid(),
                             word.Ipa,
                             part,
@@ -116,10 +118,12 @@ internal sealed class DemoVocabularyLibrarySeed(
                     $"workbook-{id:N}",
                     word.Term,
                     word.Meaning,
-                    VocabularySourceMetadata.WorkbookSource,
-                    VocabularySourceMetadata.WorkbookLicense,
-                    VocabularySourceMetadata.WorkbookAttribution,
-                    VocabularySourceMetadata.WorkbookEvidence,
+                    new VocabularyLicense(
+                        VocabularySourceMetadata.WorkbookSource,
+                        VocabularySourceMetadata.WorkbookLicense,
+                        VocabularySourceMetadata.WorkbookAttribution,
+                        VocabularySourceMetadata.WorkbookEvidence
+                    ),
                     Guid.NewGuid(),
                     word.IpaUS,
                     word.Part

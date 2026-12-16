@@ -7,4 +7,7 @@ public sealed record PlanTask(
     string Status,
     Guid? CompletionFactId = null,
     string? Reason = null
-);
+)
+{
+    public bool IsTerminal() => Status is "Completed" or "Unavailable";
+}

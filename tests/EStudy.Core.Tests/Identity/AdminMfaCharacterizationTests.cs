@@ -1,5 +1,6 @@
 using EStudy.Application.Identity;
 using EStudy.Core.Tests.Shared;
+using EStudy.Domain.Identity;
 using static EStudy.Core.Tests.Identity.InMemoryAdminMfa;
 using static EStudy.Core.Tests.Shared.TestAssert;
 
@@ -29,6 +30,10 @@ internal static class AdminMfaCharacterizationTests
             (
                 "Starting verification rebinds the session without password or new secret",
                 StartVerification
+            ),
+            (
+                "Verification on the same binding replaces a pending rotation and keeps its proof",
+                VerifyOnSameBinding
             ),
             (
                 "Enrollment reveals its setup key after commit and disposes the secret",
@@ -252,6 +257,16 @@ internal static class AdminMfaCharacterizationTests
         Equal(1, facts.Commits);
         Equal(5, facts.Failures.Count);
 
+        var denied = new InMemoryAdminMfa { PasswordAccepted = false };
+        var boundary = Now.AddMinutes(-5);
+        denied.Failures.AddRange([boundary, boundary.AddTicks(1)]);
+        await UseCaseErrorAsync(403, "identity.mfa_invalid_credential", () =>
+            denied.Service().StartAsync(new("Enroll", "wrong", UserId), default)
+        );
+        Equal(2, denied.Failures.Count);
+        Equal(boundary.AddTicks(1), denied.Failures[0]);
+        Equal(Now, denied.Failures[1]);
+
         var limited = new InMemoryAdminMfa();
         limited.Failures.AddRange(
             Enumerable.Repeat(Now.AddMinutes(-5).AddTicks(1), 5)
@@ -289,7 +304,34 @@ internal static class AdminMfaCharacterizationTests
         Equal<DateTimeOffset?>(null, facts.Session.ProofIssuedAt);
         Equal<DateTimeOffset?>(null, facts.Session.PasswordVerifiedAt);
         Equal<string?>(null, facts.Session.PendingProtectedSecret);
-        Equal(true, facts.Events.Contains("rebind"));
+        Equal(2, facts.SessionWrites.Count);
+        var rebound = facts.SessionWrites.First();
+        Equal(7L, rebound.AuthorizationEpoch);
+        Equal<Guid?>(null, rebound.ChallengeId);
+        Equal<DateTimeOffset?>(null, rebound.ProofIssuedAt);
+    }
+
+    private static async Task VerifyOnSameBinding()
+    {
+        var facts = new InMemoryAdminMfa();
+        facts.SetChallenge("Rotate");
+        facts.Session = facts.Session! with
+        {
+            ProofIssuedAt = Now.AddMinutes(-1),
+            ProofExpiresAt = Now.AddHours(1),
+            StepUpAt = Now.AddMinutes(-1),
+        };
+        var challenge = await facts
+            .Service()
+            .StartAsync(new("Verify", null, UserId), default);
+        var session = facts.SessionWrites.Single();
+        Equal<Guid?>(challenge.ChallengeId, session.ChallengeId);
+        Equal("Verify", session.ChallengeKind);
+        Equal<string?>(null, session.PendingProtectedSecret);
+        Equal<DateTimeOffset?>(null, session.PasswordVerifiedAt);
+        Equal<DateTimeOffset?>(Now.AddMinutes(-1), session.ProofIssuedAt);
+        Equal<DateTimeOffset?>(Now.AddHours(1), session.ProofExpiresAt);
+        Equal<DateTimeOffset?>(Now.AddMinutes(-1), session.StepUpAt);
     }
 
     private static async Task EnrollmentSecretLifetime()
@@ -409,6 +451,10 @@ internal static class AdminMfaCharacterizationTests
         Equal(true, result.Status.Verified);
         Equal<DateTimeOffset?>(Now.AddHours(2), result.Status.ExpiresAt);
         Equal<Guid?>(null, facts.Session.ChallengeId);
+        Equal<string?>(null, facts.Session.ChallengeKind);
+        Equal<DateTimeOffset?>(null, facts.Session.ChallengeExpiresAt);
+        Equal<DateTimeOffset?>(null, facts.Session.PasswordVerifiedAt);
+        Equal<string?>(null, facts.Session.PendingProtectedSecret);
         Equal(1, facts.Failures.Count);
         Equal("identity.mfa.rotate", facts.Audits.Single().Action);
         Equal("totp", facts.Audits.Single().SafeDetails["method"]);
@@ -420,7 +466,7 @@ internal static class AdminMfaCharacterizationTests
         Equal(
             true,
             facts.Events.IndexOf("advance-epoch")
-                < facts.Events.IndexOf("proof")
+                < facts.Events.IndexOf("write-session")
         );
         Equal(1, facts.Commits);
     }
@@ -656,7 +702,7 @@ internal static class AdminMfaCharacterizationTests
         Equal<DateTimeOffset?>(null, differentOwner.Session.RevokedAt);
 
         var facts = new InMemoryAdminMfa();
-        facts.SetChallenge();
+        facts.SetChallenge("Rotate");
         facts.Session = facts.Session! with
         {
             ProofIssuedAt = Now,
@@ -666,7 +712,11 @@ internal static class AdminMfaCharacterizationTests
         await facts.Service().RevokeCurrentAsync(default);
         Equal<DateTimeOffset?>(Now, facts.Session!.RevokedAt);
         Equal<Guid?>(null, facts.Session.ChallengeId);
+        Equal<string?>(null, facts.Session.PendingProtectedSecret);
+        Equal<DateTimeOffset?>(null, facts.Session.PasswordVerifiedAt);
+        Equal<DateTimeOffset?>(null, facts.Session.ProofIssuedAt);
         Equal<DateTimeOffset?>(null, facts.Session.ProofExpiresAt);
+        Equal<DateTimeOffset?>(null, facts.Session.StepUpAt);
         Equal(1, facts.Saves);
         Equal(1, facts.Commits);
     }

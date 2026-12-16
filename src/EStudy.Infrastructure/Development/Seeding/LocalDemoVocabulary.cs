@@ -211,10 +211,12 @@ public static class LocalDemoVocabulary
             senseKey,
             term,
             meaning,
-            VocabularySourceMetadata.LegacySource,
-            VocabularySourceMetadata.AuthoredLicense,
-            Attribution,
-            Evidence,
+            new VocabularyLicense(
+                VocabularySourceMetadata.LegacySource,
+                VocabularySourceMetadata.AuthoredLicense,
+                Attribution,
+                Evidence
+            ),
             Guid.NewGuid(),
             partOfSpeech: partOfSpeech,
             example: example

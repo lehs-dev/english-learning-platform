@@ -67,7 +67,7 @@ internal static class GovernanceSecurityTransaction
             .SingleAsync(ct);
         if (mode != "Exclusive")
             throw new InvalidOperationException(
-                "The shared governance lock must already be held."
+                "The exclusive governance lock must already be held."
             );
     }
 }

@@ -3,7 +3,7 @@ import { TeacherDiscussionInbox } from '../../discussions/TeacherDiscussionInbox
 import { StaffProfile } from '../StaffProfile.jsx';
 import { LearnerRoster } from './LearnerRoster.jsx';
 import { TeacherOverview } from './TeacherOverview.jsx';
-import { TeacherReports } from './TeacherReports.jsx';
+import { TeacherReports } from './TeacherReports.tsx';
 import { TeacherQuestionBank } from './questions/TeacherQuestionBank.jsx';
 import { CourseStudio } from './studio/CourseStudio.jsx';
 

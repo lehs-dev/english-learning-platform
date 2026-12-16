@@ -4,21 +4,27 @@ import { SearchField } from './SearchField.jsx';
 import { FilterSelect } from './FilterSelect.jsx';
 import { Button } from './Button.jsx';
 
+/**
+ * @template Row
+ * @param {{rows:Row[],columns:[string,(row:Row)=>import('react').ReactNode][],
+ * search?:(row:Row)=>string,filterKey?:(row:Row)=>string,filterOptions?:unknown[],
+ * filterTitle?:string,filters?:unknown[],placeholder?:string}} props
+ */
 export function DataTable({
   columns,
   rows,
-  search = x => JSON.stringify(x),
+  search = row => JSON.stringify(row),
   filterKey,
   filterOptions = [],
   filterTitle = 'Trạng thái',
   filters = [],
   placeholder = 'Tìm kiếm…',
 }) {
-  const [q, Q] = useState(''),
-    [values, V] = useState({}),
-    [page, P] = useState(0),
-    [size, Z] = useState(8);
-  const config = [
+  const [query, setQuery] = useState('');
+  const [values, setValues] = useState({});
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(8);
+  const filterConfig = [
     ...(filterKey
       ? [
           {
@@ -31,39 +37,45 @@ export function DataTable({
       : []),
     ...filters,
   ];
-  const list = rows.filter(
-    x =>
-      searchKey(search(x)).includes(searchKey(q)) &&
-      config.every(f => !values[f.id] || String(f.key(x)) === values[f.id])
+  const term = searchKey(query);
+  const filteredRows = rows.filter(
+    row =>
+      searchKey(search(row)).includes(term) &&
+      filterConfig.every(
+        filter =>
+          !values[filter.id] || String(filter.key(row)) === values[filter.id]
+      )
   );
-  const pages = Math.max(1, Math.ceil(list.length / size)),
-    p = Math.min(page, pages - 1),
-    active = !!q || config.some(f => values[f.id]);
+  const pages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  const currentPage = Math.min(page, pages - 1);
+  const active = !!query || filterConfig.some(filter => values[filter.id]);
+  const firstRow = currentPage * pageSize;
+  const visibleRows = filteredRows.slice(firstRow, firstRow + pageSize);
   const clear = () => {
-    Q('');
-    V({});
-    P(0);
+    setQuery('');
+    setValues({});
+    setPage(0);
   };
   return (
     <>
       <div className="v6-toolbar">
         <SearchField
-          value={q}
+          value={query}
           placeholder={placeholder}
-          onChange={v => {
-            Q(v);
-            P(0);
+          onChange={value => {
+            setQuery(value);
+            setPage(0);
           }}
         />
-        {config.map(f => (
+        {filterConfig.map(filter => (
           <FilterSelect
-            key={f.id}
-            title={f.title}
-            value={values[f.id] || ''}
-            items={f.items}
-            onChange={v => {
-              V(old => ({ ...old, [f.id]: v }));
-              P(0);
+            key={filter.id}
+            title={filter.title}
+            value={values[filter.id] || ''}
+            items={filter.items}
+            onChange={value => {
+              setValues(old => ({ ...old, [filter.id]: value }));
+              setPage(0);
             }}
           />
         ))}
@@ -77,35 +89,35 @@ export function DataTable({
           </button>
         )}
         <small>
-          {list.length}/{rows.length} mục
+          {filteredRows.length}/{rows.length} mục
         </small>
       </div>
       <div className="ws-table-wrap">
         <table className="ws-table">
           <thead>
             <tr>
-              {columns.map(([h]) => (
+              {columns.map(([header]) => (
                 <th
-                  key={h}
+                  key={header}
                   scope="col"
                 >
-                  {h}
+                  {header}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {list.slice(p * size, (p + 1) * size).map((r, i) => (
-              <tr key={r.id || i}>
-                {columns.map(([h, render]) => (
-                  <td key={h}>{render(r)}</td>
+            {visibleRows.map((row, index) => (
+              <tr key={row.id || index}>
+                {columns.map(([header, render]) => (
+                  <td key={header}>{render(row)}</td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {!list.length && (
+      {!filteredRows.length && (
         <div className="v6-empty">
           <b>{rows.length ? 'Không tìm thấy kết quả' : 'Chưa có dữ liệu'}</b>
           {rows.length
@@ -126,20 +138,20 @@ export function DataTable({
       )}
       <div className="v6-table-footer">
         <span>
-          {list.length
-            ? `Hiển thị ${p * size + 1}–${Math.min((p + 1) * size, list.length)} / ${list.length} mục`
+          {filteredRows.length
+            ? `Hiển thị ${firstRow + 1}–${firstRow + visibleRows.length} / ${filteredRows.length} mục`
             : '0 kết quả'}
         </span>
-        {list.length > 0 && (
+        {filteredRows.length > 0 && (
           <div className="v6-pagination">
             <label className="v61-page-size">
               Mỗi trang{' '}
               <select
                 aria-label="Số mục mỗi trang"
-                value={size}
+                value={pageSize}
                 onChange={e => {
-                  Z(Number(e.target.value));
-                  P(0);
+                  setPageSize(Number(e.target.value));
+                  setPage(0);
                 }}
               >
                 {[8, 15, 30].map(n => (
@@ -149,18 +161,18 @@ export function DataTable({
             </label>
             <Button
               aria-label="Trang trước"
-              disabled={!p}
-              onClick={() => P(p - 1)}
+              disabled={!currentPage}
+              onClick={() => setPage(currentPage - 1)}
             >
               ‹
             </Button>
             <span>
-              {p + 1}/{pages}
+              {currentPage + 1}/{pages}
             </span>
             <Button
               aria-label="Trang sau"
-              disabled={p + 1 >= pages}
-              onClick={() => P(p + 1)}
+              disabled={currentPage + 1 >= pages}
+              onClick={() => setPage(currentPage + 1)}
             >
               ›
             </Button>

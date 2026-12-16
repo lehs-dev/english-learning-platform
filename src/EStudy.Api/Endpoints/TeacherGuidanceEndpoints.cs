@@ -111,6 +111,11 @@ internal static class TeacherGuidanceEndpoints
 
         if (includeAssignments)
         {
+            if (OpenApiGeneration.IsActive)
+            {
+                teacher = teacher.MapGroup("").WithGroupName("standard");
+                learner = learner.MapGroup("").WithGroupName("standard");
+            }
             teacher.MapGet(
                 "/relationships/{id:guid}/assignments",
                 (

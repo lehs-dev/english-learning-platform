@@ -1,9 +1,13 @@
 using EStudy.Application.Common;
+using EStudy.Application.Learning;
 using EStudy.Domain.Content;
 
 namespace EStudy.Application.Content;
 
-public sealed class CourseCatalogService(ICourseCatalogReader queries)
+public sealed class CourseCatalogService(
+    ICourseCatalogReader queries,
+    CourseTuitionPolicy tuition
+)
 {
     public async Task<CatalogPage> CatalogAsync(
         string? level,
@@ -35,19 +39,32 @@ public sealed class CourseCatalogService(ICourseCatalogReader queries)
                 "content.invalid_search",
                 "Search must contain 1 to 160 characters."
             );
-        return await queries.CatalogAsync(
+        var result = await queries.CatalogAsync(
             new CatalogFilter(
                 parsedLevel,
                 query,
                 Math.Clamp(page, 1, 1000),
                 NormalizeTopicSlug(topic),
                 teacher,
-                paid,
+                tuition.PaidFilter(paid),
                 NormalizeTopicSlug(skill),
                 excludeEnrolledBy
             ),
             ct
         );
+        return tuition.Enabled
+            ? result
+            : result with
+            {
+                Items = result
+                    .Items.Select(course =>
+                        course with
+                        {
+                            PriceVnd = tuition.Price(course.PriceVnd),
+                        }
+                    )
+                    .ToArray(),
+            };
     }
 
     private static string? NormalizeTopicSlug(string? topic)
@@ -76,11 +93,16 @@ public sealed class CourseCatalogService(ICourseCatalogReader queries)
                 "content.not_found",
                 "Course not found."
             );
-        return await queries.PreviewAsync(id, NormalizeTopicSlug(topic), ct)
+        var preview = await queries.PreviewAsync(
+            id,
+            NormalizeTopicSlug(topic),
+            ct
+        )
             ?? throw new UseCaseException(
                 404,
                 "content.not_found",
                 "Course not found."
             );
+        return preview with { PriceVnd = tuition.Price(preview.PriceVnd) };
     }
 }

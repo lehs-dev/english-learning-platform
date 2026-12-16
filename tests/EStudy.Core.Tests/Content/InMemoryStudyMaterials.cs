@@ -4,6 +4,7 @@ using EStudy.Application.Content.Materials;
 using EStudy.Application.SelfStudy.Catalog;
 using EStudy.Core.Tests.Shared;
 using EStudy.Domain.Retention;
+using EStudy.Domain.SelfStudy;
 using EStudy.Domain.SelfStudy.Materials;
 
 namespace EStudy.Core.Tests.Content;
@@ -11,6 +12,7 @@ namespace EStudy.Core.Tests.Content;
 internal sealed class InMemoryStudyMaterials
     : IStudyMaterialPersistence,
         IStudyMaterialCatalog,
+        IStudyMaterialReader,
         IStudyMaterialVocabularyStore
 {
     private Dictionary<string, StudyMaterialState> states = new(
@@ -30,6 +32,32 @@ internal sealed class InMemoryStudyMaterials
     internal bool FailSave { get; set; }
     internal TestApplicationTransaction? LastTransaction { get; private set; }
     public IReadOnlyDictionary<string, StudyVideo> Videos => VideoFixtures;
+
+    public IReadOnlyDictionary<string, StudyMaterial> Lessons => Originals;
+
+    public IEnumerable<StudyActivityDefinition> LessonActivities(string id) =>
+        [];
+
+    public Task<Dictionary<string, StudyMaterial>> OriginalsAsync(
+        CancellationToken ct
+    ) => Task.FromResult(Originals);
+
+    public Task<Dictionary<string, StudyMaterialState>> ReadStatesAsync(
+        string? module,
+        CancellationToken ct
+    ) =>
+        Task.FromResult(
+            states
+                .Values.Where(row => module is null || row.Module == module)
+                .ToDictionary(row => row.Id, Copy)
+        );
+
+    internal Dictionary<string, string[]> PinnedModes { get; } = [];
+
+    public Task<Dictionary<string, string[]>> OpenModesAsync(
+        Guid learner,
+        CancellationToken ct
+    ) => Task.FromResult(PinnedModes);
 
     public Task<IApplicationTransaction> BeginAsync(CancellationToken ct)
     {

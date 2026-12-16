@@ -19,7 +19,6 @@ internal static class StudyMediaRegistration
         services.AddScoped<IMediaAssetStore, SqlMediaAssetStore>();
         services.AddScoped<IStudyMediaUnitOfWork, SqlStudyMediaUnitOfWork>();
         services.AddScoped<IStudyMediaReadStore, SqlStudyMediaReadStore>();
-        services.AddScoped<IMediaSessionIdentity, MediaSessionIdentitySource>();
         services.AddScoped<StudyMediaReadAccess>();
         services.AddScoped<MediaAssetService>();
         services.AddScoped<CourseMediaAuthoringService>();
@@ -33,7 +32,6 @@ internal static class StudyMediaRegistration
         );
         services.AddScoped<VideoPlaybackService>();
         services.AddScoped<SessionMediaService>();
-        services.AddScoped<IStudyMedia, StudyMediaService>();
         return services;
     }
 }

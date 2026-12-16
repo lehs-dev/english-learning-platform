@@ -1,3 +1,4 @@
+using EStudy.Application.Retention;
 using EStudy.Domain.Retention;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -44,7 +45,13 @@ internal static class VocabularyMapping
             b.Property(x => x.LicenseCode).HasMaxLength(128).IsRequired();
             b.Property(x => x.Attribution).HasMaxLength(1000).IsRequired();
             b.Property(x => x.LicenseEvidence).HasMaxLength(1000).IsRequired();
-            b.Property(x => x.AudioUrl).HasMaxLength(1000);
+            b.Property(x => x.AudioAssetId)
+                .HasColumnName("AudioUrl")
+                .HasConversion(
+                    value => VocabularyAudioPath.Format(value),
+                    path => VocabularyAudioPath.Parse(path)
+                )
+                .HasMaxLength(1000);
             b.Property(x => x.AudioAccent).HasMaxLength(32);
             b.Property(x => x.AudioSource).HasMaxLength(1000);
             b.Property(x => x.AudioLicenseCode).HasMaxLength(128);

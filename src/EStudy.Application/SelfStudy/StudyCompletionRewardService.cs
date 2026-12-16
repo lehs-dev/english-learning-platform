@@ -15,7 +15,7 @@ public sealed class StudyCompletionRewardService(IStudyRewardLedger ledger)
     {
         if (session.XpReason != StudyRewardReason.Completion)
             return 0;
-        var grant = XpGrant.SelfStudyCompleted(session.Activity.CompletionKey);
+        var grant = XpGrant.SelfStudyCompleted(session.CompletionKey);
         if (await ledger.ContainsAsync(learnerId, grant.SourceKey, ct))
             return 0;
         ledger.Add(learnerId, grant, session.Id, now);

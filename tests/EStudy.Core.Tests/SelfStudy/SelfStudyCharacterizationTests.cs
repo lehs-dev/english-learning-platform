@@ -30,6 +30,10 @@ internal static class SelfStudyCharacterizationTests
         (string Name, Func<Task> Run)[] cases =
         [
             (
+                "Session snapshots and responses retain their original values",
+                () => Sync(IsolatedCopies)
+            ),
+            (
                 "Scoring distinguishes assisted answers and preserves review candidates",
                 () => Sync(Scoring)
             ),
@@ -149,6 +153,30 @@ internal static class SelfStudyCharacterizationTests
 
     private static SelfStudySession Session() =>
         SelfStudySession.Start(Activity(), "Study", false, Now);
+
+    private static void IsolatedCopies()
+    {
+        var activity = Activity();
+        var session = SelfStudySession.Start(activity, "Study", false, Now);
+        activity.Items[0].Options![0] = "changed";
+        ThrowsDomain("academic.invalid", () =>
+            session.Apply(new("finish", null, null, false, null), Now, null)
+        );
+        var response = StudySessionProjection.Project(session);
+        var snapshot = session.Capture();
+        var restored = SelfStudySession.Restore(snapshot);
+        snapshot.Activity.Items[1].Accepted![0] = "changed";
+        response.Items[0].Options![0] = "changed";
+        Equal("hello", session.Capture().Activity.Items[1].Accepted![0]);
+        Equal("hello", restored.Capture().Activity.Items[1].Accepted![0]);
+        Equal("A", session.Capture().Activity.Items[0].Options![0]);
+        session.Apply(new("answer", "q1", "A", false, null), Now, null);
+        session.Apply(new("draft", "q2", "hel", false, null), Now, null);
+        session.Apply(new("hint", "q2", null, false, null), Now, null);
+        Equal(0, response.Answers.Count);
+        Equal(0, response.Hints.Count);
+        Equal(0, response.Drafts.Count);
+    }
 
     private static void Scoring()
     {

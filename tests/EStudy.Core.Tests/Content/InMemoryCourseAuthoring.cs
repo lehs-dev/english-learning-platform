@@ -102,7 +102,7 @@ internal sealed class InMemoryCourseAuthoring
         new(this, this, this, this);
 
     internal CourseDraftService Drafts() =>
-        new(this, this, this, Clock, this, Mutations());
+        new(this, this, this, Clock, this, Mutations(), new(Enabled: true));
 
     internal LessonContentService Content() => new(Mutations());
 

@@ -6,36 +6,48 @@ import { TextAnswer } from './TextAnswer.jsx';
 
 export function StudyQuestion({
   activity,
-  ctx,
+  saved,
+  reviewDue,
+  openDictionary,
   practice,
   audio,
   saveWord,
   errorView,
 }) {
-  const { data, openDictionary } = ctx;
-  const { session, item, graded, busy, next, command, pause, cancelTest } =
-    practice;
+  const {
+    session,
+    item,
+    graded,
+    busy,
+    next,
+    submit: submitAnswer,
+    revealHint,
+    moveTo,
+    pause,
+    cancelTest,
+  } = practice;
   const { speechRequired, audioBlocked, rate, setRate, player, available } =
     audio;
   const { result } = session;
   const title = session.title ?? activity.title;
   const [flip, setFlip] = useState(false);
   const [hintOpen, setHintOpen] = useState(false);
-  const videoTest = activity.module === 'Video';
+  const isVideo = activity.module === 'Video';
+  const testing = session.intent === 'Test';
   const writtenAnswer = item.type === 'text';
   const typing = activity.module === 'Typing';
   const expected = item.type === 'choice' ? item.correct : item.accepted?.[0];
+  const lastTestAnswer = testing && result.answered === result.totalItems - 1;
   const submitLabel = graded
     ? 'Tiếp tục →'
-    : session.intent === 'Test'
-      ? result.answered === result.totalItems - 1
-        ? 'Nộp bài'
-        : 'Tiếp tục →'
-      : 'Kiểm tra';
+    : lastTestAnswer
+      ? 'Nộp bài'
+      : testing
+        ? 'Tiếp tục →'
+        : 'Kiểm tra';
   const usedHint = Boolean(session.hints[item.id]);
   const hintVisible = usedHint && hintOpen;
-  const canShowHint =
-    (!speechRequired || videoTest) && session.intent !== 'Test';
+  const canShowHint = (!speechRequired || isVideo) && !testing;
   const showCard =
     (item.type === 'confirm' || item.type === 'rating') && item.back;
 
@@ -45,12 +57,7 @@ export function StudyQuestion({
   }, [session.id, item.id]);
 
   function submit(value, skip = false) {
-    if (graded || busy || (audioBlocked && !skip)) return;
-    return command(session.intent === 'Test' ? 'answer-next' : 'answer', {
-      itemId: item.id,
-      value,
-      skip,
-    });
+    if (!audioBlocked || skip) return submitAnswer(value, skip);
   }
 
   async function toggleHint() {
@@ -58,8 +65,7 @@ export function StudyQuestion({
       setHintOpen(visible => !visible);
       return;
     }
-    const response = await command('hint', { itemId: item.id });
-    if (response?.session.hints[item.id]) setHintOpen(true);
+    if (await revealHint()) setHintOpen(true);
   }
 
   const questionAndAnswer = (
@@ -72,7 +78,7 @@ export function StudyQuestion({
         {item.ipa && <p>{item.ipa}</p>}
         {available &&
           (activity.mode !== 'translate' ||
-            (session.intent !== 'Test' && (hintVisible || graded))) && (
+            (!testing && (hintVisible || graded))) && (
             <div className="study-actions">
               {player}
               <label className="study-rate">
@@ -136,7 +142,7 @@ export function StudyQuestion({
     <section className="study-card study-runner">
       <SessionProgress
         {...{ session, busy, title, writtenAnswer }}
-        onMove={index => command('move', { index })}
+        onMove={moveTo}
       />
       {writtenAnswer ? (
         <div className="study-typing-stage">{questionAndAnswer}</div>
@@ -158,21 +164,21 @@ export function StudyQuestion({
       {item.type === 'rating' && (
         <RatingAnswer {...{ graded, busy, flip, next, submit }} />
       )}
-      {item.word && session.intent !== 'Test' && (
+      {item.word && !testing && (
         <div className="study-actions">
           <Button onClick={() => openDictionary(item.word)}>Tra từ</Button>
           <Button
             onClick={saveWord}
-            disabled={data.saved.includes(item.word)}
+            disabled={saved}
           >
-            {data.saved.includes(item.word) ? '✓ Đã lưu' : '☆ Lưu từ'}
+            {saved ? '✓ Đã lưu' : '☆ Lưu từ'}
           </Button>
         </div>
       )}
-      {graded && session.intent !== 'Test' && (
+      {graded && !testing && (
         <AnswerFeedback
           answer={graded}
-          {...{ item, expected, data }}
+          {...{ item, expected, reviewDue }}
         />
       )}
       {errorView}
@@ -183,7 +189,7 @@ export function StudyQuestion({
         >
           ← Tạm dừng
         </Button>
-        {videoTest && session.intent === 'Test' && (
+        {isVideo && testing && (
           <Button
             disabled={busy}
             onClick={() => cancelTest(session)}
@@ -193,7 +199,7 @@ export function StudyQuestion({
         )}
         <Button
           disabled={busy || session.index === 0}
-          onClick={() => command('move', { index: session.index - 1 })}
+          onClick={() => moveTo(session.index - 1)}
         >
           Câu trước
         </Button>
@@ -256,29 +262,27 @@ function SessionProgress({ session, busy, title, writtenAnswer, onMove }) {
 
 function ChoiceAnswer({ practice, submitLabel, submit }) {
   const { session, item, graded, answer, busy, next, draft } = practice;
+  const testing = session.intent === 'Test';
+
+  function optionClass(option) {
+    if (!graded) return answer === option ? 'chosen' : '';
+    if (testing) return '';
+    if (option === item.correct) return 'good';
+    return option === graded.value ? 'bad' : '';
+  }
+
   return (
     <>
       <div className="study-choices">
-        {item.options.map(o => (
+        {item.options.map(option => (
           <button
-            key={o}
-            aria-pressed={(graded?.value ?? answer) === o}
-            className={
-              (graded && session.intent !== 'Test' && o === item.correct
-                ? 'good '
-                : '') +
-              (graded &&
-              session.intent !== 'Test' &&
-              o === graded.value &&
-              o !== item.correct
-                ? 'bad '
-                : '') +
-              (!graded && answer === o ? 'chosen' : '')
-            }
+            key={option}
+            aria-pressed={(graded?.value ?? answer) === option}
+            className={optionClass(option)}
             disabled={!!graded}
-            onClick={() => draft(o)}
+            onClick={() => draft(option)}
           >
-            {o}
+            {option}
           </button>
         ))}
       </div>
@@ -337,7 +341,7 @@ function RatingAnswer({ graded, busy, flip, next, submit }) {
   );
 }
 
-function AnswerFeedback({ answer, item, expected, data }) {
+function AnswerFeedback({ answer, item, expected, reviewDue }) {
   const tone = answer.correct
     ? 'good'
     : answer.correct === false && !answer.skipped
@@ -378,9 +382,7 @@ function AnswerFeedback({ answer, item, expected, data }) {
         )}
       {item.translation && <p>{item.translation}</p>}
       {item.explanation && <small>{item.explanation}</small>}
-      {item.type === 'rating' && (
-        <p>Lần ôn tiếp: {data.srs?.[item.word]?.due || '—'}</p>
-      )}
+      {item.type === 'rating' && <p>Lần ôn tiếp: {reviewDue || '—'}</p>}
     </div>
   );
 }

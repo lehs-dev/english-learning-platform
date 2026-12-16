@@ -15,11 +15,9 @@ public sealed class EnrollmentService(
     LearnerOnboardingService onboarding,
     ICoursePublications publications,
     CourseVersionAccess access,
-    CourseTuitionPolicy? tuition = null
+    CourseTuitionPolicy tuition
 )
 {
-    private bool TuitionEnabled => tuition?.Enabled ?? true;
-
     // A new UC-05 enrollment pins the active publication. An existing
     // enrollment still replays after ordinary supersession.
     public async Task<EnrollmentDto> EnrollAsync(
@@ -84,7 +82,7 @@ public sealed class EnrollmentService(
                             "learning.enrollment_withdrawn",
                             "Ghi danh này đã được hủy."
                         );
-                    if (TuitionEnabled && version.PriceVnd > 0)
+                    if (tuition.Price(version.PriceVnd) > 0)
                         throw new UseCaseException(
                             409,
                             "learning.paid_enrollment_unavailable",
@@ -193,7 +191,7 @@ public sealed class EnrollmentService(
         await access.RequireAsync(courseVersionId, ct);
         var outline = await queries.GetOutlineAsync(courseVersionId, ct)
             ?? throw CourseVersionAccess.Denied();
-        return TuitionEnabled ? outline : outline with { PriceVnd = 0 };
+        return outline with { PriceVnd = tuition.Price(outline.PriceVnd) };
     }
 
     private static EnrollmentDto ToDto(

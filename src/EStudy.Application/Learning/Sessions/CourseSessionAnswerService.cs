@@ -38,54 +38,8 @@ public sealed class CourseSessionAnswerService(
                 "learning.invalid_revision",
                 "Exercise and revision are required."
             );
-        if (
-            string.IsNullOrWhiteSpace(requestKey)
-            || requestKey.Trim().Length > 64
-        )
-            throw new UseCaseException(
-                400,
-                "learning.invalid_request_key",
-                "A request key is required."
-            );
-        if (answer.ValueKind == JsonValueKind.Undefined)
-            throw new UseCaseException(
-                400,
-                "learning.invalid_answer",
-                "An answer is required."
-            );
-        var key = requestKey.Trim();
-        string responseJson;
-        string hash;
-        try
-        {
-            // Fingerprint the transport payload (not normalized grading text).
-            // JSON whitespace and escape spelling are not part of the intent.
-            responseJson = JsonSerializer.Serialize(answer);
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(
-                new
-                {
-                    exerciseId,
-                    revision,
-                    answer,
-                }
-            );
-            hash = Convert
-                .ToHexString(SHA256.HashData(bytes))
-                .ToLowerInvariant();
-        }
-        catch (Exception ex)
-            when (ex
-                    is JsonException
-                        or ArgumentException
-                        or InvalidOperationException
-            )
-        {
-            throw new UseCaseException(
-                400,
-                "learning.invalid_answer",
-                "Answer is invalid JSON."
-            );
-        }
+        var key = RequireRequestKey(requestKey);
+        var (responseJson, hash) = EncodeAnswer(exerciseId, revision, answer);
 
         SubmitAnswerOutcome outcome;
         try
@@ -95,7 +49,7 @@ public sealed class CourseSessionAnswerService(
                 return AnswerResultDto.FromSession(session, prior);
             // Validate request without staging changes. A malformed submission
             // does not even consume an idle transition or a request key.
-            session.ValidateAnswerForSubmission(
+            var validated = session.ValidateAnswerForSubmission(
                 exerciseId,
                 revision,
                 responseJson
@@ -109,11 +63,9 @@ public sealed class CourseSessionAnswerService(
             );
             var lastActivity = session.LastActivityAt;
             outcome = session.SubmitAnswer(
-                exerciseId,
-                revision,
+                validated,
                 key,
                 hash,
-                responseJson,
                 Guid.NewGuid(),
                 Guid.NewGuid(),
                 now
@@ -141,29 +93,7 @@ public sealed class CourseSessionAnswerService(
                         or "learning.answer_concurrent_update"
             )
         {
-            // The failed EF save is atomic and the adapter clears tracked state.
-            // Same key races replay the committed winner; different keys remain stale.
-            var committed = await sessionAccess.RequireOwnedAsync(
-                actor,
-                sessionId,
-                ct
-            );
-            AnswerSubmission? prior;
-            try
-            {
-                prior = committed.FindAnswerReplay(key, hash);
-            }
-            catch (DomainException conflict)
-            {
-                throw MapSubmissionError(conflict);
-            }
-            if (prior is not null)
-                return AnswerResultDto.FromSession(committed, prior);
-            throw new UseCaseException(
-                409,
-                "learning.session_concurrent_update",
-                "Refresh the session and retry."
-            );
+            return await ReplayCommittedAsync(actor, sessionId, key, hash, ct);
         }
         if (outcome.IdlePaused)
             throw new UseCaseException(
@@ -172,6 +102,83 @@ public sealed class CourseSessionAnswerService(
                 "Resume the session before answering."
             );
         return AnswerResultDto.FromSession(session, outcome.Submission!);
+    }
+
+    private static (string ResponseJson, string Hash) EncodeAnswer(
+        Guid exerciseId,
+        Guid revision,
+        JsonElement answer
+    )
+    {
+        if (answer.ValueKind == JsonValueKind.Undefined)
+            throw new UseCaseException(
+                400,
+                "learning.invalid_answer",
+                "An answer is required."
+            );
+        try
+        {
+            // Fingerprint the transport payload (not normalized grading text).
+            // JSON whitespace and escape spelling are not part of the intent.
+            var responseJson = JsonSerializer.Serialize(answer);
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(
+                new
+                {
+                    exerciseId,
+                    revision,
+                    answer,
+                }
+            );
+            return (
+                responseJson,
+                Convert.ToHexStringLower(SHA256.HashData(bytes))
+            );
+        }
+        catch (Exception ex)
+            when (ex
+                    is JsonException
+                        or ArgumentException
+                        or InvalidOperationException
+            )
+        {
+            throw new UseCaseException(
+                400,
+                "learning.invalid_answer",
+                "Answer is invalid JSON."
+            );
+        }
+    }
+
+    private async Task<AnswerResultDto> ReplayCommittedAsync(
+        Actor actor,
+        Guid sessionId,
+        string key,
+        string hash,
+        CancellationToken ct
+    )
+    {
+        // Same key races replay the committed winner; different keys remain stale.
+        var committed = await sessionAccess.RequireOwnedAsync(
+            actor,
+            sessionId,
+            ct
+        );
+        AnswerSubmission? prior;
+        try
+        {
+            prior = committed.FindAnswerReplay(key, hash);
+        }
+        catch (DomainException conflict)
+        {
+            throw MapSubmissionError(conflict);
+        }
+        if (prior is not null)
+            return AnswerResultDto.FromSession(committed, prior);
+        throw new UseCaseException(
+            409,
+            "learning.session_concurrent_update",
+            "Refresh the session and retry."
+        );
     }
 
     private static UseCaseException MapSubmissionError(DomainException ex) =>

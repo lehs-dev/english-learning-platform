@@ -2,7 +2,6 @@ using EStudy.Application.SelfStudy;
 using EStudy.Domain.SelfStudy;
 using EStudy.Infrastructure.Persistence;
 using EStudy.Infrastructure.Persistence.SelfStudy;
-using EStudy.Infrastructure.SelfStudy.Dashboard;
 using EStudy.Infrastructure.SelfStudy.Persistence;
 using Microsoft.EntityFrameworkCore;
 using static EStudy.Application.SelfStudy.SelfStudyErrors;
@@ -48,7 +47,7 @@ public sealed class StudyHistoryQueries(StudyDbContext db)
             )
             .ToDictionaryAsync(row => row.Module, ct);
 
-    public async Task<object> HistoryAsync(
+    public async Task<StudyHistoryPage> HistoryAsync(
         Guid learner,
         int page,
         int pageSize,
@@ -89,19 +88,18 @@ public sealed class StudyHistoryQueries(StudyDbContext db)
         var items = rows.Take(pageSize)
             .Select(row =>
                 details
-                    ? (object)Project(Decode<SelfStudySession>(row.Payload!))
+                    ? (IStudyHistoryEntry)Project(DecodeSession(row.Payload!))
                     : Summarize(row)
             );
-        return new
-        {
+        return new StudyHistoryPage(
             items,
             page,
             pageSize,
-            hasMore = rows.Count > pageSize,
-        };
+            rows.Count > pageSize
+        );
     }
 
-    public async Task<object> HistoryDetailAsync(
+    public async Task<StudyHistoryDetail> HistoryDetailAsync(
         Guid learner,
         Guid id,
         CancellationToken ct
@@ -111,7 +109,7 @@ public sealed class StudyHistoryQueries(StudyDbContext db)
             .AsNoTracking()
             .SingleOrDefaultAsync(s => s.LearnerId == learner && s.Id == id, ct)
             ?? throw Missing();
-        var state = Decode<SelfStudySession>(row.Payload);
+        var state = DecodeSession(row.Payload);
         if (state.Status != "Completed")
             throw Missing();
         var learnerLedger = db.Set<XpLedgerEntry>()
@@ -120,7 +118,7 @@ public sealed class StudyHistoryQueries(StudyDbContext db)
         var awards = learnerLedger.Where(grant =>
             grant.AcademicSessionId == id
         );
-        if (state.Activity.Mode == "review" && state.Answers.Count > 0)
+        if (state.Mode == "review" && state.Answers.Count > 0)
         {
             // The shared review engine attaches DueReview XP to its review log.
             var requests = state
@@ -146,16 +144,14 @@ public sealed class StudyHistoryQueries(StudyDbContext db)
                 Delta = items.Sum(grant => grant.Delta),
             })
             .ToListAsync(ct);
-        return new
-        {
-            session = Project(state),
-            xpAwards = xpAwards.Select(award => new
-            {
-                kind = award.Kind.ToString(),
-                award.Delta,
-            }),
-            xpReason = state.XpReason.ToString(),
-        };
+        return new StudyHistoryDetail(
+            Project(state),
+            xpAwards.Select(award => new StudyXpAward(
+                award.Kind.ToString(),
+                award.Delta
+            )),
+            state.XpReason.ToString()
+        );
     }
 
     private async Task<IReadOnlyList<StoredStudyHistory>> ReadHistoryAsync(
@@ -213,16 +209,16 @@ public sealed class StudyHistoryQueries(StudyDbContext db)
                 DurationSeconds(row.StartedAt!.Value, row.CompletedAt),
                 row.Percent
             );
-        var state = Decode<SelfStudySession>(row.Payload);
+        var state = DecodeSession(row.Payload);
         return new(
             row.Id,
-            state.Activity.Title,
+            state.Title,
             null,
-            state.Activity.Module,
+            state.Module,
             row.CompletedAt,
             state.DurationUntil(row.CompletedAt),
             state.Grade().Percent,
-            state.Activity.Mode,
+            state.Mode,
             state.IsRetry
         );
     }

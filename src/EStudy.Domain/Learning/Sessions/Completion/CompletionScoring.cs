@@ -1,11 +1,50 @@
 using EStudy.Domain.Common;
+using EStudy.Domain.Content;
 
 namespace EStudy.Domain.Learning;
 
-// Pure scoring policy (BR-022–026, P-01/P-03). The Session aggregate must
-// separately enforce ownership, lifecycle and atomic persistence.
+// The snapshot determines which activities contribute to a final score.
 public static class CompletionScoring
 {
+    internal static CompletionScore ForSession(
+        IReadOnlyList<SessionActivity> activities,
+        IEnumerable<CompletionAttempt> attempts,
+        decimal threshold,
+        bool courseLesson
+    )
+    {
+        if (
+            activities.Any(activity =>
+                activity.RequiresAcknowledgment
+                && activity.AcknowledgedAt is null
+            )
+        )
+            throw new DomainException(
+                "learning.required_activity_incomplete",
+                "Acknowledge the required instructions before completing."
+            );
+        var exercises = activities
+            .Where(activity => activity.ExerciseId.HasValue)
+            .Select(activity =>
+            {
+                var optionalQuiz =
+                    courseLesson
+                    && activity.SchemaVersion == QuizExercise.Version;
+                return new CompletionExercise(
+                    activity.ExerciseId!.Value,
+                    activity.Required && !optionalQuiz,
+                    activity.MaxPoints,
+                    optionalQuiz
+                );
+            });
+        return Calculate(
+            exercises,
+            attempts,
+            threshold,
+            classifyPass: !courseLesson
+        );
+    }
+
     public static CompletionScore Calculate(
         IEnumerable<CompletionExercise> exercises,
         IEnumerable<CompletionAttempt> attempts,

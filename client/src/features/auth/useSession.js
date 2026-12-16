@@ -14,9 +14,10 @@ export function useSession({ adminPage, page, resetLink, notify }) {
   const loadAccount = useCallback(async () => {
     try {
       setAccount((await requestApi('/auth/demo-account')) || null);
+      setError('');
     } catch (error) {
       setAccount(null);
-      if (error.status !== 401) setError(error.message);
+      setError(error.status === 401 ? '' : error.message);
     } finally {
       setBooting(false);
     }

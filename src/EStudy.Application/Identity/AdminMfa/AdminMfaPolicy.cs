@@ -1,4 +1,5 @@
 using EStudy.Application.Common;
+using EStudy.Domain.Identity;
 
 namespace EStudy.Application.Identity;
 
@@ -43,12 +44,30 @@ public static class AdminMfaPolicy
             );
     }
 
+    private const int MaximumFailures = 5;
+
+    private static IEnumerable<DateTimeOffset> RecentFailures(
+        IReadOnlyList<DateTimeOffset> failures,
+        DateTimeOffset now
+    ) => failures.Where(at => at > now.AddMinutes(-5));
+
+    internal static IReadOnlyList<DateTimeOffset> AfterFailure(
+        IReadOnlyList<DateTimeOffset> failures,
+        DateTimeOffset now
+    )
+    {
+        var recent = RecentFailures(failures, now).ToList();
+        if (recent.Count < MaximumFailures)
+            recent.Add(now);
+        return recent;
+    }
+
     public static void RequireAttemptAvailable(
         IReadOnlyList<DateTimeOffset> failures,
         DateTimeOffset now
     )
     {
-        if (failures.Count(at => at > now.AddMinutes(-5)) >= 5)
+        if (RecentFailures(failures, now).Count() >= MaximumFailures)
             throw new UseCaseException(
                 429,
                 "identity.mfa_rate_limited",
@@ -88,7 +107,7 @@ public static class AdminMfaPolicy
         if (
             session.ChallengeKind is not ("Enroll" or "Rotate")
             || session.PasswordVerifiedAt is not { } passwordAt
-            || passwordAt.AddMinutes(5) <= now
+            || passwordAt + AdminMfaSessionState.ChallengeLifetime <= now
             || session.PendingProtectedSecret is not { } pending
             || (session.ChallengeKind == "Enroll" ? enrolled : !enrolled)
         )
@@ -117,7 +136,7 @@ public static class AdminMfaPolicy
             && session.ProofExpiresAt is { } expires
             && expires > now
             && expires <= identity.ExpiresAt
-            && expires <= issued.AddHours(8);
+            && expires <= issued + AdminMfaSessionState.MaximumProofLifetime;
         return new(
             enrolled,
             valid,

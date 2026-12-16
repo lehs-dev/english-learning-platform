@@ -14,24 +14,13 @@ namespace EStudy.Infrastructure.SelfStudy.Persistence;
 internal static class StudySessionStorage
 {
     internal static string Encode<T>(T data) =>
-        JsonSerializer.Serialize(
-            data is SelfStudySession session
-                ? session.Capture()
-                : (object?)data,
-            Json
-        );
+        JsonSerializer.Serialize(data, Json);
 
     internal static T Decode<T>(string data) =>
-        typeof(T) == typeof(SelfStudySession)
-            ? (T)
-                (object)
-                    SelfStudySession.Restore(
-                        JsonSerializer.Deserialize<SelfStudySessionSnapshot>(
-                            data,
-                            Json
-                        )!
-                    )
-            : JsonSerializer.Deserialize<T>(data, Json)!;
+        JsonSerializer.Deserialize<T>(data, Json)!;
+
+    internal static SelfStudySession DecodeSession(string payload) =>
+        SelfStudySession.Restore(Decode<SelfStudySessionSnapshot>(payload));
 
     // All mutations for a learner take the same transaction-scoped SQL lock.
     internal static async Task<IDbContextTransaction> BeginLearnerUpdateAsync(

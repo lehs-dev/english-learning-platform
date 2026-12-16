@@ -24,4 +24,4 @@ public sealed record StudySessionResponse(
     IReadOnlyDictionary<string, string> Drafts,
     IReadOnlyDictionary<string, bool> Hints,
     IReadOnlyList<StudyQuestion> Items
-);
+) : IStudyHistoryEntry;

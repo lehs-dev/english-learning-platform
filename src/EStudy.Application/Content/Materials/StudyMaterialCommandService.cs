@@ -29,7 +29,7 @@ public sealed class StudyMaterialCommandService(
         var isCreating = request.Id is null;
         var id = isCreating
             ? NewId(request.Module, request.RequestId)
-            : ValidateId(request.Id);
+            : StudyMaterialAccess.ValidateId(request.Id);
         var originalMaterial = await catalog.FindOriginalAsync(id, ct);
         var materialState = await persistence.FindAsync(id, ct);
         if (!isCreating && materialState is null && originalMaterial is null)
@@ -94,7 +94,7 @@ public sealed class StudyMaterialCommandService(
         CancellationToken ct
     )
     {
-        var id = ValidateId(request.Id);
+        var id = StudyMaterialAccess.ValidateId(request.Id);
         await using var tx = await persistence.BeginAsync(ct);
         await RequireAdministratorAsync(
             actorId,
@@ -175,10 +175,12 @@ public sealed class StudyMaterialCommandService(
                     VocabularyCatalogIdentity.ManagedSense,
                     definition.Term!,
                     definition.Meaning!,
-                    VocabularyCatalogIdentity.ManagedSource,
-                    VocabularyCatalogIdentity.AuthoredLicense,
-                    "EStudy",
-                    "Biên soạn trong cổng quản trị EStudy.",
+                    new VocabularyLicense(
+                        VocabularyCatalogIdentity.ManagedSource,
+                        VocabularyCatalogIdentity.AuthoredLicense,
+                        "EStudy",
+                        "Biên soạn trong cổng quản trị EStudy."
+                    ),
                     revision,
                     definition.Ipa,
                     definition.PartOfSpeech,
@@ -254,11 +256,6 @@ public sealed class StudyMaterialCommandService(
         };
         return prefix + request.Value.ToString("N");
     }
-
-    private static string ValidateId(string? id) =>
-        id is { Length: > 0 and <= 240 } && !id.Any(char.IsControl)
-            ? id
-            : throw Invalid("Mã học liệu không hợp lệ.");
 
     private static void RequireRevision(
         Guid? expected,

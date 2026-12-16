@@ -4,19 +4,42 @@ using static EStudy.Domain.SelfStudy.StudyRuleErrors;
 
 namespace EStudy.Domain.SelfStudy;
 
-public sealed record SelfStudySession(
-    Guid Id,
-    StudyActivityDefinition Activity,
-    string Intent,
-    DateTimeOffset StartedAt
-)
+public sealed class SelfStudySession
 {
+    private SelfStudySession(
+        Guid id,
+        StudyActivityDefinition activity,
+        string intent,
+        DateTimeOffset startedAt
+    )
+    {
+        Id = id;
+        Activity = activity.Copy();
+        Intent = intent;
+        StartedAt = startedAt;
+    }
+
+    private StudyActivityDefinition Activity { get; }
+    public Guid Id { get; }
+    public string Intent { get; }
+    public DateTimeOffset StartedAt { get; }
+    public string ActivityId => Activity.Id;
+    public string CompletionKey => Activity.CompletionKey;
+    public string Title => Activity.Title;
+    public string Module => Activity.Module;
+    public string Mode => Activity.Mode;
+    public int ItemCount => Activity.Items.Length;
     public int Index { get; private set; }
 
     public string Status { get; private set; } = "InProgress";
-    public Dictionary<string, StudyAnswer> Answers { get; init; } = [];
-    public Dictionary<string, string> Drafts { get; init; } = [];
-    public Dictionary<string, bool> Hints { get; init; } = [];
+    private Dictionary<string, StudyAnswer> MutableAnswers { get; init; } = [];
+    public IReadOnlyDictionary<string, StudyAnswer> Answers =>
+        MutableAnswers.AsReadOnly();
+    private Dictionary<string, string> MutableDrafts { get; init; } = [];
+    public IReadOnlyDictionary<string, string> Drafts =>
+        MutableDrafts.AsReadOnly();
+    private Dictionary<string, bool> MutableHints { get; init; } = [];
+    public IReadOnlyDictionary<string, bool> Hints => MutableHints.AsReadOnly();
 
     public DateTimeOffset? CompletedAt { get; private set; }
 
@@ -32,13 +55,13 @@ public sealed record SelfStudySession(
     public string? LastRequestFingerprint { get; private set; }
 
     public SelfStudySessionSnapshot Capture() =>
-        new(Id, Activity, Intent, StartedAt)
+        new(Id, Activity.Copy(), Intent, StartedAt)
         {
             Index = Index,
             Status = Status,
-            Answers = new(Answers),
-            Drafts = new(Drafts),
-            Hints = new(Hints),
+            Answers = new(MutableAnswers),
+            Drafts = new(MutableDrafts),
+            Hints = new(MutableHints),
             CompletedAt = CompletedAt,
             PausedAt = PausedAt,
             PausedMilliseconds = PausedMilliseconds,
@@ -53,9 +76,9 @@ public sealed record SelfStudySession(
         {
             Index = snapshot.Index,
             Status = snapshot.Status,
-            Answers = new(snapshot.Answers),
-            Drafts = new(snapshot.Drafts),
-            Hints = new(snapshot.Hints),
+            MutableAnswers = new(snapshot.Answers),
+            MutableDrafts = new(snapshot.Drafts),
+            MutableHints = new(snapshot.Hints),
             CompletedAt = snapshot.CompletedAt,
             PausedAt = snapshot.PausedAt,
             PausedMilliseconds = snapshot.PausedMilliseconds,
@@ -96,16 +119,18 @@ public sealed record SelfStudySession(
         var missed = Grade().MissedIds;
         if (Status != "Completed" || missed.Length == 0)
             throw Invalid("Phiên chưa có câu sai để ôn.");
-        return Activity with
+        var copy = Activity.Copy();
+        return copy with
         {
             Id = Activity.Id + ":retry:" + retry.ToString("N"),
-            Items = Activity
+            Items = copy
                 .Items.Where(item => missed.Contains(item.Id))
                 .ToArray(),
         };
     }
 
-    public StudyScore Grade() => StudyScore.Calculate(Activity.Items, Answers);
+    public StudyScore Grade() =>
+        StudyScore.Calculate(Activity.Items, MutableAnswers);
 
     public long DurationUntil(DateTimeOffset end) =>
         StudyCalendar.DurationSeconds(StartedAt, end, PausedMilliseconds);
@@ -190,10 +215,10 @@ public sealed record SelfStudySession(
             case "pause":
                 if (
                     item is not null
-                    && !Answers.ContainsKey(item.Id)
+                    && !MutableAnswers.ContainsKey(item.Id)
                     && input.Value is not null
                 )
-                    Drafts[item.Id] = value;
+                    MutableDrafts[item.Id] = value;
                 PausedAt = now;
                 break;
             case "resume":
@@ -205,15 +230,15 @@ public sealed record SelfStudySession(
                 PausedAt = null;
                 break;
             case "draft" when item is not null:
-                if (Answers.ContainsKey(item.Id))
+                if (MutableAnswers.ContainsKey(item.Id))
                     return default;
-                Drafts[item.Id] = value;
+                MutableDrafts[item.Id] = value;
                 break;
             case "hint"
                 when item is { Type: "text" }
-                    && !Answers.ContainsKey(item.Id)
+                    && !MutableAnswers.ContainsKey(item.Id)
                     && Intent != "Test":
-                Hints[item.Id] = true;
+                MutableHints[item.Id] = true;
                 break;
             case "answer-next" when item is not null && Intent == "Test":
             case "answer" when item is not null:
@@ -231,7 +256,7 @@ public sealed record SelfStudySession(
             case "abandon":
                 Status = "Abandoned";
                 break;
-            case "finish" when Answers.Count == Activity.Items.Length:
+            case "finish" when MutableAnswers.Count == Activity.Items.Length:
                 Complete(now);
                 break;
             default:
@@ -248,7 +273,7 @@ public sealed record SelfStudySession(
         DateTimeOffset now
     )
     {
-        if (Answers.TryGetValue(item.Id, out var accepted))
+        if (MutableAnswers.TryGetValue(item.Id, out var accepted))
         {
             if (
                 advance
@@ -275,14 +300,14 @@ public sealed record SelfStudySession(
                 throw Invalid("Chọn một mức độ nhớ hợp lệ.");
             review = new(item.Id, Enum.Parse<RecallRating>(value));
         }
-        Answers[item.Id] = StudyAnswer.Evaluate(
+        MutableAnswers[item.Id] = StudyAnswer.Evaluate(
             item,
             value,
             skip,
-            Hints.ContainsKey(item.Id),
+            MutableHints.ContainsKey(item.Id),
             now
         );
-        Drafts.Remove(item.Id);
+        MutableDrafts.Remove(item.Id);
         if (advance)
             MoveToUnansweredOrFinish(now);
         return new(true, review);
@@ -291,11 +316,11 @@ public sealed record SelfStudySession(
     private void MoveToUnansweredOrFinish(DateTimeOffset now)
     {
         var next = Array.FindIndex(Activity.Items, Index + 1, item =>
-            !Answers.ContainsKey(item.Id)
+            !MutableAnswers.ContainsKey(item.Id)
         );
         if (next == -1)
             next = Array.FindIndex(Activity.Items, item =>
-                !Answers.ContainsKey(item.Id)
+                !MutableAnswers.ContainsKey(item.Id)
             );
         if (next != -1)
             Index = next;
@@ -303,7 +328,7 @@ public sealed record SelfStudySession(
             Complete(now);
     }
 
-    public void Complete(DateTimeOffset now)
+    private void Complete(DateTimeOffset now)
     {
         CompletedAt = now;
         Status = "Completed";

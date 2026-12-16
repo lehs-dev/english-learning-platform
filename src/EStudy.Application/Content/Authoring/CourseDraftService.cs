@@ -1,5 +1,6 @@
 using EStudy.Application.Common;
 using EStudy.Application.Identity;
+using EStudy.Application.Learning;
 using EStudy.Domain.Common;
 using EStudy.Domain.Content;
 using static EStudy.Application.Content.CourseAccess;
@@ -12,7 +13,8 @@ public sealed class CourseDraftService(
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IPrivilegedContentTransaction security,
-    CourseDraftMutationService drafts
+    CourseDraftMutationService drafts,
+    CourseTuitionPolicy tuition
 )
 {
     public Task<IReadOnlyList<CourseDto>> OwnAsync(
@@ -83,7 +85,7 @@ public sealed class CourseDraftService(
                 summary,
                 objective,
                 topics,
-                priceVnd,
+                tuition.Price(priceVnd),
                 clock.GetUtcNow()
             );
         }

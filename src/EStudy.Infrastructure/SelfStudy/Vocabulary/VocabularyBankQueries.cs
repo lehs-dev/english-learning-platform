@@ -13,7 +13,7 @@ public sealed class VocabularyBankQueries(
     IVocabularyBankPersistence bank
 ) : IVocabularyBankQueries
 {
-    public async Task<object> VocabularyOverviewAsync(
+    public async Task<VocabularyOverview> VocabularyOverviewAsync(
         Guid learner,
         CancellationToken ct
     )
@@ -36,22 +36,20 @@ public sealed class VocabularyBankQueries(
                 .ToArrayAsync(ct)
         ).ToHashSet(StringComparer.Ordinal);
 
-        object Count(IEnumerable<VocabularyWord> subset)
+        VocabularyCount Count(IEnumerable<VocabularyWord> subset)
         {
             var entries = subset.ToArray();
-            return new
-            {
-                total = entries.Length,
-                learned = entries.Count(word => studied.Contains(word.Id)),
-            };
+            return new VocabularyCount(
+                entries.Length,
+                entries.Count(word => studied.Contains(word.Id))
+            );
         }
 
-        return new
-        {
-            total = words.Length,
-            core = Count(VocabularyCatalogPolicy.InBank(words, "cot-loi")),
-            advanced = Count(VocabularyCatalogPolicy.InBank(words, "nang-cao")),
-            levels = new[] { "A1", "A2", "B1", "B2", "C1", "C2" }.ToDictionary(
+        return new VocabularyOverview(
+            words.Length,
+            Count(VocabularyCatalogPolicy.InBank(words, "cot-loi")),
+            Count(VocabularyCatalogPolicy.InBank(words, "nang-cao")),
+            new[] { "A1", "A2", "B1", "B2", "C1", "C2" }.ToDictionary(
                 level => level,
                 level =>
                     Count(
@@ -60,11 +58,11 @@ public sealed class VocabularyBankQueries(
                         )
                     )
             ),
-            topics = words
+            words
                 .Where(word => word.Topic is not null)
                 .GroupBy(word => word.Topic!)
-                .ToDictionary(group => group.Key, group => Count(group)),
-        };
+                .ToDictionary(group => group.Key, group => Count(group))
+        );
     }
 
     internal async Task<(
