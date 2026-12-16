@@ -141,15 +141,14 @@ separate from build, schema inspection and CI checks. Use the explicit local
 demo seed command afterward when demo content is wanted:
 
 ```bash
-bash scripts/demo.sh seed
+dotnet run --project src/EStudy.Api -- --seed-demo
 ```
 
-The demo helper selects `Application__Mode=LocalDemo` and the database
-`EStudyDemo`. It requires the local SQL Server and `MSSQL_SA_PASSWORD` configured
-as described in the main setup guide. The seed command is a deliberate database
-write. The helper's `reset` action is destructive and is not part of the
-architecture refactor or its verification. Never clear migration history merely
-to bypass the fresh-database guard.
+The seed command requires `Application__Mode=LocalDemo`, Development, and the
+local database `EStudyDemo`. Configure the environment as described in the main
+setup guide. The seed command writes to the database. `--reset-demo` deletes
+and recreates the demo database. Never clear migration history merely to bypass
+the fresh-database guard.
 
 ## References
 

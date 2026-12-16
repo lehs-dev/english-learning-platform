@@ -21,45 +21,53 @@ Nền tảng học tiếng Anh với React, ASP.NET Core 10 và SQL Server. Host
 
 ## Chạy cục bộ
 
-Cài SDK được chỉ định trong `global.json` và Node.js 22. Docker dùng cho SQL Server; API và Vite có thể chạy trực tiếp để debug.
+Cài SDK được chỉ định trong `global.json` và Node.js 22. Docker dùng để chạy SQL Server.
 
-Sao chép `.env.example` thành `.env`, cấu hình thông tin đăng nhập demo cục bộ, rồi nạp biến môi trường trong mỗi terminal chạy script:
+Sao chép `.env.example` thành `.env` và điền mật khẩu SQL Server cùng mật khẩu các tài khoản demo. Mật khẩu SQL phải thỏa chính sách của SQL Server.
+
+Nếu dùng `.env` từ phiên bản cũ, đổi tiền tố các biến tài khoản `AcademicDemo__` thành `LocalDemo__`.
+
+Khởi động SQL Server từ thư mục gốc và chờ server sẵn sàng:
+
+```bash
+docker compose up -d
+docker compose logs -f sqlserver
+```
+
+Trong terminal chạy API, nạp cấu hình và chọn database demo:
 
 ```bash
 set -a
 source .env
 set +a
+export Application__Mode=LocalDemo
+export LocalDemo__SqlPassword="$MSSQL_SA_PASSWORD"
+export ConnectionStrings__StudyDb="Server=tcp:127.0.0.1,${MSSQL_PORT:-1433};Database=EStudyDemo;User Id=sa;Encrypt=True;TrustServerCertificate=True"
+export DevelopmentMedia__Enabled=true
+export DevelopmentMedia__AllowTeacherUploads=true
 ```
 
-Terminal thứ nhất: khởi động SQL Server.
+Tạo database và dữ liệu demo lần đầu, rồi chạy API:
 
 ```bash
-bash scripts/demo.sh sql
+dotnet run --project src/EStudy.Api -- --seed-demo
+dotnet run --project src/EStudy.Api
 ```
 
-Terminal thứ hai: khôi phục công cụ, build, tạo dữ liệu demo rồi chạy API.
-
-```bash
-dotnet tool restore
-dotnet build EStudy.slnx --configuration Release
-bash scripts/demo.sh seed
-bash scripts/demo.sh api
-```
-
-Terminal thứ ba: chạy giao diện.
+Trong terminal khác, chạy giao diện:
 
 ```bash
 npm --prefix client ci
 npm --prefix client run dev
 ```
 
-Mở [localhost:5173](http://localhost:5173/). Vite chuyển tiếp API đến [localhost:5080](http://localhost:5080/). Có thể chạy cả ứng dụng bằng `bash scripts/demo.sh up` và dừng bằng `bash scripts/demo.sh down`.
+Mở [localhost:5173](http://localhost:5173/). Vite chuyển tiếp API đến [localhost:5080](http://localhost:5080/). Dừng SQL Server bằng `docker compose down`. Dữ liệu được giữ trong volume `estudy-demo_estudy-sql`.
 
 ### Cấu hình demo và database mới
 
-Script chọn rõ `Application__Mode=LocalDemo`, môi trường `Development`, database `EStudyDemo` và Compose project `estudy-demo`. Các biến tài khoản có tiền tố `LocalDemo__`, ví dụ `LocalDemo__StudentEmail`. Khi chuyển từ cấu hình cũ, cập nhật `.env` theo `.env.example`.
+Cấu hình trên chọn `Application__Mode=LocalDemo` và database `EStudyDemo`. Profile `http` của API chọn môi trường `Development`. Các biến tài khoản có tiền tố `LocalDemo__`, ví dụ `LocalDemo__StudentEmail`.
 
-Migration `InitialSchema` dành cho database mới. Database/volume cũ không được tự động chuyển đổi hay xóa; không chạy `reset` nếu cần giữ dữ liệu. Chi tiết và cách kiểm tra SQL nằm trong [hướng dẫn database](docs/database.md). Build, kiểm tra model và sinh OpenAPI không yêu cầu SQL Server đang chạy.
+Migration `InitialSchema` dành cho database mới. Lệnh `--reset-demo` xóa và tạo lại database demo. Chi tiết và cách kiểm tra SQL nằm trong [hướng dẫn database](docs/database.md). Build, kiểm tra model và sinh OpenAPI không yêu cầu SQL Server đang chạy.
 
 ## Kiểm tra thay đổi
 
