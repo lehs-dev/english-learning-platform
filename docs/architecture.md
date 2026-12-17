@@ -106,7 +106,9 @@ Seed/reset là thao tác riêng. Build và sinh contract dùng mock host, không
 
 Các clip, transcript và JSON hiện là fixture nhỏ, có thể dùng offline. Không đổi byte transcript/clip chỉ để đổi tên; checksum và manifest là hợp đồng. Tài nguyên tải lên đi qua media storage hiện có. Khi bổ sung tập media lớn, chọn object storage hoặc Git LFS cùng quy trình upload và tải trong CI; không chỉ thêm thuộc tính LFS làm mất khả năng tải nội dung.
 
-Migration development cũ đã được gom về baseline tạo database mới. Quy tắc, giới hạn tương thích và bằng chứng so sánh model nằm trong [database.md](database.md).
+Host HTTP hiện tại dùng migration `InitialSchema` của `StudyDbContext`. [Domain 1.2](README-1.2.md) dùng `AddPlatform`, `PlatformDbContext` và SQL khởi tạo riêng cho database trống. Lệnh Development trong `Hosting/PlatformCommands.cs` và bộ tích hợp `EStudy.Platform.Tests` sử dụng cùng cấu hình DI. Hai cấu hình Identity không đăng ký chung. Không có bước chuyển dữ liệu demo cũ.
+
+Trong 1.2, `Identity/Profiles` quản lý quyền hiện hành, `Classroom` quản lý lớp và ghi danh, `Catalog` quản lý nội dung có phiên bản. `Learning/Attempts` dùng chung cho tự học và bài lớp. `Engagement/Planning` xét nhiệm vụ và XP trong giao dịch của lượt học, điểm danh hoặc ôn thẻ. `Retention/Lexicon`, `Retention/Cards` và `Social` quản lý từ vựng, lịch ôn và hội thoại. SQL sở hữu tính toàn vẹn tham chiếu, còn các quyết định nghiệp vụ nằm ở Domain và Application.
 
 ## Kiểm soát thay đổi
 

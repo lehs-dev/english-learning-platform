@@ -21,7 +21,7 @@ public sealed record XpGrant
         new(
             XpGrantKind.LessonCompleted,
             $"lesson-complete:{RequireId(logicalLessonId):D}",
-            20
+            XpPoints.Lesson
         );
 
     public static XpGrant? LessonPerfect(
@@ -34,7 +34,7 @@ public sealed record XpGrant
             ? new(
                 XpGrantKind.LessonPerfect,
                 $"lesson-perfect:{logicalLessonId:D}",
-                10
+                XpPoints.Perfect
             )
             : null;
     }
@@ -53,7 +53,11 @@ public sealed record XpGrant
                 "Invalid recall rating."
             );
         return reviewedAt >= previousDueAt && rating != RecallRating.Again
-            ? new(XpGrantKind.DueReview, $"srs-due:{reviewLogId:D}", 2)
+            ? new(
+                XpGrantKind.DueReview,
+                $"srs-due:{reviewLogId:D}",
+                XpPoints.DueReview
+            )
             : null;
     }
 
@@ -61,7 +65,7 @@ public sealed record XpGrant
         new(
             XpGrantKind.SectionCompleted,
             $"section-complete:{RequireId(logicalSectionId):D}",
-            50
+            XpPoints.Section
         );
 
     public static XpGrant SelfStudyCompleted(string completionKey)
@@ -73,7 +77,7 @@ public sealed record XpGrant
         return new(
             XpGrantKind.SelfStudyCompleted,
             "self:" + Convert.ToHexString(hash),
-            20
+            XpPoints.Lesson
         );
     }
 
@@ -88,12 +92,16 @@ public sealed record XpGrant
         return new(
             XpGrantKind.SelfStudyReview,
             "self-review:" + Convert.ToHexString(hash),
-            2
+            XpPoints.DueReview
         );
     }
 
     public static XpGrant DailyGoal(Guid studyDayId) =>
-        new(XpGrantKind.DailyGoal, $"daily-goal:{RequireId(studyDayId):D}", 15);
+        new(
+            XpGrantKind.DailyGoal,
+            $"daily-goal:{RequireId(studyDayId):D}",
+            DailyXpPolicy.Points
+        );
 
     private static Guid RequireId(Guid id) =>
         id != Guid.Empty

@@ -40,24 +40,38 @@ public sealed record StudyDayWindow
                 "engagement.invalid_goal",
                 "Goal must be 5–180 minutes."
             );
+        var (date, start, end) = Bounds(
+            observedAt,
+            zone,
+            previous?.Date,
+            previous?.EndUtc
+        );
+        return new(date, zone.Id, goalMinutes, start, end);
+    }
+
+    internal static (
+        DateOnly Date,
+        DateTimeOffset StartUtc,
+        DateTimeOffset EndUtc
+    ) Bounds(
+        DateTimeOffset observedAt,
+        TimeZoneInfo zone,
+        DateOnly? previousDate,
+        DateTimeOffset? previousEnd
+    )
+    {
         var date = DateOnly.FromDateTime(
             TimeZoneInfo.ConvertTime(observedAt, zone).DateTime
         );
-        if (previous is not null && date <= previous.Date)
-            date = previous.Date.AddDays(1);
+        if (previousDate.HasValue && date <= previousDate.Value)
+            date = previousDate.Value.AddDays(1);
         var start = StartOfDay(date, zone);
         if (
-            previous is not null
-            && (start < previous.EndUtc || start > observedAt)
+            previousEnd.HasValue
+            && (start < previousEnd.Value || start > observedAt)
         )
-            start = previous.EndUtc;
-        return new(
-            date,
-            zone.Id,
-            goalMinutes,
-            start,
-            StartOfDay(date.AddDays(1), zone)
-        );
+            start = previousEnd.Value;
+        return (date, start, StartOfDay(date.AddDays(1), zone));
     }
 
     public bool Contains(DateTimeOffset instant) =>

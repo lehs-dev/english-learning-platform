@@ -32,7 +32,7 @@ jobs:
           python3 -m unittest discover -s tests/architecture -v
 
       - name: Check C# formatting
-        run: dotnet csharpier check src tests/EStudy.Core.Tests
+        run: dotnet csharpier check src tests/EStudy.Core.Tests tests/EStudy.Platform.Tests
 
       - name: Build backend and regenerate OpenAPI
         run: dotnet build EStudy.slnx --configuration Release -p:OpenApiGenerateDocumentsOnBuild=true
@@ -40,9 +40,15 @@ jobs:
       - name: Check application behavior
         run: dotnet run --project tests/EStudy.Core.Tests --configuration Release --no-build
 
+      - name: Check the 1.2 schema and application on disposable SQL Server instances
+        run: |
+          python3 -B tests/sql/check_schema.py
+          python3 -B tests/sql/check_schema.py --platform
+
       - name: Check database model snapshot
         run: >-
           dotnet ef migrations has-pending-model-changes
+          --context StudyDbContext
           --project src/EStudy.Infrastructure
           --startup-project src/EStudy.Api
           --configuration Release
