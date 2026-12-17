@@ -17,7 +17,8 @@
     "contracts:check": "node scripts/generate-contracts.mjs --check && npm run contracts:v2:check",
     "architecture:check": "node scripts/check-module-graph.mjs",
     "dev:mock": "vite --mode mock",
-    "test:browser": "node tests/browser.mjs"
+    "test:browser": "node tests/browser.mjs",
+    "test:production": "node tests/production.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

@@ -23,11 +23,14 @@ import '../styles/learnerSettings.css';
 import '../styles/staffWorkspace.css';
 import '../styles/learningStudio.css';
 
-const StaffPortal = lazy(() =>
-  import('../features/staff/StaffPortal.jsx').then(({ StaffPortal }) => ({
-    default: StaffPortal,
-  }))
-);
+const StaffPortal =
+  import.meta.env.VITE_API_VERSION === '1'
+    ? lazy(() =>
+        import('../features/staff/StaffPortal.jsx').then(({ StaffPortal }) => ({
+          default: StaffPortal,
+        }))
+      )
+    : null;
 
 function GuestPages({ parts, query, setAuth, catalog, site }) {
   if (parts[0] === 'khoa-hoc' || parts[0] === 'giao-vien')
