@@ -5,96 +5,116 @@ export function VocabularyWordList({ words, ctx, empty, manage = false }) {
   const { data, patch, notify, openDictionary } = ctx;
   const [selected, setSelected] = useState('');
   const sets = data.customSets || [];
-  if (!words.length) return <p className="muted">{empty}</p>;
+  if (!words.length) return <p className="vocab-empty">{empty}</p>;
   return (
     <>
       {manage && sets.length > 0 && (
-        <select
-          aria-label="Chọn bộ từ"
-          value={selected}
-          onChange={event => setSelected(event.target.value)}
-        >
-          <option value="">Chọn bộ để thêm từ</option>
-          {sets.map(set => (
-            <option
-              key={set.id}
-              value={set.id}
-            >
-              {set.name}
-            </option>
-          ))}
-        </select>
+        <label className="vocab-manage-select">
+          <span>Thêm từ vào bộ</span>
+          <select
+            aria-label="Chọn bộ từ"
+            value={selected}
+            onChange={event => setSelected(event.target.value)}
+          >
+            <option value="">Chọn bộ để thêm từ</option>
+            {sets.map(set => (
+              <option
+                key={set.id}
+                value={set.id}
+              >
+                {set.name}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
-      <div className="study-wordlist">
+      <div className="vocab-wordlist">
         {words.map(word => {
           const saved = data.saved.includes(word.en);
           const due = data.srs?.[word.en]?.due;
           return (
-            <div key={word.id}>
+            <article
+              key={word.id}
+              className="vocab-word-row"
+            >
               <button
                 type="button"
-                className="study-word"
+                className="vocab-word-main"
                 onClick={() => openDictionary(word.en)}
               >
-                <b>{word.en}</b>
-                <small>
-                  {[
-                    word.ipaUS || word.ipa,
-                    word.vi,
-                    manage && due && 'Ôn ' + due,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
+                <span
+                  className="vocab-word-index"
+                  aria-hidden="true"
+                >
+                  {String(words.indexOf(word) + 1).padStart(2, '0')}
+                </span>
+                <span className="vocab-word-copy">
+                  <strong>{word.en}</strong>
+                  <span className="vocab-word-definition">
+                    {word.ipaUS || word.ipa ? (
+                      <span className="vocab-word-ipa">
+                        {word.ipaUS || word.ipa}
+                      </span>
+                    ) : null}
+                    {word.vi && <span>{word.vi}</span>}
+                  </span>
+                </span>
               </button>
-              {word.level && <span className="study-tag">{word.level}</span>}
-              <AudioButton
-                text={word.en}
-                {...{ data, notify }}
-              >
-                🔊 Nghe
-              </AudioButton>
-              {manage && sets.some(set => set.id === selected) && (
-                <Button
-                  onClick={() =>
-                    patch(previous => ({
-                      customSets: previous.customSets.map(set =>
-                        set.id === selected
-                          ? {
-                              ...set,
-                              words: [...new Set([...set.words, word.en])],
-                            }
-                          : set
-                      ),
-                    })).catch(() => {})
-                  }
+              <div className="vocab-word-badges">
+                {word.level && <span className="study-tag">{word.level}</span>}
+                {manage && due && (
+                  <span className="vocab-due-badge">Ôn {due}</span>
+                )}
+              </div>
+              <div className="vocab-word-actions">
+                <AudioButton
+                  text={word.en}
+                  {...{ data, notify }}
                 >
-                  Thêm vào bộ
-                </Button>
-              )}
-              {manage ? (
-                <Button
-                  onClick={() =>
-                    patch(previous => ({
-                      saved: previous.saved.filter(term => term !== word.en),
-                    })).catch(() => {})
-                  }
-                >
-                  Bỏ lưu
-                </Button>
-              ) : (
-                <Button
-                  disabled={saved}
-                  onClick={() =>
-                    patch(previous => ({
-                      saved: [...new Set([...previous.saved, word.en])],
-                    })).catch(() => {})
-                  }
-                >
-                  {saved ? '✓ Đã lưu' : '☆ Lưu'}
-                </Button>
-              )}
-            </div>
+                  🔊 Nghe
+                </AudioButton>
+                {manage && sets.some(set => set.id === selected) && (
+                  <Button
+                    onClick={() =>
+                      patch(previous => ({
+                        customSets: previous.customSets.map(set =>
+                          set.id === selected
+                            ? {
+                                ...set,
+                                words: [...new Set([...set.words, word.en])],
+                              }
+                            : set
+                        ),
+                      })).catch(() => {})
+                    }
+                  >
+                    Thêm vào bộ
+                  </Button>
+                )}
+                {manage ? (
+                  <Button
+                    onClick={() =>
+                      patch(previous => ({
+                        saved: previous.saved.filter(term => term !== word.en),
+                      })).catch(() => {})
+                    }
+                  >
+                    Bỏ lưu
+                  </Button>
+                ) : (
+                  <Button
+                    disabled={saved}
+                    onClick={() =>
+                      patch(previous => ({
+                        saved: [...new Set([...previous.saved, word.en])],
+                      })).catch(() => {})
+                    }
+                  >
+                    {saved ? '✓ Đã lưu' : '☆ Lưu'}
+                  </Button>
+                )}
+              </div>
+            </article>
           );
         })}
       </div>

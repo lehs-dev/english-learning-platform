@@ -119,7 +119,11 @@ export function StudyVideoPlayer({ material, ctx }) {
   return (
     <>
       <section className="study-card">
-        <div className="study-video-layout">
+        <div
+          className={
+            watching ? 'study-video-layout' : 'study-video-layout is-listening'
+          }
+        >
           <div>
             <video
               ref={video}
@@ -197,7 +201,14 @@ export function StudyVideoPlayer({ material, ctx }) {
             )}
           </div>
           <div>
-            <h3>Đoạn nghe</h3>
+            <h3>
+              {mode === 'translate' ? 'Đoạn dịch' : 'Đoạn nghe'}{' '}
+              <small>
+                {mode === 'translate'
+                  ? v.cues.length
+                  : cue + 1 + ' / ' + v.cues.length}
+              </small>
+            </h3>
             {watching && (
               <Button onClick={() => setTranscript(value => !value)}>
                 {transcript ? 'Ẩn lời thoại' : 'Xem lời thoại'}
@@ -206,9 +217,20 @@ export function StudyVideoPlayer({ material, ctx }) {
             {v.cues.map((clip, index) => (
               <div
                 key={clip.start}
-                className={'study-cue ' + (cue === index ? 'active' : '')}
+                aria-current={
+                  mode !== 'translate' && cue === index ? 'step' : undefined
+                }
+                className={
+                  'study-cue ' +
+                  (mode !== 'translate' && cue === index ? 'active' : '')
+                }
               >
-                {mode !== 'translate' && (
+                <span className="cue-step">{index + 1}</span>
+                {mode === 'translate' ? (
+                  <small>
+                    {clip.start}s–{clip.end}s
+                  </small>
+                ) : (
                   <Button onClick={() => play(index)}>
                     ▶ {clip.start}s–{clip.end}s
                   </Button>

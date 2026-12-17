@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { videoLessons } from './catalog.js';
 import { slug } from './activities.js';
 import { Button, Link } from './StudyControls.jsx';
-import { StudyGlyph } from './StudyUI.jsx';
+import { SkillArt } from '../../shared/ui/SkillArt.jsx';
 import {
   MaterialHeader,
   MaterialHistory,
@@ -183,7 +183,7 @@ export function VideoPage(ctx) {
                 key={item.id}
               >
                 <div className="study-video-cover">
-                  <StudyGlyph kind="Video" />
+                  <SkillArt kind="Video" />
                   <span>{item.video.duration} giây</span>
                 </div>
                 <div className="study-video-caption">

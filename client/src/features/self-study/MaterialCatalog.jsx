@@ -48,15 +48,21 @@ export function MaterialStats({ ctx, kind }) {
     <>
       <dl className="study-stats">
         <div>
-          <dt>Phiên hoàn thành</dt>
+          <dt>
+            <span aria-hidden="true">✓</span> Hoàn thành
+          </dt>
           <dd>{values?.completed ?? 0}</dd>
         </div>
         <div>
-          <dt>Phiên đang học</dt>
+          <dt>
+            <span aria-hidden="true">◷</span> Đang học
+          </dt>
           <dd>{values?.inProgress ?? 0}</dd>
         </div>
         <div>
-          <dt>Điểm luyện tập</dt>
+          <dt>
+            <span aria-hidden="true">★</span> Điểm luyện tập
+          </dt>
           <dd>{accuracy}</dd>
         </div>
       </dl>

@@ -8,7 +8,8 @@ export function speak(
   accent,
   rate = 1,
   onError = () => {},
-  onEnd = () => {}
+  onEnd = () => {},
+  onPlaying = () => {}
 ) {
   current?.();
   const source = window.speechSynthesis;
@@ -24,6 +25,7 @@ export function speak(
     if (done) return;
     done = true;
     cleanup();
+    onPlaying(false);
     if (current === stop) current = undefined;
   }
   function finish() {
@@ -40,7 +42,7 @@ export function speak(
     async function playClip() {
       if (!clip || signal.aborted) return false;
       try {
-        await playAudio(clip, rate, signal);
+        await playAudio(clip, rate, signal, onPlaying);
         return true;
       } catch {
         return false;
@@ -63,7 +65,7 @@ export function speak(
         );
         const url = URL.createObjectURL(audio);
         try {
-          await playAudio(url, rate, signal);
+          await playAudio(url, rate, signal, onPlaying);
         } finally {
           URL.revokeObjectURL(url);
         }
@@ -93,10 +95,12 @@ export function speak(
     );
     cleanup = () => {
       window.clearTimeout(timer);
-      utterance.onend = utterance.onerror = null;
+      utterance.onstart = utterance.onend = utterance.onerror = null;
+      onPlaying(false);
       source.cancel();
     };
     utterance.onerror = fallback;
+    utterance.onstart = () => onPlaying(true);
     utterance.onend = finish;
     try {
       source.speak(utterance);
@@ -162,7 +166,7 @@ function* speechChunks(phrase) {
   if (phrase) yield phrase;
 }
 
-function playAudio(url, rate, signal) {
+function playAudio(url, rate, signal, onPlaying) {
   return new Promise((resolve, reject) => {
     signal.throwIfAborted();
     const audio = new Audio();
@@ -170,6 +174,7 @@ function playAudio(url, rate, signal) {
     const timer = window.setTimeout(fail, 12000);
 
     function release() {
+      onPlaying(false);
       window.clearTimeout(timer);
       signal.removeEventListener('abort', fail);
       audio.onended = audio.onerror = audio.onplaying = null;
@@ -188,7 +193,10 @@ function playAudio(url, rate, signal) {
       resolve();
     };
     audio.onerror = fail;
-    audio.onplaying = () => window.clearTimeout(timer);
+    audio.onplaying = () => {
+      window.clearTimeout(timer);
+      onPlaying(true);
+    };
     audio.src = url;
     audio.play().catch(fail);
   });

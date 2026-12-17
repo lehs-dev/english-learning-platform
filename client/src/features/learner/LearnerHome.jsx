@@ -2,6 +2,8 @@ import { LoadState } from '../../shared/ui/LoadState.jsx';
 import { contentDefault } from '../self-study/data/authoredCatalog.js';
 import { typingPath } from '../self-study/managedMaterials.js';
 import { LearnerPanel } from './LearnerPanel.jsx';
+import { SkillArt } from '../../shared/ui/SkillArt.jsx';
+import { skillByRoute } from '../self-study/StudyUI.jsx';
 import {
   LearnerActivity,
   LearnerRanking,
@@ -129,7 +131,12 @@ export function LearnerHome({
             <small className="pill">{module.count.toUpperCase()}</small>
             <b>{module.short || module.name}</b>
             <small>{module.desc}</small>
-            <span className="feature-art">{module.icon}</span>
+            <span
+              className="feature-art"
+              aria-hidden="true"
+            >
+              <SkillArt kind={skillByRoute[module.id] ?? 'Teacher'} />
+            </span>
           </a>
         ))}
       </div>

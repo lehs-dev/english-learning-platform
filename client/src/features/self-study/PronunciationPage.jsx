@@ -48,7 +48,7 @@ export function PronunciationPage(ctx) {
           sub={lesson.topic}
           back="/phat-am"
         />
-        <section className="study-card">
+        <section className="study-card pronunciation-guide">
           <div className="study-between">
             <h2>Vị trí miệng và luồng hơi</h2>
             <span className="study-ipa">/{lesson.symbol}/</span>
@@ -132,7 +132,12 @@ export function PronunciationPage(ctx) {
               className="study-sound-group"
               key={group || 'general'}
             >
-              <h3>{group || 'Luyện tổng hợp'}</h3>
+              <h3>
+                {group || 'Luyện tổng hợp'}{' '}
+                <small>
+                  {rows.filter(sound => sound.topic === group).length} âm
+                </small>
+              </h3>
               <div className="study-sounds">
                 {rows
                   .filter(sound => sound.topic === group)

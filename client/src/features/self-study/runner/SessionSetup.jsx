@@ -41,11 +41,13 @@ export function SessionSetup({
       <section className="study-card study-setup">
         <div className="study-between">
           <div>
-            <span className="study-kicker">PHIÊN LUYỆN TẬP</span>
+            <span className="study-kicker">
+              {active ? 'Đang học' : 'Chuẩn bị luyện tập'}
+            </span>
             <h2>{title}</h2>
             <p className="muted">
-              {itemCount} mục · {activity.level || 'Luyện tập cá nhân'} · Lưu tự
-              động theo tài khoản
+              {itemCount} mục · {activity.level || 'Luyện tập cá nhân'} · Tự
+              động lưu tiến độ
             </p>
           </div>
           <div className="study-actions">
