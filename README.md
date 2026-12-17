@@ -17,7 +17,8 @@ Nền tảng học tiếng Anh với React, ASP.NET Core 10 và SQL Server. Host
 | `client/src/features` | Giao diện theo tính năng; tự học nằm trong `self-study/` |
 | `client/src/shared` | Thành phần dùng chung, HTTP client và contract sinh từ OpenAPI |
 | `client/src/styles` | CSS đặt tên theo mục đích |
-| `contracts/EStudy.Api.json` | OpenAPI sinh từ chính endpoint của backend |
+| `contracts/EStudy.Api.json` | OpenAPI v1 sinh từ endpoint của backend |
+| [contracts/EStudy.Api.v2.json](contracts/EStudy.Api.v2.json) | OpenAPI v2.0.0 đóng băng trước triển khai, kèm [quy tắc và ca nghiệm thu](contracts/EStudy.Api.v2.md) |
 
 ## Chạy cục bộ
 
@@ -103,7 +104,9 @@ npm --prefix client run build
 
 ## Cập nhật hợp đồng API
 
-Sau khi thay đổi request/response/endpoint:
+V2 dùng chung đặc tả đã đóng băng. Chạy `npm --prefix client run contracts:check` để kiểm tra cả hai phiên bản. Kiểu v2 sinh ở `client/src/shared/api/generated/schema-v2.d.ts`. Đặc tả v2 không xác nhận các endpoint đã chạy.
+
+Sau khi thay đổi request/response/endpoint v1, chạy các lệnh sau.
 
 ```bash
 dotnet build src/EStudy.Api -c Release -p:OpenApiGenerateDocumentsOnBuild=true

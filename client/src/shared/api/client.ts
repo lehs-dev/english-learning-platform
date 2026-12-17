@@ -3,6 +3,12 @@ import { readCsrfToken } from './readCsrfToken.ts';
 
 export { ApiError } from './ApiError.ts';
 
+export type {
+  components as V2Components,
+  operations as V2Operations,
+  paths as V2Paths,
+} from './generated/schema-v2.d.ts';
+
 export async function api<T>(
   path: string,
   body?: object,

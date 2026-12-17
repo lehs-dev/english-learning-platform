@@ -1,6 +1,6 @@
 # Kiến trúc EStudy
 
-Tài liệu này mô tả cấu trúc đang dùng và cách phát triển tiếp. Các quy tắc có thể kiểm tra bằng máy nằm trong `architecture-policy.json` và `scripts/check-architecture.py`; hợp đồng HTTP nằm trong OpenAPI được sinh từ code. Khi tài liệu và code khác nhau, phải kiểm tra đường gọi thực tế rồi cập nhật cả hai.
+Tài liệu này mô tả cấu trúc đang dùng và cách phát triển tiếp. Các quy tắc có thể kiểm tra bằng máy nằm trong `architecture-policy.json` và `scripts/check-architecture.py`; v1 sinh OpenAPI từ code. V2 triển khai theo [hợp đồng đã đóng băng](../contracts/EStudy.Api.v2.md). Khi tài liệu và code khác nhau, phải kiểm tra đường gọi thực tế rồi cập nhật cả hai.
 
 ## Hướng phụ thuộc
 
@@ -93,6 +93,8 @@ Cây cũ không được giữ song song “để tham khảo”; Git giữ lị
 ### Hợp đồng backend/frontend
 
 `contracts/EStudy.Api.json` được sinh từ các endpoint thật bằng công cụ .NET OpenAPI. `client/scripts/generate-contracts.mjs` dùng phiên bản `openapi-typescript` đã khóa để sinh `shared/api/generated/schema.d.ts`.
+
+V2 dùng `contracts/EStudy.Api.v2.json` và `contracts/EStudy.Api.v2.md` làm chuẩn chung. Không ghi đè hai tệp này từ build .NET. `client/scripts/generate-contracts-v2.mjs` kiểm tra SHA-256 của hợp đồng và sinh `shared/api/generated/schema-v2.d.ts`. Kiểm tra v2 riêng bằng `npm --prefix client run contracts:v2:check`. Giữ client HTTP v1 tách biệt với cookie phiên, CSRF và biên nhận v2.
 
 Frontend khai báo alias theo ngữ cảnh hoặc dùng `Pick` từ schema sinh sẵn; state cục bộ của UI vẫn do frontend sở hữu. Không tạo một thư mục hàng chục file chép tay từng response của backend. Không sửa file generated.
 
