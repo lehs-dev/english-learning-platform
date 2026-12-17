@@ -22,6 +22,7 @@ import { Dictionary, Decks } from '../features/self-study/Dictionary';
 import { Apply, Teaching } from '../features/teachers/Management';
 import { adminPages, Administration } from '../features/staff/Administration';
 import { Social, useEvents } from '../features/social/Social';
+const entryPath = location.pathname;
 const channel =
   typeof BroadcastChannel !== 'undefined'
     ? new BroadcastChannel('estudy-session')
@@ -42,7 +43,13 @@ export function Workspace() {
     }
   }, []);
   useEffect(() => {
-    reload();
+    reload(
+      [
+        '/auth/complete',
+        '/auth/google/register',
+        '/auth/google/verify-account',
+      ].includes(entryPath)
+    );
     const change = () => {
       go('/');
       reload();
@@ -51,9 +58,14 @@ export function Workspace() {
       go('/');
       reload(true);
     };
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) change();
+    };
+    window.addEventListener('pageshow', restored);
     channel?.addEventListener('message', change);
     sessionEvents.addEventListener('invalidate', lost);
     return () => {
+      window.removeEventListener('pageshow', restored);
       channel?.removeEventListener('message', change);
       sessionEvents.removeEventListener('invalidate', lost);
       clearSession();
@@ -86,7 +98,7 @@ export function Workspace() {
 function Shell({ token }: { token: string }) {
   const { user, can, refresh } = useAccount(),
     job = useCommand();
-  useEvents();
+  const unread = useEvents();
   const { parts, query, route } = useHashRoute(),
     [page = '', id, sub] = parts;
   const params = new URLSearchParams(query);
@@ -113,8 +125,9 @@ function Shell({ token }: { token: string }) {
   if ((learn || teach) && can('social.use'))
     Object.assign(nav, { friends: 'Bạn bè', chat: 'Tin nhắn' });
   if (user && !user.onboardingRequired && user.emailVerified)
-    nav.notifications = 'Thông báo';
-  if (user) nav.profile = 'Hồ sơ';
+    nav.notifications = unread ? 'Thông báo •' : 'Thông báo';
+  if (user && user.emailVerified && !user.onboardingRequired)
+    nav.profile = 'Hồ sơ';
   if (!user && !page) return <Welcome />;
   function screen() {
     if (page === 'reset' || page === 'confirm')
@@ -268,6 +281,28 @@ function Shell({ token }: { token: string }) {
       <div className={Object.keys(nav).length ? 'layout' : ''}>
         {Object.keys(nav).length > 0 && (
           <nav aria-label="Điều hướng chính">
+            <select
+              aria-label="Chuyển màn hình"
+              value={Object.hasOwn(nav, page) ? page : 'more'}
+              onChange={e => go('/' + e.target.value)}
+            >
+              {!Object.hasOwn(nav, page) && (
+                <option
+                  value="more"
+                  disabled
+                >
+                  Điều hướng
+                </option>
+              )}
+              {Object.entries(nav).map(([k, t]) => (
+                <option
+                  key={k}
+                  value={k}
+                >
+                  {t}
+                </option>
+              ))}
+            </select>
             {Object.entries(nav).map(([key, title]) => (
               <a
                 key={key}

@@ -1,3 +1,5 @@
+import { withdraw } from './calendar.mjs';
+import { daily } from './learning.mjs';
 import readXlsxFile from 'read-excel-file/node';
 import {
   uuid,
@@ -172,11 +174,10 @@ export async function admin(ctx) {
       for (const x of db.users) {
         if (x.attempts.some(a => a.view.attempt.lessonId === path.lessonId))
           db.emit(x.session.userId, 'AccessChanged');
-        if (l?.hidden || l?.versionId === path.versionId)
-          for (const task of x.day?.tasks ?? []) {
-            if (task.lessonId === path.lessonId && !task.completedAt)
-              update(task, { timing: 'Exempt' });
-          }
+        if (l && (l.hidden || l.versionId === path.versionId) && x.day) {
+          withdraw(db, x, l);
+          daily(db, x);
+        }
       }
       return reply();
     }

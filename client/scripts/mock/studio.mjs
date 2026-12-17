@@ -184,13 +184,18 @@ export async function studio(ctx) {
         Vocab: 'Flashcards',
       };
       const defaultMode = modes[l.module] ?? 'Standard';
+      const hasQuiz = v.draft.blocks.some(b => b.kind === 'Quiz');
+      const availableModes = [defaultMode];
+      if (!l.classId && hasQuiz) availableModes.push('Quiz');
+      if (v.draft.blocks.some(b => b.kind === 'Translation') && !l.classId)
+        availableModes.push('ViEn', 'EnVi');
       const lesson = {
         ...pick(l, 'lessonId module classId title'),
         ...pick(v.draft, 'cefr minutes topicIds'),
         versionId: l.liveVersionId,
         rule: v.draft.completionRule,
         blocks: v.draft.blocks.map(draftBlock),
-        availableModes: [defaultMode],
+        availableModes: [...new Set(availableModes)],
         defaultMode,
       };
       db.lessons = [

@@ -16,7 +16,7 @@ export const modules = {
   Class: 'Lớp học',
 };
 export const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
-const modes = {
+export const modes = {
   Typing: 'Gõ câu',
   Dictation: 'Nghe chép',
   Shadowing: 'Nói nhại',
@@ -42,6 +42,14 @@ function Lesson({ item: l }: { item: Schema['LessonCard'] }) {
       </div>
       {can('study.learn') && (
         <div className="bar">
+          {l.availableModes.includes('Quiz') && (
+            <a
+              className="action"
+              href={'#/study/' + l.lessonId + '?mode=Quiz&intent=Test'}
+            >
+              Kiểm tra
+            </a>
+          )}
           {l.availableModes.map(m => (
             <a
               className="action"

@@ -7,6 +7,7 @@ import { Document } from '../../shared/ui/Document';
 import { Recorder } from '../../shared/media/Recorder';
 import { Device } from './Device';
 import { Comments } from '../courses/Classroom';
+import { modes } from '../learner/Library';
 import { Xp } from '../learner/Plan';
 type Props = { id: string; resume: boolean; params: URLSearchParams };
 export function Study(props: Props) {
@@ -99,7 +100,11 @@ function Runner({
   const active = r.state === 'Active',
     test = intent === 'Test',
     finished = r.state === 'Completed';
-  const x = blocks.find(b => b.sortNo === r.cursorNo) ?? blocks[0];
+  const [reviewBlock, selectBlock] = useState<string>();
+  const x =
+    blocks.find(b => finished && b.blockId === reviewBlock) ??
+    blocks.find(b => b.sortNo === r.cursorNo) ??
+    blocks[0];
   const back = classId ? '#/khoa-hoc/' + classId : '#/';
   function act(action: Action<Schema['ActionInput']>) {
     job.run(
@@ -115,6 +120,7 @@ function Runner({
           ['Answer', 'Progress', 'Reveal', 'Hint'].includes(action.kind)
         )
           mark(old => ({ ...old, [action.blockId]: v }));
+        if (v.state === 'Completed' && test) reload();
         if (v.state === 'Abandoned') go('/');
       },
       e => {
@@ -145,7 +151,7 @@ function Runner({
               : initial.countsForStudy
                 ? 'Tự học'
                 : 'Luyện tập'}{' '}
-            · {mode}
+            · {modes[mode]}
           </small>
         </div>
         <h1>{initial.title}</h1>
@@ -192,10 +198,12 @@ function Runner({
                 {blocks.map((b, i) => (
                   <button
                     key={b.blockId}
-                    disabled={job.busy || !active}
+                    disabled={job.busy || (!active && !finished)}
                     aria-pressed={b === x}
                     onClick={() =>
-                      act({ kind: 'Navigate', blockId: b.blockId })
+                      finished
+                        ? selectBlock(b.blockId)
+                        : act({ kind: 'Navigate', blockId: b.blockId })
                     }
                   >
                     Phần {i + 1}
@@ -220,8 +228,12 @@ function Runner({
                       src={media(x)}
                     />
                   ))}
-                {x.textEn && <h2>{x.textEn}</h2>}
+                {x.textEn &&
+                  (canShow ||
+                    !['Translation', 'Typing'].includes(x.kind) ||
+                    mode === 'EnVi') && <h2>{x.textEn}</h2>}
                 {x.textVi &&
+                  (canShow || x.kind !== 'Translation' || mode !== 'EnVi') &&
                   (x.kind === 'Card' ? (
                     <details>
                       <summary>Xem nghĩa</summary>
@@ -319,6 +331,13 @@ function Runner({
                     Đã xem thẻ
                   </button>
                 )}
+                {finished &&
+                  x.choices.map(c => (
+                    <p key={c.choiceNo}>
+                      {x.choiceNo === c.choiceNo ? '✓ ' : ''}
+                      {c.label}
+                    </p>
+                  ))}
                 {x.answerText && <p>Đã nộp · {x.answerText}</p>}
                 {canShow ? (
                   <div aria-live="polite">

@@ -358,7 +358,25 @@ export default function LandingPage({
   retryCatalog,
 }) {
   const c = contentDefault,
-    site = { ...c.site, announcement };
+    site = {
+      ...c.site,
+      announcement,
+      ...(discovery
+        ? {
+            footer: '© EStudy',
+            faq: [
+              [
+                'Tôi nên bắt đầu từ đâu?',
+                'Đăng ký và xác thực email. Chọn trình độ hiện tại, mục tiêu và thời gian học mỗi ngày để nhận lịch học.',
+              ],
+              [
+                'EStudy lưu những gì?',
+                'Máy chủ lưu kết quả đã nộp. Phần đang gõ và bản ghi âm luyện nói chỉ ở trên thiết bị của bạn.',
+              ],
+            ],
+          }
+        : {}),
+    };
   const visible = c.modules.filter(m => !m.hidden && m.id !== 'tu-dien');
   const [selected, S] = useState('go-cau');
   const m = visible.find(x => x.id === selected) || visible[0];

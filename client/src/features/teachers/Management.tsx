@@ -318,6 +318,21 @@ function Course({ c, reload }: { c: Managed; reload: () => void }) {
             {c.gate === 'Open' ? 'Đóng đăng ký' : 'Mở đăng ký'}
           </button>
         )}
+        {manage && open && (
+          <button
+            disabled={job.busy}
+            onClick={() =>
+              confirm('Lưu trữ lớp và dừng quyền học trong lớp?') &&
+              job.run(
+                'setClassGate',
+                { path, body: { ...body, gate: 'Archived' } },
+                reload
+              )
+            }
+          >
+            Lưu trữ
+          </button>
+        )}
         {manage && c.joinMode === 'Code' && (
           <button
             onClick={() =>

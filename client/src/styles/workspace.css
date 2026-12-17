@@ -30,6 +30,9 @@
   max-height: 94vh;
   overflow: auto;
 }
+.desk nav select {
+  display: none;
+}
 .desk nav a {
   padding: 10px 16px;
   border-radius: 10px;
@@ -90,9 +93,18 @@
 }
 .desk .hero {
   background: #20544d;
+  min-height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
   color: #fffdf7;
   border-color: #19463f;
   padding: 30px;
+}
+.desk .hero.bar {
+  flex-direction: row;
+  align-items: center;
 }
 .desk .hero small {
   color: #c4e5d9;
@@ -205,11 +217,23 @@
   font-weight: 650;
 }
 .desk .exercise {
+  width: 100%;
+  max-width: 780px;
+  justify-self: stretch;
+  margin: 0 auto;
+  border: 1px solid var(--border);
   padding: 24px;
   background: #f4f5ed;
   border-radius: 14px;
   display: grid;
   gap: 18px;
+}
+.desk .exercise input[name='answer'] {
+  padding: 16px;
+  font-size: 18px;
+}
+.desk .exercise [aria-live] {
+  color: var(--green);
 }
 .desk .exercise h2 {
   font-size: 21px;
@@ -251,7 +275,14 @@
     overflow-x: auto;
     padding: 4px 0 8px;
   }
+  .desk nav select {
+    display: block;
+    width: 100%;
+    font-weight: 650;
+    background: var(--paper);
+  }
   .desk nav a {
+    display: none;
     flex: none;
     padding: 9px 13px;
   }

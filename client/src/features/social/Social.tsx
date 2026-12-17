@@ -12,6 +12,13 @@ import { go } from '../../shared/navigation/useHashRoute';
 const events = new EventTarget();
 export function useEvents() {
   const { user } = useAccount();
+  const unread = useQuery(
+    'listNotifications',
+    user?.emailVerified && !user.onboardingRequired
+      ? { query: { unreadOnly: true, limit: 1 } }
+      : null
+  );
+  const refresh = unread.reload;
   useEffect(() => {
     if (!user) return;
     const source = new EventSource(urlFor('subscribeEvents'), {
@@ -32,7 +39,10 @@ export function useEvents() {
         });
     };
     source.onopen = () => {
-      if (disconnected) events.dispatchEvent(new Event('reconnect'));
+      if (disconnected) {
+        events.dispatchEvent(new Event('reconnect'));
+        refresh();
+      }
       disconnected = false;
     };
     function receive(e: MessageEvent) {
@@ -55,6 +65,11 @@ export function useEvents() {
         sessionEvents.dispatchEvent(new Event('invalidate'));
         return;
       }
+      if (
+        live.kind === 'NotificationCreated' ||
+        live.kind === 'ConversationHidden'
+      )
+        refresh();
       events.dispatchEvent(new CustomEvent('live', { detail: live }));
     }
     for (const kind of [
@@ -64,8 +79,13 @@ export function useEvents() {
       'AccessChanged',
     ])
       source.addEventListener(kind, receive as EventListener);
-    return () => source.close();
-  }, [user]);
+    events.addEventListener('read', refresh);
+    return () => {
+      source.close();
+      events.removeEventListener('read', refresh);
+    };
+  }, [user, refresh]);
+  return !!unread.value?.items.length;
 }
 type Message = Schema['Message'];
 export function distinctMessages(items: Message[]) {
@@ -113,6 +133,7 @@ export function Social({ page, id }: { page: string; id?: string }) {
         }
         refresh();
       } else if (x.kind === 'MessageCreated' && can('social.use')) {
+        reload();
         list.reload();
         if (id === x.otherId) add(ms => distinctMessages([...ms, x.message]));
       } else reload();
@@ -151,7 +172,10 @@ export function Social({ page, id }: { page: string; id?: string }) {
                     job.run(
                       'readNotification',
                       { path: { notificationId: n.notificationId }, body: {} },
-                      reload
+                      () => {
+                        reload();
+                        events.dispatchEvent(new Event('read'));
+                      }
                     )
                   }
                 >

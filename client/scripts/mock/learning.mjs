@@ -12,6 +12,7 @@ import {
   requireStamp,
   update,
 } from './contract.mjs';
+import { schedule, syncCalendar, periodRange } from './calendar.mjs';
 import { claims } from './identity.mjs';
 
 export function summary(user) {
@@ -24,14 +25,14 @@ export function grant(db, user, kind, lessonId = null) {
     kind === 'DueReview'
       ? example('V12', 'due').grants[0]
       : example('P10').entries.find(e => e.kind === kind);
-  const entry = { ...template, lessonId };
+  const entry = { ...template, lessonId, studyDate: db.today() };
   if (!user.fixture || user.entries.some(e => e.kind === kind))
     entry.eventId = db.id();
   user.entries.push(entry);
   if (kind === 'DailyPlan') user.day.dailyPlanAwarded = true;
   return entry;
 }
-function daily(db, user, grants) {
+export function daily(db, user, grants = []) {
   const d = user.day,
     required = d.tasks.filter(t => !['Cancelled', 'Exempt'].includes(t.timing));
   if (
@@ -47,6 +48,17 @@ const normalize = s => s.trim().toLowerCase().replaceAll('.', '');
 function act(ctx, a) {
   const { body: b, user, db } = ctx;
   const r = a.view.attempt;
+  const today = db.today();
+  if (
+    b.kind === 'Complete' &&
+    a.view.studyTaskId &&
+    !user.tasks.some(
+      t =>
+        t.studyTaskId === a.view.studyTaskId &&
+        !['Cancelled', 'Exempt'].includes(t.timing)
+    )
+  )
+    fail(409, 'planning.task_replaced');
   requireStamp(r, b.expectedStamp);
   if (!['Active', 'Paused'].includes(r.state)) invalid();
   const block = a.view.blocks.find(v => v.blockId === b.blockId);
@@ -59,6 +71,11 @@ function act(ctx, a) {
   if (b.kind === 'Answer') {
     const key = a.keys[block.blockId];
     if (key == null) invalid();
+    if (
+      (typeof key === 'number' && b.choiceNo == null) ||
+      (typeof key !== 'number' && b.answerText == null)
+    )
+      fail(422, 'validation.failed');
     const correct =
       b.choiceNo != null
         ? key === b.choiceNo
@@ -86,6 +103,8 @@ function act(ctx, a) {
   } else if (b.kind === 'Hint')
     result.feedback = block.hint ?? 'Hãy thử đọc lại câu hỏi.';
   else if (b.kind === 'Progress') {
+    if (['Typing', 'Translation', 'Quiz'].includes(block.kind))
+      fail(422, 'validation.failed');
     block.done = true;
     block.positionMs = b.positionMs ?? null;
   } else if (b.kind === 'Pause') r.state = 'Paused';
@@ -97,19 +116,26 @@ function act(ctx, a) {
     if (a.view.intent === 'Test')
       for (const x of a.view.blocks) x.isCorrect = a.scores[x.blockId] ?? null;
     if (a.view.countsForStudy && !a.view.enrollmentId) {
-      const task = user.day.tasks.find(
+      const task = user.tasks.find(
         t =>
           t.lessonId === r.lessonId &&
           !t.completedAt &&
           !['Exempt', 'Cancelled'].includes(t.timing) &&
-          (!a.view.studyTaskId || t.studyTaskId === a.view.studyTaskId)
+          (a.view.studyTaskId
+            ? t.studyTaskId === a.view.studyTaskId
+            : t.studyDate === today)
       );
       if (task) {
         update(task, {
           completedAttemptId: r.attemptId,
           completedAt: now(),
-          completedOn: date,
-          timing: 'OnTime',
+          completedOn: today,
+          timing:
+            task.studyDate === today
+              ? 'OnTime'
+              : task.studyDate > today
+                ? 'Early'
+                : 'Late',
         });
         r.completedTaskId = task.studyTaskId;
       }
@@ -160,7 +186,7 @@ function start({ membership, user, db, body: b, reply }) {
   if (!lesson || lesson.hidden) missing();
   if (
     b.studyTaskId &&
-    !user.day.tasks.some(
+    !user.tasks.some(
       t =>
         t.studyTaskId === b.studyTaskId &&
         t.lessonId === b.lessonId &&
@@ -172,10 +198,43 @@ function start({ membership, user, db, body: b, reply }) {
   const mode = !b.mode || b.mode === 'Standard' ? lesson.defaultMode : b.mode;
   if (!lesson.availableModes.includes(mode)) fail(422, 'learning.invalid_mode');
   const intent = b.intent ?? 'Study';
+  let content = lesson.blocks;
+  if (b.retryOfId) {
+    const previous = user.attempts.find(
+      a => a.view.attempt.attemptId === b.retryOfId
+    );
+    if (
+      !previous ||
+      intent !== 'Practice' ||
+      previous.view.attempt.state !== 'Completed' ||
+      previous.view.mode !== mode ||
+      previous.view.attempt.lessonId !== b.lessonId
+    )
+      invalid();
+    content = previous.view.blocks.flatMap(x =>
+      x.isCorrect === false
+        ? [
+            {
+              ...x,
+              done: false,
+              choiceNo: null,
+              answerText: null,
+              solution: null,
+              tryCount: 0,
+              isCorrect: null,
+              key: previous.keys[x.blockId],
+            },
+          ]
+        : []
+    );
+    if (!content.length) invalid();
+  }
   const old = user.attempts.find(
     a =>
       a.view.attempt.lessonId === b.lessonId &&
       a.view.mode === mode &&
+      a.view.studyTaskId === (b.studyTaskId ?? null) &&
+      a.view.retryOfId === (b.retryOfId ?? null) &&
       (!lesson.classId ||
         (a.view.attempt.versionId === lesson.versionId &&
           a.view.enrollmentId === membership.enrollmentId)) &&
@@ -207,7 +266,7 @@ function start({ membership, user, db, body: b, reply }) {
     canComplete: mode === 'Read' || lesson.rule === 'Manual',
     stamp: first ? view.attempt.stamp : uuid(),
   });
-  view.blocks = lesson.blocks.map(({ key, ...block }, index) => {
+  view.blocks = content.map(({ key, ...block }, index) => {
     const v = {
       ...view.blocks[0],
       textVi: null,
@@ -247,7 +306,9 @@ export function learning(ctx) {
     page,
     account,
   } = ctx;
-  const day = user.day;
+  syncCalendar(db, user);
+  const day = user.day,
+    today = db.today();
   const options = {
     ...example('P12', 'options'),
     minutesPerDayOptions: db.settings.minutesPerDayOptions,
@@ -262,21 +323,8 @@ export function learning(ctx) {
       if (!options.targetsByLevel[b.currentLevel]?.includes(b.targetLevel))
         fail(422, 'planning.no_matching_path');
       if (day) requireStamp(day.upcomingPlan ?? day.plan, b.expectedStamp);
-      const plan = {
-        ...example('P07', 'firstLesson', 201),
-        goalLevel: b.targetLevel,
-        dailyMinutes: b.minutesPerDay,
-      };
-      if (day) {
-        day.upcomingPlan = Object.assign(plan, {
-          state: 'Scheduled',
-          planId: db.id(),
-          startsOn: nextDay(date),
-          estimatedEndDate: nextDay(date),
-          stamp: uuid(),
-        });
-      } else {
-        user.day = { ...example('P05'), plan };
+      const plan = schedule(db, user, b);
+      if (!day) {
         Object.assign(user.session, {
           nextStep: 'Learn',
           onboardingRequired: false,
@@ -301,20 +349,24 @@ export function learning(ctx) {
     case 'P05':
       return reply(day);
     case 'P06': {
-      if (b.expectedDate !== date) fail(409, 'day.changed');
+      if (b.expectedDate !== today) fail(409, 'day.changed');
       const grants = [];
       if (!day.checkInAwarded) {
-        Object.assign(
-          day,
-          pick(example('P06').day, 'checkedInAt checkInAwarded streakDays')
-        );
+        Object.assign(day, {
+          checkedInAt:
+            today === date
+              ? example('P06').day.checkedInAt
+              : today + 'T01:00:00Z',
+          checkInAwarded: true,
+          streakDays: day.streakDays + 1,
+        });
         grants.push(grant(db, user, 'CheckIn'));
         daily(db, user, grants);
       }
       return reply({ day, grants, xpAwarded: points(grants) });
     }
     case 'P08': {
-      const items = day.tasks.filter(
+      const items = user.tasks.filter(
         t =>
           (!q.filter || t.timing === q.filter) &&
           (!q.from || q.from <= t.studyDate) &&
@@ -330,7 +382,7 @@ export function learning(ctx) {
           completed,
           total: active.length,
           percent: active.length ? (100 * completed) / active.length : 0,
-          asOf: date,
+          asOf: today,
         })
       );
     }
@@ -338,7 +390,7 @@ export function learning(ctx) {
       if (day.plan?.planId !== path.planId) missing();
       requireStamp(day.plan, b.expectedStamp);
       if (
-        day.tasks.some(
+        user.tasks.some(
           t => !t.completedAt && !['Cancelled', 'Exempt'].includes(t.timing)
         )
       )
@@ -347,10 +399,11 @@ export function learning(ctx) {
     case 'P10':
       return reply({
         ...summary(user),
-        studyDate: q.date ?? date,
-        entries: user.entries.filter(e => e.studyDate === (q.date ?? date)),
+        studyDate: q.date ?? today,
+        entries: user.entries.filter(e => e.studyDate === (q.date ?? today)),
       });
     case 'P11': {
+      const { from, to } = periodRange(today, q.period);
       const items = db.users
         .filter(
           u =>
@@ -360,7 +413,9 @@ export function learning(ctx) {
         )
         .map(u => ({
           ...pick(u.session, 'displayName avatarUrl'),
-          periodXp: summary(u).totalXp,
+          periodXp: u.entries
+            .filter(e => e.studyDate >= from && e.studyDate < to)
+            .reduce((n, e) => n + e.points, 0),
           levelNo: summary(u).levelNo,
           isMe: u === user,
         }))
@@ -372,8 +427,8 @@ export function learning(ctx) {
       return reply(
         page(items, {
           period: q.period,
-          from: q.period === 'Week' ? '2026-12-14' : '2026-12-01',
-          to: q.period === 'Week' ? '2026-12-21' : '2027-01-01',
+          from,
+          to,
         })
       );
     }
@@ -382,7 +437,7 @@ export function learning(ctx) {
       if (id === 'L07') {
         if (
           !device ||
-          device.until <= Date.now() ||
+          device.until <= db.clock() ||
           session.transfer?.token !== b.transferToken ||
           session.transfer.lease !== device.leaseId
         )
@@ -392,7 +447,7 @@ export function learning(ctx) {
       } else if (
         device &&
         device.sid !== session.id &&
-        device.until > Date.now()
+        device.until > db.clock()
       ) {
         session.transfer = { token: uuid(), lease: device.leaseId };
         fail(409, 'learning.device_in_use', {
@@ -405,7 +460,7 @@ export function learning(ctx) {
           : !device && user.fixture
             ? example('L06').leaseId
             : uuid();
-      user.device = { leaseId, sid: session.id, until: Date.now() + 120000 };
+      user.device = { leaseId, sid: session.id, until: db.clock() + 120000 };
       return reply({
         leaseId,
         expiresAt:
@@ -433,6 +488,20 @@ export function learning(ctx) {
       for (const a of user.attempts) {
         const { attempt: r, enrollmentId, endedAt } = a.view;
         if (q.lessonId && q.lessonId !== r.lessonId) continue;
+        if (
+          enrollmentId &&
+          !user.enrollments.some(
+            e => e.enrollmentId === enrollmentId && e.state === 'Active'
+          )
+        )
+          continue;
+        if (
+          q.module &&
+          !db.lessons.some(
+            l => l.lessonId === r.lessonId && l.module === q.module
+          )
+        )
+          continue;
         if (!items.has(r.lessonId))
           items.set(r.lessonId, {
             lessonId: r.lessonId,

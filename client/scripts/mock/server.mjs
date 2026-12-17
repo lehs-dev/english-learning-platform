@@ -74,9 +74,15 @@ function authorize(op, user) {
     (op.id.startsWith('L') || op.id === 'V12' ? 'study.learn' : null);
   if (claim && !permissions.includes(claim)) deny();
 }
-export function mockServer() {
+export function mockServer({
+  today = () => example('P05').studyDate,
+  clock = Date.now,
+  configure,
+} = {}) {
   let serial = 10000;
   const db = {
+    today,
+    clock,
     id: () => String(++serial),
     users: [],
     sessions: new Map(),
@@ -115,6 +121,7 @@ export function mockServer() {
   setupClasses(db);
   setupAdmin(db);
   setupSocial(db);
+  configure?.(db);
   return async function middleware(req, res, next) {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/__mail') {
@@ -188,7 +195,8 @@ export function mockServer() {
           fail(400, 'request.invalid');
       }
       const body = await read(req, op);
-      if (!db.sessions.has(session.id)) fail(401, 'session.expired');
+      if (!db.sessions.has(session.id) || session.user !== user)
+        fail(401, 'session.expired');
       authorize(op, user);
       const key = req.headers['idempotency-key'];
       const stamp = req.headers['if-match']?.slice(1, -1) ?? body.expectedStamp;
@@ -229,7 +237,7 @@ export function mockServer() {
       if (
         user &&
         op['x-study-device'] &&
-        (user.device?.sid !== session.id || user.device.until <= Date.now())
+        (user.device?.sid !== session.id || user.device.until <= db.clock())
       )
         deny();
       const ctx = {
@@ -263,6 +271,26 @@ export function mockServer() {
       if (receipt && db.receipts.has(receipt)) {
         const old = db.receipts.get(receipt);
         if (old.fingerprint !== fingerprint) fail(409, 'request.key_conflict');
+        if (
+          id === 'L01' &&
+          (!user.attempts.some(
+            a => a.view.attempt.attemptId === old.result.attemptId
+          ) ||
+            db.blocked.has(old.result.versionId))
+        )
+          missing();
+        if (
+          id === 'C05' &&
+          old.result.enrollmentId !== ctx.membership?.enrollmentId
+        )
+          fail(409, 'class.enrollment_changed');
+        if (
+          ['C10', 'C12'].includes(id) &&
+          !db.comments.some(
+            c => c.commentId === old.result.commentId && c.state === 'Visible'
+          )
+        )
+          missing();
         return send(old.status, old.result);
       }
       if (
@@ -320,7 +348,8 @@ export function mockServer() {
         const stream = {
           send({ recipient, event, only }) {
             if (recipient !== account || (only && only !== session.id)) return;
-            if (!db.sessions.has(session.id)) return res.end();
+            if (!db.sessions.has(session.id) || session.user !== user)
+              return res.end();
             if (
               event.kind === 'MessageCreated' &&
               !accepted(db, recipient, event.otherId)

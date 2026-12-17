@@ -49,6 +49,8 @@ export function useCommand() {
   const [busy, setBusy] = useState(false),
     [error, fail] = useState<Error>(),
     [message, notify] = useState('');
+  const controller = useRef(new AbortController());
+  useEffect(() => () => controller.current.abort(), []);
   const lock = useRef(false),
     retry = useRef<{ hash: string; key: string }>();
   async function run<O extends Operation>(
@@ -79,7 +81,11 @@ export function useCommand() {
             : crypto.randomUUID();
         retry.current = { hash, key };
       }
-      const result = await request<O>(id, { ...input, key });
+      const signal = input.signal
+        ? AbortSignal.any([input.signal, controller.current.signal])
+        : controller.current.signal;
+      signal.throwIfAborted();
+      const result = await request<O>(id, { ...input, key, signal });
       retry.current = undefined;
       if (success) await success(result);
       else notify('Đã lưu thay đổi.');

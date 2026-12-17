@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import {
   example,
   uuid,
-  date,
+  nextDay,
   fail,
   missing,
   pick,
@@ -149,6 +149,12 @@ export function catalog(db) {
     'Manual',
     [{ kind: 'Video', assetId: '6002', required: false }, quiz]
   );
+  db.lessons.find(l => l.lessonId === '43').minutes = 25;
+  db.lessons.find(l => l.lessonId === '45').minutes = 10;
+  Object.assign(
+    db.lessons.find(l => l.lessonId === '47'),
+    { cefr: 'B2', minutes: 35 }
+  );
   db.paths = ['Tiếng Anh B1', 'Oxford 3000', 'Oxford 5000'].map((title, i) => ({
     pathId: ['24', '25', '26'][i],
     pathKey: uuid(),
@@ -165,6 +171,14 @@ export function catalog(db) {
       : [],
     state: 'Live',
   }));
+  db.paths.push({
+    ...db.paths[0],
+    pathKey: uuid(),
+    pathId: '27',
+    maxLevel: 'B2',
+    title: 'Tiếng Anh B2',
+    lessonIds: ['43', '45', '47'],
+  });
 }
 export function asset(ctx, assetId) {
   const item = ctx.db.assets.get(assetId);
@@ -194,8 +208,18 @@ export function asset(ctx, assetId) {
   res.setHeader('Content-Length', data.length);
   res.end(data);
 }
+function vocabularyRows(p) {
+  const rows = new Map();
+  for (const e of p.vocabularyItems ?? []) {
+    const key = e.level + ':' + e.wordId;
+    const current = rows.get(key);
+    if (!current) rows.set(key, structuredClone(e));
+    else current.topicIds = [...new Set([...current.topicIds, ...e.topicIds])];
+  }
+  return [...rows.values()];
+}
 export function pathInfo(p, user) {
-  const entries = p.vocabularyItems ?? [];
+  const entries = vocabularyRows(p);
   const done = e =>
     e.lessonIds.every(id =>
       user?.attempts.some(
@@ -233,7 +257,9 @@ export function explore(ctx) {
     return reply(
       page(db.topics.filter(t => !q.parentId || q.parentId === t.parentId))
     );
-  const lessons = db.lessons.filter(l => !l.classId && !l.hidden);
+  const lessons = db.lessons.filter(
+    l => !l.classId && !l.hidden && !db.blocked.has(l.versionId)
+  );
   if (id === 'P04')
     return reply(
       page(
@@ -271,11 +297,16 @@ export function explore(ctx) {
   const p = paths.find(p => p.pathId === path.pathId);
   if (!p) missing();
   const info = pathInfo(p, user);
+  if (id === 'V15' && !info.vocabulary) missing();
   if (id === 'V15')
     return reply(
       page(
-        p.vocabularyItems
-          .filter(e => !q.level || q.level === e.level)
+        vocabularyRows(p)
+          .filter(
+            e =>
+              (!q.topicId || e.topicIds.includes(q.topicId)) &&
+              (!q.level || q.level === e.level)
+          )
           .map(({ wordId, ...e }) => ({
             ...e,
             word: { ...summary, wordId },
@@ -308,6 +339,7 @@ export function explore(ctx) {
 }
 export function vocabulary(ctx) {
   const { id, user, db, page, reply, query: q, path, body: b, stamp } = ctx;
+  const date = db.today();
   const due = c => !c.isPaused && c.dueAt && c.dueAt <= date + 'T02:00:00Z';
   const deck = user?.decks.find(d => d.deckId === path.deckId);
   const cards = user?.cards;
@@ -444,8 +476,10 @@ export function vocabulary(ctx) {
       requireStamp(card, stamp);
       const grants = due(card) ? [grant(db, user, 'DueReview')] : [];
       update(card, {
-        stage: card.stage + 1,
-        dueAt: example('V12', 'due').card.dueAt,
+        stage: b.rating === 'Again' ? 0 : card.stage + 1,
+        dueAt:
+          nextDay(date, { Again: 1, Hard: 2, Good: 3, Easy: 5 }[b.rating]) +
+          'T02:00:00Z',
       });
       return reply({
         card: show(card),

@@ -24,8 +24,54 @@ export function setupClasses(db) {
   db.reviews = [];
   db.codes = new Map();
   db.applications = [];
-  db.studio = [];
-  db.versions = [];
+  db.studio = db.lessons
+    .filter(l => !l.classId)
+    .map(l => ({
+      ...pick(l, 'lessonId title module'),
+      stamp: uuid(),
+      classId: null,
+      sortNo: null,
+      sectionKey: null,
+      draftVersionId: null,
+      liveVersionId: l.versionId,
+      visibility: 'Active',
+    }));
+  db.versions = db.lessons.map(l => ({
+    version: {
+      lessonId: l.lessonId,
+      versionId: l.versionId,
+      versionNo: 1,
+      state: 'Live',
+      stamp: uuid(),
+      publishedAt: now(),
+    },
+    draft: {
+      ...pick(l, 'title minutes cefr topicIds'),
+      completionRule: l.rule,
+      blocks: l.blocks.map(b => {
+        const x = { kind: b.kind, required: b.required };
+        for (const k of [
+          'textEn',
+          'textVi',
+          'assetId',
+          'senseId',
+          'soundId',
+          'markdown',
+        ])
+          if (b[k]) x[k] = b[k];
+        if (b.kind === 'Typing' || b.kind === 'Translation') {
+          x.unit = 'Sentence';
+          x.textEn ??= b.key;
+        }
+        if (b.kind === 'Quiz')
+          x.choices = b.choices.map(y => ({
+            label: y.label,
+            isCorrect: y.choiceNo === b.key,
+          }));
+        return x;
+      }),
+    },
+  }));
   db.blocked = new Set();
   for (const [i, joinMode] of ['Direct', 'Code', 'Approval'].entries()) {
     const c = create(

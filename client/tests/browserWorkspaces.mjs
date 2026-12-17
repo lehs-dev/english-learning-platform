@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { example } from '../scripts/mock/contract.mjs';
 
-export async function workspaces({ browser, page, width, origin }) {
+export async function workspaces({ browser, page, width, origin, stream }) {
   const samples = example('A03', 'firstLesson', 0);
   const errors = [];
   const contexts = [];
   async function actor(name) {
-    const p = await browser.newPage({ viewport: { width, height: 860 } });
+    const context = await browser.newContext({
+      viewport: { width, height: 860 },
+    });
+    const p = await context.newPage();
     contexts.push(p);
     p.on('pageerror', e => errors.push(e.message));
     p.on('response', r => {
@@ -40,12 +43,54 @@ export async function workspaces({ browser, page, width, origin }) {
   try {
     const learner = await actor('learner');
     const { open, button, visible, fill, p, fits } = learner;
+    await open('study/46');
+    await visible('Ghi âm trên máy');
+    const sent = [];
+    const recordRequest = r => {
+      if (r.method() !== 'GET') sent.push(r.url());
+    };
+    p.on('request', recordRequest);
+    await button('Ghi âm trên máy');
+    await button('Dừng ghi');
+    await p.locator('audio[src^="blob:"]').waitFor();
+    p.off('request', recordRequest);
+    assert.deepEqual(sent, []);
+    await p.context().clearPermissions();
+    await p.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException('denied', 'NotAllowedError'));
+    });
+    await button('Ghi âm trên máy');
+    await visible('Không mở được micro');
+    assert.equal(await p.locator('audio[src*="assets"]').count(), 1);
+    await button('Kết thúc phiên học trên máy');
+    await p.waitForURL('**/#/');
     await open('dictionary');
     await p.getByRole('searchbox').fill('set');
     await button('Tìm');
     await p.getByRole('heading', { name: /set/ }).first().click();
     await visible('He set his bag');
     await fits();
+    await open('decks');
+    const retryKeys = [];
+    await p.route('**/api/v2/me/decks', async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      retryKeys.push(route.request().headers()['idempotency-key']);
+      if (retryKeys.length === 1) {
+        await route.fetch();
+        return route.abort('failed');
+      }
+      return route.continue();
+    });
+    await fill('Tên bộ', 'Công việc');
+    await button('Tạo bộ từ');
+    await visible('Không thể kết nối');
+    await button('Tạo bộ từ');
+    await visible('Công việc ·');
+    assert.equal(await p.getByText('Công việc ·', { exact: false }).count(), 1);
+    assert(
+      retryKeys[0] && retryKeys.length === 2 && retryKeys[0] === retryKeys[1]
+    );
     await open('decks/7');
     await button('Gỡ thẻ');
     await visible('Bộ này chưa');
@@ -106,6 +151,33 @@ export async function workspaces({ browser, page, width, origin }) {
     await teacher.button('Lưu bản nháp');
     await teacher.visible('Xuất bản');
     await teacher.fits();
+    const tab = await teacher.p.context().newPage();
+    contexts.push(tab);
+    tab.setDefaultTimeout(6000);
+    await tab.goto(origin + '/#/manage');
+    await tab
+      .getByRole('button', { name: 'Bài học', exact: true })
+      .first()
+      .click();
+    await tab
+      .getByRole('button', { name: 'Mở bài', exact: true })
+      .first()
+      .click();
+    await tab.getByLabel('Tiêu đề', { exact: true }).fill('Nội dung giữ lại');
+    await teacher.fill('Tiêu đề', 'Luyện phỏng vấn mới');
+    const replaced = teacher.p.waitForResponse(
+      r => r.request().method() === 'PUT'
+    );
+    await teacher.button('Lưu bản nháp');
+    assert.equal((await replaced).status(), 200);
+    await tab.getByRole('button', { name: 'Lưu bản nháp' }).click();
+    await tab.getByText('Bản đang soạn', { exact: false }).waitFor();
+    assert.equal(
+      await tab.getByLabel('Tiêu đề', { exact: true }).inputValue(),
+      'Nội dung giữ lại'
+    );
+    await tab.close();
+    contexts.pop();
     await teacher.button('Xuất bản');
     await teacher.visible('Đã phát hành');
     const admin = await actor('admin');
@@ -131,14 +203,123 @@ export async function workspaces({ browser, page, width, origin }) {
     await teacher.visible('Chào bạn 👋');
     assert.equal(await p.getByText('Chào bạn 👋', { exact: true }).count(), 1);
     await fits();
+    if (width === 1280) {
+      let connections = 0,
+        resumed;
+      const note = {
+        kind: 'NotificationCreated',
+        eventId: '9007199254740993',
+        occurredAt: '2026-12-18T01:00:00Z',
+        otherId: null,
+        message: null,
+        notification: {
+          kind: 'Friendship',
+          notificationId: '12',
+          targetType: 'Friendship',
+          targetId: '12',
+          readAt: null,
+          title: 'Bạn bè',
+          createdAt: '2026-12-18T01:00:00Z',
+        },
+      };
+      const frame =
+        'id: ' +
+        note.eventId +
+        '\nevent: ' +
+        note.kind +
+        '\ndata: ' +
+        JSON.stringify(note) +
+        '\n\n';
+      stream.interrupt = (req, res, next) => {
+        if (++connections === 1) {
+          res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+          res.write('retry: 700\n' + frame + frame);
+          setTimeout(() => res.end(), 150);
+          return;
+        }
+        resumed = req.headers['last-event-id'];
+        delete stream.interrupt;
+        next();
+      };
+      const timeline = [];
+      p.on('request', r => {
+        if (r.url().endsWith('/messages')) timeline.push(r.url());
+      });
+      await p.reload();
+      await visible('Chào bạn 👋');
+      await p.waitForRequest(
+        r => r.url().endsWith('/messages') && timeline.length >= 2,
+        { timeout: 7000 }
+      );
+      assert.equal(resumed, note.eventId);
+      assert.equal(
+        await p.getByText('Chào bạn 👋', { exact: true }).count(),
+        1
+      );
+    }
+    await teacher.open('notifications');
+    await teacher.visible('Bạn có tin nhắn mới');
+    await teacher.button('Đánh dấu đã xem');
     await teacher.open('friends');
     await teacher.button('Hủy kết bạn');
     await p.waitForURL('**/#/chat');
     await visible('Chưa có dữ liệu');
     assert.equal(await p.getByText('Chào bạn 👋').count(), 0);
+    await open('study/43');
+    await fill('Câu trả lời', 'Bản đang gõ');
+    const second = await actor('learner');
+    await second.open('study/43');
+    await second.button('Hủy');
+    await second.visible('Hoài An');
+    assert.equal(
+      await p.locator('input[name=answer]').inputValue(),
+      'Bản đang gõ'
+    );
+    await second.open('study/43');
+    await second.button('Chuyển sang máy này');
+    await second.visible('Tôi khỏe.');
+    assert.equal(await second.p.locator('input[name=answer]').inputValue(), '');
+    await p.waitForURL('**/#/');
+    assert.equal(await p.locator('input[name=answer]').count(), 0);
     await button('Đăng xuất');
     await visible('Chơi thử ngay');
     assert.equal(await p.getByText('Hoài An').count(), 0);
+    await second.open('apply');
+    await second.fill('Học vấn', 'Đại học');
+    await second.fill('Giới thiệu', 'Giảng dạy tiếng Anh');
+    await second.p.locator('input[type=file]').setInputFiles({
+      name: 'degree.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+        'base64'
+      ),
+    });
+    await second.visible('Sẵn sàng');
+    await second.button('Gửi hồ sơ');
+    await second.visible('Chờ duyệt');
+    const oldTab = await second.p.context().newPage();
+    await oldTab.goto(origin + '/#/lessons');
+    await oldTab.getByText('Ở quán cà phê').first().waitFor();
+    await admin.open('teachers');
+    await admin.button('Duyệt');
+    await second.visible('Chơi thử ngay');
+    await oldTab
+      .getByText('Chơi thử ngay', { exact: false })
+      .first()
+      .waitFor({ timeout: 5000 });
+    await oldTab.close();
+    await second.open('login');
+    await second.fill('Email', 'learner@example.test');
+    await second.fill('Mật khẩu', samples.password);
+    await second.button('Đăng nhập');
+    await second.visible('Tổng quan giảng dạy');
+    assert.equal(
+      await second.p.getByText('Tự học', { exact: true }).count(),
+      0
+    );
+    await second.open('friends');
+    await second.visible('@teacher');
     assert.deepEqual(errors, []);
     console.log(
       width,
@@ -146,10 +327,14 @@ export async function workspaces({ browser, page, width, origin }) {
     );
   } catch (e) {
     for (const p of contexts)
-      console.error(p.url(), (await p.locator('body').innerText()).slice(-400));
+      if (!p.isClosed())
+        console.error(
+          p.url(),
+          (await p.locator('body').innerText()).slice(-400)
+        );
     console.error(errors);
     throw e;
   } finally {
-    for (const p of contexts) await p.close();
+    for (const p of contexts) await p.context().close();
   }
 }

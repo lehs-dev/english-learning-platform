@@ -50,6 +50,7 @@ export const claims = {
 export const person = u =>
   pick(u.session, 'userId displayName handle publicCode avatarUrl');
 export function changeRole(user, role) {
+  user.session.onboardingRequired = false;
   update(user.session, {
     accountKind: role,
     permissions: [...claims[role]],
@@ -90,6 +91,7 @@ export function register(db, b, role, verified = false) {
     education: b.education,
     bio: b.bio,
   };
+
   if (role) changeRole(user, role);
   db.users.push(user);
   return user;
@@ -135,7 +137,14 @@ export function seed(db) {
 }
 export function revoke(db, user) {
   db.emit(user.session.userId, 'AccessChanged');
-  for (const [k, s] of db.sessions) if (s.user === user) db.sessions.delete(k);
+  // All tabs holding this cookie must see the same anonymous antiforgery state.
+  for (const s of db.sessions.values())
+    if (s.user === user) {
+      s.user = null;
+      s.csrf = uuid();
+      delete s.google;
+      delete s.transfer;
+    }
   delete user.device;
 }
 export function identity({

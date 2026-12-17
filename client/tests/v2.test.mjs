@@ -73,7 +73,10 @@ function client(server) {
       assert(schema('Problem' + status)(value), id + ' invalid problem');
       assert.equal(value.code, options.error, id + ' returned ' + value.code);
     } else {
-      assert(!options.error, id + ' expected ' + options.error);
+      assert(
+        !options.error || options.allowSuccess,
+        id + ' expected ' + options.error
+      );
       success.add(id);
     }
     if (options.status) assert.equal(status, options.status, id);
@@ -668,4 +671,494 @@ test('Each frozen operation has a successful mock exchange', () => {
     definitions.map(o => o.id).filter(id => !success.has(id)),
     []
   );
+});
+
+function calendar(tasks) {
+  let today = check.expectedDate;
+  const server = mockServer({
+    today: () => today,
+    configure: db => {
+      const user = db.users.find(u => u.session.accountKind === 'Learner');
+      const base = user.day.tasks[0];
+      if (tasks)
+        user.tasks = tasks.map(
+          ([lessonId, studyDate = check.expectedDate], i) => ({
+            ...base,
+            studyTaskId: String(801 + i),
+            sortNo: i + 1,
+            lessonId,
+            studyDate,
+          })
+        );
+    },
+  });
+  return {
+    api: client(server),
+    admin: client(server),
+    advance: d => (today = d),
+  };
+}
+async function ready(api, lessonId, studyTaskId, correct = false) {
+  const r = await api('L01', { lessonId, studyTaskId });
+  const path = { attemptId: r.attemptId };
+  const view = await api.get('L02', path);
+  let next = r;
+  for (const x of view.blocks.filter(x => x.required)) {
+    if (next.canComplete) break;
+    const answer =
+      x.kind === 'Card'
+        ? { kind: 'Progress' }
+        : x.kind === 'Quiz'
+          ? { kind: 'Answer', choiceNo: 1 }
+          : {
+              kind: 'Answer',
+              answerText: correct
+                ? example('L03', 'answer', 0).answerText
+                : 'other',
+            };
+    next = await api(
+      'L03',
+      { ...answer, blockId: x.blockId, expectedStamp: next.stamp },
+      path
+    );
+  }
+  return () =>
+    api('L03', { kind: 'Complete', expectedStamp: next.stamp }, path);
+}
+test('K08 K09 K13 K18 K38 K42 K65 K66 K74 K75 • UTC+7, makeup, advance and replanning', async () => {
+  for (const skip of [false, true]) {
+    const { api, advance } = calendar([
+      ['42', '2026-12-17'],
+      ['42'],
+      ['43', '2026-12-19'],
+      ['45', '2026-12-20'],
+    ]);
+    await api.login('learner');
+    await api('L06', {});
+    const makeup = await (await ready(api, '42', '801'))();
+    assert.equal(makeup.completedTaskId, '801');
+    assert.equal((await api('P05')).tasks[0].completedAt, null);
+    for (const id of ['42', '43', '45'])
+      await (
+        await ready(api, id, { 42: '802', 43: '803', 45: '804' }[id])
+      )();
+    assert.equal((await api('P10')).totalXp, 60);
+    assert.equal((await api('P06', check)).xpAwarded, 65);
+    await api('P09', { expectedStamp: 'plan-v1' }, { planId: '90' });
+    const next = skip ? '2026-12-21' : '2026-12-20';
+    advance(next);
+    await api('P06', check, {}, bad('day.changed'));
+    const result = await api('P06', { expectedDate: next });
+    assert.equal(result.xpAwarded, skip ? 15 : 65);
+    assert.equal(result.day.streakDays, 1);
+    assert.equal((await api('P06', { expectedDate: next })).xpAwarded, 0);
+  }
+  const { api, advance } = calendar([['42', '2026-12-17']]);
+  await api.login('learner');
+  let planId,
+    expectedStamp = 'plan-v1';
+  for (const minutesPerDay of [60, 30]) {
+    const p = await api('P07', {
+      expectedStamp,
+      currentLevel: 'A2',
+      targetLevel: 'B2',
+      minutesPerDay,
+    });
+    assert.equal(p.scheduledDays, minutesPerDay === 30 ? 3 : 2);
+    planId = p.planId;
+    expectedStamp = p.stamp;
+  }
+  const rows = (await api('P08')).items;
+  assert.deepEqual(
+    rows.map(x => x.budgetMinutes),
+    [30, 25, 10, 35]
+  );
+  assert.equal(rows[0].timing, 'Overdue');
+  advance('2026-12-19');
+  assert.equal((await api('P05')).plan.planId, planId);
+});
+test('K10 K25 K26 K39–41 K64 K67 K76 • simultaneous commands and independent XP grants', async () => {
+  for (const [ids, total] of [
+    [[], 15],
+    [['42'], 85],
+    [['42', '43', '45'], 125],
+    [['42', '43', '45', '46'], 145],
+  ]) {
+    const { api } = calendar(ids.map(id => [id]));
+    await api.login('learner');
+    await api('L06', {});
+    const commands = await Promise.all(ids.map(id => ready(api, id)));
+    await Promise.all([api('P06', check), ...commands.map(f => f())]);
+    assert.equal((await api('P10')).totalXp, total);
+    if (ids.length === 3) {
+      for (const id of ['46', '47']) await (await ready(api, id))();
+      assert.equal((await api('P10')).totalXp, 165);
+    }
+  }
+  const { api } = calendar([['42']]);
+  await api.login('learner');
+  await api('L06', {});
+  for (const xp of [30, 0])
+    assert.equal(
+      (await (await ready(api, '42', undefined, true))()).xpAwarded,
+      xp
+    );
+  assert.equal((await api('P06', check)).xpAwarded, 65);
+});
+test('K44 K45 K76 • replacement and exemption never generate lesson grants', async () => {
+  for (const list of [['42'], ['45'], ['42', '45']]) {
+    const { api, admin } = calendar(list.map(id => [id]));
+    await api.login('learner');
+    await admin.login('admin');
+    await api('L06', {});
+    if (list.length === 2) {
+      await (
+        await ready(api, '42')
+      )();
+      await api('P06', check);
+    }
+    const lessonId = list.at(-1);
+    const lesson = (await admin('T19')).items.find(
+      l => l.lessonId === lessonId
+    );
+    await admin(
+      'M06',
+      { visibility: 'Hidden', expectedStamp: lesson.stamp, reason: 'Gỡ bài' },
+      { lessonId }
+    );
+    const tasks = (await api('P05')).tasks;
+    if (lessonId === '42') {
+      assert.equal(tasks[0].replacesTaskId, '801');
+      assert.notEqual(tasks[0].studyTaskId, '801');
+    } else {
+      assert.equal(tasks.at(-1).timing, 'Exempt');
+      if (list.length === 1)
+        assert.equal((await api('P06', check)).xpAwarded, 15);
+      else assert.equal((await api('P10')).totalXp, 85);
+    }
+  }
+});
+test('K14 K37 K70 K72 • submitted answers, test redaction, retry and distinct cards', async () => {
+  const server = mockServer({
+    configure(db) {
+      for (const lesson of db.lessons.filter(l =>
+        ['42', '45', '47', '44'].includes(l.lessonId)
+      )) {
+        lesson.blocks = Array.from(
+          { length: lesson.lessonId === '44' ? 20 : 10 },
+          () => structuredClone(lesson.blocks[0])
+        );
+      }
+    },
+  });
+  const api = client(server);
+  await api.login('learner');
+  await api('L06', {});
+  for (const id of ['42', '45', '47', '44']) {
+    let r = await api('L01', {
+      lessonId: id,
+      intent: id === '45' ? 'Test' : 'Study',
+    });
+    const path = { attemptId: r.attemptId },
+      view = await api.get('L02', path);
+    if (id === '45')
+      await api(
+        'L03',
+        {
+          kind: 'Reveal',
+          expectedStamp: r.stamp,
+          blockId: view.blocks[0].blockId,
+        },
+        path,
+        bad('platform.forbidden')
+      );
+    for (const [i, x] of view.blocks.entries()) {
+      assert.equal(r.canComplete, false);
+      const answer =
+        id === '44'
+          ? { kind: 'Progress' }
+          : id === '45'
+            ? { kind: 'Answer', choiceNo: i < 3 ? 1 : 2 }
+            : {
+                kind: 'Answer',
+                answerText:
+                  i < 3
+                    ? 'wrong'
+                    : id === '42'
+                      ? example('L03', 'answer', 0).answerText
+                      : 'The library opens today.',
+              };
+      const submit = () =>
+        api(
+          'L03',
+          { ...answer, blockId: x.blockId, expectedStamp: r.stamp },
+          path
+        );
+      r = await submit();
+      if (id === '44' && i === 18) r = await submit();
+      if (id === '45') assert.equal(r.isCorrect, null);
+      if (i === 2) {
+        const latest = await api.get('L02', path);
+        assert.equal(latest.blocks.filter(x => x.done).length, 3);
+        assert.equal(latest.blocks[3].answerText, null);
+      }
+    }
+    assert(r.canComplete);
+    const result = await api(
+      'L03',
+      { kind: 'Complete', expectedStamp: r.stamp },
+      path
+    );
+    assert(!result.grants.some(g => g.kind === 'Perfect'));
+    if (id === '42') {
+      const retry = await api('L01', {
+        lessonId: id,
+        mode: view.mode,
+        intent: 'Practice',
+        retryOfId: r.attemptId,
+      });
+      const v = await api.get('L02', { attemptId: retry.attemptId });
+      assert(!v.countsForStudy);
+      assert.equal(v.blocks.length, 3);
+    }
+  }
+});
+test('K07 K57 K82 • pinned version, new-version marker and restored credit', async () => {
+  const server = mockServer(),
+    api = client(server),
+    teacher = client(server),
+    admin = client(server);
+  const learner = await api.login('learner');
+  await teacher.login('teacher');
+  await admin.login('admin');
+  const path = { classId };
+  const enrollment = await api('C05', {}, path);
+  await api('L06', {});
+  const first = (await api.get('C08', path)).lessons[0];
+  const l = { lessonId: first.lessonId },
+    old = { ...l, versionId: first.versionId };
+  const completed = await (await ready(api, l.lessonId))();
+  const before = await teacher.get('T14', old);
+  const draft = await teacher('T12', before.draft, l);
+  await teacher(
+    'T15',
+    { expectedStamp: draft.stamp },
+    { ...l, versionId: draft.versionId }
+  );
+  const progress = async () =>
+    (await api.get('C08', path)).lessons.find(x => x.lessonId === l.lessonId);
+  assert((await progress()).hasNewVersion);
+  const attempt = { attemptId: completed.attemptId };
+  assert.equal(
+    (await api.get('L02', attempt)).attempt.versionId,
+    first.versionId
+  );
+  await api('L01', l);
+  assert(!(await progress()).hasNewVersion);
+  await admin(
+    'M07',
+    { reason: 'Gỡ', expectedStamp: before.version.stamp },
+    old
+  );
+  await api.get('L02', attempt, {}, bad('content.not_found'));
+  let expectedStamp = enrollment.stamp;
+  for (const action of ['Remove', 'AllowRejoin']) {
+    const result = await teacher(
+      'T10',
+      { action, expectedStamp },
+      { classId, learnerId: learner.userId }
+    );
+    expectedStamp = result.stamp;
+    await api.get('C08', path, {}, bad('content.not_found'));
+  }
+  await api('C05', {}, path);
+  assert.equal((await api.get('C08', path)).percent, 25);
+});
+
+test('K36 K53 K54 K60 K61 • authority and redaction on session loss', async () => {
+  const server = mockServer(),
+    a = client(server),
+    s = client(server),
+    t = client(server);
+  await a.login('admin');
+  const u = await s.login('learner');
+  await t.login('teacher');
+  await s('M19', {}, {}, bad('platform.forbidden'));
+  const profile = {
+    education: 'Đại học',
+    bio: 'Giáo viên',
+    expectedStamp: null,
+  };
+  await s(
+    'T02',
+    { ...profile, credentialAssetIds: [] },
+    {},
+    bad('validation.failed')
+  );
+  const asset = await t.upload('Video', 'Lesson');
+  await s(
+    'T02',
+    { ...profile, credentialAssetIds: [asset.assetId] },
+    {},
+    bad('studio.invalid_asset')
+  );
+  const reason = 'Nội bộ quản trị';
+  await a(
+    'M11',
+    { state: 'Suspended', expectedStamp: u.stamp, reason },
+    { userId: u.userId }
+  );
+  await s.get('A04', {}, {}, bad('session.expired'));
+  await s('A01');
+  const blocked = await s(
+    'A03',
+    { ...credentials, email: 'learner@example.test' },
+    {},
+    bad('account.suspended')
+  );
+  assert(!JSON.stringify(blocked).includes(reason));
+});
+test('K19 K20 K34 K43 K49 K68 • stable identifiers, cursor scope, audio and private cards', async () => {
+  const server = mockServer(),
+    s = client(server),
+    a = client(server);
+  const u = await s.login('learner');
+  await a.login('admin');
+  await s(
+    'A09',
+    { handle: 'new', expectedStamp: u.stamp },
+    {},
+    bad('validation.failed')
+  );
+  const first = await s.get('P04', {}, { limit: 1 });
+  assert(first.nextCursor);
+  await s.get(
+    'P04',
+    {},
+    { limit: 1, cursor: first.nextCursor, cefr: 'A1' },
+    bad('request.invalid')
+  );
+  const second = await s.get('P04', {}, { limit: 1, cursor: first.nextCursor });
+  assert.notEqual(first.items[0].lessonId, second.items[0].lessonId);
+  await a('M18', { reason: 'Gỡ' }, { assetId: '6001' });
+  await s.get('V06', { assetId: '6001' }, {}, bad('content.not_found'));
+  const w = await s.get('V14', { wordId: '51' });
+  assert.equal(w.audioUsId, null);
+  assert.equal(w.shortMeaningVi, 'đặt');
+  const removing = (await s('V09')).items.map(c =>
+    s(
+      'V11',
+      undefined,
+      { cardId: c.cardId, deckId: c.deckId },
+      {
+        stamp: c.stamp,
+        error: 'deck.last_card_confirmation_required',
+        allowSuccess: true,
+      }
+    )
+  );
+  const results = await Promise.all(removing);
+  assert.equal(results.filter(x => x === undefined).length, 1);
+  assert(results.some(x => x?.code === 'deck.last_card_confirmation_required'));
+  assert.equal((await s('V09')).items.length, 1);
+  await s('L06', {});
+  for (const rating of ['Again', 'Hard', 'Good', 'Easy']) {
+    const c = await s(
+      'V10',
+      { english: rating, vietnamese: 'Thẻ' },
+      { deckId: '7' }
+    );
+    const path = { cardId: c.cardId };
+    const r = await s('V12', { rating, expectedStamp: c.stamp }, path);
+    assert.equal(r.xpAwarded, 2);
+    assert.equal(
+      (await s('V12', { rating, expectedStamp: r.card.stamp }, path)).xpAwarded,
+      0
+    );
+  }
+});
+test('K69 K78 • level boundaries and device timeout', async () => {
+  for (const [points, level] of [
+    [0, 1],
+    [199, 1],
+    [200, 2],
+    [399, 2],
+    [400, 3],
+  ]) {
+    const api = client(
+      mockServer({
+        configure: db =>
+          (db.users[2].entries = [{ points, studyDate: '2026-12-01' }]),
+      })
+    );
+    await api.login('learner');
+    assert.equal((await api('P10')).levelNo, level);
+    assert.equal(
+      (await api.get('P11', {}, { period: 'Week' })).items[0].periodXp,
+      0
+    );
+  }
+  let clock = Date.now();
+  const server = mockServer({ clock: () => clock }),
+    s = client(server),
+    other = client(server);
+  await s.login('learner');
+  await other.login('learner');
+  await s('L06', {});
+  await s('L01', { lessonId: '43' });
+  await s('L01', { lessonId: '44' });
+  clock += 119000;
+  const { transferToken } = await other(
+    'L06',
+    {},
+    {},
+    bad('learning.device_in_use')
+  );
+  clock += 1000;
+  await other('L07', { transferToken }, {}, bad('learning.transfer_expired'));
+  await other('L06', {});
+  await s('L01', { lessonId: '43' }, {}, bad('platform.forbidden'));
+});
+test('K50 K80 • counts by unique word, level and shared topic', async () => {
+  const api = client(
+    mockServer({
+      configure: db => {
+        const path = db.paths.find(p => p.pathId === '25');
+        path.vocabularyItems = [
+          ['A1', '4', '44'],
+          ['A1', '5', '44'],
+          ['A2', '4', '45'],
+        ].map(([level, topic, lesson]) => ({
+          level,
+          wordId: '51',
+          topicIds: [topic],
+          lessonIds: [lesson],
+        }));
+      },
+    })
+  );
+  await api.login('learner');
+  await api('L06', {});
+  const path = { pathId: '25' };
+  await (
+    await ready(api, '44')
+  )();
+  for (const topicId of ['4', '5']) {
+    const { stats, items } = await api.get('V15', path, {
+      level: 'A1',
+      topicId,
+    });
+    assert.equal(items.length, 1);
+    assert(items[0].completed);
+    assert.deepEqual(
+      stats.levels.map(l => l.completedWordCount),
+      [1, 0]
+    );
+    assert.equal(stats.wordCount, 1);
+    assert.equal(stats.completedWordCount, 0);
+  }
+  await (
+    await ready(api, '45')
+  )();
+  assert.equal((await api.get('V15', path)).stats.completedWordCount, 1);
 });

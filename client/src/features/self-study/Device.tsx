@@ -2,22 +2,42 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { HttpError, request } from '../../shared/api/v2';
 import { go } from '../../shared/navigation/useHashRoute';
 export function Device({ children }: { children: ReactNode }) {
+  const [lease, save] = useState(''),
+    [stop, release] = useState(false);
   const [ready, set] = useState(false),
     [error, fail] = useState<Error>(),
     [token, ask] = useState(''),
     [round, retry] = useState(0);
   useEffect(() => {
-    let timer: number;
+    if (stop) return;
+    let timer: number,
+      last = 0;
+    const expired = () => {
+      if (last && Date.now() - last >= 120000) {
+        clearTimeout(timer);
+        set(false);
+        fail(new Error('Quyền học đã hết hạn. Hãy kết nối lại để tiếp tục.'));
+        return true;
+      }
+      return false;
+    };
+    const visible = () => {
+      if (!document.hidden) expired();
+    };
+    document.addEventListener('visibilitychange', visible);
     const controller = new AbortController(),
       signal = controller.signal;
     async function claim(transferToken?: string) {
       try {
-        if (transferToken)
-          await request('transferStudyDevice', {
-            body: { transferToken },
-            signal,
-          });
-        else await request('claimStudyDevice', { body: {}, signal });
+        if (expired()) return;
+        const device = transferToken
+          ? await request('transferStudyDevice', {
+              body: { transferToken },
+              signal,
+            })
+          : await request('claimStudyDevice', { body: {}, signal });
+        last = Date.now();
+        save(device.leaseId);
         set(true);
         fail(undefined);
         ask('');
@@ -34,10 +54,60 @@ export function Device({ children }: { children: ReactNode }) {
     claim(token || undefined);
     return () => {
       clearTimeout(timer);
+      document.removeEventListener('visibilitychange', visible);
       controller.abort();
     };
-  }, [round]);
-  if (ready) return <>{children}</>;
+  }, [round, stop]);
+  // Shared while studying. Never release the server lease beneath another tab.
+  useEffect(() => {
+    if (!ready || stop || !navigator.locks) return;
+    let unlock: () => void;
+    const held = new Promise<void>(resolve => {
+      unlock = resolve;
+    });
+    void navigator.locks.request(
+      'estudy-learning',
+      { mode: 'shared' },
+      () => held
+    );
+    return () => unlock();
+  }, [ready, stop]);
+  useEffect(() => {
+    if (!stop) return;
+    const controller = new AbortController();
+    navigator.locks
+      .request('estudy-learning', { ifAvailable: true }, async lock => {
+        if (lock)
+          await request('releaseStudyDevice', {
+            body: { leaseId: lease },
+            signal: controller.signal,
+          });
+        if (!controller.signal.aborted) go('/');
+      })
+      .catch(e => {
+        if (!controller.signal.aborted) {
+          fail(e);
+          set(false);
+        }
+      });
+    return () => controller.abort();
+  }, [stop]);
+  if (ready)
+    return (
+      <>
+        {children}
+        {navigator.locks && (
+          <div className="bar">
+            <button
+              disabled={stop}
+              onClick={() => release(true)}
+            >
+              Kết thúc phiên học trên máy
+            </button>
+          </div>
+        )}
+      </>
+    );
   if (token && !error)
     return (
       <section
@@ -62,6 +132,8 @@ export function Device({ children }: { children: ReactNode }) {
         {error.message}{' '}
         <button
           onClick={() => {
+            release(false);
+            fail(undefined);
             ask('');
             retry(round + 1);
           }}
