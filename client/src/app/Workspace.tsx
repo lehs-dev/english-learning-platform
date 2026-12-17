@@ -1,0 +1,213 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Brand } from '../shared/ui/Brand';
+import { useHashRoute, go } from '../shared/navigation/useHashRoute';
+import { Session, useAccount } from '../shared/api/session';
+import {
+  csrf,
+  request,
+  clearSession,
+  HttpError,
+  sessionEvents,
+  type Schema,
+} from '../shared/api/v2';
+import { useCommand } from '../shared/api/useQuery';
+import { Status } from '../shared/ui/Remote';
+import LandingPage from '../features/landing/LandingPage';
+import { Access, consumeLink } from '../features/auth/Access';
+import { Goals } from '../features/onboarding/Goals';
+import { Schedule, Today, Xp } from '../features/learner/Plan';
+import { Study } from '../features/self-study/Study';
+const channel =
+  typeof BroadcastChannel !== 'undefined'
+    ? new BroadcastChannel('estudy-session')
+    : null;
+export function Workspace() {
+  const [token] = useState(consumeLink);
+  const [state, set] = useState<{ user?: Schema['Session']; error?: Error }>();
+  const reload = useCallback(async (broadcast = false) => {
+    clearSession();
+    set(undefined);
+    if (broadcast) channel?.postMessage('refresh');
+    try {
+      await csrf();
+      set({ user: await request('getSession', {}) });
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 401) set({});
+      else if (e instanceof Error && e.name !== 'AbortError') set({ error: e });
+    }
+  }, []);
+  useEffect(() => {
+    reload();
+    const change = () => {
+      go('/');
+      reload();
+    };
+    const lost = () => {
+      go('/');
+      reload(true);
+    };
+    channel?.addEventListener('message', change);
+    sessionEvents.addEventListener('invalidate', lost);
+    return () => {
+      channel?.removeEventListener('message', change);
+      sessionEvents.removeEventListener('invalidate', lost);
+      clearSession();
+    };
+  }, [reload]);
+  if (!state)
+    return (
+      <p
+        className="academic-loading"
+        role="status"
+      >
+        Đang kiểm tra phiên…
+      </p>
+    );
+  if (state.error)
+    return (
+      <div className="desk">
+        <p role="alert">
+          {state.error.message}{' '}
+          <button onClick={() => reload()}>Thử lại</button>
+        </p>
+      </div>
+    );
+  return (
+    <Session.Provider value={{ user: state.user, refresh: () => reload(true) }}>
+      <Shell token={token} />
+    </Session.Provider>
+  );
+}
+function Shell({ token }: { token: string }) {
+  const { user, can, refresh } = useAccount(),
+    job = useCommand();
+  const { parts, query, route } = useHashRoute(),
+    [page = '', id, sub] = parts;
+  const params = new URLSearchParams(query);
+  const learn = user?.nextStep === 'Learn',
+    teach = user?.nextStep === 'Teach',
+    admin = user?.nextStep === 'Admin' && can('admin.access');
+  const nav: Record<string, string> = {};
+  if (learn)
+    Object.assign(nav, {
+      '': 'Hôm nay',
+      schedule: 'Lịch học',
+      xp: 'Điểm XP',
+      goals: 'Mục tiêu',
+    });
+  if (!user && !page)
+    return (
+      <LandingPage
+        open={(mode: string) => go('/' + mode)}
+        catalog={[]}
+        catalogLoading={false}
+        catalogCount={undefined}
+        retryCatalog={undefined}
+      />
+    );
+  function screen() {
+    if (page === 'reset' || page === 'confirm')
+      return (
+        <Access
+          mode={page}
+          token={token}
+        />
+      );
+    if (user?.nextStep === 'VerifyEmail')
+      return (
+        <Access
+          mode="verify"
+          token={token}
+        />
+      );
+    if (user?.nextStep === 'Onboarding') return <Goals />;
+    if (learn) {
+      if (page === 'goals') return <Goals />;
+      if (page === 'schedule') return <Schedule />;
+      if (page === 'xp') return <Xp />;
+      if (can('study.learn') && (page === 'study' || page === 'attempt') && id)
+        return (
+          <Study
+            id={id}
+            resume={page === 'attempt'}
+            params={params}
+          />
+        );
+      return <Today />;
+    }
+    if (!user)
+      return (
+        <Access
+          token={token}
+          mode={
+            [
+              'register',
+              'login',
+              'forgot',
+              'verify',
+              'google',
+              'link',
+            ].includes(page)
+              ? page
+              : 'login'
+          }
+        />
+      );
+    return <p role="alert">Không có quyền truy cập.</p>;
+  }
+  return (
+    <div className="desk">
+      <header className="bar">
+        <a
+          href="#/"
+          aria-label="EStudy"
+        >
+          <Brand />
+        </a>
+        {user ? (
+          <div className="bar">
+            <b>{user.displayName}</b>
+            <button
+              disabled={job.busy}
+              onClick={() =>
+                job.run('logout', { body: {} }, () => {
+                  go('/');
+                  refresh();
+                })
+              }
+            >
+              Đăng xuất
+            </button>
+            <Status job={job} />
+          </div>
+        ) : (
+          <div className="bar">
+            <a href="#/login">Đăng nhập</a>
+            <a
+              className="primary action"
+              href="#/register"
+            >
+              Đăng ký
+            </a>
+          </div>
+        )}
+      </header>
+      <div className={Object.keys(nav).length ? 'layout' : ''}>
+        {Object.keys(nav).length > 0 && (
+          <nav aria-label="Điều hướng chính">
+            {Object.entries(nav).map(([key, title]) => (
+              <a
+                key={key}
+                href={'#/' + key}
+                aria-current={page === key ? 'page' : undefined}
+              >
+                {title}
+              </a>
+            ))}
+          </nav>
+        )}
+        <main key={route}>{screen()}</main>
+      </div>
+    </div>
+  );
+}

@@ -7,6 +7,18 @@ const proxy = {
 };
 export default defineConfig({
   define: { __ROUTES__: JSON.stringify(routes) },
+  plugins: [
+    {
+      name: 'estudy-development',
+      apply: 'serve',
+      async configureServer(server) {
+        if (server.config.mode === 'mock') {
+          const { mockServer } = await import('./scripts/mock/server.mjs');
+          server.middlewares.use(mockServer());
+        }
+      },
+    },
+  ],
   esbuild: { jsx: 'automatic' },
   server: { host: 'localhost', port: 5173, strictPort: true, proxy },
   preview: { host: 'localhost', port: 5173, strictPort: true, proxy },

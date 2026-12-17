@@ -76,7 +76,7 @@ function GuestPages({ parts, query, setAuth, catalog, site }) {
   );
 }
 
-export function App() {
+function Demo() {
   const { route, parts, query, resetLink } = useHashRoute();
   const [toast, setToast] = useState('');
   const adminPage = /^\/admin(?:\/|$)/.test(location.pathname);
@@ -207,4 +207,9 @@ export function App() {
       )}
     </>
   );
+}
+import { Workspace } from './Workspace';
+import '../styles/workspace.css';
+export function App() {
+  return import.meta.env.VITE_API_VERSION === '1' ? <Demo /> : <Workspace />;
 }
