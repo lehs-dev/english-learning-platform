@@ -615,6 +615,13 @@ function comments({
       stamp: uuid(),
     };
     db.comments.push(x);
+    if (b.parentId)
+      db.notify(
+        list.find(v => v.commentId === b.parentId).authorId,
+        'Reply',
+        x.commentId,
+        'Có phản hồi cho bình luận của bạn'
+      );
     return reply(show(x));
   }
   const x = list.find(x => x.commentId === path.commentId);

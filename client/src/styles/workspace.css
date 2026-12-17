@@ -270,3 +270,36 @@
     font-size: 16px;
   }
 }
+.desk fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.desk .messages {
+  max-height: 55vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.desk .messages p {
+  align-self: flex-start;
+  white-space: pre-wrap;
+  padding: 12px;
+  background: #eeeadd;
+  border-radius: 14px;
+  max-width: 84%;
+}
+.desk .messages .outgoing {
+  align-self: flex-end;
+  background: #dceee5;
+}
+.desk progress {
+  display: block;
+  max-width: 100%;
+  accent-color: var(--green);
+}
+.discover a {
+  font-weight: 650;
+  text-decoration: underline;
+}

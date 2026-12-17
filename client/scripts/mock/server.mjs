@@ -1,3 +1,4 @@
+import { social, setupSocial, accepted } from './social.mjs';
 import { admin, setupAdmin } from './admin.mjs';
 import { studio } from './studio.mjs';
 import { setupClasses, classes, guard } from './classes.mjs';
@@ -113,6 +114,7 @@ export function mockServer() {
   catalog(db);
   setupClasses(db);
   setupAdmin(db);
+  setupSocial(db);
   return async function middleware(req, res, next) {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/__mail') {
@@ -248,6 +250,14 @@ export function mockServer() {
         reply,
       };
       guard(ctx);
+      if (['S06', 'S07'].includes(id) && !accepted(db, account, path.otherId))
+        deny();
+      if (
+        id[0] === 'S' &&
+        !['S11', 'S10', 'S09'].includes(id) &&
+        !user.session.permissions.includes('social.use')
+      )
+        deny();
       if (id === 'T02' && !user.session.permissions.includes('teacher.apply'))
         deny();
       if (receipt && db.receipts.has(receipt)) {
@@ -300,6 +310,7 @@ export function mockServer() {
       }
       if (id[0] === 'A') return identity(ctx);
       if (id[0] === 'P' || id[0] === 'L') return learning(ctx);
+      if (id[0] === 'S' && id !== 'S11') return social(ctx);
       if (id === 'S11') {
         res.writeHead(200, {
           'Content-Type': 'text/event-stream',
@@ -310,6 +321,18 @@ export function mockServer() {
           send({ recipient, event, only }) {
             if (recipient !== account || (only && only !== session.id)) return;
             if (!db.sessions.has(session.id)) return res.end();
+            if (
+              event.kind === 'MessageCreated' &&
+              !accepted(db, recipient, event.otherId)
+            )
+              return;
+            if (
+              event.notification &&
+              !user.notifications.some(
+                n => n.notificationId === event.notification.notificationId
+              )
+            )
+              return;
             res.write(
               'id: ' +
                 event.eventId +

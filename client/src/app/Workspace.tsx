@@ -21,6 +21,7 @@ import { Library, Ranking, Profile } from '../features/learner/Library';
 import { Dictionary, Decks } from '../features/self-study/Dictionary';
 import { Apply, Teaching } from '../features/teachers/Management';
 import { adminPages, Administration } from '../features/staff/Administration';
+import { Social, useEvents } from '../features/social/Social';
 const channel =
   typeof BroadcastChannel !== 'undefined'
     ? new BroadcastChannel('estudy-session')
@@ -85,6 +86,7 @@ export function Workspace() {
 function Shell({ token }: { token: string }) {
   const { user, can, refresh } = useAccount(),
     job = useCommand();
+  useEvents();
   const { parts, query, route } = useHashRoute(),
     [page = '', id, sub] = parts;
   const params = new URLSearchParams(query);
@@ -108,6 +110,10 @@ function Shell({ token }: { token: string }) {
   if (admin) Object.assign(nav, adminPages(can));
   if (teach) Object.assign(nav, { '': 'Tổng quan', manage: 'Quản lý lớp' });
   if (learn && can('teacher.apply')) nav.apply = 'Đăng ký dạy';
+  if ((learn || teach) && can('social.use'))
+    Object.assign(nav, { friends: 'Bạn bè', chat: 'Tin nhắn' });
+  if (user && !user.onboardingRequired && user.emailVerified)
+    nav.notifications = 'Thông báo';
   if (user) nav.profile = 'Hồ sơ';
   if (!user && !page) return <Welcome />;
   function screen() {
@@ -154,6 +160,19 @@ function Shell({ token }: { token: string }) {
         <Comments
           classId={id}
           lessonId={sub}
+        />
+      );
+    if (
+      user &&
+      (page === 'notifications' ||
+        ((page === 'friends' || page === 'chat') &&
+          can('social.use') &&
+          (learn || teach)))
+    )
+      return (
+        <Social
+          page={page}
+          id={id}
         />
       );
     if (user && page === 'profile') return <Profile />;
