@@ -157,7 +157,7 @@ function act(ctx, a) {
 }
 function start({ user, db, body: b, reply }) {
   const lesson = db.lessons.find(l => l.lessonId === b.lessonId);
-  if (!lesson) missing();
+  if (!lesson || lesson.hidden) missing();
   if (
     b.studyTaskId &&
     !user.day.tasks.some(
@@ -192,7 +192,7 @@ function start({ user, db, body: b, reply }) {
     retryOfId: b.retryOfId ?? null,
     studyTaskId: b.studyTaskId ?? null,
     title: lesson.title,
-    completionRule: lesson.rule,
+    completionRule: mode === 'Read' ? 'Manual' : lesson.rule,
     countsForStudy: intent === 'Study' && mode !== 'Read' && !lesson.classId,
     enrollmentId: lesson.enrollmentId ?? null,
   });
@@ -201,7 +201,7 @@ function start({ user, db, body: b, reply }) {
     attemptId: first ? '501' : db.id(),
     versionId: lesson.versionId,
     lessonId: b.lessonId,
-    canComplete: lesson.rule === 'Manual',
+    canComplete: mode === 'Read' || lesson.rule === 'Manual',
     stamp: first ? view.attempt.stamp : uuid(),
   });
   view.blocks = lesson.blocks.map(({ key, ...block }, index) => {
@@ -251,19 +251,6 @@ export function learning(ctx) {
   };
   const device = user.device;
   switch (id) {
-    case 'P04':
-      return reply(
-        page(
-          db.lessons
-            .filter(l => !l.classId)
-            .map(l =>
-              pick(
-                l,
-                'lessonId title module cefr minutes topicIds availableModes defaultMode'
-              )
-            )
-        )
-      );
     case 'P12':
       return reply(options);
     case 'P07': {

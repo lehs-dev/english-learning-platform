@@ -114,6 +114,17 @@ export function seed(db) {
     );
     if (name === 'Learner') {
       user.day = example('P05');
+      user.preferences = {
+        currentLevel: 'A2',
+        targetLevel: 'B1',
+        minutesPerDay: 30,
+        accent: 'US',
+        utcOffset: '+07:00',
+        inRanking: true,
+        allowFriendRequests: true,
+        stamp: uuid(),
+        onboardedAt: new Date().toISOString(),
+      };
       user.cards = example('V09', 'decks').items;
       user.decks = [
         { deckId: '7', title: 'Đi làm' },

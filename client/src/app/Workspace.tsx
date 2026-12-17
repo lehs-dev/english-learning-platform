@@ -17,6 +17,8 @@ import { Access, consumeLink } from '../features/auth/Access';
 import { Goals } from '../features/onboarding/Goals';
 import { Schedule, Today, Xp } from '../features/learner/Plan';
 import { Study } from '../features/self-study/Study';
+import { Library, Ranking, Profile } from '../features/learner/Library';
+import { Dictionary, Decks } from '../features/self-study/Dictionary';
 const channel =
   typeof BroadcastChannel !== 'undefined'
     ? new BroadcastChannel('estudy-session')
@@ -92,9 +94,15 @@ function Shell({ token }: { token: string }) {
     Object.assign(nav, {
       '': 'Hôm nay',
       schedule: 'Lịch học',
+      lessons: 'Tự học',
+      paths: 'Lộ trình',
+      decks: 'Bộ từ & ôn tập',
+      ranking: 'Xếp hạng',
       xp: 'Điểm XP',
       goals: 'Mục tiêu',
     });
+  if (!user || learn) nav.dictionary = 'Từ điển';
+  if (user) nav.profile = 'Hồ sơ';
   if (!user && !page)
     return (
       <LandingPage
@@ -121,7 +129,30 @@ function Shell({ token }: { token: string }) {
         />
       );
     if (user?.nextStep === 'Onboarding') return <Goals />;
+    if (['dictionary', 'sounds', 'affixes', 'verbs'].includes(page))
+      return (
+        <Dictionary
+          page={page}
+          id={id}
+        />
+      );
+    if (user && page === 'profile') return <Profile />;
     if (learn) {
+      if (['lessons', 'paths', 'progress', 'oxford'].includes(page))
+        return (
+          <Library
+            page={page}
+            id={id}
+          />
+        );
+      if (page === 'ranking') return <Ranking />;
+      if (page === 'decks' || (page === 'review' && can('study.learn')))
+        return (
+          <Decks
+            id={id}
+            review={page === 'review'}
+          />
+        );
       if (page === 'goals') return <Goals />;
       if (page === 'schedule') return <Schedule />;
       if (page === 'xp') return <Xp />;

@@ -1,4 +1,4 @@
-import { catalog } from './catalog.mjs';
+import { catalog, vocabulary, explore, asset } from './catalog.mjs';
 import { createHash } from 'node:crypto';
 import { routes } from '../routes.mjs';
 import {
@@ -246,6 +246,15 @@ export function mockServer() {
         const old = db.receipts.get(receipt);
         if (old.fingerprint !== fingerprint) fail(409, 'request.key_conflict');
         return send(old.status, old.result);
+      }
+      if (id[0] === 'V') return vocabulary(ctx);
+      if (['P01', 'P02', 'P03', 'P04'].includes(id)) return explore(ctx);
+      if (id === 'L04') {
+        const a = user.attempts.find(
+          a => a.view.attempt.attemptId === path.attemptId
+        );
+        if (!a?.view.blocks.some(b => b.assetId === path.assetId)) missing();
+        return asset(ctx, path.assetId);
       }
       if (id[0] === 'A') return identity(ctx);
       if (id[0] === 'P' || id[0] === 'L') return learning(ctx);
