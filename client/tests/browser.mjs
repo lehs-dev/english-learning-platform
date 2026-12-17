@@ -73,7 +73,8 @@ try {
       await page.goto(origin + '/#/dictionary');
       await page.getByRole('searchbox').fill('set');
       await click('Tìm');
-      await visible('đặt');
+      await page.getByRole('link', { name: /set ·/ }).first().click();
+      await visible('He set his bag');
       await page.goto(origin);
       await visible('Không cần tài khoản');
       assert(!calls.some(r => r.method() !== 'GET'));

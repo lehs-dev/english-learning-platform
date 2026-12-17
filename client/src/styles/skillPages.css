@@ -287,16 +287,99 @@
 .dictionary-entry {
   align-items: start;
 }
-.dictionary-entry audio {
-  display: block;
-  width: 100%;
-  height: 38px;
+@media (min-width: 951px) {
+  .book-columns.dictionary-entry {
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  }
 }
-.dictionary-entry .slip article {
-  padding: 8px 0;
+.dictionary-entry .headword,
+.dictionary-entry .pronunciation-row > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.desk .paper .headword h1 {
+  font-size: 30px;
+}
+@media (min-width: 650px) {
+  .dictionary-entry .headword form {
+    width: auto;
+    margin-left: auto;
+  }
+}
+.dictionary-entry .headword > b,
+.dictionary-entry .pronunciation-row b,
+.dictionary-entry .headword > small {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+.desk .dictionary-entry .headword > small {
+  background: #e6ebff;
+  color: #2c4897;
+}
+.dictionary-entry .pronunciation-row > div {
+  background: #fff8;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 0 4px;
+  min-height: 36px;
+}
+.desk .dictionary-entry .pronunciation-row :is(button, small) {
+  margin-left: auto;
+  margin-right: 4px;
+}
+.desk .dictionary-entry .pronunciation-row button {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: none;
+  background: transparent;
+}
+.desk .dictionary-entry .pronunciation-row button:hover {
+  background: var(--stock);
+}
+.dictionary-entry .senses summary {
+  cursor: pointer;
+  color: #36467a;
+  font-size: 12px;
+  font-weight: 650;
+}
+.dictionary-entry .senses article {
+  position: relative;
+  padding: 10px 0 0 34px;
+  font-size: 12px;
+}
+.dictionary-entry .senses article > span {
+  position: absolute;
+  left: 0;
+  top: 12px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  width: 24px;
+  height: 24px;
+  font-weight: 700;
 }
 .dictionary-entry .slip h3 {
-  margin: 5px 0;
+  margin: 3px 0;
+  font-size: 15px;
+}
+.desk .dictionary-entry .slip h3 small {
+  display: inline;
+}
+.dictionary-entry .sense-example {
+  padding: 7px 10px;
+  margin-block: 7px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
 }
 @media (max-width: 1250px) {
   .desk .topic-grid,
@@ -396,6 +479,7 @@
 .notebook .book-streak:before {
   grid-row: 1/3;
 }
+.notebook .book-streak b,
 .notebook .book-streak small {
   grid-column: 2;
 }

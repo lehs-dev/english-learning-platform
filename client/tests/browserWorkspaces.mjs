@@ -65,6 +65,15 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await visible('Kế hoạch hôm nay');
     await visible('chặng đường đến');
     await capture('home');
+    assert(
+      await p
+        .locator('.book-streak')
+        .evaluate(
+          streak =>
+            streak.querySelector('small').getBoundingClientRect().top >=
+            streak.querySelector('b').getBoundingClientRect().bottom
+        )
+    );
     for (const [route, label] of [
       ['typing', 'Môi trường công việc'],
       ['vocabulary', 'Oxford 3000'],
@@ -157,9 +166,14 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await button('Kết thúc phiên học trên máy');
     await p.waitForURL('**/#/');
     await open('dictionary');
+    await visible('He set his bag');
+    await button('Nghe set giọng US');
+    await p.waitForFunction(
+      () => document.querySelector('.dictionary-entry audio')?.duration > 0
+    );
     await p.getByRole('searchbox').fill('set');
     await button('Tìm');
-    await p.getByRole('heading', { name: /set/ }).first().click();
+    await p.getByRole('link', { name: /set ·/ }).first().click();
     await visible('He set his bag');
     if (wide) await p.setViewportSize({ width: 1892, height: 944 });
     await capture('dictionary');

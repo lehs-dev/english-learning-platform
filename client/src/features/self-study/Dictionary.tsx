@@ -1,7 +1,7 @@
 import { PageTitle, useSummaryData } from '../learner/Notebook';
 import { SkillArt } from '../../shared/ui/SkillArt';
 import { Lesson } from '../learner/Library';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { List, Remote, Status, Search, fields } from '../../shared/ui/Remote';
 import { useAccount } from '../../shared/api/session';
@@ -19,6 +19,105 @@ function Sound({ id }: { id: string | null }) {
     <small>Chưa có âm mẫu</small>
   );
 }
+const grammarLabels = new Map(
+  Object.entries({
+    verb: 'Động từ',
+    noun: 'Danh từ',
+    adjective: 'Tính từ',
+    adverb: 'Trạng từ',
+    pronoun: 'Đại từ',
+    preposition: 'Giới từ',
+    conjunction: 'Liên từ',
+    determiner: 'Từ hạn định',
+    interjection: 'Thán từ',
+  })
+);
+const partLabel = (name: string) =>
+  grammarLabels.get(name.toLowerCase()) ?? name;
+
+function Pronunciations({ word }: { word: Schema['Word'] }) {
+  const player = useRef<HTMLAudioElement>(null);
+  const [error, fail] = useState(false);
+  async function play(id: string) {
+    const audio = player.current;
+    if (!audio) return;
+    fail(false);
+    audio.src = urlFor('getDictionaryAudio', { assetId: id });
+    try {
+      await audio.play();
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) fail(true);
+    }
+  }
+  return (
+    <>
+      <audio ref={player} />
+      <div className="split pronunciation-row">
+        {(
+          [
+            ['US', word.ipaUs, word.audioUsId],
+            ['UK', word.ipaUk, word.audioUkId],
+          ] as const
+        ).map(([accent, ipa, audioId]) => (
+          <div key={accent}>
+            <b>{accent}</b> {ipa}
+            {audioId ? (
+              <button
+                type="button"
+                onClick={() => play(audioId)}
+                aria-label={'Nghe ' + word.headword + ' giọng ' + accent}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="17"
+                  height="17"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path d="M3 9h4l5-5v16l-5-5H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" />
+                </svg>
+              </button>
+            ) : (
+              <small>Chưa có âm mẫu</small>
+            )}
+          </div>
+        ))}
+      </div>
+      {error && (
+        <p role="alert">Không phát được âm mẫu. Nhấn loa để thử lại.</p>
+      )}
+    </>
+  );
+}
+
+function FeaturedWord() {
+  const verbs = useQuery('listIrregularVerbs', { query: { limit: 1 } });
+  return (
+    <Remote data={verbs}>
+      {v =>
+        v.items.length ? (
+          <Word wordId={v.items[0].wordId} />
+        ) : (
+          <section className="paper taped">
+            <h2>
+              <SkillArt kind="Dictionary" />
+              Tìm nghĩa và cách phát âm.
+            </h2>
+            <p>
+              Chọn chiều tra, nhập một từ và nhấn Tìm để xem ví dụ và các cụm từ
+              liên quan.
+            </p>
+          </section>
+        )
+      }
+    </Remote>
+  );
+}
+
 function Word({ wordId }: { wordId: string }) {
   const { user } = useAccount(),
     data = useQuery('getWord', { path: { wordId } });
@@ -30,96 +129,121 @@ function Word({ wordId }: { wordId: string }) {
         <>
           <div className="book-columns dictionary-entry">
             <section className="paper taped">
-              <h1>
-                {w.headword} · {w.displayLevel}
-              </h1>
-              <h2>{w.shortMeaningVi}</h2>
-              <p>{w.explanationVi}</p>
-              <div className="split">
-                <div>
-                  UK {w.ipaUk}
-                  <Sound id={w.audioUkId} />
-                </div>
-                <div>
-                  US {w.ipaUs}
-                  <Sound id={w.audioUsId} />
-                </div>
-              </div>
-              <Remote data={decks}>
-                {d =>
-                  d.items.length ? (
-                    <form
-                      className="bar"
-                      onSubmit={e =>
-                        job.run(
-                          'saveCard',
-                          {
-                            path: { deckId: fields(e)('deck') },
-                            body: { wordId },
-                          },
-                          () => job.notify('Đã lưu cả mục từ.')
-                        )
-                      }
-                    >
-                      <select
-                        aria-label="Bộ từ"
-                        name="deck"
-                      >
-                        {d.items.map(x => (
-                          <option
-                            value={x.deckId}
-                            key={x.deckId}
-                          >
-                            {x.title}
-                          </option>
-                        ))}
-                      </select>
-                      <button disabled={job.busy}>Lưu từ</button>
-                    </form>
-                  ) : (
-                    <a href="#/decks">Tạo bộ từ</a>
-                  )
-                }
-              </Remote>
-              <Status job={job} />
-              <div className="tabs">
-                {w.forms.map(x => (
-                  <span key={x.label}>
-                    {x.label} · {x.form}
-                  </span>
+              <div className="headword">
+                <h1 lang="en">{w.headword}</h1>
+                {w.displayLevel && <b>{w.displayLevel}</b>}
+                {w.partsOfSpeech.map(pos => (
+                  <small key={pos}>{partLabel(pos)}</small>
                 ))}
+                <Remote data={decks}>
+                  {d =>
+                    d.items.length ? (
+                      <form
+                        className="bar"
+                        onSubmit={e =>
+                          job.run(
+                            'saveCard',
+                            {
+                              path: { deckId: fields(e)('deck') },
+                              body: { wordId },
+                            },
+                            () => job.notify('Đã lưu cả mục từ.')
+                          )
+                        }
+                      >
+                        <select
+                          aria-label="Bộ từ"
+                          name="deck"
+                        >
+                          {d.items.map(x => (
+                            <option
+                              value={x.deckId}
+                              key={x.deckId}
+                            >
+                              {x.title}
+                            </option>
+                          ))}
+                        </select>
+                        <button disabled={job.busy}>Lưu từ</button>
+                      </form>
+                    ) : (
+                      <a href="#/decks">Tạo bộ từ</a>
+                    )
+                  }
+                </Remote>
               </div>
+              <Status job={job} />
+              <Pronunciations word={w} />
+              {w.affixes.length > 0 && (
+                <div className="tabs">
+                  <b>Cấu tạo từ</b>
+                  {w.affixes.map(a => (
+                    <a
+                      key={a.affixId}
+                      href={'#/affixes/' + a.affixId}
+                    >
+                      {a.form} · {a.meaningVi}
+                    </a>
+                  ))}
+                </div>
+              )}
+              {w.shortMeaningVi && <h2>{w.shortMeaningVi}</h2>}
+              {w.explanationVi && <p>{w.explanationVi}</p>}
+              {w.forms.length > 0 && (
+                <div className="tabs">
+                  {w.forms.map(x => (
+                    <span key={x.label + x.form}>
+                      {x.label} · {x.form}
+                    </span>
+                  ))}
+                </div>
+              )}
               {w.groups.map(g => (
-                <div
-                  className="slip"
+                <details
+                  open
+                  className="slip senses"
                   key={g.partOfSpeech}
                 >
-                  <h2>{g.partOfSpeech}</h2>
-                  {g.senses.map(s => (
+                  <summary>
+                    {partLabel(g.partOfSpeech)} · {g.senses.length} nghĩa
+                  </summary>
+                  {g.senses.map((s, i) => (
                     <article key={s.senseId}>
+                      <span>{i + 1}</span>
                       <h3>
-                        {s.meaningVi} {s.cefr}
+                        {s.meaningVi} <small>{s.cefr}</small>
                       </h3>
-                      <p>
-                        {s.definitionEn} {s.explanationVi}
-                      </p>
+                      {s.definitionEn && <p lang="en">{s.definitionEn}</p>}
+                      {s.explanationVi && <p>{s.explanationVi}</p>}
                       {s.examples.map(e => (
-                        <p key={e.textEn}>
-                          {e.textEn} · {e.textVi}
-                        </p>
+                        <div
+                          key={e.textEn}
+                          className="sense-example"
+                        >
+                          <b lang="en">{e.textEn}</b>
+                          <small>{e.textVi}</small>
+                        </div>
                       ))}
                       {[s.synonyms, s.antonyms].map(
                         (xs, i) =>
                           xs.length > 0 && (
                             <p key={i}>
                               {i ? 'Trái nghĩa' : 'Đồng nghĩa'} ·{' '}
-                              {xs.map(y => y.headword).join(', ')}
+                              {xs
+                                .map(
+                                  y =>
+                                    y.headword +
+                                    (y.meaningVi
+                                      ? ' (' + y.meaningVi + ')'
+                                      : '')
+                                )
+                                .join(', ')}
                             </p>
                           )
                       )}
                     </article>
                   ))}
-                </div>
+                </details>
               ))}
             </section>
             <div className="stack">
@@ -131,7 +255,7 @@ function Word({ wordId }: { wordId: string }) {
                 {!w.family.length && <p>Chưa có từ liên quan.</p>}
                 {w.family.map(f => (
                   <div key={f.partOfSpeech}>
-                    <small>{f.partOfSpeech}</small>
+                    <small>{partLabel(f.partOfSpeech)}</small>
                     {f.words.map(y => (
                       <a
                         className="slip"
@@ -168,8 +292,9 @@ function Word({ wordId }: { wordId: string }) {
     </Remote>
   );
 }
-const summary = (w: Schema['WordSummary']) => (
+const summary = (w: Schema['WordSummary'], onClick?: () => void) => (
   <a
+    onClick={onClick}
     key={w.wordId}
     href={'#/dictionary/' + w.wordId}
   >
@@ -322,28 +447,20 @@ export function Dictionary({ id, page }: { id?: string; page: string }) {
         <a href="#/affixes">Tiền tố và hậu tố</a>
         <a href="#/sounds">Bảng IPA</a>
       </PageTitle>
-      {page === 'dictionary' && id && !q ? (
-        <Word wordId={id} />
+      {page === 'dictionary' && !q ? (
+        id ? (
+          <Word wordId={id} />
+        ) : (
+          <FeaturedWord />
+        )
       ) : (
         <section className="paper taped">
-          {page === 'dictionary' && !q && (
-            <>
-              <h2>
-                <SkillArt kind="Dictionary" />
-                Tìm nghĩa và cách phát âm.
-              </h2>
-              <p>
-                Chọn chiều tra, nhập một từ và nhấn Tìm để xem ví dụ và các cụm
-                từ liên quan.
-              </p>
-            </>
-          )}
           {page === 'affixes' ? (
             id ? (
               <List
                 id="getAffixWords"
                 input={{ path: { affixId: id }, query: { q } }}
-                render={summary}
+                render={w => summary(w)}
               />
             ) : (
               <List
@@ -364,10 +481,13 @@ export function Dictionary({ id, page }: { id?: string; page: string }) {
               id="listIrregularVerbs"
               input={{ query: { q } }}
               render={v => (
-                <p key={v.wordId}>
+                <a
+                  key={v.wordId}
+                  href={'#/dictionary/' + v.wordId}
+                >
                   {v.infinitive} · {v.pastSimple.join(', ')} ·{' '}
                   {v.pastParticiple.join(', ')} · {v.meaningVi}
-                </p>
+                </a>
               )}
             />
           ) : (
@@ -375,7 +495,9 @@ export function Dictionary({ id, page }: { id?: string; page: string }) {
               <List
                 id="searchDictionary"
                 input={{ query: { q, direction } }}
-                render={summary}
+                render={w =>
+                  summary(w, w.wordId === id ? () => set('') : undefined)
+                }
               />
             )
           )}
