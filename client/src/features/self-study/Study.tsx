@@ -24,7 +24,7 @@ function Lesson({ id, resume, params }: Props) {
     task = params.get('task') || undefined;
   const lessons = useQuery(
     'listLessons',
-    task ? { query: { limit: 100 } } : null
+    task && !params.has('mode') ? { query: { limit: 100 } } : null
   );
   const mode =
     (params.get('mode') as Schema['Mode']) ||

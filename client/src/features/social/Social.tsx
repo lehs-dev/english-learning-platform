@@ -301,8 +301,11 @@ export function Social({ page, id }: { page: string; id?: string }) {
       </section>
     );
   return (
-    <section className="sheet">
-      <h1>Bạn bè</h1>
+    <section className="paper pink">
+      <h2>Bạn bè.</h2>
+      <p>
+        Tên tìm bạn　<b>@{user?.handle}</b> · {user?.publicCode}
+      </p>
       <Search
         label="@tên hoặc mã số"
         onSearch={search}

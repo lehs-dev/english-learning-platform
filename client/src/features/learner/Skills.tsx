@@ -1,0 +1,492 @@
+import { subjectArt } from './lessonLabels';
+import { useState } from 'react';
+import { PageTitle } from './Notebook';
+import { Lesson, levels, modes } from './Library';
+import { useQuery } from '../../shared/api/useQuery';
+import { useAccount } from '../../shared/api/session';
+import { SkillArt } from '../../shared/ui/SkillArt';
+import { List, Remote, Search } from '../../shared/ui/Remote';
+import type { Schema } from '../../shared/api/v2';
+
+function LevelFilter({
+  value,
+  set,
+}: {
+  value?: Schema['Level'];
+  set: (v?: Schema['Level']) => void;
+}) {
+  return (
+    <div className="tabs">
+      <button
+        aria-pressed={!value}
+        onClick={() => set()}
+      >
+        Tất cả
+      </button>
+      {levels.map(l => (
+        <button
+          key={l}
+          aria-pressed={l === value}
+          onClick={() => set(l)}
+        >
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+function PathLink({ p }: { p: Schema['Path'] }) {
+  return (
+    <a
+      className="slip path-link"
+      href={'#/paths/' + p.pathId}
+    >
+      <span className="bar">
+        <strong>
+          {p.minLevel}
+          {p.maxLevel !== p.minLevel && '–' + p.maxLevel}
+        </strong>
+        <SkillArt kind="Roadmap" />
+      </span>
+      <b>{p.title}</b>
+      <small>{p.lessonCount} bài　→</small>
+    </a>
+  );
+}
+export function Typing() {
+  const topics = useQuery('listTopics', {
+    query: { module: 'Typing', limit: 100 },
+  });
+  return (
+    <>
+      <PageTitle
+        page="typing"
+        action={
+          <a
+            className="action"
+            href="#/lessons?module=Typing"
+          >
+            Tất cả bài gõ →
+          </a>
+        }
+      >
+        <span>Nghe và gõ theo câu mẫu</span>
+        <span>Kiểm tra từng câu</span>
+        <a href="#/progress">Lịch sử học</a>
+      </PageTitle>
+      <section className="paper taped graph level-list">
+        <h2>
+          <SkillArt kind="Roadmap" />
+          Lộ trình đề xuất.
+        </h2>
+        <List
+          id="listPaths"
+          input={{ query: { kind: 'Guided', module: 'Typing' } }}
+          render={p => (
+            <PathLink
+              key={p.pathId}
+              p={p}
+            />
+          )}
+          empty="Chưa có lộ trình gõ câu. Bạn có thể chọn bài theo chủ đề bên dưới."
+        />
+      </section>
+      <Remote data={topics}>
+        {v => {
+          const groups = new Map<string, Schema['Topic'][]>();
+          for (const t of v.items) {
+            if (v.items.some(c => c.parentId === t.topicId)) continue;
+            const name =
+              v.items.find(x => x.topicId === t.parentId)?.title ??
+              'Chủ đề luyện gõ';
+            groups.set(name, [...(groups.get(name) ?? []), t]);
+          }
+          return (
+            <>
+              {[...groups].map(([title, items], i) => (
+                <section
+                  className={'paper ' + (i % 2 ? 'peach taped' : 'sand')}
+                  key={title}
+                >
+                  <div className="bar">
+                    <h2>
+                      <SkillArt kind={i % 2 ? 'Teacher' : 'Home'} />
+                      {title}.
+                    </h2>
+                    <b>{items.length} chủ đề</b>
+                  </div>
+                  <div className="topic-grid">
+                    {items.map(t => (
+                      <a
+                        className="slip"
+                        href={'#/lessons?module=Typing&topic=' + t.topicId}
+                        key={t.topicId}
+                      >
+                        <SkillArt kind={subjectArt(t.title, 'Roadmap')} />
+                        <span>
+                          {t.title}
+                          <small>Chọn bài →</small>
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                </section>
+              ))}
+              {(!groups.size || v.nextCursor) && (
+                <a href="#/lessons?module=Typing">Tìm bài theo chủ đề →</a>
+              )}
+            </>
+          );
+        }}
+      </Remote>
+    </>
+  );
+}
+export function Vocabulary() {
+  const { can } = useAccount();
+  const sets = useQuery('listPaths', {
+    query: { kind: 'Vocabulary', limit: 100 },
+  });
+  return (
+    <>
+      <PageTitle page="vocabulary">
+        <a href="#/decks">Từ vựng của tôi</a>
+        <a
+          aria-current="page"
+          href="#/vocabulary"
+        >
+          Từ vựng đề xuất
+        </a>
+        <a href="#/oxford">Tìm bộ từ</a>
+      </PageTitle>
+      <section className="paper sand taped">
+        <h2>
+          <SkillArt kind="Vocabulary" />
+          Bộ từ vựng đề xuất.
+        </h2>
+        <Remote data={sets}>
+          {v => {
+            const featured = v.items
+              .filter(p => /oxford/i.test(p.title))
+              .slice(0, 2);
+            function card(p: Schema['Path']) {
+              const info = p.vocabulary;
+              return (
+                <a
+                  key={p.pathId}
+                  className="slip word-set"
+                  href={'#/paths/' + p.pathId}
+                >
+                  <div className="bar">
+                    <h2>{p.title}</h2>
+                    <SkillArt kind={subjectArt(p.title, 'Vocabulary')} />
+                  </div>
+                  <div className="bar">
+                    <span>
+                      {p.minLevel}–{p.maxLevel}
+                    </span>
+                    <strong>
+                      {info
+                        ? info.completedWordCount + '/' + info.wordCount + ' từ'
+                        : p.lessonCount + ' bài'}
+                    </strong>
+                  </div>
+                  {info && (
+                    <progress
+                      max={info.wordCount || 1}
+                      value={info.completedWordCount}
+                      aria-label={p.title}
+                    />
+                  )}
+                </a>
+              );
+            }
+            return (
+              <>
+                <div className="featured-sets">
+                  <div className="slip word-set">
+                    <div className="bar">
+                      <h2>Bộ từ của bạn</h2>
+                      <SkillArt kind="Vocabulary" />
+                    </div>
+                    <p>Lưu từ khi tra nghĩa hoặc tạo thẻ của riêng bạn.</p>
+                    <div className="bar">
+                      <a
+                        href="#/decks"
+                        className="action"
+                      >
+                        ＋ Tạo bộ từ
+                      </a>
+                      {can('study.learn') && <a href="#/review">Ôn tập →</a>}
+                    </div>
+                  </div>
+                  {featured.map(card)}
+                </div>
+                <div className="topic-grid">
+                  {v.items.filter(p => !featured.includes(p)).map(card)}
+                </div>
+                {v.nextCursor && <a href="#/oxford">Xem tất cả bộ từ →</a>}
+              </>
+            );
+          }}
+        </Remote>
+      </section>
+      <section className="paper sky shelf">
+        <h2>
+          <SkillArt kind="Teacher" />
+          Luyện tập theo chủ đề.
+        </h2>
+        <List
+          id="listLessons"
+          input={{ query: { module: 'Vocab' } }}
+          render={l => (
+            <Lesson
+              key={l.lessonId}
+              item={l}
+            />
+          )}
+        />
+      </section>
+    </>
+  );
+}
+export function Grammar() {
+  const [cefr, set] = useState<Schema['Level']>(),
+    [core, select] = useState(false);
+  return (
+    <>
+      <PageTitle
+        page="grammar"
+        action={
+          <a
+            href="#/paths"
+            className="action"
+          >
+            Lộ trình của tôi →
+          </a>
+        }
+      >
+        <button
+          aria-pressed={!core}
+          onClick={() => select(false)}
+        >
+          Theo trình độ
+        </button>
+        <button
+          aria-pressed={core}
+          onClick={() => select(true)}
+        >
+          Ngữ pháp cốt lõi
+        </button>
+      </PageTitle>
+      <section className="paper sand taped grammar-list">
+        <div className="bar">
+          <h2>
+            <SkillArt kind="Grammar" />
+            {core ? 'Ngữ pháp cốt lõi' : (cefr ?? 'Tất cả trình độ')}.
+          </h2>
+          <LevelFilter
+            value={cefr}
+            set={set}
+          />
+        </div>
+        {core ? (
+          <List
+            id="listPaths"
+            input={{ query: { kind: 'Core', module: 'Grammar', cefr } }}
+            render={p => (
+              <PathLink
+                key={p.pathId}
+                p={p}
+              />
+            )}
+          />
+        ) : (
+          <List
+            id="listLessons"
+            input={{ query: { module: 'Grammar', cefr } }}
+            render={l => (
+              <Lesson
+                key={l.lessonId}
+                item={l}
+              />
+            )}
+          />
+        )}
+      </section>
+      <section className="paper sky level-list">
+        <h2>
+          <SkillArt kind="Roadmap" />
+          Học theo lộ trình.
+        </h2>
+        <List
+          id="listPaths"
+          input={{ query: { module: 'Grammar' } }}
+          render={p => (
+            <PathLink
+              key={p.pathId}
+              p={p}
+            />
+          )}
+        />
+      </section>
+    </>
+  );
+}
+export function Reading() {
+  const [cefr, set] = useState<Schema['Level']>();
+  return (
+    <>
+      <PageTitle page="reading">
+        <span>Đọc bài song ngữ</span>
+        <span>Dịch hai chiều Anh – Việt</span>
+        <span>Kiểm tra từng câu</span>
+      </PageTitle>
+      <LevelFilter
+        value={cefr}
+        set={set}
+      />
+      <div className="split">
+        {(['Sentence', 'Passage'] as const).map((module, i) => (
+          <section
+            className="paper reading-shelf"
+            key={module}
+          >
+            <div className="bar">
+              <h2>
+                <SkillArt kind={i ? 'Reading' : 'Messages'} />
+                {i ? 'Dịch đoạn văn.' : 'Dịch từng câu.'}
+              </h2>
+              <a
+                className="action"
+                href={'#/lessons?module=' + module}
+              >
+                Tất cả bài →
+              </a>
+            </div>
+            <p>
+              {i
+                ? 'Đọc đối chiếu hai ngôn ngữ hoặc thử dịch một đoạn.'
+                : 'Chọn một chủ đề và chiều dịch để luyện từng câu.'}
+            </p>
+            <List
+              id="listLessons"
+              input={{ query: { module, cefr, limit: i ? 3 : 6 } }}
+              render={l => (
+                <Lesson
+                  key={l.lessonId}
+                  item={l}
+                />
+              )}
+            />
+          </section>
+        ))}
+      </div>
+      <section className="paper mint shelf taped">
+        <h2>
+          <SkillArt kind="Reading" />
+          Đọc & dịch báo song ngữ.
+        </h2>
+        <List
+          id="listLessons"
+          input={{ query: { module: 'News', cefr } }}
+          render={l => (
+            <Lesson
+              key={l.lessonId}
+              item={l}
+            />
+          )}
+        />
+      </section>
+    </>
+  );
+}
+export function Videos() {
+  const [q, search] = useState(''),
+    [cefr, set] = useState<Schema['Level']>();
+  const { can } = useAccount();
+  return (
+    <>
+      <PageTitle page="videos">
+        <Search
+          label="Tìm video"
+          onSearch={search}
+        />
+        <LevelFilter
+          value={cefr}
+          set={set}
+        />
+      </PageTitle>
+      <div className="video-shelf">
+        <List
+          id="listLessons"
+          input={{ query: { module: 'Video', q: q || undefined, cefr } }}
+          header={v => {
+            const first = v.items[0];
+            if (!first) return null;
+            return (
+              <>
+                <div className="book-columns">
+                  <section className="paper taped">
+                    <h2>
+                      <SkillArt kind="Video" />
+                      Gợi ý bắt đầu.
+                    </h2>
+                    <div className="video-preview">
+                      <div className="poster">
+                        <SkillArt kind={subjectArt(first.title, 'Video')} />
+                      </div>
+                      <div>
+                        <h2>{first.title}</h2>
+                        <p>
+                          {first.cefr} · {first.minutes} phút
+                        </p>
+                        {can('study.learn') && (
+                          <a
+                            className="action"
+                            href={
+                              '#/study/' +
+                              first.lessonId +
+                              '?mode=' +
+                              first.defaultMode
+                            }
+                          >
+                            ▷ Bắt đầu
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                  <section className="paper sand">
+                    <h2>Cách luyện tập.</h2>
+                    {first.availableModes.map(m =>
+                      can('study.learn') ? (
+                        <a
+                          key={m}
+                          className="slip"
+                          href={'#/study/' + first.lessonId + '?mode=' + m}
+                        >
+                          <SkillArt kind={m === 'Quiz' ? 'Grammar' : 'Video'} />
+                          {modes[m]} →
+                        </a>
+                      ) : (
+                        <span key={m}>{modes[m]}</span>
+                      )
+                    )}
+                  </section>
+                </div>
+                <h2>Khám phá.</h2>
+              </>
+            );
+          }}
+          render={l => (
+            <Lesson
+              key={l.lessonId}
+              item={l}
+            />
+          )}
+        />
+      </div>
+    </>
+  );
+}

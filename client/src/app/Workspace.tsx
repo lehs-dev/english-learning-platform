@@ -1,3 +1,12 @@
+import {
+  Typing,
+  Grammar,
+  Vocabulary,
+  Reading,
+  Videos,
+} from '../features/learner/Skills';
+import { PlanPanels } from '../features/learner/Today';
+import { PageTitle } from '../features/learner/Notebook';
 import { Notebook } from '../features/learner/Notebook';
 import { useState, useEffect, useCallback } from 'react';
 import { Brand } from '../shared/ui/Brand';
@@ -108,12 +117,12 @@ function Shell({ token }: { token: string }) {
     teach = user?.nextStep === 'Teach',
     admin = user?.nextStep === 'Admin' && can('admin.access');
   const nav: Record<string, string> = {};
-  if (!user || learn) nav.dictionary = 'Từ điển';
+  if (!user) nav.dictionary = 'Từ điển';
   if (!user || learn) nav['khoa-hoc'] = 'Lớp học';
   if (admin) Object.assign(nav, adminPages(can));
   if (teach) Object.assign(nav, { '': 'Tổng quan', manage: 'Quản lý lớp' });
-  if (learn && can('teacher.apply')) nav.apply = 'Đăng ký dạy';
-  if ((learn || teach) && can('social.use'))
+
+  if (teach && can('social.use'))
     Object.assign(nav, { friends: 'Bạn bè', chat: 'Tin nhắn' });
   if (user && !user.onboardingRequired && user.emailVerified)
     nav.notifications = unread ? 'Thông báo •' : 'Thông báo';
@@ -166,6 +175,22 @@ function Shell({ token }: { token: string }) {
           lessonId={sub}
         />
       );
+    if (learn && page === 'friends' && can('social.use'))
+      return (
+        <>
+          <PageTitle page="friends">
+            <a href="#/progress">Lịch sử</a>
+            <a href="#/ranking">Xếp hạng</a>
+            <a href="#/xp">Điểm XP</a>
+            <a href="#/notifications">Bảng tin</a>
+          </PageTitle>
+          <PlanPanels />
+          <div className="split">
+            <Xp />
+            <Social page={page} />
+          </div>
+        </>
+      );
     if (
       user &&
       (page === 'notifications' ||
@@ -184,9 +209,15 @@ function Shell({ token }: { token: string }) {
     if (teach) return <Teaching page={page} />;
     if (learn && can('teacher.apply') && page === 'apply') return <Apply />;
     if (learn) {
+      if (page === 'typing') return <Typing />;
+      if (page === 'vocabulary') return <Vocabulary />;
+      if (page === 'grammar') return <Grammar />;
+      if (page === 'reading') return <Reading />;
+      if (page === 'videos') return <Videos />;
       if (['lessons', 'paths', 'progress', 'oxford'].includes(page))
         return (
           <Library
+            params={params}
             page={page}
             id={id}
           />

@@ -211,6 +211,7 @@ function Demo() {
 import { Workspace } from './Workspace';
 import '../styles/workspace.css';
 import '../styles/notebook.css';
+import '../styles/skillPages.css';
 export function App() {
   return import.meta.env.VITE_API_VERSION === '1' ? <Demo /> : <Workspace />;
 }

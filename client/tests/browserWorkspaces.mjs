@@ -47,6 +47,86 @@ export async function workspaces({ browser, page, width, origin, stream }) {
   try {
     const learner = await actor('learner');
     const { open, button, visible, fill, p, fits } = learner;
+    // Compare the wide learner workspace with a narrow stacked layout.
+    const wide = width === 1280;
+    if (wide) await p.setViewportSize({ width: 1892, height: 944 });
+    const capture = async name => {
+      await p
+        .locator('main [role=status]')
+        .first()
+        .waitFor({ state: 'hidden' });
+      await fits();
+      assert.equal(await p.locator('main [role=alert]').count(), 0);
+      if (process.env.ESTUDY_SHOTS)
+        await p.screenshot({
+          path: '/tmp/estudy-' + name + '-' + (wide ? 1892 : width) + '.png',
+        });
+    };
+    await visible('Kế hoạch hôm nay');
+    await visible('chặng đường đến');
+    await capture('home');
+    for (const [route, label] of [
+      ['typing', 'Môi trường công việc'],
+      ['vocabulary', 'Oxford 3000'],
+      ['grammar', 'Động từ to be'],
+      ['sounds', 'Nguyên âm đơn'],
+      ['reading', 'The benefits of learning English'],
+      ['videos', 'Gợi ý bắt đầu'],
+      ['friends', 'Tên tìm bạn'],
+      ['paths', 'Mục lục'],
+      ['profile', 'Quyền riêng tư'],
+    ]) {
+      if (wide) await p.locator('nav a[href="#/' + route + '"]').click();
+      else await p.getByLabel('Chuyển màn hình').selectOption(route);
+      await visible(label);
+      await capture(route);
+      if (route === 'typing') {
+        await p
+          .getByRole('link', { name: /Du lịch/ })
+          .first()
+          .click();
+        await p.locator('main .lesson-link').first().waitFor();
+        await fits();
+      }
+      if (route === 'vocabulary') {
+        await p
+          .getByRole('link', { name: /Oxford 3000/ })
+          .first()
+          .click();
+        await visible('set ·');
+        await fits();
+      }
+      if (route === 'grammar') {
+        await button('Ngữ pháp cốt lõi');
+        await p.locator('.grammar-list .path-link').first().waitFor();
+      }
+      if (route === 'paths') {
+        await p.locator('.chapters button').nth(1).click();
+        await visible('Chương 2/');
+      }
+      if (route === 'sounds') {
+        await button('Anh – Anh');
+        await visible('/ɒ/');
+        await p.getByRole('button', { name: /sheep/ }).click();
+        await visible('Luyện âm /iː/');
+        const duration = await p
+          .locator('main audio')
+          .first()
+          .evaluate(async a => {
+            await a.play();
+            a.pause();
+            return a.duration;
+          });
+        assert(duration > 0 && Number.isFinite(duration));
+      }
+      if (route === 'videos') {
+        await p.getByRole('searchbox').fill('chào');
+        await button('Tìm');
+        await visible('Chào hỏi và làm quen');
+        await p.getByText('Ở quán cà phê').first().waitFor({ state: 'hidden' });
+      }
+    }
+    if (wide) await p.setViewportSize({ width, height: 860 });
     await open('study/46');
     await visible('Ghi âm trên máy');
     const sent = [];
@@ -74,6 +154,9 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await button('Tìm');
     await p.getByRole('heading', { name: /set/ }).first().click();
     await visible('He set his bag');
+    if (wide) await p.setViewportSize({ width: 1892, height: 944 });
+    await capture('dictionary');
+    if (wide) await p.setViewportSize({ width, height: 860 });
     await fits();
     await open('decks');
     const retryKeys = [];

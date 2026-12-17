@@ -1,20 +1,13 @@
+import { PageTitle, useSummaryData } from './Notebook';
+import { PlanProgress } from './Today';
 import { useState } from 'react';
 import { List, Search, Remote, Status, fields } from '../../shared/ui/Remote';
 import { useAccount } from '../../shared/api/session';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import type { Schema } from '../../shared/api/v2';
 import { SkillArt } from '../../shared/ui/SkillArt';
-export const modules = {
-  Typing: 'Gõ câu',
-  Vocab: 'Từ vựng',
-  Grammar: 'Ngữ pháp',
-  Pronounce: 'Phát âm',
-  Sentence: 'Dịch câu',
-  Passage: 'Đọc và dịch',
-  News: 'Báo song ngữ',
-  Video: 'Video',
-  Class: 'Lớp học',
-};
+import { modules, artFor, subjectArt } from './lessonLabels';
+export { modules };
 export const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
 export const modes = {
   Typing: 'Gõ câu',
@@ -29,11 +22,15 @@ export const modes = {
   EnVi: 'Anh → Việt',
   Read: 'Đọc',
 };
-function Lesson({ item: l }: { item: Schema['LessonCard'] }) {
+export function Lesson({ item: l }: { item: Schema['LessonCard'] }) {
   const { can } = useAccount();
   return (
-    <article className="bar">
-      <SkillArt kind={l.module} />
+    <article className="slip lesson-link">
+      <SkillArt
+        kind={
+          l.module === 'Video' ? subjectArt(l.title, 'Video') : artFor(l.module)
+        }
+      />
       <div>
         <small>
           {modules[l.module]} · {l.cefr} · {l.minutes} phút
@@ -64,72 +61,188 @@ function Lesson({ item: l }: { item: Schema['LessonCard'] }) {
     </article>
   );
 }
-function Path({ pathId }: { pathId: string }) {
+function Path({ pathId, initial }: { pathId: string; initial: string | null }) {
+  const [group, choose] = useState(initial);
+  const { day } = useSummaryData()!;
+  const plan = day.value?.plan;
+
   const path = useQuery('getPath', { path: { pathId } });
   const [level, set] = useState<Schema['Level']>();
   return (
     <Remote data={path}>
-      {p => (
-        <>
-          <h1>{p.title}</h1>
-          <p>
-            Phiên bản {p.versionNo} · {p.lessonCount} bài
-          </p>
-          {p.vocabulary && (
-            <>
-              <h2>
-                {p.vocabulary.completedWordCount}/{p.vocabulary.wordCount} từ
-              </h2>
-              <div className="bar">
-                <button onClick={() => set(undefined)}>Tất cả</button>
-                {p.vocabulary.levels.map(s => (
-                  <button
-                    key={s.level}
-                    aria-pressed={level === s.level}
-                    onClick={() => set(s.level)}
+      {p => {
+        const chapter = p.groups.find(g => g.groupId === group) ?? p.groups[0];
+        return (
+          <div className="book-columns">
+            <div className="stack">
+              <section className="paper mint">
+                <div className="bar">
+                  <h1>{p.title}</h1>
+                  <a
+                    className="action"
+                    href="#/goals"
                   >
-                    {s.level} · {s.completedWordCount}/{s.wordCount}
+                    Đổi mục tiêu
+                  </a>
+                </div>
+                {plan?.pathId === pathId && (
+                  <>
+                    <PlanProgress plan={plan} />
+                    <a href="#/schedule">
+                      {plan.dailyMinutes} phút mỗi ngày · Xem lịch →
+                    </a>
+                  </>
+                )}
+                <p>
+                  Phiên bản {p.versionNo} · {p.lessonCount} bài
+                </p>
+                {p.vocabulary && (
+                  <>
+                    <h2>
+                      {p.vocabulary.completedWordCount}/{p.vocabulary.wordCount}{' '}
+                      từ
+                    </h2>
+                    <div className="bar">
+                      <button onClick={() => set(undefined)}>Tất cả</button>
+                      {p.vocabulary.levels.map(s => (
+                        <button
+                          key={s.level}
+                          aria-pressed={level === s.level}
+                          onClick={() => set(s.level)}
+                        >
+                          {s.level} · {s.completedWordCount}/{s.wordCount}
+                        </button>
+                      ))}
+                    </div>
+                    <List
+                      id="getVocabularyProgress"
+                      input={{ path: { pathId }, query: { level } }}
+                      render={w => (
+                        <a
+                          key={w.level + w.word.wordId}
+                          href={'#/dictionary/' + w.word.wordId}
+                        >
+                          {w.completed ? '✓ ' : ''}
+                          {w.word.headword} · {w.level} ·{' '}
+                          {w.word.shortMeaningVi}
+                        </a>
+                      )}
+                    />
+                  </>
+                )}
+              </section>
+              {chapter ? (
+                <section className="paper taped">
+                  <small>
+                    Chương {chapter.sortNo}/{p.groups.length}
+                  </small>
+                  <h1>{chapter.title}</h1>
+                  <div className="lesson-pair">
+                    {chapter.items.map(x => (
+                      <Lesson
+                        key={x.sortNo}
+                        item={x.lesson}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ) : (
+                <p>Chưa có chương nào.</p>
+              )}
+            </div>
+            <section className="paper sand path-index">
+              <h2>
+                <SkillArt kind="Grammar" />
+                Mục lục.
+              </h2>
+              <div className="chapters">
+                {p.groups.map(g => (
+                  <button
+                    key={g.groupId}
+                    aria-pressed={g === chapter}
+                    onClick={() => choose(g.groupId)}
+                  >
+                    <small>
+                      Chương {g.sortNo} · {g.items.length} bài
+                    </small>
+                    {g.title}
                   </button>
                 ))}
               </div>
-              <List
-                id="getVocabularyProgress"
-                input={{ path: { pathId }, query: { level } }}
-                render={w => (
-                  <a
-                    key={w.level + w.word.wordId}
-                    href={'#/dictionary/' + w.word.wordId}
-                  >
-                    {w.completed ? '✓ ' : ''}
-                    {w.word.headword} · {w.level} · {w.word.shortMeaningVi}
-                  </a>
-                )}
-              />
-            </>
-          )}
-          {p.groups.map(g => (
-            <div key={g.groupId}>
-              <h2>{g.title}</h2>
-              {g.items.map(x => (
-                <Lesson
-                  key={x.sortNo}
-                  item={x.lesson}
-                />
-              ))}
-            </div>
-          ))}
-        </>
-      )}
+            </section>
+          </div>
+        );
+      }}
     </Remote>
   );
 }
-export function Library({ page, id }: { page: string; id?: string }) {
+export function Library({
+  page,
+  id,
+  params,
+}: {
+  page: string;
+  id?: string;
+  params: URLSearchParams;
+}) {
+  const { day } = useSummaryData()!;
+  const plan = day.value?.plan;
+  const preset = Object.keys(modules).find(
+    k => k === params.get('module') && k !== 'Class'
+  ) as Schema['Module'] | undefined;
   const [q, find] = useState(''),
     [cefr, set] = useState<Schema['Level']>(),
-    [module, choose] = useState<Schema['Module']>(),
-    [topicId, topic] = useState('');
-  const topics = useQuery('listTopics', { query: { module, limit: 100 } });
-  const query = { q, cefr, module, topicId: topicId || undefined };
+    [module, choose] = useState(preset),
+    [topicId, topic] = useState(params.get('topic') ?? '');
+  const roadmap = page === 'paths';
+  const detail = roadmap && !params.has('all');
+  const topics = useQuery(
+    'listTopics',
+    detail || page === 'progress' ? null : { query: { module, limit: 100 } }
+  );
+  const query = {
+    q: q || undefined,
+    cefr,
+    module,
+    topicId: topicId || undefined,
+  };
+  if (detail && (id || plan || day.loading || day.error))
+    return (
+      <>
+        <PageTitle
+          page="paths"
+          action={
+            <a
+              className="action"
+              href="#/paths?all"
+            >
+              Đổi lộ trình
+            </a>
+          }
+        >
+          <a href="#/schedule">Bài học mỗi ngày</a>
+          <a href="#/progress">Lịch sử</a>
+          <a href="#/paths">Lộ trình của tôi</a>
+        </PageTitle>
+        {id ? (
+          <Path
+            pathId={id}
+            initial={params.get('group')}
+          />
+        ) : (
+          <Remote data={day}>
+            {d =>
+              d.plan && (
+                <Path
+                  pathId={d.plan.pathId}
+                  initial={params.get('group')}
+                />
+              )
+            }
+          </Remote>
+        )}
+      </>
+    );
   return (
     <section className="sheet">
       <div className="bar">
@@ -153,8 +266,6 @@ export function Library({ page, id }: { page: string; id?: string }) {
             </article>
           )}
         />
-      ) : id ? (
-        <Path pathId={id} />
       ) : (
         <>
           <h1>
@@ -300,101 +411,151 @@ export function Profile() {
   const data = useQuery('getPreferences', u?.nextStep === 'Learn' ? {} : null);
   if (!u) return null;
   return (
-    <section className="sheet">
-      <h1>Hồ sơ</h1>
-      <p>
-        @{u.handle} · {u.publicCode}
-      </p>
-      <form
-        onSubmit={e => {
-          const get = fields(e);
-          job.run(
-            'patchProfile',
-            {
-              body: {
-                displayName: get('name'),
-                avatarUrl: get('avatar') || null,
-                expectedStamp: u.stamp,
-              },
-            },
-            refresh
-          );
-        }}
-      >
-        <label>
-          Tên hiển thị
-          <input
-            required
-            name="name"
-            defaultValue={u.displayName}
-          />
-        </label>
-        <label>
-          Đường dẫn ảnh đại diện
-          <input
-            type="url"
-            name="avatar"
-            defaultValue={u.avatarUrl ?? ''}
-          />
-        </label>
-        <button disabled={job.busy}>Cập nhật hồ sơ</button>
-      </form>
-      <Remote data={data}>
-        {({ preferences: p }) =>
-          p && (
-            <form
-              onSubmit={e => {
-                const get = fields(e);
-                job.run(
-                  'patchPreferences',
-                  {
-                    body: {
-                      accent: get('accent') as Schema['Accent'],
-                      inRanking: !!get('rank'),
-                      allowFriendRequests: !!get('friends'),
-                      expectedStamp: p.stamp,
-                    },
+    <>
+      <PageTitle page="profile">
+        <span>Hồ sơ</span>
+        {u.nextStep === 'Learn' && (
+          <>
+            <a href="#/goals">Trình độ & mục tiêu</a>
+            {u.permissions.includes('social.use') && (
+              <a href="#/friends">Bạn bè</a>
+            )}
+            <a href="#/xp">Điểm XP</a>
+          </>
+        )}
+      </PageTitle>
+      <div className={u.nextStep === 'Learn' ? 'split' : 'stack'}>
+        <section className="paper pink taped">
+          <h2>
+            <SkillArt kind="Settings" />
+            Hồ sơ.
+          </h2>
+          <p>
+            @{u.handle} · {u.publicCode}
+          </p>
+          <form
+            onSubmit={e => {
+              const get = fields(e);
+              job.run(
+                'patchProfile',
+                {
+                  body: {
+                    displayName: get('name'),
+                    avatarUrl: get('avatar') || null,
+                    expectedStamp: u.stamp,
                   },
-                  () => {
-                    data.reload();
-                    job.notify('Đã lưu cài đặt.');
-                  }
-                );
-              }}
-            >
-              <h2>Cài đặt</h2>
-              <label>
-                Giọng đọc
-                <select
-                  name="accent"
-                  defaultValue={p.accent}
-                >
-                  <option>US</option>
-                  <option>UK</option>
-                </select>
-              </label>
-              <label className="option">
-                <input
-                  type="checkbox"
-                  name="rank"
-                  defaultChecked={p.inRanking}
-                />
-                Hiện trên bảng xếp hạng
-              </label>
-              <label className="option">
-                <input
-                  type="checkbox"
-                  name="friends"
-                  defaultChecked={p.allowFriendRequests}
-                />
-                Nhận lời mời kết bạn
-              </label>
-              <button disabled={job.busy}>Lưu cài đặt</button>
-            </form>
-          )
-        }
-      </Remote>
+                },
+                refresh
+              );
+            }}
+          >
+            <label>
+              Tên hiển thị
+              <input
+                required
+                name="name"
+                defaultValue={u.displayName}
+              />
+            </label>
+            <label>
+              Đường dẫn ảnh đại diện
+              <input
+                type="url"
+                name="avatar"
+                defaultValue={u.avatarUrl ?? ''}
+              />
+            </label>
+            <button disabled={job.busy}>Cập nhật hồ sơ</button>
+          </form>
+        </section>
+        <Remote data={data}>
+          {({ preferences: p }) =>
+            p && (
+              <form
+                onSubmit={e => {
+                  const get = fields(e);
+                  job.run(
+                    'patchPreferences',
+                    {
+                      body: {
+                        accent: get('accent') as Schema['Accent'],
+                        inRanking: !!get('rank'),
+                        allowFriendRequests: !!get('friends'),
+                        expectedStamp: p.stamp,
+                      },
+                    },
+                    () => {
+                      data.reload();
+                      job.notify('Đã lưu cài đặt.');
+                    }
+                  );
+                }}
+              >
+                <section className="paper graph peach">
+                  <div className="bar">
+                    <h2>
+                      <SkillArt kind="Roadmap" />
+                      Mục tiêu.
+                    </h2>
+                    <a
+                      className="action"
+                      href="#/goals"
+                    >
+                      Chỉnh sửa
+                    </a>
+                  </div>
+                  <div className="slip">
+                    {p.currentLevel} → {p.targetLevel}　·　{p.minutesPerDay}{' '}
+                    phút mỗi ngày
+                  </div>
+                </section>
+                <section className="paper sky">
+                  <h2>
+                    <SkillArt kind="Pronunciation" />
+                    Giọng tiếng Anh.
+                  </h2>
+                  <label>
+                    Giọng đọc
+                    <select
+                      name="accent"
+                      defaultValue={p.accent}
+                    >
+                      <option value="US">Anh – Mỹ</option>
+                      <option value="UK">Anh – Anh</option>
+                    </select>
+                  </label>
+                </section>
+                <section className="paper mint graph">
+                  <h2>Quyền riêng tư.</h2>
+                  <label className="option">
+                    <input
+                      type="checkbox"
+                      name="rank"
+                      defaultChecked={p.inRanking}
+                    />
+                    Hiện trên bảng xếp hạng
+                  </label>
+                  <label className="option">
+                    <input
+                      type="checkbox"
+                      name="friends"
+                      defaultChecked={p.allowFriendRequests}
+                    />
+                    Nhận lời mời kết bạn
+                  </label>
+                  <button
+                    className="primary"
+                    disabled={job.busy}
+                  >
+                    Lưu cài đặt
+                  </button>
+                </section>
+              </form>
+            )
+          }
+        </Remote>
+      </div>
       <Status job={job} />
-    </section>
+    </>
   );
 }

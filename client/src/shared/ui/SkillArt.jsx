@@ -1,5 +1,149 @@
 // Static, decorative artwork shared by the lesson, course and landing views.
 const drawing = {
+  Cafe: (
+    <g>
+      <ellipse
+        cx="92"
+        cy="111"
+        rx="74"
+        ry="13"
+        fill="#786499"
+      />
+      <path
+        fill="none"
+        d="M126 56h21q36 5-4 36h-25"
+        strokeWidth="11"
+        stroke="#fff8ea"
+      />
+      <path
+        d="M30 40h108q0 73-54 73T30 40"
+        fill="#fff7df"
+      />
+      <ellipse
+        cx="84"
+        cy="42"
+        rx="52"
+        ry="10"
+        fill="#774730"
+      />
+      <path
+        stroke="#fff7df"
+        strokeWidth="5"
+        fill="none"
+        d="M74 33q-14-9 0-25m20 21q-9-8 0-22"
+      />
+      <path
+        fill="#e47761"
+        d="M69 70q4-12 15-3 15-10 16 3 0 8-16 21-15-13-15-21"
+      />
+    </g>
+  ),
+  Shopping: (
+    <g>
+      <path
+        d="M40 41h98l16 77H29z"
+        fill="#eb759e"
+      />
+      <path
+        d="M65 50V35q0-40 46-17l3 32"
+        fill="none"
+        stroke="#a04e82"
+        strokeWidth="9"
+      />
+      <path
+        d="M106 63h55l8 56h-69"
+        fill="#ffcf79"
+      />
+      <path
+        d="M118 72q20 36 31 0"
+        stroke="white"
+        fill="none"
+        strokeWidth="5"
+      />
+    </g>
+  ),
+  Health: (
+    <g>
+      <path
+        d="M71 41V17h48v24"
+        stroke="#716447"
+        strokeWidth="9"
+        fill="none"
+      />
+      <rect
+        x="27"
+        y="32"
+        width="136"
+        height="84"
+        rx="13"
+        fill="#45a386"
+      />
+      <path
+        d="M66 73h58M95 45v57"
+        stroke="#fff9ec"
+        strokeWidth="16"
+      />
+      <path
+        d="M26 103h32l6-12 14 28 8-17h65"
+        fill="none"
+        stroke="#ff9c89"
+        strokeWidth="5"
+      />
+    </g>
+  ),
+  Nature: (
+    <g>
+      <circle
+        cx="84"
+        cy="66"
+        r="55"
+        fill="#82bbd2"
+      />
+      <path
+        d="m40 34 37-12 13 14-22 15-6 18-31-10zm45 31 33 8-12 37-10 7-6-20-13-12z"
+        fill="#a3d49d"
+      />
+      <path
+        d="M116 118q-7-56 56-74 7 64-56 74"
+        fill="#27806a"
+      />
+      <path
+        d="m116 118 41-54"
+        stroke="#fff9da"
+        strokeWidth="4"
+      />
+    </g>
+  ),
+  Briefcase: (
+    <g>
+      <path
+        d="M71 46V19h48v27"
+        stroke="#944532"
+        strokeWidth="10"
+        fill="none"
+      />
+      <rect
+        x="22"
+        y="35"
+        width="146"
+        height="81"
+        rx="9"
+        fill="#cb5737"
+      />
+      <path
+        d="M22 61q73 32 146 0V35H22"
+        fill="#ec855c"
+      />
+      <rect
+        x="83"
+        y="70"
+        width="24"
+        height="21"
+        rx="4"
+        fill="#ffdc8a"
+      />
+    </g>
+  ),
   Home: (
     <g>
       <path

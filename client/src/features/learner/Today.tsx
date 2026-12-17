@@ -25,7 +25,14 @@ function Greeting({ d }: { d: Schema['Day'] }) {
     index = (date.getUTCDay() + 6) % 7;
   return (
     <section className="paper ribbon greeting">
-      <h1>Chào {user?.displayName}, học tiếp nhé.</h1>
+      <h1>
+        Chào {user?.displayName}, học tiếp nhé.
+        <img
+          className="study-owl"
+          alt=""
+          src="/owl-estudy.svg"
+        />
+      </h1>
       <div className="attendance">
         <time dateTime={d.studyDate}>
           <small>Tháng {date.getUTCMonth() + 1}</small>
@@ -138,6 +145,11 @@ export function PlanPanels() {
   const { day } = useSummaryData()!,
     plan = day.value?.plan,
     path = useQuery('getPath', plan ? { path: { pathId: plan.pathId } } : null);
+  const lessons = new Map(
+    path.value?.groups.flatMap(g =>
+      g.items.map(({ lesson }) => [lesson.lessonId, lesson] as const)
+    )
+  );
   return (
     <Remote data={day}>
       {d => {
@@ -168,6 +180,7 @@ export function PlanPanels() {
                 d.tasks.map(t => (
                   <Task
                     key={t.studyTaskId}
+                    lesson={lessons.get(t.lessonId)}
                     task={t}
                   />
                 ))

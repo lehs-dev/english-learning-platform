@@ -1,3 +1,4 @@
+import { modules, artFor } from './lessonLabels';
 import { SkillArt } from '../../shared/ui/SkillArt';
 import { useState } from 'react';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
@@ -64,14 +65,30 @@ const timing = {
   Cancelled: 'Đã thay',
   Exempt: 'Được miễn',
 };
-export function Task({ task: t }: { task: Schema['Task'] }) {
+export function Task({
+  task: t,
+  lesson,
+}: {
+  task: Schema['Task'];
+  lesson?: Schema['LessonCard'];
+}) {
   const { can } = useAccount();
   return (
     <article className="task-line slip">
-      <SkillArt kind={t.completedAttemptId ? 'Progress' : 'Grammar'} />
+      <SkillArt
+        kind={
+          t.completedAttemptId
+            ? 'Progress'
+            : lesson
+              ? artFor(lesson.module)
+              : 'Grammar'
+        }
+      />
       <div>
         <small>
-          {t.studyDate} · {timing[t.timing]}{' '}
+          {lesson
+            ? modules[lesson.module]
+            : t.studyDate + ' · ' + timing[t.timing]}{' '}
           {t.replacesTaskId && '· Bài thay thế'}
         </small>
         <h2>{t.title}</h2>
@@ -84,7 +101,13 @@ export function Task({ task: t }: { task: Schema['Task'] }) {
         !['Cancelled', 'Exempt'].includes(t.timing) && (
           <a
             className="action primary"
-            href={'#/study/' + t.lessonId + '?task=' + t.studyTaskId}
+            href={
+              '#/study/' +
+              t.lessonId +
+              '?task=' +
+              t.studyTaskId +
+              (lesson ? '&mode=' + lesson.defaultMode : '')
+            }
           >
             Học ngay →
           </a>
