@@ -1,3 +1,4 @@
+import { sample } from './speech.mjs';
 import { materials } from './materials.mjs';
 import { readFileSync } from 'node:fs';
 import {
@@ -42,8 +43,8 @@ const translation = {
 };
 export function catalog(db) {
   db.assets = new Map();
+  sample(db, word.headword, 'US', true, '6001');
   for (const [assetId, file, kind, type] of [
-    ['6001', 'speech/01.wav', 'Audio', 'audio/wav'],
     ['6002', 'cafe.mp4', 'Video', 'video/mp4'],
     ['6003', 'work.mp4', 'Video', 'video/mp4'],
     ['6004', 'greetings.mp4', 'Video', 'video/mp4'],
@@ -278,7 +279,15 @@ export function explore(ctx) {
         db.topics.filter(
           t =>
             (!q.parentId || q.parentId === t.parentId) &&
-            (!q.module || related.some(l => l.topicIds.includes(t.topicId)))
+            (!q.module ||
+              related.some(
+                l =>
+                  l.topicIds.includes(t.topicId) ||
+                  db.topics.some(
+                    c =>
+                      c.parentId === t.topicId && l.topicIds.includes(c.topicId)
+                  )
+              ))
         )
       )
     );
@@ -432,15 +441,19 @@ export function vocabulary(ctx) {
               q.accent === 'UK' ||
               !['/ɒ/', '/ɪə/', '/eə/', '/ʊə/'].includes(s.symbol)
           )
-          .map(s => ({
+          .map(({ samples, ...s }) => ({
             ...s,
+            audioId:
+              db.assets.get(samples[q.accent])?.asset.state === 'Ready'
+                ? samples[q.accent]
+                : null,
             symbol:
               q.accent === 'US' && s.symbol === '/əʊ/' ? '/oʊ/' : s.symbol,
             accent: q.accent,
           })),
       });
     case 'V06':
-      if (path.assetId !== '6001') missing();
+      if (!db.assets.get(path.assetId)?.dictionary) missing();
       return asset(ctx, path.assetId);
     case 'V07':
       return reply(
@@ -540,7 +553,17 @@ export function vocabulary(ctx) {
       if (path.wordId !== word.wordId) {
         const other = db.words.find(w => w.wordId === path.wordId);
         if (!other) missing();
-        return reply(other);
+        return reply({
+          ...other,
+          ...Object.fromEntries(
+            ['audioUsId', 'audioUkId'].map(k => [
+              k,
+              db.assets.get(other[k])?.asset.state === 'Ready'
+                ? other[k]
+                : null,
+            ])
+          ),
+        });
       }
       return reply({
         ...word,

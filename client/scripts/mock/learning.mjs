@@ -274,6 +274,7 @@ function start({ membership, user, db, body: b, reply }) {
       blockId: first ? '201' : db.id(),
       sortNo: index + 1,
     };
+    if (mode === 'Shadowing' && v.kind === 'Typing') v.kind = 'Sound';
     if (mode === 'Read') {
       v.kind = 'Text';
       v.required = false;

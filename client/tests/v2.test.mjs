@@ -1163,3 +1163,29 @@ test('K50 K80 • counts by unique word, level and shared topic', async () => {
   )();
   assert.equal((await api.get('V15', path)).stats.completedWordCount, 1);
 });
+test('Learner notebook • lesson cards, bilingual words, paths and protected dictation audio', async () => {
+  const api = client(mockServer());
+  await api.login('learner');
+  const day = await api('P05');
+  const { groups } = await api.get('P03', { pathId: day.plan.pathId });
+  const lessons = groups.flatMap(g => g.items.map(i => i.lesson));
+  assert(day.tasks.every(t => lessons.some(l => l.lessonId === t.lessonId)));
+  const vocab = await api.get('P02', {}, { kind: 'Vocabulary', limit: 100 });
+  const trip = vocab.items.find(p => p.title === 'Du lịch');
+  const words = await api.get('V15', { pathId: trip.pathId });
+  assert.equal(words.items.length, trip.vocabulary.wordCount);
+  const word = await api.get('V14', { wordId: words.items[0].word.wordId });
+  assert.equal(word.headword, words.items[0].word.headword);
+  assert(word.audioUsId && word.audioUkId && word.audioUsId !== word.audioUkId);
+  await api('L06', {});
+  const { lessonId } = lessons.find(l => l.module === 'Typing');
+  for (const mode of ['Dictation', 'Shadowing']) {
+    const { attemptId } = await api('L01', { lessonId, mode });
+    const { blocks } = await api.get('L02', { attemptId });
+    const { assetId } = blocks[0];
+    assert(assetId);
+    if (mode === 'Dictation') assert.equal(blocks[0].textEn, null);
+    await api.get('L04', { attemptId, assetId });
+    await api('V06', undefined, { assetId }, bad('content.not_found'));
+  }
+});

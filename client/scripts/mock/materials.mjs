@@ -7,6 +7,7 @@ import {
   pronunciationDetails,
 } from '../../src/features/self-study/catalog.js';
 import { contentDefault } from '../../src/features/self-study/data/authoredCatalog.js';
+import { sample } from './speech.mjs';
 import { schedule } from './calendar.mjs';
 import { uuid } from './contract.mjs';
 
@@ -82,7 +83,14 @@ export function materials(db, word) {
       textEn: en,
       textVi: vi,
     }));
-    const l = lesson('Typing', p.title, p.level, id, ['Typing'], blocks);
+    const l = lesson(
+      'Typing',
+      p.title,
+      p.level,
+      id,
+      ['Typing', 'Dictation', 'Shadowing'],
+      blocks.map(b => ({ ...b, assetId: sample(db, b.textEn) }))
+    );
     path(p.title, guided ? 'Guided' : 'Topic', p.level, [l], id);
     if (!guided)
       lesson(
@@ -157,8 +165,8 @@ export function materials(db, word) {
         ipaUk: w.ipa,
         ipaUs: w.ipaUS,
         explanationVi: null,
-        audioUkId: null,
-        audioUsId: null,
+        audioUkId: sample(db, w.en, 'UK', true),
+        audioUsId: sample(db, w.en, 'US', true),
         forms: w.forms.map(form => ({ form, label: 'Biến thể' })),
         groups: [
           {
@@ -250,7 +258,10 @@ export function materials(db, word) {
       example +
       ' · ' +
       (pronunciationDetails[symbol]?.[0] ?? 'Tập đọc từ mẫu thật chậm.'),
-    audioId: symbol === 'e' ? '6001' : null,
+    samples: {
+      UK: sample(db, example, 'UK', true),
+      US: sample(db, example, 'US', true),
+    },
     exampleSenseId: symbol === 'e' ? '111' : null,
   }));
 }
