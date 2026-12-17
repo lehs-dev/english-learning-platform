@@ -21,6 +21,7 @@ import '../styles/application.css';
 import '../styles/selfStudyWorkspace.css';
 import '../styles/learnerSettings.css';
 import '../styles/staffWorkspace.css';
+import '../styles/learningStudio.css';
 
 const StaffPortal = lazy(() =>
   import('../features/staff/StaffPortal.jsx').then(({ StaffPortal }) => ({

@@ -4,6 +4,8 @@ import {
   normalizeAnswerText,
 } from '../../shared/formatting/answerText.ts';
 import { Brand } from '../../shared/ui/Brand.jsx';
+import { SkillArt } from '../../shared/ui/SkillArt.jsx';
+import { skillByRoute } from '../self-study/StudyUI.jsx';
 import { contentDefault } from '../self-study/data/authoredCatalog.js';
 
 import '../../styles/landing.css';
@@ -361,9 +363,12 @@ export default function LandingPage({
   const m = visible.find(x => x.id === selected) || visible[0];
   const published = catalog;
   const scroll = id =>
-    document
-      .getElementById(id)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(id)?.scrollIntoView({
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+      block: 'start',
+    });
   return (
     <div className="estudy-landing">
       <header className="landing51-header">
@@ -472,9 +477,12 @@ export default function LandingPage({
           </div>
           {m && (
             <div className="feature-notebook">
-              <div className={'feature-preview ' + m.color}>
+              <div
+                key={m.id}
+                className={'feature-preview ' + m.color}
+              >
                 <div>
-                  <span className="preview-icon">{m.icon}</span>
+                  <SkillArt kind={skillByRoute[m.id] ?? 'Teacher'} />
                   <h2>{m.short || m.name}</h2>
                   <p>{m.desc}</p>
                   <small className="pill">{m.count}</small>

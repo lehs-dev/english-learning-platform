@@ -15,11 +15,15 @@ import { CompletionResult } from '../courses/session/CompletionResult.tsx';
 import { LearnerPanel } from './LearnerPanel.jsx';
 
 export function LearnerActivity({ data }) {
+  const activeDays = data.weeklyActivity.filter(day => day.sessions > 0).length;
   return (
     <div className="split academic-analytics">
       <LearnerPanel
         title="Hoạt động 7 ngày"
         color="blue"
+        extra={
+          <span className="study-tag">{activeDays}/7 ngày có phiên học</span>
+        }
       >
         <div className="academic-learner-metrics">
           <div>
@@ -36,7 +40,7 @@ export function LearnerActivity({ data }) {
           </a>
         </div>
         <WeekActivity days={data.weeklyActivity} />
-        {!data.weeklyActivity.some(day => day.sessions) && (
+        {!activeDays && (
           <p className="muted">Chưa có phiên hoàn thành trong 7 ngày qua.</p>
         )}
       </LearnerPanel>
@@ -82,6 +86,7 @@ export function LearnerRanking({ account }) {
         {ranking.value?.items?.slice(0, 8).map((item, index) => (
           <li
             className={'line study-rank-row' + (item.isYou ? ' is-you' : '')}
+            data-rank={item.rank}
             key={index}
           >
             <span

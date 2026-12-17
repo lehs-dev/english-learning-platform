@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { requestApi, useRemote } from '../../shared/api/useRemote.js';
 import { savedVideoLinks } from './preferences.js';
 import { go } from '../../shared/navigation/useHashRoute.js';
+import { createStudyCache } from './studyCache.js';
 
 function readVideos(accountId) {
   try {
@@ -32,10 +33,20 @@ function useDarkMode() {
 }
 
 export function useLearner(account, materialModule, notify) {
-  const home = useRemote('/demo/home', account.id);
+  // App keys Learner by account.id, so logout also discards all cached data.
+  const [studyCache] = useState(() =>
+    createStudyCache(path => requestApi(path, undefined, account.id))
+  );
+  const profile = useRemote('/demo/home', account.id);
+  const reload = useCallback(() => {
+    studyCache.clear();
+    return profile.reload();
+  }, [studyCache, profile.reload]);
+  const home = { ...profile, reload };
   const materials = useRemote(
     materialModule ? '/demo/study-materials?module=' + materialModule : null,
-    account.id
+    account.id,
+    studyCache
   );
   const [busy, setBusy] = useState(false);
 
@@ -142,6 +153,7 @@ export function useLearner(account, materialModule, notify) {
 
   return {
     home,
+    studyCache,
     materials,
     data,
     patch,

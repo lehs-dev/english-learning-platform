@@ -6,6 +6,7 @@ import { vocabularyPageSize } from './vocabularyCatalog.js';
 import { VocabularyLoadState } from './VocabularyLoadState.jsx';
 import {
   readVocabularyPage,
+  vocabularyPagePath,
   vocabularyFlashcardRoute,
 } from './vocabularyRoutes.js';
 
@@ -20,11 +21,10 @@ export function VocabularyPractice({
   const { data, params } = ctx;
   const review = bank === 'review';
   const page = review ? 1 : readVocabularyPage(params);
-  const query = new URLSearchParams({ bank, page: String(page) });
-  if (topic) query.set('topic', topic);
   const remote = useRemote(
-    details.words ? null : '/demo/vocabulary?' + query,
-    data.id
+    details.words ? null : vocabularyPagePath({ page, bank, topic }),
+    data.id,
+    review ? undefined : ctx.studyCache
   );
   const words =
     details.words?.slice(

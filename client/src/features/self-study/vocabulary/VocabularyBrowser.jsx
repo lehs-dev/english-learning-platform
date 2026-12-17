@@ -11,6 +11,7 @@ import {
 import { VocabularyLoadState } from './VocabularyLoadState.jsx';
 import {
   readVocabularyPage,
+  vocabularyPagePath,
   vocabularyFlashcardRoute,
 } from './vocabularyRoutes.js';
 import { VocabularyWordList } from './VocabularyWordList.jsx';
@@ -21,14 +22,12 @@ export function VocabularyBrowser({ ctx, bank, local, topic, suffix = '' }) {
   const [debounced, setDebounced] = useState('');
   const [level, setLevel] = useState('');
   const [page, setPage] = useState(() => readVocabularyPage(ctx.params));
-  const params = new URLSearchParams({ page: String(page) });
-  if (bank) params.set('bank', bank);
-  if (level) params.set('level', level);
-  if (topic) params.set('topic', topic);
-  if (debounced) params.set('q', debounced);
   const remote = useRemote(
-    local ? null : '/demo/vocabulary?' + params,
-    data.id
+    local
+      ? null
+      : vocabularyPagePath({ page, bank, level, topic, query: debounced }),
+    data.id,
+    debounced || level ? undefined : ctx.studyCache
   );
   useEffect(() => {
     if (local || debounced === query.trim()) return;
@@ -66,39 +65,56 @@ export function VocabularyBrowser({ ctx, bank, local, topic, suffix = '' }) {
   const batchEnd = Math.min(batchPages, batchStart + 4);
 
   return (
-    <>
+    <div className="vocab-browser">
       {bank && batchPages > 0 && (
-        <section className="study-card vocab-batches">
-          <div className="study-between">
-            <h2>Chọn lượt học</h2>
-            <span className="study-tag">
-              {formatVocabularyCount(batchCount)} từ ·{' '}
+        <section className="vocab-batch-panel">
+          <div className="vocab-panel-heading">
+            <div>
+              <span className="vocab-kicker">Lộ trình của bộ từ</span>
+              <h2>Chọn lượt học</h2>
+            </div>
+            <span className="vocab-panel-stat">
+              {formatVocabularyCount(batchCount)} từ{' '}
+              <span aria-hidden="true">·</span>{' '}
               {formatVocabularyCount(batchPages)} lượt
             </span>
           </div>
           <div className="vocab-batch-grid">
             {Array.from({ length: batchEnd - batchStart + 1 }, (_, index) => {
               const batch = batchStart + index;
+              const current = batch === actualPage;
               return (
                 <Link
+                  className={current ? 'vocab-batch is-current' : 'vocab-batch'}
                   to={vocabularyFlashcardRoute(bank, suffix) + '?luot=' + batch}
                   key={batch}
                 >
-                  <b>Lượt {batch}</b>
-                  <small>
-                    {Math.min(
-                      vocabularyPageSize,
-                      batchCount - (batch - 1) * vocabularyPageSize
-                    )}{' '}
-                    từ
-                  </small>
+                  <span className="vocab-batch-number">
+                    {String(batch).padStart(2, '0')}
+                  </span>
+                  <span>
+                    <b>Lượt {batch}</b>
+                    <small>
+                      {Math.min(
+                        vocabularyPageSize,
+                        batchCount - (batch - 1) * vocabularyPageSize
+                      )}{' '}
+                      từ
+                    </small>
+                  </span>
+                  <span
+                    className="vocab-batch-arrow"
+                    aria-hidden="true"
+                  >
+                    ↗
+                  </span>
                 </Link>
               );
             })}
           </div>
           {batchPages > 1 && (
             <label className="vocab-batch-picker">
-              Đến lượt
+              <span>Đi đến lượt</span>
               <select
                 aria-label="Đến lượt"
                 value={Math.min(actualPage, batchPages)}
@@ -114,7 +130,7 @@ export function VocabularyBrowser({ ctx, bank, local, topic, suffix = '' }) {
                     key={index}
                     value={index + 1}
                   >
-                    {index + 1}
+                    Lượt {index + 1}
                   </option>
                 ))}
               </select>
@@ -122,52 +138,81 @@ export function VocabularyBrowser({ ctx, bank, local, topic, suffix = '' }) {
           )}
         </section>
       )}
-      <div className="study-filter">
-        <label className="study-search">
-          <span className="study-sr-only">Tìm học liệu</span>
-          <input
-            type="search"
-            maxLength={160}
-            placeholder="Nhập từ hoặc nghĩa…"
-            value={query}
-            onChange={event => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
-          />
-        </label>
-        <select
-          aria-label="Trình độ"
-          value={level}
-          onChange={event => {
-            setLevel(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">Mọi trình độ</option>
-          {vocabularyLevels.map(item => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-        {hasResults && (
-          <small aria-live="polite">{formatVocabularyCount(count)} từ</small>
-        )}
-      </div>
-      <div className={bank ? 'study-card' : undefined}>
-        {bank && (
-          <div className="study-between">
-            <h2>Từ trong bộ</h2>
-            {hasResults && words.length > 0 && defaultList && (
-              <Link
-                to={
-                  vocabularyFlashcardRoute(bank, suffix) + '?luot=' + actualPage
-                }
-              >
-                Học bằng flashcard
-              </Link>
-            )}
+      <section className="vocab-library-panel">
+        <div className="vocab-panel-heading vocab-library-heading">
+          <div>
+            <span className="vocab-kicker">Kho từ</span>
+            <h2>{bank ? 'Duyệt từ trong bộ' : 'Tìm từ để bắt đầu'}</h2>
           </div>
-        )}
+          {bank && hasResults && words.length > 0 && defaultList && (
+            <Link
+              className="btn study-primary"
+              to={
+                vocabularyFlashcardRoute(bank, suffix) + '?luot=' + actualPage
+              }
+            >
+              Học bằng flashcard <span aria-hidden="true">→</span>
+            </Link>
+          )}
+        </div>
+        <div className="vocab-filter">
+          <label className="vocab-search">
+            <span
+              className="vocab-search-icon"
+              aria-hidden="true"
+            >
+              ⌕
+            </span>
+            <span className="study-sr-only">Tìm học liệu</span>
+            <input
+              type="search"
+              maxLength={160}
+              placeholder="Tìm theo từ, nghĩa hoặc chủ đề…"
+              value={query}
+              onChange={event => {
+                setQuery(event.target.value);
+                setPage(1);
+              }}
+            />
+            {query && (
+              <button
+                type="button"
+                className="vocab-clear-search"
+                aria-label="Xóa tìm kiếm"
+                onClick={() => {
+                  setQuery('');
+                  setPage(1);
+                }}
+              >
+                ×
+              </button>
+            )}
+          </label>
+          <label className="vocab-select-wrap">
+            <span className="study-sr-only">Trình độ</span>
+            <select
+              aria-label="Trình độ"
+              value={level}
+              onChange={event => {
+                setLevel(event.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">Mọi trình độ</option>
+              {vocabularyLevels.map(item => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+          {hasResults && (
+            <span
+              className="vocab-result-count"
+              aria-live="polite"
+            >
+              {formatVocabularyCount(count)} từ
+            </span>
+          )}
+        </div>
         <VocabularyLoadState
           remote={remote}
           loading="Đang tải từ vựng…"
@@ -186,7 +231,7 @@ export function VocabularyBrowser({ ctx, bank, local, topic, suffix = '' }) {
             />
           </>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

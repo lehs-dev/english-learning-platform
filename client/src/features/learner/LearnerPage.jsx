@@ -80,10 +80,24 @@ export function LearnerPage({
   else if (Study)
     page =
       materialForPage(base) && !materials.value ? (
-        <LoadState
-          remote={materials}
-          loading="Đang tải học liệu…"
-        />
+        materials.error ? (
+          <LoadState remote={materials} />
+        ) : (
+          <section
+            className="study-skeleton"
+            role="status"
+          >
+            <span>
+              <strong>
+                {contentDefault.modules.find(m => m.id === base)?.name}
+              </strong>
+              Đang tải học liệu…
+            </span>
+            <div aria-hidden="true" />
+            <div aria-hidden="true" />
+            <div aria-hidden="true" />
+          </section>
+        )
       ) : (
         <Study
           key={parts.join('/')}

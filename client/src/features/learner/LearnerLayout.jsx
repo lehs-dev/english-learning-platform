@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../../shared/ui/Brand.jsx';
 import { contentDefault } from '../self-study/data/authoredCatalog.js';
 import { skillByRoute, StudyGlyph } from '../self-study/StudyUI.jsx';
 import { isVocabularyFocus } from '../self-study/vocabulary/vocabularyRoutes.js';
-import { isCoursePage } from './LearnerPage.jsx';
+import { isCoursePage, materialForPage } from './LearnerPage.jsx';
 
 const nav = [
   { id: '', name: 'Trang chủ', icon: '🏠', color: 'yellow' },
@@ -17,6 +17,7 @@ const nav = [
 
 export function LearnerLayout({
   route,
+  studyCache,
   parts,
   data,
   error,
@@ -29,15 +30,54 @@ export function LearnerLayout({
   const activePage = isCoursePage(base) ? 'giao-vien' : base;
   const [menu, setMenu] = useState(false);
   const [gear, setGear] = useState(false);
+  const intent = useRef(null);
+  const menuButton = useRef(null);
+  const navigation = useRef(null);
+  function cancelPreview() {
+    clearTimeout(intent.current);
+  }
+  function preview(id) {
+    cancelPreview();
+    const module = materialForPage(id);
+    if (id === activePage || navigator.connection?.saveData) return;
+    const path =
+      id === 'tu-vung'
+        ? '/demo/vocabulary/overview'
+        : module
+          ? '/demo/study-materials?module=' + module
+          : null;
+    if (!path) return;
+    intent.current = setTimeout(() => {
+      studyCache.load(path).catch(() => {});
+    }, 150);
+  }
+  useEffect(() => {
+    if (menu) {
+      const nav = navigation.current;
+      (
+        nav?.querySelector('[aria-current]') ?? nav?.querySelector('a')
+      )?.focus();
+    }
+  }, [menu]);
+  useEffect(() => {
+    const narrow = window.matchMedia('(max-width: 900px)');
+    function resetDrawer() {
+      if (!narrow.matches) setMenu(false);
+    }
+    narrow.addEventListener('change', resetDrawer);
+    return () => narrow.removeEventListener('change', resetDrawer);
+  }, []);
   useEffect(() => {
     setMenu(false);
     setGear(false);
+    return cancelPreview;
   }, [route]);
   return (
     <div
       className={isVocabularyFocus(parts) ? 'app vocabulary-focus' : 'app'}
       onKeyDown={event => {
         if (event.key === 'Escape') {
+          if (menu) menuButton.current?.focus();
           setMenu(false);
           setGear(false);
         }
@@ -51,20 +91,38 @@ export function LearnerLayout({
           onClick={() => setMenu(false)}
         />
       )}
-      <aside className={menu ? 'sidebar open' : 'sidebar'}>
+      <aside
+        id="learner-sidebar"
+        className={menu ? 'sidebar open' : 'sidebar'}
+      >
         <a
           href="#/"
           className="brand"
         >
           <Brand />
         </a>
-        <nav data-tour="learner-nav">
+        <nav
+          data-tour="learner-nav"
+          ref={navigation}
+          aria-label="Điều hướng học tập"
+        >
           {nav.map(item => (
             <a
               data-tour={
                 item.id === 'giao-vien' ? 'learner-teacher-courses' : undefined
               }
               key={item.id}
+              onPointerEnter={event =>
+                event.pointerType === 'mouse' && preview(item.id)
+              }
+              onPointerLeave={cancelPreview}
+              onFocus={() => preview(item.id)}
+              onBlur={cancelPreview}
+              onClick={() => {
+                cancelPreview();
+                setMenu(false);
+                setGear(false);
+              }}
               href={'#/' + item.id}
               aria-current={item.id === activePage ? 'page' : undefined}
               className={'nav ' + (item.id === activePage ? 'active' : '')}
@@ -73,11 +131,9 @@ export function LearnerLayout({
                 className={'nav-icon ' + item.color}
                 aria-hidden="true"
               >
-                {skillByRoute[item.id] ? (
-                  <StudyGlyph kind={skillByRoute[item.id]} />
-                ) : (
-                  item.icon
-                )}
+                <StudyGlyph
+                  kind={skillByRoute[item.id] ?? (item.id ? 'Teacher' : 'Home')}
+                />
               </span>
               {item.name}
             </a>
@@ -98,7 +154,7 @@ export function LearnerLayout({
             </span>
             <div>
               <b>{data.name}</b>
-              <small>Trình độ {data.level} · Học viên</small>
+              <small>{data.level} · Học viên</small>
             </div>
             <button
               type="button"
@@ -146,6 +202,8 @@ export function LearnerLayout({
         <div className="mobile-head">
           <button
             data-tour="learner-mobile"
+            ref={menuButton}
+            aria-controls="learner-sidebar"
             aria-label="Mở điều hướng"
             aria-expanded={menu}
             onClick={() => setMenu(!menu)}
