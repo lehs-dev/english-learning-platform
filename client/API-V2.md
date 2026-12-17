@@ -39,3 +39,83 @@ M01 `listTeacherApplications` · M02 `decideTeacher` · M03 `listClassReviews` �
 ### Bạn bè, chat và thông báo
 
 S01 `findPerson` · S02 `listFriendships` · S03 `requestFriendship` · S04 `changeFriendship` · S05 `listConversations` · S06 `listMessages` · S07 `sendMessage` · S09 `listNotifications` · S10 `readNotification` · S11 `subscribeEvents`
+
+## Chạy bản v2
+
+Từ thư mục `client/`, dùng `npm ci` rồi chọn một trong hai chế độ.
+
+| Lệnh | Nguồn dữ liệu |
+| --- | --- |
+| `npm run dev:mock` | Vite khởi động middleware HTTP trong `scripts/mock/`. Dữ liệu nằm trong bộ nhớ của tiến trình. Khởi động lại để đặt lại các tài khoản, thư xác nhận, lớp và lịch mẫu. |
+| `npm run dev` | Mặc định gọi `/api/v2` cùng origin. Vite chuyển tiếp `/api` và `/health` đến `http://127.0.0.1:5080`. Nếu backend tắt, giao diện báo lỗi và cho thử lại. |
+| `npm run build` | Tạo `dist/`. Máy chủ triển khai cần phục vụ SPA và chuyển tiếp API, cookie, Range và SSE cùng origin. Giữ các đường dẫn nhận liên kết email và kết quả đăng nhập Google ở phía SPA. |
+
+Để dùng v2, bỏ biến `VITE_API_VERSION=1` nếu đang bật bản demo cũ. Không cần sửa component. Địa chỉ mặc định khi phát triển là `http://localhost:5173/`. Nếu cổng đang bận, thêm `-- --port 5193` vào lệnh chạy Vite. Chỉ dùng mock cục bộ với dữ liệu thử.
+
+### Xem giao diện
+
+Vào `#/login` với một trong ba tài khoản dưới đây. Mật khẩu dùng riêng cho mock là `Example-Only-42!`. Để kiểm tra nhiều người cùng lúc, dùng các hồ sơ trình duyệt riêng vì các tab cùng hồ sơ dùng chung cookie.
+
+| Vai trò | Tài khoản | Màn hình và đường dẫn chính |
+| --- | --- | --- |
+| Khách | Chưa đăng nhập | Trang chủ và bài thử cục bộ `#/`, lớp `#/khoa-hoc`, giảng viên `#/giao-vien`, từ điển `#/dictionary`, đăng ký, xác minh email, đăng nhập, Google và khôi phục mật khẩu. |
+| Học viên | `learner@example.test` | Kế hoạch hôm nay, điểm danh, `#/schedule`, `#/xp`, `#/ranking`, `#/goals`, `#/paths`, `#/lessons`, `#/progress`, `#/study/{lessonId}`, `#/attempt/{attemptId}`. |
+| Tự học | Như trên | Gõ câu `#/typing`, từ vựng `#/vocabulary`, Oxford `#/oxford`, bộ từ `#/decks`, ôn cách quãng `#/review`, ngữ pháp `#/grammar`, từ điển, động từ bất quy tắc, phụ tố, phát âm `#/sounds`, đọc, dịch và báo song ngữ `#/reading`, video `#/videos`. |
+| Lớp và cộng đồng | Theo quyền từng người | Tìm, ghi danh, học và rời lớp, `#/enrolled`, hỏi đáp `#/comments/{classId}/{lessonId}`, đăng ký dạy `#/apply`, tiến độ và bạn bè `#/friends`, trò chuyện `#/chat`, thông báo `#/notifications`, hồ sơ và cài đặt `#/profile`. |
+| Giảng viên | `teacher@example.test` | Tổng quan lớp và câu hỏi, quản lý lớp `#/manage`, đăng ký, học viên, tiến độ, chương, biên soạn nhiều phần, xem Markdown, video, trắc nghiệm, bản nháp và xuất bản. |
+| Quản trị | `admin@example.test` | Tổng quan theo quyền, tài khoản, nhóm quyền, duyệt giảng viên và lớp, bài theo lớp `#/classroom`, học liệu `#/editor`, lộ trình `#/publish`, duyệt Oxford `#/imports`, chủ đề và lịch, kiểm duyệt, nhật ký. |
+
+### Chạy đúng bộ ví dụ firstLesson
+
+1. Bắt đầu trên mock mới. Vào `#/register`, nhập tên `Linh`, tên tìm bạn `linh`, email `linh@example.test` và mật khẩu mẫu ở trên.
+2. Chọn **Mở hộp thư thử nghiệm**, **Mở liên kết EStudy**, **Xác nhận email** rồi đăng nhập. Hộp thư này chỉ có ở chế độ mock.
+3. Chọn A2, B1 và 30 phút mỗi ngày. Bấm **Bắt đầu học**, **Điểm danh** và **Học ngay**.
+4. Nhập `Where is the station?`, chọn **Nộp câu** rồi **Hoàn thành**. Sổ điểm P10 trả **95 XP, cấp 1**, gồm 15 điểm danh, 20 bài học, 10 hoàn hảo và 50 hoàn tất lịch. Trình duyệt lấy điểm và trạng thái từ phản hồi.
+
+## Phạm vi kiểm thử
+
+Bản đồ trên có 123 operationId của OpenAPI 2.0.0. S08, M23 và M24 không có endpoint. Mã giao diện tham chiếu trực tiếp 122 tên. A13 `finishGoogleSignIn` được gọi qua chuyển hướng trình duyệt của A12. Mỗi thao tác có ít nhất một giao dịch thành công qua middleware trong `tests/v2.test.mjs`. Kiểm tra này không bảo đảm mọi nhánh lỗi hoặc mọi quyền đều đã được chạy trong trình duyệt.
+
+Chạy trong `client/`. Cài Chromium bằng `npx playwright install chromium` nếu máy chưa có bản tương thích.
+
+```sh
+npm ci
+npm run contracts:check
+npm run architecture:check
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+npm run test:production
+npm run test:browser
+```
+
+- Các kiểm tra tĩnh đối chiếu schema, cấu trúc module, định dạng và kiểu. `npm test` gồm kiểm thử Node, với yêu cầu và phản hồi v2 qua mock trong bộ nhớ.
+- `tests/browser.mjs` kiểm tra bài thử công khai, các yêu cầu đúng mẫu firstLesson, CSRF, khóa chống gửi lặp và sổ điểm. `tests/browserWorkspaces.mjs` kiểm tra thêm các vai trò, từ điển và âm thanh, xử lý mất phản hồi, quyền trên hai tab, chuyển thiết bị, xung đột bản soạn, gửi tệp, sắp nhóm bài, chat và SSE.
+- Chromium chạy ở chiều rộng 1280 và 390 px, thêm 1892 × 944 cho các trang học viên. `ESTUDY_SHOTS=1 npm run test:browser` ghi ảnh vào `/tmp/estudy-*.png`. Kiểm thử dùng mic giả và mô phỏng từ chối mic. Dùng cổng 5194 cho Vite thử nghiệm.
+- `tests/production.mjs` đọc JavaScript của bản build và chạy Chromium với Vite preview ở cổng 5195. Thử lại sau 503 vẫn yêu cầu A01, không nạp tài khoản hoặc giao diện mock.
+
+### Đối chiếu K01–K84
+
+Các mã sau chỉ dẫn tới nhóm kiểm thử có liên quan. Nhiều kịch bản vẫn cần nghiệm thu một phần với backend. Tên các bài kiểm thử Node ghi mã K tương ứng.
+
+| Kịch bản | Hành vi được kiểm tra bằng mock | Phần kiểm tra thêm trên Chromium |
+| --- | --- | --- |
+| K01–K07 | Vòng duyệt, quyền lớp, ghi nhận kết quả, mất quyền, phiên bản ghim | Đổi quyền trên hai tab, học bài cuối, rời lớp |
+| K08–K20 | Lịch, XP, gửi lặp, khóa thiết bị, chế độ học, thẻ, bạn bè, đổi ngày, riêng tư, ID dài | Chuyển máy, không mang câu chưa nộp sang máy khác, ID `9007199254740993` |
+| K21–K33 | Xác minh, Google giả lập, lập lịch, điểm danh, chuẩn hóa câu, quyền ghi danh, stamp | Khách dùng thử, firstLesson, xung đột khi soạn trên hai tab |
+| K34–K45 | Định danh, token một lần, khóa tài khoản, lượt đã nộp, điều chỉnh lịch và XP | Đăng xuất, mất phản hồi khi ghi và thử lại cùng khóa |
+| K46–K52 | Nghĩa từ, bản sao thẻ, giao dịch gỡ, số từ theo phiên bản, đọc và video | Nghe, ghi cục bộ, từ chối mic, xác nhận gỡ thẻ cuối, hai cột, hoàn thành video |
+| K53–K63 | Hồ sơ dạy, phân quyền, phiên bản, tiến độ lớp, thảo luận, chat và thông báo | Tải ảnh, soạn Markdown và video, duyệt hồ sơ, rời lớp rồi vào lại, nối lại SSE với Last-Event-ID và sự kiện lặp |
+| K64–K76 | Lệnh đồng thời trong mock, cấp điểm, lịch học trước, ôn thẻ, điểm và điều kiện theo từng chế độ | Xem điểm và câu đã nộp trong firstLesson |
+| K77–K84 | Google, thời hạn thiết bị, bạn sau khi đổi vai trò, Oxford, khôi phục quyền lớp, thống kê | Đổi vai trò, giữ quan hệ bạn bè và loại dữ liệu phiên cũ |
+
+### Giới hạn và điểm cần thống nhất khi tích hợp
+
+- A06 `confirmEmail` và A08 `resetPassword` dùng các đường dẫn SPA `/confirm-email#token=…` và `/reset-password#token=…`. Ứng dụng đọc token rồi xóa khỏi thanh địa chỉ. Cần thống nhất URL trong email thật. A12–A16 dùng chuyển hướng và danh tính giả lập trong mock.
+- P01 `listTopics` giới hạn ở Learner. Khi T04 `createClass`, T05 `patchClass` hoặc M08 `createPathVersion` cần chủ đề, người quản lý nhập mã. P04 `listLessons` thiếu ảnh bìa, nên trang video dùng minh họa EStudy. L04 `getAttemptAsset` chỉ được dùng trong lượt học hợp lệ. Không có API tạo bài bằng AI, dán YouTube hoặc thi nâng cấp như trong ảnh tham khảo.
+- T09 `listClassLearners` và T20 `listEnrollmentRequests` không cung cấp danh sách người đã bị loại. T10 `decideEnrollment` cho phép mở lại quyền ngay sau khi loại, trong khi màn hình còn thông tin người đó.
+- M03 `listClassReviews` không có hồ sơ lớp đầy đủ. Có thể mở bài qua T19 `listStudioLessons` và T14 `previewDraft` khi có quyền. M05 `setClassVisibility` cần mã lớp và stamp, M14 `reverseXp` cần mã khoản điểm do người quản lý cung cấp.
+- M09 `publishPath` nhận thông tin phiên bản từ M08 ngay khi tạo. Sau khi rời trang phải nhập lại mã, khóa và stamp vì chưa có danh sách bản nháp cho quản trị. Giao diện gán nhóm M22 `setAdminGroups` qua M10 `listAccounts` cần cả `accounts.manage` và `roles.manage`.
+- M27–M29 kiểm tra tệp XLSX mẫu. Dữ liệu từ vựng và bài tập trong mock phục vụ kiểm thử, không đại diện toàn bộ kho Oxford hoặc thư viện video. Âm thanh mẫu được tổng hợp cục bộ trong middleware phát triển.
+- Chưa chạy tích hợp backend v2 thật, email và Google thật, giao dịch SQL Server, khóa giữa nhiều tiến trình, trình duyệt khác Chromium hoặc micro trên điện thoại thật. Kiểm tra kích thước, nhãn và vai trò trong Chromium chưa bao quát hết việc dùng bàn phím và trình đọc màn hình.
