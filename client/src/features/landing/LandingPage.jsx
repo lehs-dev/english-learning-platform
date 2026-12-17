@@ -349,7 +349,8 @@ function Preview({ id, c }) {
 }
 export default function LandingPage({
   open,
-  catalog = [],
+  discovery = false,
+  catalog = /** @type {{id:string,title:string,level:string,teacherName?:string}[]} */ ([]),
   catalogCount,
   catalogLoading,
   announcement = '',
@@ -436,6 +437,13 @@ export default function LandingPage({
               </button>
             </div>
             <small>Không cần tài khoản để thử bài gõ câu.</small>
+            {discovery && (
+              <p className="discover">
+                <a href="#/khoa-hoc">Tìm lớp</a> ·{' '}
+                <a href="#/giao-vien">Giảng viên</a> ·{' '}
+                <a href="#/dictionary">Từ điển</a>
+              </p>
+            )}
           </div>
           <Trial
             sentences={c.sentences.slice(0, 5)}

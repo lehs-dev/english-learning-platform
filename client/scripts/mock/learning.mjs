@@ -155,7 +155,7 @@ function act(ctx, a) {
   a.updated = now();
   return { ...r, ...result, grants, xpAwarded: points(grants) };
 }
-function start({ user, db, body: b, reply }) {
+function start({ membership, user, db, body: b, reply }) {
   const lesson = db.lessons.find(l => l.lessonId === b.lessonId);
   if (!lesson || lesson.hidden) missing();
   if (
@@ -176,6 +176,9 @@ function start({ user, db, body: b, reply }) {
     a =>
       a.view.attempt.lessonId === b.lessonId &&
       a.view.mode === mode &&
+      (!lesson.classId ||
+        (a.view.attempt.versionId === lesson.versionId &&
+          a.view.enrollmentId === membership.enrollmentId)) &&
       a.view.intent === intent &&
       ['Active', 'Paused'].includes(a.view.attempt.state)
   );
@@ -194,7 +197,7 @@ function start({ user, db, body: b, reply }) {
     title: lesson.title,
     completionRule: mode === 'Read' ? 'Manual' : lesson.rule,
     countsForStudy: intent === 'Study' && mode !== 'Read' && !lesson.classId,
-    enrollmentId: lesson.enrollmentId ?? null,
+    enrollmentId: lesson.classId ? membership.enrollmentId : null,
   });
   const first = user.fixture && !user.attempts.length && b.lessonId === '42';
   Object.assign(view.attempt, {

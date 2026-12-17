@@ -12,13 +12,14 @@ import {
 } from '../shared/api/v2';
 import { useCommand } from '../shared/api/useQuery';
 import { Status } from '../shared/ui/Remote';
-import LandingPage from '../features/landing/LandingPage';
+import { Welcome, Directory, Comments } from '../features/courses/Classroom';
 import { Access, consumeLink } from '../features/auth/Access';
 import { Goals } from '../features/onboarding/Goals';
 import { Schedule, Today, Xp } from '../features/learner/Plan';
 import { Study } from '../features/self-study/Study';
 import { Library, Ranking, Profile } from '../features/learner/Library';
 import { Dictionary, Decks } from '../features/self-study/Dictionary';
+import { Apply, Teaching } from '../features/teachers/Management';
 const channel =
   typeof BroadcastChannel !== 'undefined'
     ? new BroadcastChannel('estudy-session')
@@ -102,17 +103,11 @@ function Shell({ token }: { token: string }) {
       goals: 'Mục tiêu',
     });
   if (!user || learn) nav.dictionary = 'Từ điển';
+  if (!user || learn) nav['khoa-hoc'] = 'Lớp học';
+  if (teach) Object.assign(nav, { '': 'Tổng quan', manage: 'Quản lý lớp' });
+  if (learn && can('teacher.apply')) nav.apply = 'Đăng ký dạy';
   if (user) nav.profile = 'Hồ sơ';
-  if (!user && !page)
-    return (
-      <LandingPage
-        open={(mode: string) => go('/' + mode)}
-        catalog={[]}
-        catalogLoading={false}
-        catalogCount={undefined}
-        retryCatalog={undefined}
-      />
-    );
+  if (!user && !page) return <Welcome />;
   function screen() {
     if (page === 'reset' || page === 'confirm')
       return (
@@ -136,7 +131,32 @@ function Shell({ token }: { token: string }) {
           id={id}
         />
       );
+    if (
+      (!user || learn) &&
+      ['khoa-hoc', 'giao-vien', 'enrolled'].includes(page)
+    )
+      return (
+        <Directory
+          page={page}
+          id={id}
+        />
+      );
+    if (
+      user &&
+      page === 'comments' &&
+      id &&
+      sub &&
+      (learn || teach || can('comment.moderate.all'))
+    )
+      return (
+        <Comments
+          classId={id}
+          lessonId={sub}
+        />
+      );
     if (user && page === 'profile') return <Profile />;
+    if (teach) return <Teaching page={page} />;
+    if (learn && can('teacher.apply') && page === 'apply') return <Apply />;
     if (learn) {
       if (['lessons', 'paths', 'progress', 'oxford'].includes(page))
         return (

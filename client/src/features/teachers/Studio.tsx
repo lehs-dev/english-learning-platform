@@ -1,0 +1,685 @@
+import { useRef, useState, useEffect } from 'react';
+import { List, Remote, Status, fields } from '../../shared/ui/Remote';
+import { Document } from '../../shared/ui/Document';
+import { useQuery, useCommand } from '../../shared/api/useQuery';
+import { useAccount } from '../../shared/api/session';
+import type { Schema } from '../../shared/api/v2';
+import { levels, modules } from '../learner/Library';
+
+export function Upload({
+  kind,
+  purpose,
+  done,
+}: {
+  kind: Schema['AssetKind'];
+  purpose: Schema['AssetPurpose'];
+  done: (assetId: string) => void;
+}) {
+  const job = useCommand(),
+    [asset, set] = useState<Schema['Asset']>();
+  const data = useQuery(
+    'getAssetStatus',
+    asset?.state === 'Pending' ? { path: { assetId: asset.assetId } } : null
+  );
+  function receive(a: Schema['Asset']) {
+    set(a);
+    if (a.state === 'Ready') done(a.assetId);
+  }
+  useEffect(() => {
+    if (!data.value) return;
+    if (data.value.state !== 'Pending') receive(data.value);
+    else {
+      const timer = setTimeout(data.reload, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [data.value]);
+  return (
+    <div>
+      <label>
+        Tải {kind === 'Image' ? 'ảnh' : kind === 'Audio' ? 'âm thanh' : 'video'}{' '}
+        từ máy
+        <input
+          type="file"
+          accept={kind.toLowerCase() + '/*'}
+          disabled={job.busy}
+          onChange={e => {
+            const file = e.target.files?.[0];
+            if (file)
+              job.run(
+                'uploadAsset',
+                { body: { file, kind, purpose } },
+                receive
+              );
+          }}
+        />
+      </label>
+      <Status job={job} />
+      {asset && (
+        <p role="status">
+          {
+            {
+              Ready: 'Sẵn sàng',
+              Pending: 'Đang xử lý',
+              Blocked: 'Tệp bị chặn',
+            }[asset.state]
+          }
+        </p>
+      )}
+      {data.error && (
+        <button
+          type="button"
+          onClick={data.reload}
+        >
+          Kiểm tra lại
+        </button>
+      )}
+    </div>
+  );
+}
+type Lesson = Schema['Lesson'];
+type Block = Schema['BlockDraft'];
+type Draft = Schema['DraftInput'];
+export function Studio({ course }: { course?: Schema['ManagedClass'] }) {
+  const { can } = useAccount(),
+    job = useCommand(),
+    [selected, set] = useState<Lesson>(),
+    [rev, refresh] = useState(0);
+  const edit = can(course ? 'lesson.edit.own' : 'selfstudy.edit'),
+    publish = can(course ? 'lesson.publish.own' : 'selfstudy.publish');
+  function open(l: Lesson) {
+    set(l);
+    refresh(v => v + 1);
+  }
+  return (
+    <section className="sheet">
+      <h1>{course ? 'Bài học trong lớp' : 'Biên soạn học liệu'}</h1>
+      {edit && (
+        <form
+          className="bar"
+          onSubmit={e => {
+            const get = fields(e);
+            job.run(
+              'createLesson',
+              {
+                body: course
+                  ? {
+                      module: 'Class',
+                      classId: course.classId,
+                      sectionKey: get('section') || undefined,
+                      sortNo: course.lessons + 1,
+                    }
+                  : { module: get('module') as Schema['Module'] },
+              },
+              open
+            );
+          }}
+        >
+          {course ? (
+            <select
+              aria-label="Chương"
+              name="section"
+            >
+              <option value="">Không chia chương</option>
+              {course.sections.map(s => (
+                <option
+                  key={s.sectionKey}
+                  value={s.sectionKey}
+                >
+                  {s.title}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <select
+              aria-label="Kỹ năng"
+              name="module"
+            >
+              {Object.entries(modules)
+                .filter(([k]) => k !== 'Class')
+                .map(([k, v]) => (
+                  <option
+                    key={k}
+                    value={k}
+                  >
+                    {v}
+                  </option>
+                ))}
+            </select>
+          )}
+          <button disabled={job.busy}>Tạo bài học</button>
+          <Status job={job} />
+        </form>
+      )}
+      {selected && (
+        <Editor
+          key={selected.lessonId + rev}
+          lesson={selected}
+          edit={edit}
+          publish={
+            publish &&
+            (!course || ['Open', 'Closed'].includes(course.effectiveState))
+          }
+          saved={open}
+        />
+      )}
+      <List
+        key={rev}
+        id="listStudioLessons"
+        input={{ query: { classId: course?.classId } }}
+        render={l => (
+          <div
+            className="bar"
+            key={l.lessonId}
+          >
+            <b>
+              {l.title ?? modules[l.module]} · #{l.lessonId}
+            </b>
+            {l.draftVersionId
+              ? 'Bản nháp'
+              : l.liveVersionId
+                ? 'Đã phát hành'
+                : 'Chưa soạn'}
+            {(edit || l.draftVersionId || l.liveVersionId) && (
+              <button onClick={() => set(l)}>Mở bài</button>
+            )}
+            {course && l.liveVersionId && (
+              <a href={'#/comments/' + course.classId + '/' + l.lessonId}>
+                Thảo luận
+              </a>
+            )}
+          </div>
+        )}
+      />
+    </section>
+  );
+}
+function Editor({
+  lesson,
+  edit,
+  publish,
+  saved,
+}: {
+  lesson: Lesson;
+  edit: boolean;
+  publish: boolean;
+  saved: (l: Lesson) => void;
+}) {
+  const job = useCommand(),
+    versionId = lesson.draftVersionId ?? lesson.liveVersionId,
+    lessonId = lesson.lessonId;
+  const data = useQuery(
+    'previewDraft',
+    versionId ? { path: { lessonId, versionId } } : null
+  );
+  const [draft, set] = useState<Draft>(),
+    [conflict, mark] = useState(false);
+  const base = draft ??
+    data.value?.draft ?? {
+      title: '',
+      minutes: 0,
+      cefr: 'B1',
+      completionRule: 'Manual',
+      topicIds: [],
+      blocks: [],
+    };
+  const blocks = base.blocks;
+  const path = { lessonId },
+    expectedStamp = data.value?.version.stamp;
+  function save(v: Schema['Version']) {
+    saved({
+      ...lesson,
+      title: base.title,
+      draftVersionId: v.state === 'Draft' ? v.versionId : null,
+      liveVersionId: v.state === 'Live' ? v.versionId : lesson.liveVersionId,
+    });
+  }
+  function patch(p: Partial<Draft>) {
+    set({ ...base, ...p });
+  }
+  function replace(i: number, b: Block) {
+    patch({ blocks: blocks.map((x, j) => (i === j ? b : x)) });
+  }
+  if (versionId && !data.value)
+    return <Remote data={data}>{() => null}</Remote>;
+  return (
+    <form
+      onSubmit={e => {
+        e.preventDefault();
+        if (lesson.draftVersionId && expectedStamp)
+          job.run(
+            'replaceDraft',
+            {
+              path: { lessonId, versionId: lesson.draftVersionId },
+              body: { ...base, expectedStamp },
+            },
+            save,
+            e => {
+              if (e.code === 'resource.changed') mark(true);
+              return false;
+            }
+          );
+        else job.run('createDraft', { path, body: base }, save);
+      }}
+    >
+      <h2>
+        Bài #{lessonId}{' '}
+        {data.value && ' · Phiên bản ' + data.value.version.versionNo}
+      </h2>
+      <fieldset
+        className="stack"
+        disabled={!edit || job.busy}
+      >
+        <label>
+          Tiêu đề
+          <input
+            required
+            value={base.title}
+            onChange={e => patch({ title: e.target.value })}
+          />
+        </label>
+        <div className="bar">
+          <label>
+            Trình độ
+            <select
+              value={base.cefr}
+              onChange={e => patch({ cefr: e.target.value as Schema['Level'] })}
+            >
+              {levels.map(l => (
+                <option key={l}>{l}</option>
+              ))}
+            </select>
+          </label>
+          {!lesson.classId && (
+            <>
+              <label>
+                Phút dự kiến
+                <input
+                  type="number"
+                  min="0"
+                  value={base.minutes}
+                  onChange={e => patch({ minutes: Number(e.target.value) })}
+                />
+              </label>
+              <label>
+                Hoàn thành
+                <select
+                  value={base.completionRule}
+                  onChange={e =>
+                    patch({
+                      completionRule: e.target
+                        .value as Schema['CompletionRule'],
+                    })
+                  }
+                >
+                  <option value="Manual">Tự xác nhận</option>
+                  <option value="AllRequired">Nộp đủ câu</option>
+                  <option value="CardsOrQuiz">Thẻ hoặc trắc nghiệm</option>
+                </select>
+              </label>
+              <label>
+                Mã chủ đề, cách nhau bằng dấu phẩy
+                <input
+                  defaultValue={base.topicIds.join(',')}
+                  onChange={e =>
+                    patch({
+                      topicIds: e.target.value
+                        .split(',')
+                        .map(s => s.trim())
+                        .filter(Boolean),
+                    })
+                  }
+                />
+              </label>
+            </>
+          )}
+        </div>
+        {blocks.map((b, i) => (
+          <article key={i + b.kind}>
+            <div className="bar">
+              <h3>
+                Phần {i + 1} · {types[b.kind]}
+              </h3>
+              {edit && (
+                <>
+                  <button
+                    type="button"
+                    disabled={!i}
+                    onClick={() => {
+                      const copy = blocks.slice();
+                      copy.splice(i, 1);
+                      copy.splice(i - 1, 0, b);
+                      patch({ blocks: copy });
+                    }}
+                  >
+                    ↑ Đưa lên
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({ blocks: blocks.filter((_, j) => j !== i) })
+                    }
+                  >
+                    Xóa phần
+                  </button>
+                </>
+              )}
+            </div>
+            <BlockEditor
+              block={b}
+              change={x => replace(i, x)}
+              edit={edit}
+            />
+            {!lesson.classId && (
+              <label className="option">
+                <input
+                  type="checkbox"
+                  checked={b.required}
+                  onChange={e =>
+                    replace(i, { ...b, required: e.target.checked })
+                  }
+                />
+                Bắt buộc
+              </label>
+            )}
+          </article>
+        ))}
+        {edit && (
+          <div className="bar">
+            {(Object.keys(types) as Block['kind'][])
+              .filter(
+                k =>
+                  !lesson.classId || ['Document', 'Video', 'Quiz'].includes(k)
+              )
+              .map(k => (
+                <button
+                  type="button"
+                  key={k}
+                  onClick={() => patch({ blocks: [...blocks, blank(k)] })}
+                >
+                  + {types[k]}
+                </button>
+              ))}
+          </div>
+        )}
+      </fieldset>
+      <Status job={job} />
+      {conflict && (
+        <>
+          <p>Bản đang soạn được giữ tại đây. Đối chiếu trước khi lưu lại.</p>
+          <button
+            type="button"
+            onClick={() => {
+              data.reload();
+              mark(false);
+            }}
+          >
+            Đọc phiên bản mới để đối chiếu
+          </button>
+        </>
+      )}
+      {draft && data.value && (
+        <details>
+          <summary>Nội dung đã lưu trên máy chủ</summary>
+          {data.value.draft.title}
+          {data.value.draft.blocks.map((b, i) => (
+            <BlockEditor
+              key={i}
+              block={b}
+              edit={false}
+              change={() => {}}
+            />
+          ))}
+        </details>
+      )}
+      {edit && (
+        <button
+          className="primary"
+          disabled={
+            job.busy ||
+            !blocks.length ||
+            conflict ||
+            blocks.some(b => 'assetId' in b && b.assetId === '')
+          }
+        >
+          Lưu bản nháp
+        </button>
+      )}
+      {publish && lesson.draftVersionId && expectedStamp && (
+        <button
+          type="button"
+          disabled={job.busy || !!draft}
+          onClick={() =>
+            job.run(
+              'publishLesson',
+              {
+                path: { lessonId, versionId: lesson.draftVersionId! },
+                body: { expectedStamp },
+              },
+              save
+            )
+          }
+        >
+          Xuất bản
+        </button>
+      )}
+    </form>
+  );
+}
+const types = {
+  Document: 'Tài liệu',
+  Video: 'Video',
+  Quiz: 'Trắc nghiệm',
+  Typing: 'Gõ câu',
+  Translation: 'Dịch',
+  Sound: 'Âm mẫu',
+  Audio: 'Âm thanh',
+  Card: 'Thẻ từ',
+  Text: 'Văn bản',
+};
+function blank(kind: Block['kind']): Block {
+  switch (kind) {
+    case 'Document':
+      return { kind, required: false, markdown: '' };
+    case 'Quiz':
+      return {
+        kind,
+        required: false,
+        textEn: '',
+        choices: [
+          { label: '', isCorrect: true },
+          { label: '', isCorrect: false },
+        ],
+      };
+    case 'Typing':
+    case 'Translation':
+      return { kind, required: true, textEn: '', textVi: '', unit: 'Sentence' };
+    case 'Sound':
+      return { kind, required: false, soundId: '' };
+    case 'Card':
+      return { kind, required: true, senseId: '' };
+    case 'Text':
+      return { kind, required: false, textEn: '' };
+    default:
+      return { kind, required: false, assetId: '' };
+  }
+}
+function BlockEditor({
+  block: b,
+  change,
+  edit,
+}: {
+  block: Block;
+  change: (x: Block) => void;
+  edit: boolean;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  if (b.kind === 'Document') {
+    const format = (prefix: string, end = '') => {
+      const el = ref.current!;
+      el.setRangeText(
+        prefix + el.value.slice(el.selectionStart, el.selectionEnd) + end,
+        el.selectionStart,
+        el.selectionEnd,
+        'select'
+      );
+      change({ ...b, markdown: el.value });
+      el.focus();
+    };
+    return (
+      <>
+        {edit && (
+          <>
+            <div className="bar">
+              <button
+                type="button"
+                onClick={() => format('## ')}
+              >
+                Tiêu đề
+              </button>
+              <button
+                type="button"
+                onClick={() => format('**', '**')}
+              >
+                In đậm
+              </button>
+              <button
+                type="button"
+                onClick={() => format('- ')}
+              >
+                Danh sách
+              </button>
+            </div>
+            <label>
+              Markdown
+              <textarea
+                ref={ref}
+                required
+                value={b.markdown}
+                onChange={e => change({ ...b, markdown: e.target.value })}
+              />
+            </label>
+          </>
+        )}
+        <Document text={b.markdown} />
+      </>
+    );
+  }
+  if (b.kind === 'Video' || b.kind === 'Audio')
+    return (
+      <>
+        {b.assetId && <p>Tệp #{b.assetId}</p>}
+        {edit && (
+          <Upload
+            purpose="Lesson"
+            kind={b.kind}
+            done={assetId => change({ ...b, assetId })}
+          />
+        )}
+      </>
+    );
+  return (
+    <div className="stack">
+      <fieldset
+        disabled={!edit}
+        className="stack"
+      >
+        <label>
+          Tiếng Anh
+          <input
+            required={!b.textVi}
+            value={'textEn' in b ? (b.textEn ?? '') : ''}
+            onChange={e => change({ ...b, textEn: e.target.value })}
+          />
+        </label>
+        <label>
+          Tiếng Việt
+          <input
+            required={b.kind === 'Typing' || b.kind === 'Translation'}
+            value={b.textVi ?? ''}
+            onChange={e => change({ ...b, textVi: e.target.value })}
+          />
+        </label>
+        {b.kind === 'Quiz' && (
+          <>
+            {b.choices.map((c, i) => (
+              <div
+                key={i}
+                className="bar"
+              >
+                <input
+                  aria-label={'Lựa chọn ' + (i + 1)}
+                  required
+                  value={c.label}
+                  onChange={e =>
+                    change({
+                      ...b,
+                      choices: b.choices.map((x, n) =>
+                        i === n ? { ...x, label: e.target.value } : x
+                      ),
+                    })
+                  }
+                />
+                <label className="option">
+                  <input
+                    type="radio"
+                    checked={c.isCorrect}
+                    onChange={() =>
+                      change({
+                        ...b,
+                        choices: b.choices.map((x, n) => ({
+                          ...x,
+                          isCorrect: i === n,
+                        })),
+                      })
+                    }
+                  />
+                  Đáp án đúng
+                </label>
+              </div>
+            ))}
+            {edit && (
+              <button
+                type="button"
+                onClick={() =>
+                  change({
+                    ...b,
+                    choices: [...b.choices, { label: '', isCorrect: false }],
+                  })
+                }
+              >
+                Thêm lựa chọn
+              </button>
+            )}
+          </>
+        )}
+        {b.kind === 'Card' && (
+          <label>
+            Mã nghĩa
+            <input
+              required
+              value={b.senseId}
+              onChange={e => change({ ...b, senseId: e.target.value })}
+            />
+          </label>
+        )}
+        {b.kind === 'Sound' && (
+          <label>
+            Mã âm
+            <input
+              required
+              value={b.soundId}
+              onChange={e => change({ ...b, soundId: e.target.value })}
+            />
+          </label>
+        )}
+        {edit && b.kind === 'Sound' && (
+          <Upload
+            purpose="Pronunciation"
+            kind="Audio"
+            done={assetId => change({ ...b, assetId })}
+          />
+        )}
+      </fieldset>
+    </div>
+  );
+}

@@ -1,3 +1,5 @@
+import { studio } from './studio.mjs';
+import { setupClasses, classes, guard } from './classes.mjs';
 import { catalog, vocabulary, explore, asset } from './catalog.mjs';
 import { createHash } from 'node:crypto';
 import { routes } from '../routes.mjs';
@@ -108,6 +110,7 @@ export function mockServer() {
   };
   seed(db);
   catalog(db);
+  setupClasses(db);
   return async function middleware(req, res, next) {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/__mail') {
@@ -242,11 +245,47 @@ export function mockServer() {
         page,
         reply,
       };
+      guard(ctx);
+      if (id === 'T02' && !user.session.permissions.includes('teacher.apply'))
+        deny();
       if (receipt && db.receipts.has(receipt)) {
         const old = db.receipts.get(receipt);
         if (old.fingerprint !== fingerprint) fail(409, 'request.key_conflict');
         return send(old.status, old.result);
       }
+      if (
+        [
+          'T11',
+          'T12',
+          'T13',
+          'T14',
+          'T15',
+          'T16',
+          'T17',
+          'T19',
+          'T22',
+        ].includes(id)
+      )
+        return await studio(ctx);
+      if (
+        id[0] === 'C' ||
+        [
+          'T01',
+          'T02',
+          'T03',
+          'T04',
+          'T05',
+          'T06',
+          'T07',
+          'T08',
+          'T09',
+          'T10',
+          'T18',
+          'T20',
+          'T21',
+        ].includes(id)
+      )
+        return classes(ctx);
       if (id[0] === 'V') return vocabulary(ctx);
       if (['P01', 'P02', 'P03', 'P04'].includes(id)) return explore(ctx);
       if (id === 'L04') {

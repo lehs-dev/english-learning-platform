@@ -6,6 +6,7 @@ import { Remote, Status, fields } from '../../shared/ui/Remote';
 import { Document } from '../../shared/ui/Document';
 import { Recorder } from '../../shared/media/Recorder';
 import { Device } from './Device';
+import { Comments } from '../courses/Classroom';
 import { Xp } from '../learner/Plan';
 type Props = { id: string; resume: boolean; params: URLSearchParams };
 export function Study(props: Props) {
@@ -379,6 +380,12 @@ function Runner({
         )}
       </section>
       {finished && !enrollmentId && <Xp />}
+      {enrollmentId && classId && (
+        <Comments
+          classId={classId}
+          lessonId={r.lessonId}
+        />
+      )}
     </>
   );
 }
