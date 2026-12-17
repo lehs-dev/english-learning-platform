@@ -1,9 +1,9 @@
+import { SkillArt } from '../../shared/ui/SkillArt';
 import { useState } from 'react';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { useAccount } from '../../shared/api/session';
 import { Remote, Status, List } from '../../shared/ui/Remote';
 import type { Schema } from '../../shared/api/v2';
-import { SkillArt } from '../../shared/ui/SkillArt';
 const names = {
   CheckIn: 'Điểm danh',
   Lesson: 'Bài học',
@@ -64,18 +64,19 @@ const timing = {
   Cancelled: 'Đã thay',
   Exempt: 'Được miễn',
 };
-function Task({ task: t }: { task: Schema['Task'] }) {
+export function Task({ task: t }: { task: Schema['Task'] }) {
   const { can } = useAccount();
   return (
-    <article className="bar">
+    <article className="task-line slip">
+      <SkillArt kind={t.completedAttemptId ? 'Progress' : 'Grammar'} />
       <div>
         <small>
           {t.studyDate} · {timing[t.timing]}{' '}
           {t.replacesTaskId && '· Bài thay thế'}
         </small>
         <h2>{t.title}</h2>
-        <p>{t.budgetMinutes} phút</p>
       </div>
+      <small>{t.budgetMinutes} phút</small>
       {t.completedAttemptId ? (
         <a href={'#/attempt/' + t.completedAttemptId}>✓ Xem lại</a>
       ) : (
@@ -164,93 +165,5 @@ export function Schedule() {
       />
       <Status job={job} />
     </section>
-  );
-}
-export function Today() {
-  const { user } = useAccount();
-  const day = useQuery('getDay', {}),
-    job = useCommand();
-  return (
-    <Remote data={day}>
-      {d => (
-        <>
-          <section className="hero bar">
-            <div>
-              <small>
-                {d.studyDate} · UTC{d.utcOffset}
-              </small>
-              <h1>Chào {user?.displayName}!</h1>
-              <p>
-                Chuỗi {d.streakDays} ngày ·{' '}
-                {d.plan?.state === 'Finished'
-                  ? 'Đã hoàn tất lộ trình'
-                  : d.plan
-                    ? d.plan.startLevel +
-                      ' → ' +
-                      d.plan.goalLevel +
-                      ' · ' +
-                      d.plan.totalMinutes +
-                      ' phút trong ' +
-                      d.plan.scheduledDays +
-                      ' ngày'
-                    : 'Tự học tự do'}
-              </p>
-              {d.upcomingPlan && (
-                <p>
-                  Mục tiêu mới {d.upcomingPlan.goalLevel} từ{' '}
-                  {d.upcomingPlan.startsOn}
-                </p>
-              )}
-              <button
-                disabled={!!d.checkedInAt || job.busy}
-                onClick={() =>
-                  job.run(
-                    'checkIn',
-                    { body: { expectedDate: d.studyDate } },
-                    r => {
-                      job.notify('Đã điểm danh · +' + r.xpAwarded + ' XP');
-                      day.reload();
-                    },
-                    e => {
-                      if (e.code === 'day.changed') day.reload();
-                      return false;
-                    }
-                  )
-                }
-              >
-                {d.checkedInAt ? '✓ Đã điểm danh' : 'Điểm danh'}
-              </button>
-              <Status job={job} />
-            </div>
-            <SkillArt kind="Reading" />
-          </section>
-          <div className="split">
-            <section className="sheet">
-              <div className="bar">
-                <h2>Bài học hôm nay</h2>
-                <a href="#/schedule">Xem lịch →</a>
-              </div>
-              {d.tasks.length ? (
-                d.tasks.map(t => (
-                  <Task
-                    key={t.studyTaskId}
-                    task={t}
-                  />
-                ))
-              ) : (
-                <p>
-                  Hôm nay không có bài theo lịch.{' '}
-                  <a href="#/lessons">Khám phá bài học</a>
-                </p>
-              )}
-              {d.plan?.state === 'Finished' && (
-                <a href="#/goals">Chọn mục tiêu tiếp theo</a>
-              )}
-            </section>
-            <Xp key={d.checkedInAt} />
-          </div>
-        </>
-      )}
-    </Remote>
   );
 }

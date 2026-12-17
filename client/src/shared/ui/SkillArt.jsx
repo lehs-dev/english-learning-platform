@@ -1,5 +1,136 @@
 // Static, decorative artwork shared by the lesson, course and landing views.
 const drawing = {
+  Home: (
+    <g>
+      <path
+        fill="#fff5d7"
+        d="M39 62h112v59H39z"
+      />
+      <path
+        fill="#da795e"
+        d="m18 66 77-60 77 60-13 5-64-35-64 35z"
+      />
+      <path
+        fill="#dfa94b"
+        d="M79 80h32v41H79z"
+      />
+      <path
+        fill="#81b5c6"
+        d="M49 75h20v21H49zm72 0h20v21h-20z"
+      />
+    </g>
+  ),
+  Dictionary: (
+    <g transform="rotate(-4 95 70)">
+      <path
+        fill="#977336"
+        d="M13 19q40-6 82 8 41-14 82-8v99q-43-3-82 7-39-10-82-7z"
+      />
+      <path
+        fill="#fffbed"
+        d="M21 10q44-4 74 14 30-18 74-14v94q-43-4-74 13-31-17-74-13z"
+      />
+      <path
+        stroke="#cebf94"
+        strokeWidth="4"
+        d="M95 24v93M33 60h48M33 72h43M33 84h39m34-43h51m-51 13h53m-53 13h44m-44 13h44"
+      />
+      <path
+        fill="#ca4470"
+        d="M143 10h10v119l-5-9-5 9z"
+      />
+      <text
+        x="32"
+        y="47"
+        fontWeight="700"
+        fontSize="22"
+        fill="#6a5127"
+      >
+        Aa
+      </text>
+    </g>
+  ),
+  Friends: (
+    <g>
+      <circle
+        cx="63"
+        cy="50"
+        r="27"
+        fill="#fff2ca"
+      />
+      <circle
+        cx="127"
+        cy="50"
+        r="27"
+        fill="#ffdcba"
+      />
+      <path
+        fill="#5c9ac8"
+        d="M14 119q3-46 48-46t46 46z"
+      />
+      <path
+        fill="#ce5681"
+        d="M82 119q3-46 48-46t46 46z"
+      />
+      <path
+        d="M70 94q4-20 25-5 20-15 25 5 0 12-25 27-25-15-25-27"
+        fill="#fff7f2"
+      />
+    </g>
+  ),
+  Messages: (
+    <g>
+      <rect
+        x="12"
+        y="10"
+        width="125"
+        height="82"
+        rx="24"
+        fill="#fffcf4"
+      />
+      <path
+        stroke="#74a0b9"
+        strokeWidth="9"
+        d="M34 34h78M34 51h39"
+      />
+      <path
+        d="M77 49h89q12 0 12 13v44q0 12-15 12h-7v16l-21-16H77q-12 0-12-14V62q0-13 12-13"
+        fill="#4b908a"
+      />
+      <path
+        stroke="white"
+        strokeWidth="12"
+        strokeDasharray="12"
+        d="M91 83h61"
+      />
+    </g>
+  ),
+  Bell: (
+    <g>
+      <circle
+        cx="94"
+        cy="107"
+        r="19"
+        fill="#ae592a"
+      />
+      <path
+        d="M32 103C61 85 32 20 95 20s34 65 63 83z"
+        fill="#ffbd53"
+      />
+      <path
+        stroke="#fff1c1"
+        strokeWidth="9"
+        fill="none"
+        d="M63 80q0-39 24-41"
+      />
+      <circle
+        cx="136"
+        cy="31"
+        r="24"
+        fill="#cf4646"
+      />
+    </g>
+  ),
   Teacher: (
     <g transform="rotate(-5 95 69)">
       <rect

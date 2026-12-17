@@ -1,3 +1,4 @@
+import { Notebook } from '../features/learner/Notebook';
 import { useState, useEffect, useCallback } from 'react';
 import { Brand } from '../shared/ui/Brand';
 import { useHashRoute, go } from '../shared/navigation/useHashRoute';
@@ -15,7 +16,8 @@ import { Status } from '../shared/ui/Remote';
 import { Welcome, Directory, Comments } from '../features/courses/Classroom';
 import { Access, consumeLink } from '../features/auth/Access';
 import { Goals } from '../features/onboarding/Goals';
-import { Schedule, Today, Xp } from '../features/learner/Plan';
+import { Today } from '../features/learner/Today';
+import { Schedule, Xp } from '../features/learner/Plan';
 import { Study } from '../features/self-study/Study';
 import { Library, Ranking, Profile } from '../features/learner/Library';
 import { Dictionary, Decks } from '../features/self-study/Dictionary';
@@ -106,17 +108,6 @@ function Shell({ token }: { token: string }) {
     teach = user?.nextStep === 'Teach',
     admin = user?.nextStep === 'Admin' && can('admin.access');
   const nav: Record<string, string> = {};
-  if (learn)
-    Object.assign(nav, {
-      '': 'Hôm nay',
-      schedule: 'Lịch học',
-      lessons: 'Tự học',
-      paths: 'Lộ trình',
-      decks: 'Bộ từ & ôn tập',
-      ranking: 'Xếp hạng',
-      xp: 'Điểm XP',
-      goals: 'Mục tiêu',
-    });
   if (!user || learn) nav.dictionary = 'Từ điển';
   if (!user || learn) nav['khoa-hoc'] = 'Lớp học';
   if (admin) Object.assign(nav, adminPages(can));
@@ -241,6 +232,33 @@ function Shell({ token }: { token: string }) {
       );
     return <p role="alert">Không có quyền truy cập.</p>;
   }
+  const exit = (
+    <>
+      <button
+        disabled={job.busy}
+        onClick={() =>
+          job.run('logout', { body: {} }, () => {
+            go('/');
+            refresh();
+          })
+        }
+      >
+        Đăng xuất
+      </button>
+      <Status job={job} />
+    </>
+  );
+  if (learn)
+    return (
+      <Notebook
+        key={route}
+        page={page}
+        exit={exit}
+        unread={unread}
+      >
+        {screen()}
+      </Notebook>
+    );
   return (
     <div className="desk">
       <header className="bar">
@@ -253,18 +271,7 @@ function Shell({ token }: { token: string }) {
         {user ? (
           <div className="bar">
             <b>{user.displayName}</b>
-            <button
-              disabled={job.busy}
-              onClick={() =>
-                job.run('logout', { body: {} }, () => {
-                  go('/');
-                  refresh();
-                })
-              }
-            >
-              Đăng xuất
-            </button>
-            <Status job={job} />
+            {exit}{' '}
           </div>
         ) : (
           <div className="bar">

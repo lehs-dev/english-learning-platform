@@ -46,7 +46,11 @@ try {
     const fill = (name, value) =>
       page.getByLabel(name, { exact: true }).first().fill(value);
     const visible = text =>
-      page.getByText(text, { exact: false }).first().waitFor();
+      page
+        .getByText(text, { exact: false })
+        .filter({ visible: true })
+        .first()
+        .waitFor();
     const fits = async () =>
       assert.equal(
         await page.evaluate(
@@ -90,6 +94,8 @@ try {
       assert.equal(await page.locator('select').count(), 3);
       await fits();
       await click('Bắt đầu học');
+      await visible('Học ngay');
+      await visible('chặng đường đến');
       if (process.env.ESTUDY_SHOTS)
         await page.screenshot({ path: '/tmp/estudy-today-' + width + '.png' });
       await click('Điểm danh');

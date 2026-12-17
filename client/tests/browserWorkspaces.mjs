@@ -25,7 +25,11 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     const fill = (name, value) =>
       p.getByLabel(name, { exact: true }).first().fill(value);
     const visible = text =>
-      p.getByText(text, { exact: false }).first().waitFor();
+      p
+        .getByText(text, { exact: false })
+        .filter({ visible: true })
+        .first()
+        .waitFor();
     const fits = async () =>
       assert(
         await p.evaluate(
@@ -107,7 +111,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await open('study/9007199254740993');
     await visible('Ở quán cà phê');
     await button('Hoàn thành');
-    await visible('20 XP');
+    await visible('20 XP · Cấp 1');
     await open('study/49?mode=Read');
     await button('Xem hai cột');
     await visible('Thư viện mở cửa');

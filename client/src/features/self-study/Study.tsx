@@ -8,6 +8,7 @@ import { Recorder } from '../../shared/media/Recorder';
 import { Device } from './Device';
 import { Comments } from '../courses/Classroom';
 import { modes } from '../learner/Library';
+import { useSummaryData } from '../learner/Notebook';
 import { Xp } from '../learner/Plan';
 type Props = { id: string; resume: boolean; params: URLSearchParams };
 export function Study(props: Props) {
@@ -92,6 +93,7 @@ function Runner({
   reload: () => void;
   classId: string | null;
 }) {
+  const summary = useSummaryData();
   const [r, set] = useState(initial.attempt),
     [parallel, toggle] = useState(false);
   const [result, mark] = useState<Record<string, Schema['AttemptReceipt']>>({});
@@ -120,7 +122,11 @@ function Runner({
           ['Answer', 'Progress', 'Reveal', 'Hint'].includes(action.kind)
         )
           mark(old => ({ ...old, [action.blockId]: v }));
-        if (v.state === 'Completed' && test) reload();
+        if (v.state === 'Completed') {
+          summary?.xp.reload();
+          summary?.day.reload();
+          if (test) reload();
+        }
         if (v.state === 'Abandoned') go('/');
       },
       e => {
