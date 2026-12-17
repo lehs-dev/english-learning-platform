@@ -20,6 +20,7 @@ import { Study } from '../features/self-study/Study';
 import { Library, Ranking, Profile } from '../features/learner/Library';
 import { Dictionary, Decks } from '../features/self-study/Dictionary';
 import { Apply, Teaching } from '../features/teachers/Management';
+import { adminPages, Administration } from '../features/staff/Administration';
 const channel =
   typeof BroadcastChannel !== 'undefined'
     ? new BroadcastChannel('estudy-session')
@@ -104,6 +105,7 @@ function Shell({ token }: { token: string }) {
     });
   if (!user || learn) nav.dictionary = 'Từ điển';
   if (!user || learn) nav['khoa-hoc'] = 'Lớp học';
+  if (admin) Object.assign(nav, adminPages(can));
   if (teach) Object.assign(nav, { '': 'Tổng quan', manage: 'Quản lý lớp' });
   if (learn && can('teacher.apply')) nav.apply = 'Đăng ký dạy';
   if (user) nav.profile = 'Hồ sơ';
@@ -155,6 +157,7 @@ function Shell({ token }: { token: string }) {
         />
       );
     if (user && page === 'profile') return <Profile />;
+    if (admin) return <Administration page={page} />;
     if (teach) return <Teaching page={page} />;
     if (learn && can('teacher.apply') && page === 'apply') return <Apply />;
     if (learn) {

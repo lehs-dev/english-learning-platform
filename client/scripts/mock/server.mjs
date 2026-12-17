@@ -1,3 +1,4 @@
+import { admin, setupAdmin } from './admin.mjs';
 import { studio } from './studio.mjs';
 import { setupClasses, classes, guard } from './classes.mjs';
 import { catalog, vocabulary, explore, asset } from './catalog.mjs';
@@ -111,6 +112,7 @@ export function mockServer() {
   seed(db);
   catalog(db);
   setupClasses(db);
+  setupAdmin(db);
   return async function middleware(req, res, next) {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/__mail') {
@@ -286,6 +288,7 @@ export function mockServer() {
         ].includes(id)
       )
         return classes(ctx);
+      if (id[0] === 'M') return await admin(ctx);
       if (id[0] === 'V') return vocabulary(ctx);
       if (['P01', 'P02', 'P03', 'P04'].includes(id)) return explore(ctx);
       if (id === 'L04') {
