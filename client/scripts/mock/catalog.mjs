@@ -1,3 +1,4 @@
+import { materials } from './materials.mjs';
 import { readFileSync } from 'node:fs';
 import {
   example,
@@ -11,16 +12,18 @@ import {
 } from './contract.mjs';
 import { grant } from './learning.mjs';
 const word = example('V14', 'dictionary');
-const summary = pick(
-  word,
-  'wordId headword displayLevel partsOfSpeech shortMeaningVi ipaUk ipaUs'
-);
+const describe = w =>
+  pick(
+    w,
+    'wordId headword displayLevel partsOfSpeech shortMeaningVi ipaUk ipaUs'
+  );
 export const card = l =>
   pick(
     l,
     'lessonId title module cefr minutes topicIds availableModes defaultMode'
   );
 export const match = (s, q) => !q || s?.toLowerCase().includes(q.toLowerCase());
+const summary = describe(word);
 const quiz = {
   kind: 'Quiz',
   required: true,
@@ -42,6 +45,8 @@ export function catalog(db) {
   for (const [assetId, file, kind, type] of [
     ['6001', 'speech/01.wav', 'Audio', 'audio/wav'],
     ['6002', 'cafe.mp4', 'Video', 'video/mp4'],
+    ['6003', 'work.mp4', 'Video', 'video/mp4'],
+    ['6004', 'greetings.mp4', 'Video', 'video/mp4'],
   ]) {
     db.assets.set(assetId, {
       asset: {
@@ -179,6 +184,16 @@ export function catalog(db) {
     title: 'Tiếng Anh B2',
     lessonIds: ['43', '45', '47'],
   });
+  materials(db, word);
+  for (const [assetId, title, cefr] of [
+    ['6003', 'Cuộc họp đầu tuần', 'B1'],
+    ['6004', 'Chào hỏi và làm quen', 'A1'],
+  ]) {
+    add(db.id(), title, 'Video', ['Standard'], 'Manual', [
+      { kind: 'Video', assetId, required: false },
+    ]);
+    Object.assign(db.lessons.at(-1), { cefr, minutes: 5 });
+  }
 }
 export function asset(ctx, assetId) {
   const item = ctx.db.assets.get(assetId);
@@ -253,13 +268,21 @@ export function pathInfo(p, user) {
 }
 export function explore(ctx) {
   const { id, db, user, query: q, path, reply, page } = ctx;
-  if (id === 'P01')
-    return reply(
-      page(db.topics.filter(t => !q.parentId || q.parentId === t.parentId))
-    );
   const lessons = db.lessons.filter(
     l => !l.classId && !l.hidden && !db.blocked.has(l.versionId)
   );
+  if (id === 'P01') {
+    const related = lessons.filter(l => !q.module || l.module === q.module);
+    return reply(
+      page(
+        db.topics.filter(
+          t =>
+            (!q.parentId || q.parentId === t.parentId) &&
+            (!q.module || related.some(l => l.topicIds.includes(t.topicId)))
+        )
+      )
+    );
+  }
   if (id === 'P04')
     return reply(
       page(
@@ -309,7 +332,9 @@ export function explore(ctx) {
           )
           .map(({ wordId, ...e }) => ({
             ...e,
-            word: { ...summary, wordId },
+            word: describe(
+              db.words.find(w => w.wordId === wordId) ?? { ...summary, wordId }
+            ),
             completed: e.lessonIds.every(x =>
               user.attempts.some(
                 a =>
@@ -324,17 +349,21 @@ export function explore(ctx) {
     );
   return reply({
     ...info,
-    groups: [
-      {
-        groupId: '1',
-        title: p.title,
-        sortNo: 1,
-        items: p.lessonIds
-          .map(id => lessons.find(l => l.lessonId === id))
-          .filter(Boolean)
-          .map((l, i) => ({ lesson: card(l), sortNo: i + 1, dayHint: null })),
-      },
-    ],
+    groups: (
+      p.groups ?? [
+        { title: p.title, items: p.lessonIds.map(lessonId => ({ lessonId })) },
+      ]
+    ).map((g, i) => ({
+      groupId: String(i + 1),
+      title: g.title,
+      sortNo: i + 1,
+      items: g.items.flatMap((x, j) => {
+        const l = lessons.find(l => l.lessonId === x.lessonId);
+        return l
+          ? [{ lesson: card(l), sortNo: j + 1, dayHint: x.dayHint ?? null }]
+          : [];
+      }),
+    })),
   });
 }
 export function vocabulary(ctx) {
@@ -351,12 +380,11 @@ export function vocabulary(ctx) {
     case 'V01':
       return reply(
         page(
-          match(
-            q.direction === 'ViEn' ? word.shortMeaningVi : word.headword,
-            q.q
-          )
-            ? [summary]
-            : []
+          db.words
+            .filter(w =>
+              match(q.direction === 'ViEn' ? w.shortMeaningVi : w.headword, q.q)
+            )
+            .map(describe)
         )
       );
     case 'V02':
@@ -398,19 +426,18 @@ export function vocabulary(ctx) {
       );
     case 'V05':
       return reply({
-        items: [
-          {
-            soundId: '1',
+        items: db.sounds
+          .filter(
+            s =>
+              q.accent === 'UK' ||
+              !['/ɒ/', '/ɪə/', '/eə/', '/ʊə/'].includes(s.symbol)
+          )
+          .map(s => ({
+            ...s,
+            symbol:
+              q.accent === 'US' && s.symbol === '/əʊ/' ? '/oʊ/' : s.symbol,
             accent: q.accent,
-            symbol: '/e/',
-            category: 'Vowel',
-            row: 1,
-            column: 1,
-            guideVi: 'Mở miệng nhẹ',
-            audioId: '6001',
-            exampleSenseId: '111',
-          },
-        ],
+          })),
       });
     case 'V06':
       if (path.assetId !== '6001') missing();
@@ -450,12 +477,18 @@ export function vocabulary(ctx) {
         b.wordId &&
         cards.find(c => c.deckId === deck.deckId && c.wordId === b.wordId);
       if (old) return reply(show(old), 200);
+      const source = db.words.find(w => w.wordId === b.wordId);
       const c = {
         cardId: db.id(),
         deckId: deck.deckId,
         wordId: b.wordId ?? null,
-        english: b.english ?? (b.wordId === '53' ? 'reset' : 'set'),
-        vietnamese: b.vietnamese ?? 'đặt',
+        english:
+          b.english ??
+          (b.wordId === '53' ? 'reset' : (source?.headword ?? 'set')),
+        vietnamese:
+          b.vietnamese ??
+          source?.shortMeaningVi ??
+          (b.wordId === '53' ? 'đặt lại' : 'đặt'),
         stage: 0,
         dueAt: date + 'T02:00:00Z',
         isPaused: false,
@@ -504,7 +537,11 @@ export function vocabulary(ctx) {
           collocations: [],
           audioUsId: null,
         });
-      if (path.wordId !== word.wordId) missing();
+      if (path.wordId !== word.wordId) {
+        const other = db.words.find(w => w.wordId === path.wordId);
+        if (!other) missing();
+        return reply(other);
+      }
       return reply({
         ...word,
         audioUsId:

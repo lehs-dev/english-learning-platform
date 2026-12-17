@@ -72,7 +72,6 @@ export function setupClasses(db) {
       }),
     },
   }));
-  db.blocked = new Set();
   for (const [i, joinMode] of ['Direct', 'Code', 'Approval'].entries()) {
     const c = create(
       db,

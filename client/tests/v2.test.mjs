@@ -679,6 +679,7 @@ function calendar(tasks) {
     today: () => today,
     configure: db => {
       const user = db.users.find(u => u.session.accountKind === 'Learner');
+      user.day = example('P05');
       const base = user.day.tasks[0];
       if (tasks)
         user.tasks = tasks.map(

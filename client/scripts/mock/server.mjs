@@ -87,6 +87,7 @@ export function mockServer({
     users: [],
     sessions: new Map(),
     receipts: new Map(),
+    blocked: new Set(),
     cursors: new Map(),
     events: [],
     streams: new Set(),
