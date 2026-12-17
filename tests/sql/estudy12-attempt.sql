@@ -8,7 +8,7 @@ INSERT @cases (scenario,expected) VALUES
     ('test result hint',51053), ('test result reveal',51053), ('class progression',0), ('join closed',51050), ('join suspended',51050),
     ('start paused',51051), ('start retired',51051), ('second open attempt',2601),
     ('change request',51052), ('move result',51053), ('paused result',51053),
-    ('incomplete content',51054), ('blocked result',51053), ('blocked resume',51051),
+    ('incomplete content',0), ('skip all',0), ('class mode',547), ('self mode',547), ('self manual',51049), ('blocked result',51053), ('blocked resume',51051),
     ('blocked restart',0), ('hidden lesson',51051), ('hidden class',51051),
     ('teacher suspended',51053), ('learner suspended',51051), ('enrollment removed',51053),
     ('closed attempt edit',51052), ('closed result edit',51053),
@@ -66,7 +66,7 @@ BEGIN
         WHILE @number<=IIF(@self=1,1,2)
         BEGIN
             INSERT catalog.LessonVersions (LessonId,VersionNo,Title,Cefr,Minutes,CompletionRule,CreatedBy)
-            VALUES (@lesson,@number,N'Directions',1,5,IIF(@self=1,'AllRequired','ContentOrQuiz'),@author);
+            VALUES (@lesson,@number,N'Directions',1,5,IIF(@self=1 AND @scenario<>'self manual','AllRequired','Manual'),@author);
             DECLARE @version bigint=SCOPE_IDENTITY();
             INSERT catalog.Blocks (VersionId,SortNo,Kind,AssetId) VALUES (@version,1,'Video',@video);
             IF @number=1 SET @videoBlock=SCOPE_IDENTITY();
@@ -84,21 +84,22 @@ BEGIN
                 VALUES (@extraQuiz,1,N'Here',1),(@extraQuiz,2,N'There',0);
             END;
             IF @number=2 UPDATE catalog.LessonVersions SET State='Retired' WHERE Id=@v1;
+            IF @scenario='self manual' SET @testing=1;
             UPDATE catalog.LessonVersions SET State='Live',PublishedAt=CreatedAt,PublishedBy=@author WHERE Id=@version;
 
             -- Linh starts on v1 and pauses. Minh starts only after the answer changes on v2.
-            IF @scenario='start paused' OR (@number=2 AND @scenario IN ('start retired','second open attempt'))
+            IF @scenario IN ('class mode','self mode','start paused') OR (@number=2 AND @scenario IN ('start retired','second open attempt'))
                 SET @testing=1;
             INSERT study.Attempts (LearnerId,LessonId,Module,ClassId,VersionId,RequestId,Mode,State,Intent)
             VALUES (IIF(@number=1 OR @scenario='second open attempt',@linh,@minh),@lesson,@module,@class,
-                    IIF(@scenario='start retired' AND @number=2,@v1,@version),NEWID(),'Standard',
+                    IIF(@scenario='start retired' AND @number=2,@v1,@version),NEWID(),IIF(@scenario IN ('class mode','self mode'),'ViEn','Standard'),
                     IIF(@scenario='start paused','Paused','Active'),IIF(@scenario LIKE 'receipt test %' OR @scenario LIKE 'test result %','Test','Study'));
             IF @testing=1 THROW 52402, 'Invalid attempt start succeeded.', 1;
             IF @number=1
             BEGIN
                 SET @first=SCOPE_IDENTITY();
                 SET @v1=@version;
-                INSERT study.BlockResults (AttemptId,VersionId,BlockId,PositionMs,DoneAt)
+                IF @scenario<>'skip all' INSERT study.BlockResults (AttemptId,VersionId,BlockId,PositionMs,DoneAt)
                 VALUES (@first,@v1,@videoBlock,30000,SYSUTCDATETIME());
                 UPDATE study.Attempts SET State='Paused' WHERE Id=@first;
             END
@@ -178,7 +179,7 @@ BEGIN
                 THROW 52405, 'A prohibited progress change succeeded.', 1;
             END;
 
-            IF @scenario<>'incomplete content'
+            IF @scenario NOT IN ('incomplete content','skip all')
                 INSERT study.BlockResults (AttemptId,VersionId,BlockId,DoneAt)
                 VALUES (@first,@v1,@textBlock,SYSUTCDATETIME());
             IF @scenario='self complete'
@@ -187,7 +188,7 @@ BEGIN
             IF @scenario='hidden class' UPDATE classroom.Classes SET Gate='Hidden' WHERE Id=@class;
             IF @scenario='hidden lesson' UPDATE catalog.Lessons SET Visibility='Hidden' WHERE Id=@lesson;
             IF @scenario='learner suspended' UPDATE app.Profiles SET State='Suspended' WHERE UserId=@linh;
-            IF @scenario IN ('hidden class','hidden lesson','learner suspended','incomplete content','self incomplete')
+            IF @scenario IN ('hidden class','hidden lesson','learner suspended','self incomplete')
                 SET @testing=1;
             UPDATE study.Attempts SET State='Completed',EndedAt=SYSUTCDATETIME() WHERE Id=@first;
             IF @testing=1 THROW 52406, 'An unauthorized or incomplete attempt finished.', 1;
@@ -201,10 +202,10 @@ BEGIN
                     VALUES (@minh,N'finish',HASHBYTES('SHA2_256',N'finish'),@second,@version,'Complete',N'{}');
                     THROW 52414, 'An abandoned attempt accepted a completion receipt.', 1;
                 END;
-                UPDATE study.Attempts SET State='Completed',ScorePct=IIF(@extraQuiz IS NULL,0,50),EndedAt=SYSUTCDATETIME()
+                UPDATE study.Attempts SET State='Completed',EndedAt=SYSUTCDATETIME()
                 WHERE Id=@second;
                 IF NOT EXISTS (SELECT 1 FROM study.vAttemptReadiness WHERE AttemptId=@first
-                    AND ContentDone=2 AND QuizDone=0 AND CanComplete=1)
+                    AND ContentDone=CASE @scenario WHEN 'skip all' THEN 0 WHEN 'incomplete content' THEN 1 ELSE 2 END AND QuizDone=0 AND CanComplete=1)
                     OR NOT EXISTS (SELECT 1 FROM study.vAttemptReadiness WHERE AttemptId=@second
                     AND ContentDone=0 AND QuizDone=IIF(@extraQuiz IS NULL,1,2) AND CanComplete=1)
                     OR (SELECT COUNT(*) FROM study.vLessonProgress WHERE LessonId=@lesson AND ProgressState='Completed')<>2
@@ -215,20 +216,20 @@ BEGIN
                 IF @scenario='retry wrong owner' SET @testing=1;
                 INSERT study.Attempts (LearnerId,LessonId,Module,ClassId,VersionId,RequestId,Mode,Intent,RetryOfId)
                 VALUES (IIF(@scenario='retry wrong owner',@linh,@minh),@lesson,@module,@class,@version,
-                        NEWID(),'Quiz','Practice',@second);
+                        NEWID(),'Standard','Practice',@second);
                 DECLARE @retry bigint=SCOPE_IDENTITY();
                 IF NOT EXISTS (SELECT 1 FROM study.vAttemptReadiness WHERE AttemptId=@retry
-                    AND RequiredCount=1 AND QuizCount=1 AND CanComplete=0)
+                    AND RequiredCount=0 AND QuizCount=1 AND QuizDone=0 AND CanComplete=1)
                     OR NOT EXISTS (SELECT 1 FROM study.vLessonProgress WHERE LearnerId=@minh
-                        AND LessonId=@lesson AND OpenAttemptId=@retry AND BestScore=50)
+                        AND LessonId=@lesson AND OpenAttemptId=@retry AND BestScore IS NULL)
                     THROW 52409, 'Retry must select only the one missed quiz out of two.', 1;
                 IF @scenario='retry correct block' SET @testing=1;
                 INSERT study.BlockResults (AttemptId,VersionId,BlockId,ChoiceNo,IsCorrect,DoneAt)
                 VALUES (@retry,@version,IIF(@scenario='retry correct block',@extraQuiz,@quizBlock),2,1,SYSUTCDATETIME());
                 IF @testing=1 THROW 52410, 'Invalid retry or result succeeded.', 1;
-                UPDATE study.Attempts SET State='Completed',ScorePct=100,EndedAt=SYSUTCDATETIME() WHERE Id=@retry;
-                IF NOT EXISTS (SELECT 1 FROM study.vLessonProgress WHERE LearnerId=@minh AND LessonId=@lesson AND BestScore=50)
-                    THROW 52411, 'A retry overwrote the original score.', 1;
+                UPDATE study.Attempts SET State='Completed',EndedAt=SYSUTCDATETIME() WHERE Id=@retry;
+                IF NOT EXISTS (SELECT 1 FROM study.vLessonProgress WHERE LearnerId=@minh AND LessonId=@lesson AND BestScore IS NULL)
+                    THROW 52411, 'Class practice generated a final score.', 1;
             END;
             IF @scenario IN ('receipt history','receipt after complete')
             BEGIN
@@ -240,7 +241,7 @@ BEGIN
                     THROW 52415, 'Start, resume, answer and completion receipts must coexist for one attempt.', 1;
             END;
             IF @scenario LIKE 'closed %' SET @testing=1;
-            IF @scenario='closed attempt edit' UPDATE study.Attempts SET ScorePct=100 WHERE Id=@second;
+            IF @scenario='closed attempt edit' UPDATE study.Attempts SET CursorNo=2 WHERE Id=@second;
             IF @scenario='closed result edit' UPDATE study.BlockResults SET ChoiceNo=2 WHERE AttemptId=@second;
         END;
         IF @expected<>0 THROW 52408, 'Invalid operation unexpectedly succeeded.', 1;

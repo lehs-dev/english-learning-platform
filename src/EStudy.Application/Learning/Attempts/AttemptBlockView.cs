@@ -38,14 +38,20 @@ public sealed record AttemptBlockView(
         var answered = result?.DoneAt is not null;
         var solution =
             !hide
+            && attempt.Mode != "Read"
             && block.IsScored
-            && (result?.Revealed == true || completed && answered);
+            && (
+                result?.Revealed == true
+                || (completed || !attempt.IsSelfStudy) && answered
+            );
         return new(
             block.BlockId,
             block.SortNo,
             block.Kind,
-            block.Required,
-            block.IsTextAnswer && attempt.Mode != "EnVi" ? null : block.TextEn,
+            attempt.IsSelfStudy && block.Required,
+            block.IsTextAnswer && attempt.Mode is not ("EnVi" or "Read")
+                ? null
+                : block.TextEn,
             block.IsTextAnswer && attempt.Mode == "EnVi" ? null : block.TextVi,
             block.AssetId,
             block.SenseId,

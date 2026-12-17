@@ -4,6 +4,11 @@ namespace EStudy.Application.Classroom;
 
 public interface IClassroomQueries
 {
+    Task<IReadOnlyList<ClassLessonProgress>> ProgressAsync(
+        Guid learner,
+        long classId,
+        CancellationToken ct
+    );
     Task<IReadOnlyList<ClassCard>> OpenClassesAsync(
         Guid? teacherId,
         CancellationToken ct

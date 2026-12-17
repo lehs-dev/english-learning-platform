@@ -4,16 +4,19 @@ public static class CompletionPolicy
 {
     public static AttemptEvaluation Evaluate(
         AttemptMaterial material,
-        IReadOnlyCollection<BlockResult> results
+        IReadOnlyCollection<BlockResult> results,
+        string mode
     )
     {
         var byBlock = results.ToDictionary(result => result.BlockId);
+        var manual =
+            material.Module == "Class"
+            && material.ClassId.HasValue
+            && material.CompletionRule == "Manual";
+        if (manual)
+            return new(0, 0, material.Blocks.Count > 0, null, false);
         int count = 0,
-            done = 0,
-            content = 0,
-            contentDone = 0,
-            quizzes = 0,
-            quizDone = 0;
+            done = 0;
         int scored = 0,
             answered = 0,
             correct = 0;
@@ -23,7 +26,11 @@ public static class CompletionPolicy
             var finished =
                 result?.DoneAt is not null
                 && (block.Kind != "Quiz" || result.ChoiceNo.HasValue);
-            if (block.IsScored && (block.Required || finished))
+            if (
+                mode != "Read"
+                && block.IsScored
+                && (block.Required || finished)
+            )
             {
                 scored++;
                 if (finished)
@@ -38,27 +45,13 @@ public static class CompletionPolicy
             count++;
             if (finished)
                 done++;
-            if (block.Kind == "Quiz")
-            {
-                quizzes++;
-                if (finished)
-                    quizDone++;
-            }
-            else if (block.Kind is "Text" or "Video" or "Audio")
-            {
-                content++;
-                if (finished)
-                    contentDone++;
-            }
         }
-        var canComplete = material.CompletionRule switch
-        {
-            "AllRequired" => count > 0 && done == count,
-            "ContentOrQuiz" when material.Module == "Class" => (
-                content > 0 && contentDone == content
-            ) || (quizzes > 0 && quizDone == quizzes),
-            _ => false,
-        };
+        var canComplete =
+            material.Module != "Class"
+            && material.ClassId is null
+            && material.CompletionRule == "AllRequired"
+            && count > 0
+            && done == count;
         return new(
             count,
             done,

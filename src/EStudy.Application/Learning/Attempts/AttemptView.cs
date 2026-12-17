@@ -6,5 +6,9 @@ public sealed record AttemptView(
     string Mode,
     string Intent,
     long? RetryOfId,
-    IReadOnlyList<AttemptBlockView> Blocks
+    IReadOnlyList<AttemptBlockView> Blocks,
+    long? StudyTaskId,
+    string CompletionRule,
+    DateTime? EndedAt,
+    bool CountsForStudy
 );

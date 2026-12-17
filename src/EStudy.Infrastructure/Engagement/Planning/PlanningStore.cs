@@ -101,6 +101,75 @@ internal sealed class PlanningStore(PlatformDbContext db) : IPlanningStore
             .OrderBy(t => t.SortNo)
             .ToListAsync(ct);
 
+    public Task<StudyTask?> PendingTaskAsync(
+        Guid learner,
+        long lessonId,
+        long? taskId,
+        DateOnly? today,
+        CancellationToken ct
+    )
+    {
+        var pending = db.Set<StudyTask>()
+            .Where(t =>
+                t.LearnerId == learner
+                && t.LessonId == lessonId
+                && t.CompletedAttemptId == null
+                && t.CancelledAt == null
+            );
+        return taskId.HasValue
+            ? pending.SingleOrDefaultAsync(t => t.Id == taskId, ct)
+            : pending
+                .Where(t => t.StudyDate == today)
+                .OrderByDescending(t => t.PlanId)
+                .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<TaskProgress>> ProgressAsync(
+        Guid learner,
+        long? planId,
+        CancellationToken ct
+    )
+    {
+        var rows = await db
+            .Database.SqlQuery<TaskProgress>(
+                $"""
+                SELECT t.Id AS StudyTaskId,t.PlanId,t.LessonId,t.StudyDate,t.SortNo,t.BudgetMinutes,
+                    t.CompletedAttemptId,a.EndedAt AS CompletedAt,d.StudyDate AS CompletedOn
+                FROM study.Tasks t
+                LEFT JOIN study.Attempts a ON a.Id=t.CompletedAttemptId
+                LEFT JOIN study.StudyDays d ON d.LearnerId=t.LearnerId AND a.EndedAt>=d.StartUtc AND a.EndedAt<d.EndUtc
+                WHERE t.LearnerId={learner} AND t.CancelledAt IS NULL AND ({planId} IS NULL OR t.PlanId={planId})
+                ORDER BY t.StudyDate,t.PlanId,t.SortNo
+                """
+            )
+            .ToListAsync(ct);
+        return rows.Select(t =>
+                t with
+                {
+                    CompletedAt = t.CompletedAt is DateTime at
+                        ? DateTime.SpecifyKind(at, DateTimeKind.Utc)
+                        : null,
+                }
+            )
+            .ToList();
+    }
+
+    public Task<int> StreakAsync(
+        Guid learner,
+        DateOnly through,
+        CancellationToken ct
+    ) =>
+        db
+            .Database.SqlQuery<int>(
+                $"""
+                SELECT COUNT(*) AS [Value] FROM (
+                    SELECT StudyDate,ROW_NUMBER() OVER (ORDER BY StudyDate DESC) AS n
+                    FROM study.StudyDays WHERE LearnerId={learner} AND CheckedInAt IS NOT NULL AND StudyDate<={through}
+                ) days WHERE DATEDIFF(day,StudyDate,{through})=n-1
+                """
+            )
+            .SingleAsync(ct);
+
     public Task<bool> HasPendingAsync(long planId, CancellationToken ct) =>
         db.Set<StudyTask>()
             .AnyAsync(

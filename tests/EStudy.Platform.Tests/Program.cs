@@ -23,6 +23,7 @@ var app = scope.ServiceProvider;
 var users = await AccountChecks.RunAsync(app, ct);
 var classroom = await ClassroomChecks.RunAsync(app, users, ct);
 await PlanningChecks.RunAsync(app, users, clock, ct);
+await StudyModeChecks.RunAsync(app, users, ct);
 await RetentionChecks.RunAsync(app, users, ct);
 await SocialChecks.RunAsync(app, users, ct);
 await AccessChecks.RunAsync(app, users, classroom, ct);

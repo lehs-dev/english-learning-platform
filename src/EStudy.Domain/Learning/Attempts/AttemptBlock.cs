@@ -20,7 +20,8 @@ public sealed record AttemptBlock(
     int? StartMs = null,
     int? EndMs = null,
     IReadOnlyList<AttemptOption>? Options = null,
-    IReadOnlyList<string>? Accepted = null
+    IReadOnlyList<string>? Accepted = null,
+    string? AssetKind = null
 )
 {
     public bool IsTextAnswer => Kind is "Typing" or "Translation";
@@ -54,10 +55,12 @@ public sealed record AttemptBlock(
         var actual = ExerciseEvaluator.NormalizeTypingAnswer(text);
         if (actual.Length == 0)
             throw InvalidAnswer();
+        // AcceptedJson is the set of English alternatives, never Vietnamese targets.
         return actual == ExerciseEvaluator.NormalizeTypingAnswer(Solution(mode))
-            || Accepted?.Any(value =>
-                actual == ExerciseEvaluator.NormalizeTypingAnswer(value)
-            ) == true;
+            || mode != "EnVi"
+                && Accepted?.Any(value =>
+                    actual == ExerciseEvaluator.NormalizeTypingAnswer(value)
+                ) == true;
     }
 
     private static DomainException InvalidAnswer() =>

@@ -91,8 +91,8 @@ COMMIT;
 -- Có thể soạn bài trước khi duyệt. Chỉ phát hành sau khi lớp được duyệt.
 INSERT catalog.Lessons (Module,ClassId,SortNo,CreatedBy) VALUES ('Class',@class,1,@teacher);
 DECLARE @lesson bigint=SCOPE_IDENTITY();
-INSERT catalog.LessonVersions (LessonId,VersionNo,Title,Cefr,Minutes,CreatedBy)
-VALUES (@lesson,1,N'Hello',1,5,@teacher);
+INSERT catalog.LessonVersions (LessonId,VersionNo,Title,Cefr,Minutes,CompletionRule,CreatedBy)
+VALUES (@lesson,1,N'Hello',1,5,'Manual',@teacher);
 DECLARE @first bigint=SCOPE_IDENTITY();
 INSERT catalog.Blocks (VersionId,SortNo,Kind,TextEn) VALUES (@first,1,'Text',N'Hello');
 INSERT catalog.VersionTopics (VersionId,TopicId) VALUES (@first,@topic);
@@ -161,8 +161,8 @@ BEGIN CATCH
 END CATCH;
 
 -- Lưu sửa đổi của quản trị viên ở Draft. Một lệnh chạm cả hai bản phải thất bại trọn vẹn.
-INSERT catalog.LessonVersions (LessonId,VersionNo,Title,Cefr,Minutes,CreatedBy)
-VALUES (@lesson,2,N'Greetings',1,5,@admin);
+INSERT catalog.LessonVersions (LessonId,VersionNo,Title,Cefr,Minutes,CompletionRule,CreatedBy)
+VALUES (@lesson,2,N'Greetings',1,5,'Manual',@admin);
 DECLARE @next bigint=SCOPE_IDENTITY();
 INSERT catalog.Blocks (VersionId,SortNo,Kind,TextEn) VALUES (@next,1,'Text',N'Good morning');
 BEGIN TRY

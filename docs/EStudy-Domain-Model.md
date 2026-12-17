@@ -73,7 +73,7 @@ flowchart LR
 
 Quyền xem quản trị dùng truy vấn riêng có xác thực. `vAvailableLessons` chỉ liệt kê nội dung có thể mở để học. Admin có thể xử lý nội dung bị ẩn mà không cần ghi danh vào lớp.
 
-**Phát hành.** `Lesson` giữ mã ổn định, loại bài, lớp và vị trí. `LessonVersion` giữ nội dung, đáp án, chủ đề và quy tắc hoàn thành. Chỉ sửa bản Draft. Mỗi bài có tối đa một Draft và một Live. Kiểm tra ít nhất một khối bắt buộc, mỗi câu trắc nghiệm có từ hai lựa chọn và đúng một đáp án đúng, tệp và nguồn nội dung còn hợp lệ. Khóa bài, kiểm tra lại quyền và phiên bản dữ liệu, chuyển bản Live cũ sang Retired, ghi xuống DB, phát hành bản mới, ghi nhật ký rồi commit. Lỗi giữa chừng trả lại bản cũ.
+**Phát hành.** `Lesson` giữ mã ổn định, loại bài, lớp và vị trí. `LessonVersion` giữ nội dung, đáp án, chủ đề và quy tắc hoàn thành. Chỉ sửa bản Draft. Mỗi bài có tối đa một Draft và một Live. Bài tự học cần ít nhất một khối bắt buộc. Bài lớp cần ít nhất một khối, có thể bỏ qua tất cả. Mỗi câu trắc nghiệm cần từ hai lựa chọn và đúng một đáp án đúng. Kiểm tra tệp và nguồn nội dung trước khi phát hành. Khóa bài, kiểm tra lại quyền và phiên bản dữ liệu, chuyển bản Live cũ sang Retired, ghi xuống DB, phát hành bản mới, ghi nhật ký rồi commit. Lỗi giữa chừng trả lại bản cũ.
 
 **Tệp của lớp.** Khi adapter đã xác nhận tải lên thành công, giáo viên có thể hoàn tất tệp Pending của mình. Một tệp Blocked không thể tự chuyển lại Ready.
 
@@ -91,32 +91,60 @@ Quyền xem quản trị dùng truy vấn riêng có xác thực. `vAvailableLes
 
 Ví dụ, Linh và Minh cùng học theo lộ trình 7. Linh mở bài 42 ở bản 101. Admin phát hành lộ trình 8 và bản bài 102. Linh tiếp tục bản 101 đã Retired. Minh chưa mở bài 42 nên nhận bản 102 dù vẫn theo lộ trình 7. Nếu bản 101 bị Blocked, dừng truy cập. Khi mở lại trên bản hợp lệ, đóng lượt cũ thành Abandoned có EndedAt và lý do trước khi tạo lượt mới. Giữ kết quả cũ. Nếu chỉ tạm mất quyền, không tự xóa hoặc đóng lượt.
 
-### Chấm và hoàn thành
+### Học với giảng viên
 
-- Máy chủ xác định người học, kiểm tra ghi danh, thứ tự bài, trạng thái và quyền trước khi mở, tiếp tục, ghi tiến độ và chốt. Không nhận điểm hoặc trạng thái hoàn thành do client tự khai.
-- `Intent` phân biệt Study, Practice, Test. `Mode` biểu diễn cách luyện như gõ, nghe chép, dịch hoặc trắc nghiệm. Test không cho xem gợi ý hay đáp án trong khi làm.
-- `BlockResults` lưu kết quả mới nhất trên đúng bản. `AttemptActions` lưu từng lệnh và biên nhận. Cùng người và mã yêu cầu với cùng nội dung nhận lại kết quả cũ sau khi xác minh quyền. Nếu mã đã dùng cho nội dung khác, trả xung đột.
-- `AllRequired` cần ít nhất một khối bắt buộc và hoàn thành tất cả. `ContentOrQuiz` chỉ dùng cho bài lớp, cần xong toàn bộ nhóm nội dung hoặc toàn bộ nhóm câu hỏi. Nhóm rỗng không đạt. Câu trắc nghiệm cần lựa chọn hợp lệ và thời điểm hoàn tất. Đúng sai quyết định điểm. Reveal loại quyền nhận Perfect dù sau đó trả lời đúng.
-- Ví dụ bài có một video, một đoạn đọc và ba câu trắc nghiệm. Xem và đọc xong là đủ theo ContentOrQuiz. Trả lời đủ ba câu cũng được tính hoàn thành, kể cả khi sai. Xem nửa video và trả lời hai câu thì chưa xong.
-- `RetryOfId` mở lượt Practice cho các câu sai đã trả lời trên bản còn Live. Tập câu của lượt ôn được xác định từ lượt đã đóng. Chỉ chấm tập đó, giữ nguyên điểm tốt nhất của bài chính. Lượt ôn không hoàn thành thay nhiệm vụ hoặc nhận lại XP bài.
-- Sau khi đóng lượt, giữ nguyên câu trả lời, bản đã chấm và điểm. Lưu biên nhận hoàn thành trong cùng giao dịch. Nếu người học nộp hai lần, chỉ lần đầu có thể làm thay đổi kết quả.
+Trong lớp đã duyệt, học viên đang ghi danh có thể chọn bất kỳ chương, bài khả dụng và khối nội dung nào, kể cả khi lớp đóng đăng ký. `SortNo` chỉ quyết định thứ tự hiển thị. Mỗi lần mở, đọc, tiếp tục, phát tệp, gửi bình luận hoặc ghi kết quả đều phải kiểm tra lại quyền hiện hành. Chặn truy cập khi rời lớp, bị loại, giáo viên bị đình chỉ, lớp hoặc bài bị ẩn hay lưu trữ, phiên bản hoặc tệp bị chặn.
+
+Một `LessonVersion` của lớp dùng `Manual`. Mỗi video, văn bản, tệp âm thanh và câu trắc nghiệm là một khối. Ví dụ, học viên có thể đi thẳng từ video đầu tới câu hỏi cuối, quay lại đọc tài liệu hoặc tua video. `Navigate` chỉ lưu vị trí. Mở phần cuối vẫn giữ lượt học ở trạng thái Active. Nút **Hoàn thành** ở cuối bài gửi `Complete`, kể cả khi chưa có kết quả nào. Không xét số giây, vị trí phát, số câu đã làm hoặc điểm. Những khối bỏ qua vẫn chưa hoàn thành.
+
+Học viên có thể trả lời sai, xem phản hồi, giải thích và làm lại. Phản hồi từng câu phục vụ tự kiểm tra. Bài lớp không có điểm tổng kết, xếp hạng hay XP. Tiến độ lớp bằng số bài khả dụng có ít nhất một lượt chính đã xác nhận chia cho tổng số bài khả dụng. Lớp chưa có bài hiển thị 0%. Học lại và ôn câu sai không làm tăng số bài.
+
+### Chế độ và chấm bài
+
+`StudyModePolicy` chuẩn hóa yêu cầu `Standard` trước khi lưu lượt. Mỗi lượt giữ nguyên chế độ và phiên bản.
+
+| Module | Chế độ | Mặc định |
+|---|---|---|
+| Typing | Typing, Dictation, Shadowing | Typing |
+| Vocab | Flashcards, Deep, Quiz | Flashcards khi có thẻ, còn lại cần Quiz |
+| Grammar | Standard, Quiz | Standard |
+| Pronounce | ListenSpeak, Shadowing | ListenSpeak |
+| Sentence | EnVi, ViEn | ViEn |
+| Passage, News | Read, EnVi, ViEn | ViEn khi có câu dịch bắt buộc, còn lại Read |
+| Video | Standard, Quiz | Standard |
+| Class | Standard | Standard |
+
+- Dictation và Shadowing của Typing cần audio cho từng câu. Quiz cần câu hỏi với lựa chọn hợp lệ. EnVi nhận tiếng Việt, ViEn nhận tiếng Anh. Danh sách `AcceptedJson` chứa các cách trả lời bằng tiếng Anh, chỉ dùng khi đích là tiếng Anh.
+- Read cho phép đọc và ghi tiến độ mà không nhập bản dịch. Nếu bài có câu dịch bắt buộc, lượt đọc chỉ dùng để luyện, không thay bài dịch, không hoàn thành nhiệm vụ và không nhận XP.
+- Bài tự học dùng `AllRequired`. Máy chủ chấm trên bản đã ghim và kiểm tra tất cả khối bắt buộc. Xem đáp án loại quyền nhận Perfect. Test cần nội dung chấm được và khóa gợi ý, đáp án cùng việc sửa câu đã nộp trong khi làm.
+- `RetryOfId` mở Practice cho các câu đã trả lời sai trên bản còn Live. Giữ chế độ và chiều dịch gốc, không cộng XP hoặc hoàn thành thay nhiệm vụ.
+- `BlockResults` lưu kết quả thực tế. `AttemptActions` giữ lệnh và biên nhận. Sau khi kiểm tra lại quyền, gửi trùng mã và nội dung trả biên nhận cũ. Cùng mã khác nội dung gây xung đột. Hai lệnh hoàn thành chỉ chốt một lần.
 
 ## 4. Ngày học, nhiệm vụ và XP
 
-**Một ngày theo múi giờ của học viên.** Chốt múi giờ và khoảng UTC từ đầu ngày đến ngay trước đầu ngày kế. Dùng cùng ngày cho điểm danh, học và thưởng. Lần điểm danh đầu tiên giữ nguyên. Đổi múi giờ hoặc đổi kế hoạch có hiệu lực từ ngày học kế tiếp để giữ tập việc hôm nay. Khi thay kế hoạch, hủy các việc tương lai của bản cũ trong cùng giao dịch. Kế hoạch đầu tiên bắt đầu trong ngày. Khi xếp lịch, duyệt theo thứ tự nhóm và bài, dùng DayHint làm ngày sớm nhất, chuyển sang ngày kế nếu hết ngân sách phút hoặc trùng bài trong ngày. Một bài dài hơn ngân sách được xếp riêng. Kết quả hôm nay trả riêng kế hoạch có hiệu lực và kế hoạch sắp tới.
+**Kế hoạch cá nhân** dùng ngân sách phút, thứ tự và DayHint để đề xuất lịch. Một bài dài hơn ngân sách được xếp riêng, bài trùng được xếp sang ngày khác. Học viên được học bù, học dồn và học vượt tùy ý. Không có hạn mức thực học hoặc điều kiện phải hoàn tất ngày trước.
+
+| Trường | Ý nghĩa |
+|---|---|
+| StudyDate | Ngày dự kiến của nhiệm vụ, giữ nguyên sau khi học |
+| CompletedAttemptId | Một lượt tự học chính đã hoàn thành, cùng người và bài, chỉ gắn được với một nhiệm vụ |
+| CompletedAt | Thời điểm UTC lấy từ EndedAt của lượt đó. CompletedOn là ngày địa phương theo khoảng UTC đã chốt |
+
+Khi mở từ kế hoạch, gửi `StudyTaskId` để ghim đúng nhiệm vụ. Học tự do chỉ tự khớp với việc còn thiếu của hôm nay tại lúc hoàn thành. Không hủy việc quá hạn. Đổi kế hoạch giữ việc hôm nay, quá hạn và việc tương lai đã hoàn tất, chỉ hủy việc tương lai còn thiếu. Lượt đã ghim vào việc bị hủy không chuyển sang việc khác. Có thể kết thúc kế hoạch ngay khi hoàn thành mọi việc chưa hủy.
+
+**Điểm danh** chỉ diễn ra theo yêu cầu trong ngày địa phương hiện tại, một lần mỗi ngày. Múi giờ và khoảng UTC được chốt tới hết ngày. Streak đếm ngày điểm danh liên tiếp tới hôm nay, hoặc tới hôm qua khi hôm nay chưa điểm danh. Mở bài, học bù và học vượt đều không tự điểm danh.
 
 | Khoản XP | Điểm | Điều kiện |
 |---|---:|---|
 | Lesson | +20 | Lần hoàn thành đủ điều kiện đầu tiên của một LessonId, kể cả khi bài có mặt trong nhiều lộ trình. |
 | Perfect | +10 | Lần đầu đạt điểm tối đa trên bài có chấm điểm và chưa xem đáp án. So sánh điểm gốc trước khi làm tròn. |
-| Section | +50 | Hoàn thành bài cuối trong tập bài đang học được của chương tại thời điểm chốt. Application kiểm tra tập này có ít nhất một bài và đã hoàn thành hết. Mỗi SectionKey nhận một lần. |
 | DueReview | +2 | Ôn thẻ đến hạn với kết quả khác Again, một lần cho mỗi ReviewId. |
-| Daily | +15 | Đã điểm danh, có ít nhất một nhiệm vụ tự học chưa hủy, mọi nhiệm vụ hợp lệ hoàn tất trong ngày và chưa thưởng ngày đó. |
+| Daily | +15 | Đã điểm danh, có ít nhất một nhiệm vụ tự học chưa hủy, tất cả việc theo lịch hôm nay đã xong, kể cả việc làm sớm, và chưa thưởng ngày đó. |
 | Reversal | Đối dấu khoản gốc | Admin có quyền hoàn toàn bộ khoản gốc một lần, kèm mã yêu cầu và lý do. Giữ nguyên sự kiện gốc, ghi khoản hoàn vào ngày gốc và lưu thời điểm điều chỉnh. |
 
-Thời lượng phục vụ kế hoạch và thống kê. Đủ phút học, mở trang hoặc chỉ điểm danh đều chưa đủ để nhận Daily. Bài lớp có thể nhận XP bài và chương, không hoàn thành thay nhiệm vụ tự học. Hoàn điểm không mở lại quyền nhận cùng khoản thưởng.
+Lesson và Perfect thuộc ngày hoàn thành thực tế. Daily chỉ xét ngày hiện tại theo lịch, kể cả khi kế hoạch đã kết thúc. Không cấp bù hay ứng trước. Hoàn điểm giữ khóa chống thưởng trùng. Không có thưởng riêng cho streak.
 
-**Ví dụ.** Linh hoàn thành lần đầu ba bài tự học, chưa nhận thưởng khác, được 60 XP. Điểm danh sau việc cuối cùng đem lại 15 XP, tổng 75. Nếu điểm danh trước thì 15 XP phát sinh khi hoàn thành việc cuối. Gửi lại cùng lệnh hoặc mở bài từ lộ trình khác không làm tăng tổng này.
+**Ví dụ.** Thứ Hai, Linh hoàn tất ba bài tự học mới của thứ Hai, Ba và Tư, được 60 XP bài học. Nếu đã điểm danh, Linh nhận thêm 15 XP cho thứ Hai. Điểm danh thứ Ba đem lại 15 XP mà không cần học lại. Nếu bỏ điểm danh thứ Tư, học bù vào thứ Năm không khôi phục streak hoặc XP ngày thứ Tư.
 
 ```mermaid
 sequenceDiagram
@@ -124,8 +152,8 @@ sequenceDiagram
     participant A as Application
     participant D as Domain
     participant S as SQL Server
-    API->>A: Hoàn thành lượt hoặc điểm danh
-    A->>S: Mở giao dịch, xác minh quyền, khóa ngày học
+    API->>A: Hoàn thành lượt tự học hoặc điểm danh
+    A->>S: Mở giao dịch, khóa học viên và xác minh quyền
     A->>S: Đọc biên nhận, phiên bản, trạng thái và nhiệm vụ
     alt Hoàn thành lượt đủ điều kiện
         A->>D: Chấm bản đã ghim
@@ -139,7 +167,7 @@ sequenceDiagram
     A-->>API: Trả kết quả đã lưu
 ```
 
-Khi chưa đủ phần bắt buộc, chỉ lưu tiến độ. Cả hai đường ghi khóa cùng ngày học theo cùng thứ tự. Trường hợp chưa có dòng ngày, khóa học viên trước khi tạo. Mọi lỗi khi ghi phải rollback cả giao dịch. Khi gặp deadlock, chỉ thử lại toàn bộ lệnh có mã yêu cầu. Truy vấn lại kết quả đã commit trước khi trả lời một yêu cầu trùng.
+Khi chưa đủ phần bắt buộc, chỉ lưu tiến độ. Cả hai đường ghi giữ cùng khóa học viên trước khi tìm hoặc tạo ngày học. Mọi lỗi khi ghi phải rollback cả giao dịch. Khi gặp deadlock, chỉ thử lại toàn bộ lệnh có mã yêu cầu. Truy vấn lại kết quả đã commit trước khi trả lời một yêu cầu trùng.
 
 ## 5. Phạm vi dữ liệu và trách nhiệm
 

@@ -15,6 +15,8 @@ public sealed class LearningAttempt
     public Guid RequestId { get; private set; }
     public string Mode { get; private set; } = null!;
     public string Intent { get; private set; } = null!;
+    public long? StudyTaskId { get; private set; }
+    public bool IsSelfStudy => Module != "Class" && ClassId is null;
     public long? RetryOfId { get; private set; }
     public string? EndReason { get; private set; }
     public byte? Difficulty { get; private set; }
@@ -34,7 +36,8 @@ public sealed class LearningAttempt
         string mode,
         string intent,
         byte? difficulty,
-        DateTime utc
+        DateTime utc,
+        long? studyTaskId = null
     )
     {
         if (
@@ -45,7 +48,13 @@ public sealed class LearningAttempt
             || material.VersionId <= 0
             || (material.Module == "Class") != material.ClassId.HasValue
             || material.VersionState != "Live"
-            || !material.Blocks.Any(block => block.Required)
+            || material.Blocks.Count == 0
+            || (
+                material.Module != "Class"
+                && !material.Blocks.Any(block => block.Required)
+            )
+            || material.CompletionRule
+                != (material.Module == "Class" ? "Manual" : "AllRequired")
             || material.Blocks.Any(block =>
                 block.VersionId != material.VersionId
             )
@@ -54,31 +63,22 @@ public sealed class LearningAttempt
                 "learning.invalid_start",
                 "Start on a published lesson version."
             );
+        mode = StudyModePolicy.Resolve(material, mode, intent);
+        if (difficulty is < 1 or > 3)
+            throw new DomainException(
+                "learning.invalid_mode",
+                "Unsupported difficulty."
+            );
         if (
-            intent is not ("Study" or "Practice" or "Test")
-            || mode
-                is not (
-                    "Standard"
-                    or "Typing"
-                    or "Dictation"
-                    or "Shadowing"
-                    or "Read"
-                    or "EnVi"
-                    or "ViEn"
-                    or "Flashcards"
-                    or "Deep"
-                    or "Quiz"
-                    or "ListenSpeak"
-                )
-            || difficulty is < 1 or > 3
-            || (
-                intent == "Test"
-                && !material.Blocks.Any(block => block.IsScored)
+            studyTaskId.HasValue
+            && (
+                studyTaskId <= 0
+                || !StudyModePolicy.CountsForStudy(material, mode)
             )
         )
             throw new DomainException(
-                "learning.invalid_mode",
-                "Unsupported study settings."
+                "learning.invalid_task",
+                "Select a self-study task for the full lesson."
             );
         if (
             material.RetryOfId.HasValue
@@ -100,6 +100,7 @@ public sealed class LearningAttempt
             Intent = intent,
             Difficulty = difficulty,
             RetryOfId = material.RetryOfId,
+            StudyTaskId = studyTaskId,
             State = "Active",
             CursorNo = material.Blocks.Min(block => block.SortNo),
             StartedAt = utc,
@@ -138,6 +139,20 @@ public sealed class LearningAttempt
         EndedAt = utc;
     }
 
+    public void Navigate(AttemptMaterial material, long blockId, DateTime utc)
+    {
+        RequireActive();
+        RequirePinned(material);
+        if (IsSelfStudy)
+            throw new DomainException(
+                "learning.invalid_navigation",
+                "Free navigation is for class lessons."
+            );
+        var block = material.Block(blockId);
+        Observe(utc);
+        CursorNo = block.SortNo;
+    }
+
     public BlockResult Record(
         AttemptMaterial material,
         BlockResult? previous,
@@ -168,6 +183,7 @@ public sealed class LearningAttempt
         result.Record(
             block,
             kind,
+            !IsSelfStudy,
             Intent,
             Mode,
             choiceNo,
@@ -196,7 +212,7 @@ public sealed class LearningAttempt
                 "learning.invalid_result",
                 "Only results from this attempt may contribute."
             );
-        return CompletionPolicy.Evaluate(material, results);
+        return CompletionPolicy.Evaluate(material, results, Mode);
     }
 
     public void Complete(
@@ -221,7 +237,11 @@ public sealed class LearningAttempt
     private void RequirePinned(AttemptMaterial material)
     {
         if (
-            material.LessonId != LessonId
+            material.Module != Module
+            || material.ClassId != ClassId
+            || material.CompletionRule
+                != (IsSelfStudy ? "AllRequired" : "Manual")
+            || material.LessonId != LessonId
             || material.VersionId != VersionId
             || material.RetryOfId != RetryOfId
             || material.VersionState is not ("Live" or "Retired")

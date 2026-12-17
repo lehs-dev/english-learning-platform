@@ -58,6 +58,6 @@ BEGIN
     ) AND NOT EXISTS (
         SELECT 1 FROM study.XpEvents WHERE LearnerId=@learner AND StudyDate=@day AND Kind='Daily'
     )
-        INSERT study.XpEvents (LearnerId,StudyDate,Kind,Points) VALUES (@learner,@day,'Daily',15);
+        INSERT study.XpEvents (LearnerId,StudyDate,Kind,Points,AwardedAt) VALUES (@learner,@day,'Daily',15,@at);
 END;
 COMMIT;

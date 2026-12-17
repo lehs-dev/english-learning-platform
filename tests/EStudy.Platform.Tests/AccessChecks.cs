@@ -93,6 +93,15 @@ internal static class AccessChecks
             "Replaced",
             ct
         );
+        await Denied(
+            () =>
+                attempts.ApplyAsync(
+                    friend,
+                    new(room.AttemptId, "blocked", "Complete", []),
+                    ct
+                ),
+            "content.not_found"
+        );
         var reopened = await attempts.StartAsync(
             friend,
             new(room.LessonId, Guid.NewGuid()),

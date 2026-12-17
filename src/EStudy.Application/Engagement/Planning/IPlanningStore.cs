@@ -31,6 +31,19 @@ public interface IPlanningStore
         DateOnly date,
         CancellationToken ct
     );
+    Task<StudyTask?> PendingTaskAsync(
+        Guid learner,
+        long lessonId,
+        long? taskId,
+        DateOnly? today,
+        CancellationToken ct
+    );
+    Task<IReadOnlyList<TaskProgress>> ProgressAsync(
+        Guid learner,
+        long? planId,
+        CancellationToken ct
+    );
+    Task<int> StreakAsync(Guid learner, DateOnly through, CancellationToken ct);
     Task<bool> HasPendingAsync(long planId, CancellationToken ct);
     void Add(LearningDay day);
     void Add(StudyPlan plan);

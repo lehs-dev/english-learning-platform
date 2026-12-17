@@ -3,6 +3,7 @@ using System.Text.Json;
 using EStudy.Application.Catalog;
 using EStudy.Application.Common;
 using EStudy.Application.Engagement;
+using EStudy.Application.Engagement.Planning;
 using EStudy.Domain.Learning.Attempts;
 
 namespace EStudy.Application.Learning.Attempts;
@@ -13,6 +14,7 @@ public sealed class AttemptService(
     IAttemptLessons lessons,
     ICatalogStore catalog,
     IStudyAwards awards,
+    IPlanningStore plans,
     TimeProvider clock
 )
 {
@@ -87,8 +89,20 @@ public sealed class AttemptService(
                     RequireStamp(open, command.ExpectedStamp);
                 if (!command.Restart)
                 {
+                    var pinned = await MaterialAsync(
+                        learnerId,
+                        open.VersionId,
+                        open.RetryOfId,
+                        ct
+                    );
                     if (
-                        open.Mode != command.Mode
+                        open.Mode
+                            != StudyModePolicy.Resolve(
+                                pinned,
+                                command.Mode,
+                                intent
+                            )
+                        || open.StudyTaskId != command.StudyTaskId
                         || open.Intent != intent
                         || open.Difficulty != command.Difficulty
                         || open.RetryOfId != command.RetryOfId
@@ -98,12 +112,6 @@ public sealed class AttemptService(
                             "learning.session_mode_conflict",
                             "Resume this attempt or restart it."
                         );
-                    var pinned = await MaterialAsync(
-                        learnerId,
-                        open.VersionId,
-                        open.RetryOfId,
-                        ct
-                    );
                     open.Resume(utc);
                     await session.SaveAsync(ct);
                     var progress = open.Evaluate(
@@ -152,8 +160,24 @@ public sealed class AttemptService(
             command.Mode,
             intent,
             command.Difficulty,
-            utc
+            utc,
+            command.StudyTaskId
         );
+        if (
+            command.StudyTaskId is long target
+            && await plans.PendingTaskAsync(
+                learnerId,
+                lessonId,
+                target,
+                null,
+                ct
+            ) == null
+        )
+            throw new UseCaseException(
+                404,
+                "planning.task_missing",
+                "No pending task for this lesson."
+            );
         store.Add(attempt);
         await session.SaveAsync(ct);
         var started = Response(attempt, attempt.Evaluate(material, []));
@@ -203,7 +227,11 @@ public sealed class AttemptService(
                         byBlock.GetValueOrDefault(block.BlockId)
                     )
                 )
-                .ToArray()
+                .ToArray(),
+            attempt.StudyTaskId,
+            material.CompletionRule,
+            attempt.EndedAt,
+            StudyModePolicy.CountsForStudy(material, attempt.Mode)
         );
         await transaction.CommitAsync(ct);
         return view;
@@ -281,6 +309,14 @@ public sealed class AttemptService(
                 if (!repeatCompletion)
                     attempt.Complete(material, results, utc);
                 break;
+            case "Navigate"
+                when command.BlockId is long destination
+                    && command.ChoiceNo == null
+                    && command.AnswerText == null
+                    && command.PositionMs == null:
+                attempt.Navigate(material, destination, utc);
+                store.Touch(attempt);
+                break;
             case "Draft"
             or "Hint"
             or "Reveal"
@@ -323,10 +359,11 @@ public sealed class AttemptService(
         // The database requires a persisted Completed row before any task or award references it.
         await session.SaveAsync(ct);
         var xp =
-            kind == "Complete" && !repeatCompletion && attempt.RetryOfId is null
+            kind == "Complete"
+            && !repeatCompletion
+            && StudyModePolicy.CountsForStudy(material, attempt.Mode)
                 ? await awards.AwardCompletionAsync(
-                    learnerId,
-                    attempt.Id,
+                    attempt,
                     evaluation.IsPerfect,
                     utc,
                     ct
@@ -358,7 +395,7 @@ public sealed class AttemptService(
         return response;
     }
 
-    // Apply the same current access and lesson ordering checks as for a submission.
+    // Apply the same current access checks as for a submission.
     // A retry only grants access to media in the original missed questions.
     public async Task<string> ResolveAttemptMediaAsync(
         Guid actor,

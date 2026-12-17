@@ -98,13 +98,10 @@ public sealed class StudyPlan
                 "planning.invalid_plan",
                 "Cannot replace this plan."
             );
-        var pending = future.ToArray();
+        var pending = future.Where(t => t.CompletedAttemptId == null).ToArray();
         if (
             pending.Any(t =>
-                t.PlanId != Id
-                || t.StudyDate <= today
-                || t.CompletedAttemptId != null
-                || t.CancelledAt != null
+                t.PlanId != Id || t.StudyDate <= today || t.CancelledAt != null
             )
         )
             throw new DomainException(

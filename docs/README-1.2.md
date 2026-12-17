@@ -10,13 +10,23 @@
 
 | Chủ đề | Quy tắc 1.2 |
 |---|---|
-| Cấu trúc | Có thể thay đổi số bảng theo nghiệp vụ. Lược đồ hiện có 46 bảng, 89 khóa ngoại, 29 trigger và 13 view. |
+| Cấu trúc | Có thể thay đổi số bảng theo nghiệp vụ. Lược đồ hiện có 46 bảng, 89 khóa ngoại, 29 trigger và 14 view. |
 | Tài khoản | Mỗi tài khoản có một vai trò. Khi Admin duyệt giảng viên, cùng UserId chuyển từ Learner sang Teacher và mất không gian Learner. Không cấp lại quyền học khi đình chỉ giảng viên. |
 | Lớp | Admin duyệt khởi tạo lớp. Chủ lớp tự phát hành bài sau khi lớp được duyệt. Admin có thể xem, sửa qua bản mới, phát hành thay, ẩn hoặc chặn nội dung. |
 | Học và XP | Một ngày học theo múi giờ đã chốt, một nguồn điểm danh, một sổ điểm. Thưởng ngày khi đã điểm danh và hoàn tất toàn bộ nhiệm vụ tự học hợp lệ, ít nhất một việc. Giữ lịch sử và hỗ trợ hoàn điểm. |
 | Dữ liệu | Dựng database mới cho đồ án. Tài khoản và học liệu kiểm thử do từng kịch bản tạo. Không viết bước nhập hay nâng cấp từ 86 bảng hiện tại. |
 
-Hai bảng bổ sung so với đề xuất ban đầu là `classroom.Sections` để xác định chương được thưởng và `study.AttemptActions` để lưu từng thao tác, câu trả lời và biên nhận gửi lặp. Mức điểm dùng giá trị hiện hành của Domain, trong đó 20 XP cho bài đầu tiên đủ điều kiện và 15 XP cho ngày. Các điều kiện chi tiết nằm trong [quy tắc XP](EStudy-Domain-Model.md#4-ngày-học-nhiệm-vụ-và-xp).
+Lược đồ giữ 46 bảng và 385 cột. `classroom.Sections` tổ chức bài theo chương. `study.Attempts.StudyTaskId` ghim nhiệm vụ khi mở từ kế hoạch. Sổ XP bỏ `SectionKey` và chỉ cấp điểm cho tự học cùng thưởng ngày. Xem [quy tắc XP](EStudy-Domain-Model.md#4-ngày-học-nhiệm-vụ-và-xp).
+
+### Hợp đồng cho màn hình học
+
+| Nhu cầu | Lời gọi Application |
+|---|---|
+| Lịch, tiến độ, việc bù và học trước | `PlanningService.ProgressAsync(learner, planId, ct)` trả Tasks, Today, Overdue, Upcoming, Early và tổng số, số xong, tỷ lệ. Truyền null để xem mọi kế hoạch. Dùng `FinishAsync` với Stamp khi mọi việc hợp lệ đã xong. |
+| Điểm danh | `TodayAsync(learner, checkIn, ct)` trả ngày đã chốt, Streak và khoản vừa thưởng. Chỉ truyền true khi người học bấm điểm danh. |
+| Mở bài | `StartAttemptCommand` nhận StudyTaskId tùy chọn. Muốn đổi việc trên cùng bài đang mở, cần Restart với Stamp. `ReadAsync` trả chế độ thực tế, quy tắc hoàn thành, CountsForStudy, EndedAt và các khối theo thứ tự. |
+| Học trong lớp | Gửi `Navigate` với BlockId để lưu con trỏ, `Progress` để lưu vị trí video, `Answer` để tự kiểm tra. Hiển thị nút Hoàn thành cuối bài Manual. Chỉ gửi `Complete` khi học viên xác nhận. Mỗi lệnh có RequestKey và ExpectedStamp. |
+| Tiến độ lớp | `ClassroomDirectory.ProgressAsync(learner, classId, ct)` trả Lessons theo chương, Total, Completed, Percent và Latest. FirstCompletedAt phân biệt bài đã xong. CursorNo thuộc LastVersionId của LastAttemptId, có thể khác bản đang phát hành. |
 
 ## Tìm mã theo luồng
 
@@ -53,8 +63,8 @@ python3 -B tests/sql/check_schema.py --platform
 | [Khởi tạo](../tests/sql/check_schema.py) | SQL gốc chạy được trên SQL Server. Lần chạy lại từ chối database đã có bảng với mã 51002. |
 | [Tài khoản](../tests/sql/estudy12-identity.sql) | Email duy nhất, một vai trò, không tự duyệt, từ chối và nộp lại, mất quyền Learner, đình chỉ, khôi phục, rollback cả vai trò và audit. |
 | [Lớp và phát hành](../tests/sql/estudy12-class.sql) | Nộp lại đúng vòng, giữ lịch sử, duyệt xong vẫn Closed, Teacher và Admin phát hành, cấm sửa bản đã công bố kể cả lệnh nhiều dòng. |
-| [Lượt học](../tests/sql/estudy12-attempt.sql) | Hai người, hai phiên bản, video và bài đọc hoặc trắc nghiệm, đổi quyền giữa phiên, giữ bản Retired, xử lý Blocked, ôn câu sai và biên nhận. |
-| [XP](../tests/sql/estudy12-xp.sql) | Hai thứ tự điểm danh, ngày không có việc, hủy việc, sai ngày, thưởng trùng, đã xem đáp án, chương khác lớp, ôn đúng hạn, điều chỉnh âm và lịch sử bất biến. |
+| [Lượt học](../tests/sql/estudy12-attempt.sql) | Hai người, hai phiên bản, hoàn thành thủ công khi bỏ qua toàn bộ khối, bảo toàn điều kiện tự học, đổi quyền giữa phiên, giữ bản Retired, xử lý Blocked, ôn câu sai và biên nhận. |
+| [XP](../tests/sql/estudy12-xp.sql) | Hai thứ tự điểm danh, ngày không có việc, hủy việc, liên kết sai người hoặc bài, dùng lại lượt, thưởng sai ngày, thưởng trùng, đã xem đáp án, từ chối XP lớp, ôn đúng hạn, điều chỉnh âm và lịch sử bất biến. |
 | [Danh mục và ôn tập](../tests/sql/estudy12-catalog.sql) | Khóa lộ trình sau phát hành, cây chủ đề, thu hồi audio, gửi tin và một thẻ có chung lịch trong hai bộ. |
 | [Hai kết nối](../tests/sql/concurrent/) | Hai giao dịch thực sự chờ khóa. Kiểm tra lại dữ liệu sau khi cả hai kết thúc. |
 
@@ -90,15 +100,19 @@ dotnet run --project src/EStudy.Api --no-launch-profile -- --bootstrap-platform-
 | Nộp lại lớp | Khóa lớp, kiểm tra quyền và vòng hiện hành, hạ IsCurrent của vòng Returned, lưu, thêm Pending số tiếp theo, commit. Nếu lỗi, rollback cả hai lần ghi. |
 | Phát hành bài hoặc lộ trình | Khóa bài hoặc họ PathKey, kiểm tra Stamp và dữ liệu liên quan. Lưu bản cũ Retired hoặc Archived trước khi bật bản mới Live. Ghi nhật ký và commit cùng lúc. |
 | Mở hoặc tiếp tục học | Kiểm tra tài khoản, ghi danh, lớp và nội dung. Dùng `vAvailableLessons` khi mở mới, `vAccessibleAttempts` cho lượt đã ghim. Xác minh quyền khi cấp tệp và chấm bài. |
-| Chốt lượt hoặc điểm danh | Khóa cùng học viên và ngày địa phương. Chấm trên bản đã ghim. Lưu Completed trước khi gắn nhiệm vụ và XP. Đọc lại `vDailyProgress` sau khi ghi nhiệm vụ hoặc điểm danh. Kiểm tra thưởng ở cả hai đường. |
+| Chốt lượt tự học hoặc điểm danh | Khóa học viên trước khi xác định ngày địa phương. Chấm trên bản đã ghim. Lưu Completed trước khi gắn nhiệm vụ và XP. Đọc lại `vDailyProgress` sau khi ghi nhiệm vụ hoặc điểm danh. Kiểm tra thưởng ở cả hai đường. |
 | Gửi lại, mất kết nối | Đối chiếu người gọi, RequestKey và hash nội dung. Trả kết quả đã commit nếu trùng hoàn toàn. Cùng mã khác nội dung phải báo xung đột. Thử lại cả giao dịch khi deadlock nếu lệnh có mã chống lặp. |
 | Hoàn XP | Xác minh Admin và lý do, thêm Reversal trỏ đúng khoản gốc. Giữ nguyên sự kiện gốc và khóa chống thưởng lại. |
 
 Thống nhất thứ tự khóa giữa các đường ghi có chung tài nguyên. Khi cần khóa nhiều bản ghi cùng loại, dùng thứ tự khóa chính. Mẫu kiểm thử dùng `UPDLOCK, HOLDLOCK` trong giao dịch ngắn. Giữ nguyên tài nguyên khóa đã công bố nếu tái sử dụng luồng cũ.
 
+`vStudyCompletions` lọc lượt chính tự học đủ điều kiện. `vDailyProgress` nhóm theo ngày giao và giữ thời điểm hoàn thành cuối để đối chiếu với AwardedAt. `vAttemptReadiness` cho phép xác nhận bài lớp ngay cả khi không có kết quả. Trigger vẫn kiểm tra trạng thái Active, quyền và phiên bản. Bài lớp lưu biên nhận mà không gọi StudyAwards.
+
+[FlexiblePlanChecks](../tests/EStudy.Platform.Tests/FlexiblePlanChecks.cs) kiểm tra ngày địa phương, kế hoạch và thưởng qua nhiều ngày. [SectionChecks](../tests/EStudy.Platform.Tests/SectionChecks.cs) mở bài cuối trước và gửi hai lệnh Complete qua hai scope. [StudyModeChecks](../tests/EStudy.Platform.Tests/StudyModeChecks.cs) kiểm tra chấm dịch và nghe chép qua SQL, bổ sung cho [ma trận chế độ](../tests/EStudy.Core.Tests/StudyModeTests.cs).
+
 ### Ánh xạ và giao dịch
 
-[PlatformDbContext](../src/EStudy.Infrastructure/Persistence/PlatformDbContext.cs) dùng 7 bảng Identity và [ánh xạ](../src/EStudy.Infrastructure/Persistence/Platform/) cho 39 bảng nghiệp vụ. SQL sở hữu khóa ngoại giữa các nhóm, chỉ mục có điều kiện, view và trigger. Các khóa ghép chứa cột nullable như `Lessons(Id, ClassId)` và `Lessons(Id, SectionKey)` ở SQL. EF dùng riêng `Id` để có thể theo dõi cả bài tự học. Mapping tắt OUTPUT trực tiếp ở bảng có trigger và dùng `byte[]` cho rowversion.
+[PlatformDbContext](../src/EStudy.Infrastructure/Persistence/PlatformDbContext.cs) dùng 7 bảng Identity và [ánh xạ](../src/EStudy.Infrastructure/Persistence/Platform/) cho 39 bảng nghiệp vụ. SQL sở hữu khóa ngoại giữa các nhóm, chỉ mục có điều kiện, view và trigger. SQL giữ khóa ghép `Lessons(Id, ClassId)` và liên kết hai chiều giữa nhiệm vụ và lượt học theo đúng người, bài. EF dùng riêng `Id` để có thể theo dõi cả bài tự học. Mapping tắt OUTPUT trực tiếp ở bảng có trigger và dùng `byte[]` cho rowversion.
 
 [PlatformSession](../src/EStudy.Infrastructure/Persistence/Platform/PlatformSession.cs) thực thi khóa theo giao dịch, đọc quyền hiện tại và phân loại lỗi SQL. [PlatformTransaction](../src/EStudy.Infrastructure/Persistence/Platform/PlatformTransaction.cs) giải phóng dữ liệu EF đang theo dõi sau commit hoặc rollback. [ReceiptRetry](../src/EStudy.Application/Common/ReceiptRetry.cs) thử lại cả lệnh tối đa hai lần sau deadlock, chỉ áp dụng cho lệnh có biên nhận. Vi phạm khóa duy nhất không tự động được coi là thành công.
 

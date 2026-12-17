@@ -57,7 +57,7 @@ public sealed class Asset
 
     public void Block() => State = "Blocked";
 
-    public void RequireUsable(LessonBlock block)
+    public void RequireUsable(LessonBlock block, bool requireDuration = true)
     {
         if (
             block.AssetId != Id
@@ -66,7 +66,11 @@ public sealed class Asset
                 block.Kind is "Video" or "Audio"
                 && (
                     Kind != block.Kind
-                    || (block.EndMs is null && DurationMs is null)
+                    || (
+                        requireDuration
+                        && block.EndMs is null
+                        && DurationMs is null
+                    )
                 )
             )
             || block.EndMs > DurationMs

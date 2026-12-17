@@ -43,6 +43,7 @@ failures += await WorkspaceReportTests.RunAsync();
 failures += await StudyDayCharacterizationTests.RunAsync();
 failures += await DailyXpPolicyTests.RunAsync();
 failures += await PlatformDomainTests.RunAsync();
+failures += await StudyModeTests.RunAsync();
 failures += await EngagementModerationCharacterizationTests.RunAsync();
 failures += await VocabularyReviewCommitCharacterizationTests.RunAsync();
 failures += await CourseAuthoringCharacterizationTests.RunAsync();

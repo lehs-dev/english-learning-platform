@@ -1,5 +1,6 @@
 using EStudy.Application.Common;
 using EStudy.Domain.Engagement.Planning;
+using EStudy.Domain.Learning.Attempts;
 
 namespace EStudy.Application.Engagement.Planning;
 
@@ -32,53 +33,29 @@ public sealed class StudyAwards(
     }
 
     public async Task<int> AwardCompletionAsync(
-        Guid learnerId,
-        long attemptId,
+        LearningAttempt attempt,
         bool perfect,
         DateTime utc,
         CancellationToken ct
     )
     {
-        var attempt = await xp.AttemptAsync(learnerId, attemptId, ct);
+        if (!attempt.IsSelfStudy || attempt.RetryOfId.HasValue)
+            return 0;
+        var learnerId = attempt.LearnerId;
         var day = await calendar.CurrentAsync(learnerId, utc, ct);
-        Guid? section = null;
-        if (attempt.ClassId is not null)
-        {
-            var progress = await xp.SectionAsync(
-                learnerId,
-                attempt.LessonId,
-                ct
-            );
-            if (
-                progress is { LessonCount: > 0 }
-                && progress.CompletedCount == progress.LessonCount
-            )
-                section = progress.SectionKey;
-        }
-        else
-        {
-            var tasks = await plans.TasksAsync(learnerId, day.StudyDate, ct);
-            var task = tasks.SingleOrDefault(t =>
-                t.LessonId == attempt.LessonId && t.CompletedAttemptId == null
-            );
-            task?.Complete(day, attempt);
-        }
-        var grants = await xp.GrantsAsync(
+        // A task cancelled during a plan change must not redirect the attempt to another date.
+        var task = await plans.PendingTaskAsync(
             learnerId,
             attempt.LessonId,
-            section,
+            attempt.StudyTaskId,
+            day.StudyDate,
             ct
         );
+        task?.Complete(day, attempt);
+        var grants = await xp.GrantsAsync(learnerId, attempt.LessonId, ct);
         int total = 0;
         foreach (
-            var award in XpAward.Completion(
-                day,
-                attempt,
-                perfect,
-                section,
-                grants,
-                utc
-            )
+            var award in XpAward.Completion(day, attempt, perfect, grants, utc)
         )
         {
             total += award.Points;

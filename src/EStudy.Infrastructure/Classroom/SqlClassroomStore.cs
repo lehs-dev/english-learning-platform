@@ -64,7 +64,7 @@ internal sealed class SqlClassroomStore(PlatformDbContext db)
     ) =>
         db
             .Database.SqlQuery<long>(
-                $"SELECT LessonId AS [Value] FROM catalog.vAvailableLessons WHERE ClassId={classId} AND LessonId={lessonId}"
+                $"SELECT LessonId AS [Value] FROM catalog.vAvailableLessons WITH (HOLDLOCK) WHERE ClassId={classId} AND LessonId={lessonId}"
             )
             .AnyAsync(ct);
 

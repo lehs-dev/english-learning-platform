@@ -18,6 +18,8 @@ internal sealed class SqlAttemptStore(PlatformDbContext db) : IAttemptStore
                 SELECT p.LessonId,p.ProgressState,p.FirstCompletedAt,p.OpenAttemptId,p.BestScore,p.LastActivityAt
                 FROM study.vLessonProgress p
                 WHERE p.LearnerId={learner}
+                  AND EXISTS (SELECT 1 FROM study.Attempts a JOIN study.vAccessibleAttempts x WITH (HOLDLOCK) ON x.AttemptId=a.Id
+                    WHERE a.LearnerId=p.LearnerId AND a.LessonId=p.LessonId)
                 ORDER BY p.LastActivityAt DESC,p.LessonId
                 """
             )

@@ -22,7 +22,7 @@ BEGIN
     IF @scenario='topics' UPDATE catalog.Topics SET ParentId=@second WHERE Id=@first;
     IF @scenario='social' UPDATE social.Friendships SET State='Removed' WHERE RequestedBy=@learner;
     IF @scenario='task' UPDATE study.Tasks SET CompletedAttemptId=@attempt WHERE LearnerId=@other;
-    IF @scenario='xp' INSERT study.XpEvents (LearnerId,StudyDate,Kind,Points) VALUES (@other,@day,'Daily',15);
+    IF @scenario='xp' INSERT study.XpEvents (LearnerId,StudyDate,Kind,Points,AwardedAt) VALUES (@other,@day,'Daily',15,'20260518 10:01');
     INSERT dbo.TestWorkers VALUES (@scenario,@side,@@SPID);
     WHILE NOT EXISTS (SELECT 1 FROM sys.dm_exec_requests WHERE blocking_session_id=@@SPID)
     BEGIN

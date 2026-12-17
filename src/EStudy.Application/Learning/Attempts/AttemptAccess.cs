@@ -8,15 +8,13 @@ public sealed record AttemptAccess(
     bool HasIssues,
     long? ClassId,
     string? ClassState,
-    bool Enrolled,
-    bool PreviousIncomplete
+    bool Enrolled
 )
 {
     public bool CanStudy =>
         ActiveLearner
         && Visible
         && !HasIssues
-        && !PreviousIncomplete
         && (ClassId is null || Enrolled && ClassState is "Open" or "Closed")
         && VersionState is "Live" or "Retired";
 }

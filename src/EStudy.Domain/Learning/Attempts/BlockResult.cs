@@ -31,6 +31,7 @@ public sealed class BlockResult
     internal void Record(
         AttemptBlock block,
         string kind,
+        bool manual,
         string intent,
         string mode,
         short? choiceNo,
@@ -41,7 +42,8 @@ public sealed class BlockResult
     )
     {
         if (
-            text?.Length > 2000
+            (mode == "Read" && kind != "Progress")
+            || text?.Length > 2000
             || (choiceNo.HasValue && kind != "Answer")
             || (text is not null && kind is not ("Answer" or "Draft"))
             || (positionMs.HasValue && kind != "Progress")
@@ -87,21 +89,24 @@ public sealed class BlockResult
                 if (
                     positionMs is not int position
                     || position < start
-                    || block.EndMs is not int end
-                    || end <= start
-                    || position > end
+                    || (!manual && block.EndMs == null)
+                    || block.EndMs <= start
+                    || position > block.EndMs
                 )
                     throw Invalid();
                 PositionMs = position;
                 if (
-                    position == end
-                    && (long)activeSeconds * 1000 >= end - start
+                    block.EndMs is int end
+                    && position == end
+                    && (manual || (long)activeSeconds * 1000 >= end - start)
                 )
                     DoneAt ??= utc;
                 break;
             case "Progress"
-                when block.Kind is "Text" or "Card" or "Sound"
-                    && positionMs is null:
+                when (
+                    block.Kind is "Text" or "Card" or "Sound"
+                    || mode == "Read" && block.Kind == "Translation"
+                ) && positionMs is null:
                 DoneAt ??= utc;
                 break;
             default:

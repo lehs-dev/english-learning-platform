@@ -43,7 +43,7 @@ VALUES (@learner,@path,1,2,15,@day);
 INSERT study.Tasks (PlanId,LearnerId,PathId,GroupId,LessonId,StudyDate,SortNo,BudgetMinutes)
 VALUES (SCOPE_IDENTITY(),@learner,@path,@groupId,@lesson,@day,1,10);
 INSERT study.Attempts (LearnerId,LessonId,Module,VersionId,RequestId,Mode,StartedAt,UpdatedAt)
-VALUES (@learner,@lesson,'Grammar',@version,NEWID(),'Read',@at,@at);
+VALUES (@learner,@lesson,'Grammar',@version,NEWID(),'Standard',@at,@at);
 INSERT study.BlockResults (AttemptId,BlockId,VersionId,DoneAt) VALUES (SCOPE_IDENTITY(),@block,@version,@at);
 
 INSERT catalog.Topics (Slug,Name) VALUES ('race-parent',N'Parent'),('race-child',N'Child');
@@ -60,7 +60,7 @@ VALUES (@other,@path,1,2,15,@day);
 INSERT study.Tasks (PlanId,LearnerId,PathId,GroupId,LessonId,StudyDate,SortNo,BudgetMinutes)
 VALUES (SCOPE_IDENTITY(),@other,@path,@groupId,@lesson,@day,1,10);
 INSERT study.Attempts (LearnerId,LessonId,Module,VersionId,RequestId,Mode,StartedAt,UpdatedAt)
-VALUES (@other,@lesson,'Grammar',@version,NEWID(),'Read',@at,@at);
+VALUES (@other,@lesson,'Grammar',@version,NEWID(),'Standard',@at,@at);
 DECLARE @attempt bigint=SCOPE_IDENTITY();
 INSERT study.BlockResults (AttemptId,BlockId,VersionId,DoneAt) VALUES (@attempt,@block,@version,@at);
 UPDATE study.Attempts SET State='Completed',EndedAt=@at WHERE Id=@attempt;

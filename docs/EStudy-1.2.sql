@@ -386,7 +386,6 @@ CREATE TABLE [catalog].[Lessons] (
     CONSTRAINT [PK_Lessons] PRIMARY KEY ([Id]),
     CONSTRAINT [UQ_Lessons_01] UNIQUE ([Id], [ClassId]),
     CONSTRAINT [UQ_Lessons_02] UNIQUE ([Id], [Module]),
-    CONSTRAINT [UQ_Lessons_03] UNIQUE ([Id], [SectionKey]),
     CONSTRAINT [CK_Lessons_01] CHECK ([Module] IN ('Typing', 'Vocab', 'Grammar', 'Pronounce', 'Sentence', 'Passage', 'News', 'Video', 'Class')),
     CONSTRAINT [CK_Lessons_02] CHECK ([Visibility] IN ('Active', 'Hidden', 'Archived')),
     CONSTRAINT [CK_Lessons_03] CHECK (([Module]='Class' AND [ClassId] IS NOT NULL AND [SortNo] IS NOT NULL AND [SortNo]>0) OR ([Module]<>'Class' AND [ClassId] IS NULL AND [SectionKey] IS NULL AND [SortNo] IS NULL))
@@ -420,7 +419,7 @@ CREATE TABLE [catalog].[LessonVersions] (
     CONSTRAINT [CK_LessonVersions_01] CHECK ([VersionNo] > 0),
     CONSTRAINT [CK_LessonVersions_02] CHECK ([Cefr] BETWEEN 1 AND 6),
     CONSTRAINT [CK_LessonVersions_03] CHECK ([Minutes] > 0),
-    CONSTRAINT [CK_LessonVersions_04] CHECK ([CompletionRule] IN ('AllRequired', 'ContentOrQuiz')),
+    CONSTRAINT [CK_LessonVersions_04] CHECK ([CompletionRule] IN ('AllRequired', 'Manual')),
     CONSTRAINT [CK_LessonVersions_05] CHECK ([State] IN ('Draft', 'Live', 'Retired', 'Blocked')),
     CONSTRAINT [CK_LessonVersions_06] CHECK (([State]='Draft' AND [PublishedAt] IS NULL AND [PublishedBy] IS NULL) OR ([State]<>'Draft' AND [PublishedAt] IS NOT NULL AND [PublishedBy] IS NOT NULL AND [PublishedAt]>=[CreatedAt]))
 );
@@ -647,6 +646,7 @@ CREATE TABLE [study].[Attempts] (
     [RequestId] uniqueidentifier NOT NULL,
     [Mode] varchar(16) NOT NULL,
     [Intent] varchar(10) NOT NULL CONSTRAINT [DF_Attempts_Intent] DEFAULT ('Study'),
+    [StudyTaskId] bigint NULL,
     [RetryOfId] bigint NULL,
     [EndReason] nvarchar(160) NULL,
     [Difficulty] tinyint NULL,
@@ -663,7 +663,18 @@ CREATE TABLE [study].[Attempts] (
     CONSTRAINT [UQ_Attempts_02] UNIQUE ([Id], [VersionId]),
     CONSTRAINT [UQ_Attempts_03] UNIQUE ([Id], [LearnerId], [LessonId]),
     CONSTRAINT [CK_Attempts_01] CHECK (([Module]='Class' AND [ClassId] IS NOT NULL) OR ([Module]<>'Class' AND [ClassId] IS NULL)),
-    CONSTRAINT [CK_Attempts_02] CHECK ([Mode] IN ('Standard', 'Typing', 'Dictation', 'Shadowing', 'Read', 'EnVi', 'ViEn', 'Flashcards', 'Deep', 'Quiz', 'ListenSpeak')),
+    CONSTRAINT [CK_Attempts_02] CHECK (
+        ([Module]='Typing' AND [Mode] IN ('Typing','Dictation','Shadowing'))
+        OR ([Module]='Vocab' AND [Mode] IN ('Flashcards','Deep','Quiz'))
+        OR ([Module] IN ('Grammar','Video') AND [Mode] IN ('Standard','Quiz'))
+        OR ([Module]='Pronounce' AND [Mode] IN ('ListenSpeak','Shadowing'))
+        OR ([Module]='Sentence' AND [Mode] IN ('EnVi','ViEn'))
+        OR ([Module] IN ('Passage','News') AND [Mode] IN ('Read','EnVi','ViEn'))
+        OR ([Module]='Class' AND [Mode]='Standard')
+    ),
+    CONSTRAINT [CK_Attempts_Task] CHECK ([StudyTaskId] IS NULL OR ([ClassId] IS NULL AND [RetryOfId] IS NULL)),
+    CONSTRAINT [CK_Attempts_Score] CHECK (([ClassId] IS NULL AND [Mode]<>'Read') OR [ScorePct] IS NULL),
+    CONSTRAINT [CK_Attempts_Read] CHECK ([Mode]<>'Read' OR [Intent]<>'Test'),
     CONSTRAINT [CK_Attempts_03] CHECK ([State] IN ('Active', 'Paused', 'Completed', 'Abandoned')),
     CONSTRAINT [CK_Attempts_04] CHECK (([State] IN ('Active','Paused') AND [EndedAt] IS NULL) OR ([State] IN ('Completed','Abandoned') AND [EndedAt] IS NOT NULL AND [EndedAt]>=[StartedAt])),
     CONSTRAINT [CK_Attempts_05] CHECK ([UpdatedAt]>=[StartedAt] AND [ActiveSeconds]>=0),
@@ -741,6 +752,7 @@ CREATE TABLE [study].[Tasks] (
     [CancelledAt] datetime2(3) NULL,
     [Stamp] rowversion NOT NULL,
     CONSTRAINT [PK_Tasks] PRIMARY KEY ([Id]),
+    CONSTRAINT [UQ_Tasks_OwnerLesson] UNIQUE ([Id],[LearnerId],[LessonId]),
     CONSTRAINT [UQ_Tasks_01] UNIQUE ([PlanId], [StudyDate], [SortNo]),
     CONSTRAINT [UQ_Tasks_02] UNIQUE ([PlanId], [StudyDate], [LessonId]),
     CONSTRAINT [CK_Tasks_01] CHECK ([SortNo] > 0),
@@ -767,7 +779,6 @@ CREATE UNIQUE INDEX [UX_StudyDays_01_LearnerId] ON [study].[StudyDays] ([Learner
 CREATE INDEX [IX_StudyDays_02_LearnerId] ON [study].[StudyDays] ([LearnerId], [StudyDate]) WHERE [CheckedInAt] IS NOT NULL;
 
 -- 41   Sổ XP chỉ ghi thêm. Điểm hoàn thuộc ngày gốc, AwardedAt là lúc ghi khoản hoàn.
--- SectionKey tham chiếu chương của bài đã hoàn tất. Ứng dụng xác minh đủ các bài trong chương.
 CREATE TABLE [study].[XpEvents] (
     [Id] bigint IDENTITY(1,1) NOT NULL,
     [LearnerId] uniqueidentifier NOT NULL,
@@ -775,7 +786,6 @@ CREATE TABLE [study].[XpEvents] (
     [Kind] varchar(10) NOT NULL,
     [LessonId] bigint NULL,
     [AttemptId] bigint NULL,
-    [SectionKey] uniqueidentifier NULL,
     [ReviewId] bigint NULL,
     [OriginalGrantId] bigint NULL,
     [ModeratedBy] uniqueidentifier NULL,
@@ -786,16 +796,12 @@ CREATE TABLE [study].[XpEvents] (
     CONSTRAINT [PK_XpEvents] PRIMARY KEY ([Id]),
     CONSTRAINT [CK_XpEvents_01] CHECK (
         ([Kind]='Lesson' AND [Points]=20) OR ([Kind]='Perfect' AND [Points]=10)
-        OR ([Kind]='Section' AND [Points]=50) OR ([Kind]='DueReview' AND [Points]=2)
+        OR ([Kind]='DueReview' AND [Points]=2)
         OR ([Kind]='Daily' AND [Points]=15) OR ([Kind]='Reversal' AND [Points]<0)
     ),
     CONSTRAINT [CK_XpEvents_02] CHECK (
-        ([Kind] IN ('Lesson','Perfect','Section') AND [LessonId] IS NOT NULL AND [AttemptId] IS NOT NULL)
+        ([Kind] IN ('Lesson','Perfect') AND [LessonId] IS NOT NULL AND [AttemptId] IS NOT NULL)
         OR ([Kind] IN ('Daily','DueReview','Reversal') AND [LessonId] IS NULL AND [AttemptId] IS NULL)
-    ),
-    CONSTRAINT [CK_XpEvents_03] CHECK (
-        ([Kind]='Section' AND [SectionKey] IS NOT NULL AND [SectionKey]<>'00000000-0000-0000-0000-000000000000')
-        OR ([Kind]<>'Section' AND [SectionKey] IS NULL)
     ),
     CONSTRAINT [CK_XpEvents_04] CHECK (
         ([Kind]='DueReview' AND [ReviewId] IS NOT NULL) OR ([Kind]<>'DueReview' AND [ReviewId] IS NULL)
@@ -814,7 +820,6 @@ CREATE UNIQUE INDEX [UX_XpEvents_02_LearnerId] ON [study].[XpEvents] ([LearnerId
 CREATE INDEX [IX_XpEvents_03_AwardedAt] ON [study].[XpEvents] ([AwardedAt], [LearnerId]);
 CREATE INDEX [IX_XpEvents_04_AttemptId] ON [study].[XpEvents] ([AttemptId]) WHERE [AttemptId] IS NOT NULL;
 CREATE UNIQUE INDEX [UX_XpEvents_05_Perfect] ON [study].[XpEvents] ([LearnerId], [LessonId]) WHERE [Kind]='Perfect';
-CREATE UNIQUE INDEX [UX_XpEvents_06_Section] ON [study].[XpEvents] ([LearnerId], [SectionKey]) WHERE [SectionKey] IS NOT NULL;
 CREATE UNIQUE INDEX [UX_XpEvents_07_Review] ON [study].[XpEvents] ([ReviewId]) WHERE [ReviewId] IS NOT NULL;
 CREATE UNIQUE INDEX [UX_XpEvents_08_Original] ON [study].[XpEvents] ([OriginalGrantId]) WHERE [OriginalGrantId] IS NOT NULL;
 CREATE UNIQUE INDEX [UX_XpEvents_09_Request] ON [study].[XpEvents] ([ModeratedBy], [ModerationRequestId]) WHERE [ModerationRequestId] IS NOT NULL;
@@ -896,8 +901,8 @@ CREATE TABLE study.AttemptActions (
     CONSTRAINT UQ_AttemptActions_Request UNIQUE (LearnerId,RequestKey),
     CONSTRAINT CK_AttemptActions_Key CHECK (LEN(RequestKey)>0 AND DATALENGTH(RequestKey)=DATALENGTH(RTRIM(RequestKey))),
     CONSTRAINT CK_AttemptActions_Answer CHECK (Kind<>'Answer' OR AnswerJson IS NOT NULL),
-    CONSTRAINT CK_AttemptActions_Kind CHECK (Kind IN ('Start','Resume','Pause','Draft','Hint','Reveal','Answer','Progress','Complete','Abandon')),
-    CONSTRAINT CK_AttemptActions_Action CHECK (Kind NOT IN ('Draft','Hint','Reveal','Answer') OR BlockId IS NOT NULL),
+    CONSTRAINT CK_AttemptActions_Kind CHECK (Kind IN ('Start','Resume','Pause','Navigate','Draft','Hint','Reveal','Answer','Progress','Complete','Abandon')),
+    CONSTRAINT CK_AttemptActions_Action CHECK (Kind NOT IN ('Navigate','Draft','Hint','Reveal','Answer') OR BlockId IS NOT NULL),
     CONSTRAINT CK_AttemptActions_Json CHECK (ISJSON(ResponseJson)=1 AND (AnswerJson IS NULL OR ISJSON(AnswerJson)=1)),
     CONSTRAINT FK_AttemptActions_Attempts FOREIGN KEY (AttemptId,LearnerId,VersionId)
         REFERENCES study.Attempts(Id,LearnerId,VersionId),
@@ -1072,9 +1077,8 @@ ALTER TABLE [study].[XpEvents] WITH CHECK ADD CONSTRAINT [FK_XpEvents_04_XpEvent
     FOREIGN KEY ([OriginalGrantId]) REFERENCES [study].[XpEvents] ([Id]);
 ALTER TABLE [study].[XpEvents] WITH CHECK ADD CONSTRAINT [FK_XpEvents_05_Profiles]
     FOREIGN KEY ([ModeratedBy]) REFERENCES [app].[Profiles] ([UserId]);
--- Khóa ghép giữ nguyên liên kết từ khoản thưởng đến bài và chương, kể cả sau khi hoàn điểm.
-ALTER TABLE [study].[XpEvents] WITH CHECK ADD CONSTRAINT [FK_XpEvents_06_Lessons]
-    FOREIGN KEY ([LessonId], [SectionKey]) REFERENCES [catalog].[Lessons] ([Id], [SectionKey]);
+ALTER TABLE [study].[Attempts] WITH CHECK ADD CONSTRAINT [FK_Attempts_Task]
+    FOREIGN KEY ([StudyTaskId],[LearnerId],[LessonId]) REFERENCES [study].[Tasks] ([Id],[LearnerId],[LessonId]);
 ALTER TABLE [social].[Friendships] WITH CHECK ADD CONSTRAINT [FK_Friendships_01_Learners]
     FOREIGN KEY ([LowId]) REFERENCES [app].[Learners] ([UserId]);
 ALTER TABLE [social].[Friendships] WITH CHECK ADD CONSTRAINT [FK_Friendships_02_Learners]
@@ -1232,6 +1236,10 @@ BEGIN
         WHERE (d.Id IS NULL AND (i.State<>''Active'' OR p.State<>''Live'' OR u.UserId IS NULL))
            OR d.LearnerId<>i.LearnerId OR d.PathId<>i.PathId
            OR (d.State<>''Active'' AND i.State<>d.State)
+           OR (i.State=''Finished'' AND EXISTS (
+              SELECT 1 FROM study.Tasks t WITH (HOLDLOCK) WHERE t.PlanId=i.Id
+                AND t.CancelledAt IS NULL AND t.CompletedAttemptId IS NULL
+           ))
     )
         THROW 51035, N''Choose a live path for an active learner. Replace plans instead of repointing them.'', 1;
 END;');
@@ -1491,6 +1499,16 @@ BEGIN
         THROW 51011, N''Messages require an accepted friendship.'', 1;
 END;');
 
+-- Cùng một tập lượt tự học hợp lệ cho nhiệm vụ, XP và tiến độ bài.
+EXEC(N'CREATE VIEW study.vStudyCompletions AS
+SELECT a.Id,a.LearnerId,a.LessonId,a.StudyTaskId,a.EndedAt,a.ScorePct
+FROM study.Attempts a
+WHERE a.State=''Completed'' AND a.RetryOfId IS NULL AND a.Module<>''Class'' AND a.ClassId IS NULL
+  AND (a.Mode<>''Read'' OR NOT EXISTS (
+      SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=a.VersionId AND b.Required=1
+        AND b.Kind IN (''Translation'',''Typing'',''Quiz'')
+  ));');
+
 EXEC(N'CREATE TRIGGER [study].[TR_Tasks_RequireCompletedAttempt]
 ON [study].[Tasks]
 AFTER INSERT, UPDATE, DELETE
@@ -1500,14 +1518,24 @@ BEGIN
     IF EXISTS (
         SELECT 1
         FROM inserted AS i
-        JOIN study.Attempts AS a WITH (HOLDLOCK) ON a.Id=i.CompletedAttemptId
-                              AND a.LearnerId=i.LearnerId
-                              AND a.LessonId=i.LessonId
-        LEFT JOIN study.StudyDays AS d WITH (HOLDLOCK) ON d.LearnerId=i.LearnerId AND d.StudyDate=i.StudyDate
-        WHERE i.CompletedAttemptId IS NOT NULL AND (a.State<>''Completed'' OR a.RetryOfId IS NOT NULL
-           OR d.LearnerId IS NULL OR a.EndedAt<d.StartUtc OR a.EndedAt>=d.EndUtc)
+        LEFT JOIN study.vStudyCompletions AS a WITH (HOLDLOCK) ON a.Id=i.CompletedAttemptId
+        LEFT JOIN study.StudyDays AS d WITH (HOLDLOCK) ON d.LearnerId=i.LearnerId
+             AND a.EndedAt>=d.StartUtc AND a.EndedAt<d.EndUtc
+        WHERE i.CompletedAttemptId IS NOT NULL AND (a.Id IS NULL OR d.LearnerId IS NULL
+           OR a.StudyTaskId<>i.Id OR (a.StudyTaskId IS NULL AND d.StudyDate<>i.StudyDate))
+    ) OR EXISTS (
+        SELECT 1 FROM deleted d JOIN inserted i ON i.Id=d.Id
+        WHERE d.StudyDate<>i.StudyDate OR d.PlanId<>i.PlanId OR d.LessonId<>i.LessonId
+           OR (d.CompletedAttemptId IS NOT NULL AND (i.CompletedAttemptId IS NULL OR d.CompletedAttemptId<>i.CompletedAttemptId))
+           OR (d.CancelledAt IS NOT NULL AND i.CancelledAt IS NULL)
     )
-        THROW 51012, N''A task needs a completed non-retry attempt within its study day.'', 1;
+        THROW 51012, N''Keep the schedule and link the selected task to its original self-study attempt.'', 1;
+
+    IF EXISTS (
+        SELECT 1 FROM inserted i JOIN study.Plans p WITH (HOLDLOCK) ON p.Id=i.PlanId
+        WHERE p.State=''Finished'' AND i.CancelledAt IS NULL AND i.CompletedAttemptId IS NULL
+    )
+        THROW 51012, N''Finished plans cannot acquire outstanding tasks.'', 1;
 
     -- Giữ tập việc đã dùng để xét thưởng, kể cả khi đã hoàn điểm.
     IF EXISTS (
@@ -1521,20 +1549,21 @@ BEGIN
         WHERE x.Kind=''Daily''
     )
         THROW 51024, N''Tasks used for a daily XP award must be preserved.'', 1;
+    IF EXISTS (
+        SELECT 1 FROM deleted d LEFT JOIN inserted i ON i.Id=d.Id WHERE i.Id IS NULL
+    )
+        THROW 51012, N''Cancel pending tasks instead of deleting their history.'', 1;
 END;');
 
--- Chỉ tính việc chưa hủy. Lượt học cần hoàn tất trong khoảng UTC của ngày đã chốt.
--- Ngày không có việc hợp lệ sẽ không có dòng trong view.
+-- Đếm theo lịch kể cả khi học trước hoặc học bù. Không tạo ngày điểm danh cho việc tương lai.
 EXEC(N'CREATE VIEW [study].[vDailyProgress] AS
 SELECT t.LearnerId,t.StudyDate,COUNT(*) AS TaskCount,SUM(CONVERT(int,t.BudgetMinutes)) AS MinutesPlanned,
-       SUM(IIF(a.Id IS NULL,0,1)) AS CompletedCount,CASE WHEN COUNT(*)=SUM(IIF(a.Id IS NULL,0,1)) THEN 1 ELSE 0 END AS AllDone
+       SUM(IIF(a.Id IS NULL,0,1)) AS CompletedCount,MIN(IIF(a.Id IS NULL,0,1)) AS AllDone,
+       MAX(a.EndedAt) AS LastCompletedAt
 FROM study.Tasks AS t
-LEFT JOIN study.StudyDays AS d ON d.LearnerId=t.LearnerId AND d.StudyDate=t.StudyDate
-LEFT JOIN study.Attempts AS a ON a.Id=t.CompletedAttemptId AND a.State=''Completed''
-                              AND a.EndedAt>=d.StartUtc AND a.EndedAt<d.EndUtc
+LEFT JOIN study.vStudyCompletions AS a ON a.Id=t.CompletedAttemptId
 WHERE t.CancelledAt IS NULL GROUP BY t.LearnerId,t.StudyDate;');
 
--- Ứng dụng xác minh quyền, lần đầu đạt, không dùng gợi ý lộ đáp án và thành phần chương.
 -- Trigger chỉ đối chiếu dữ kiện đã lưu. Ứng dụng khóa cùng ngày trước khi đổi việc hoặc cấp XP.
 EXEC(N'CREATE TRIGGER [study].[TR_XpEvents_RequireQualification]
 ON [study].[XpEvents]
@@ -1554,9 +1583,9 @@ BEGIN
         SELECT 1
         FROM inserted AS i
         JOIN study.StudyDays AS d WITH (HOLDLOCK) ON d.LearnerId=i.LearnerId AND d.StudyDate=i.StudyDate
-        WHERE i.Kind=''Daily'' AND (d.CheckedInAt IS NULL OR NOT EXISTS (
+        WHERE i.Kind=''Daily'' AND (d.CheckedInAt IS NULL OR i.AwardedAt<d.CheckedInAt OR i.AwardedAt>=d.EndUtc OR NOT EXISTS (
             SELECT 1 FROM study.vDailyProgress AS p WITH (HOLDLOCK)
-            WHERE p.LearnerId=i.LearnerId AND p.StudyDate=i.StudyDate AND p.TaskCount>0 AND p.AllDone=1
+            WHERE p.LearnerId=i.LearnerId AND p.StudyDate=i.StudyDate AND p.TaskCount>0 AND p.AllDone=1 AND p.LastCompletedAt<=i.AwardedAt
         ))
     )
         THROW 51015, N''Daily XP requires check-in and completion of all non-cancelled tasks (at least one).'', 1;
@@ -1564,15 +1593,15 @@ BEGIN
     IF EXISTS (
         SELECT 1
         FROM inserted AS i
-        JOIN study.Attempts AS a WITH (HOLDLOCK) ON a.Id=i.AttemptId
+        LEFT JOIN study.vStudyCompletions AS a WITH (HOLDLOCK) ON a.Id=i.AttemptId
         JOIN study.StudyDays AS d WITH (HOLDLOCK) ON d.LearnerId=i.LearnerId AND d.StudyDate=i.StudyDate
-        WHERE a.State<>''Completed'' OR a.RetryOfId IS NOT NULL OR a.EndedAt<d.StartUtc OR a.EndedAt>=d.EndUtc
+        WHERE i.AttemptId IS NOT NULL AND (a.Id IS NULL OR a.EndedAt<d.StartUtc OR a.EndedAt>=d.EndUtc
            OR (i.Kind=''Perfect'' AND (a.ScorePct IS NULL OR a.ScorePct<>100 OR EXISTS (
                SELECT 1 FROM study.BlockResults AS r WHERE r.AttemptId=a.Id AND r.Revealed=1
            ) OR EXISTS (
                SELECT 1 FROM study.AttemptActions AS h WHERE h.AttemptId=a.Id AND h.Kind=''Reveal''
            )))
-           OR (i.Kind=''Section'' AND a.Module<>''Class'')
+        )
     )
         THROW 51016, N''XP requires a qualifying completed attempt for that study day.'', 1;
 
@@ -1719,7 +1748,7 @@ END;');
 EXEC(N'CREATE VIEW [catalog].[vPublishIssues] AS
 SELECT v.Id AS VersionId, CAST(''NoRequiredBlock'' AS varchar(32)) AS Issue
 FROM catalog.LessonVersions AS v
-WHERE NOT EXISTS (SELECT 1 FROM catalog.Blocks AS b WHERE b.VersionId=v.Id AND b.Required=1)
+WHERE NOT EXISTS (SELECT 1 FROM catalog.Blocks AS b WHERE b.VersionId=v.Id AND (b.Required=1 OR v.CompletionRule=''Manual''))
 UNION ALL
 SELECT b.VersionId,''QuizOptions''
 FROM catalog.Blocks AS b LEFT JOIN catalog.Choices AS o ON o.BlockId=b.Id
@@ -1750,8 +1779,9 @@ WHERE a.State<>''Ready'' OR a.Kind<>''Audio''
 UNION ALL
 SELECT v.Id,''InvalidCompletionRule''
 FROM catalog.LessonVersions AS v JOIN catalog.Lessons AS l ON l.Id=v.LessonId
-WHERE v.CompletionRule=''ContentOrQuiz'' AND (l.Module<>''Class'' OR EXISTS (
-    SELECT 1 FROM catalog.Blocks AS b WHERE b.VersionId=v.Id AND b.Required=1
+WHERE v.CompletionRule<>CASE WHEN l.Module=''Class'' THEN ''Manual'' ELSE ''AllRequired'' END
+   OR (l.Module=''Class'' AND EXISTS (
+    SELECT 1 FROM catalog.Blocks AS b WHERE b.VersionId=v.Id
     AND b.Kind NOT IN (''Text'',''Audio'',''Video'',''Quiz'')
 ));');
 
@@ -1851,18 +1881,19 @@ LEFT JOIN (
 ) AS c ON c.TeacherId=t.UserId
 WHERE p.State=''Active'' AND p.AccountKind=''Teacher'' AND t.State=''Active'';');
 
--- Quy tắc hoàn thành theo bản đã ghim. Nhóm rỗng không bao giờ thỏa điều kiện.
+-- Manual cho phép xác nhận ngay. Các bộ đếm nội dung chỉ ghi nhận hoạt động thật.
 EXEC(N'CREATE VIEW [study].[vAttemptReadiness] AS
 SELECT x.AttemptId,x.RequiredCount,x.DoneCount,x.ContentCount,x.ContentDone,x.QuizCount,x.QuizDone,
        CASE WHEN x.CompletionRule=''AllRequired'' AND x.RequiredCount>0 AND x.DoneCount=x.RequiredCount THEN 1
-            WHEN x.CompletionRule=''ContentOrQuiz'' AND (
-              (x.ContentCount>0 AND x.ContentDone=x.ContentCount) OR
-              (x.QuizCount>0 AND x.QuizDone=x.QuizCount)) THEN 1
+            WHEN x.CompletionRule=''Manual'' AND x.Module=''Class'' THEN 1
             ELSE 0 END AS CanComplete
 FROM (
-    SELECT a.Id AS AttemptId,CASE WHEN a.RetryOfId IS NULL THEN v.CompletionRule ELSE ''AllRequired'' END AS CompletionRule,
-           SUM(CASE WHEN b.Id IS NOT NULL THEN 1 ELSE 0 END) AS RequiredCount,
-           SUM(CASE WHEN r.DoneAt IS NOT NULL AND (b.Kind<>''Quiz'' OR r.ChoiceNo IS NOT NULL) THEN 1 ELSE 0 END) AS DoneCount,
+    SELECT a.Id AS AttemptId,a.Module,v.CompletionRule,
+           SUM(CASE WHEN a.ClassId IS NULL AND b.Id IS NOT NULL THEN 1 ELSE 0 END) AS RequiredCount,
+           SUM(CASE WHEN a.ClassId IS NULL AND r.DoneAt IS NOT NULL
+                AND (b.Kind<>''Quiz'' OR r.ChoiceNo IS NOT NULL)
+                AND (b.Kind NOT IN (''Typing'',''Translation'') OR a.Mode=''Read'' OR r.AnswerText IS NOT NULL)
+                THEN 1 ELSE 0 END) AS DoneCount,
            SUM(CASE WHEN b.Kind IN (''Text'',''Video'',''Audio'') THEN 1 ELSE 0 END) AS ContentCount,
            SUM(CASE WHEN b.Kind IN (''Text'',''Video'',''Audio'') AND r.DoneAt IS NOT NULL THEN 1 ELSE 0 END) AS ContentDone,
            SUM(CASE WHEN b.Kind=''Quiz'' THEN 1 ELSE 0 END) AS QuizCount,
@@ -1870,9 +1901,9 @@ FROM (
     FROM study.Attempts AS a JOIN catalog.LessonVersions AS v ON v.Id=a.VersionId
     LEFT JOIN study.BlockResults AS missed ON missed.AttemptId=a.RetryOfId AND missed.IsCorrect=0 AND missed.DoneAt IS NOT NULL
     LEFT JOIN catalog.Blocks AS b ON b.VersionId=a.VersionId AND
-        ((a.RetryOfId IS NULL AND b.Required=1) OR b.Id=missed.BlockId)
+        ((a.RetryOfId IS NULL AND (a.ClassId IS NOT NULL OR b.Required=1)) OR b.Id=missed.BlockId)
     LEFT JOIN study.BlockResults AS r ON r.AttemptId=a.Id AND r.BlockId=b.Id
-    GROUP BY a.Id,v.CompletionRule,a.RetryOfId
+    GROUP BY a.Id,a.Module,v.CompletionRule
 ) AS x;');
 
 -- Quyền ở thời điểm đọc hay ghi kết quả. Bản Retired chỉ phục vụ lượt đã mở.
@@ -1924,9 +1955,9 @@ BEGIN
     IF EXISTS (
         SELECT 1 FROM deleted AS d LEFT JOIN inserted AS i ON i.Id=d.Id
         WHERE i.Id IS NULL OR d.EndedAt IS NOT NULL OR EXISTS (
-            SELECT d.LearnerId,d.LessonId,d.ClassId,d.VersionId,d.RequestId,d.StartedAt,d.Intent,d.Mode,d.Difficulty,d.RetryOfId
+            SELECT d.LearnerId,d.LessonId,d.ClassId,d.VersionId,d.RequestId,d.StartedAt,d.Intent,d.Mode,d.Difficulty,d.RetryOfId,d.StudyTaskId
             EXCEPT
-            SELECT i.LearnerId,i.LessonId,i.ClassId,i.VersionId,i.RequestId,i.StartedAt,i.Intent,i.Mode,i.Difficulty,i.RetryOfId
+            SELECT i.LearnerId,i.LessonId,i.ClassId,i.VersionId,i.RequestId,i.StartedAt,i.Intent,i.Mode,i.Difficulty,i.RetryOfId,i.StudyTaskId
         )
     )
         THROW 51052, N''Keep closed attempts and pinned attempt details.'', 1;
@@ -1937,14 +1968,37 @@ BEGIN
         LEFT JOIN study.vAccessibleAttempts AS v WITH (HOLDLOCK) ON v.AttemptId=i.Id
         WHERE (d.Id IS NULL AND (i.State<>''Active'' OR v.VersionState<>''Live''))
            OR (i.State<>''Abandoned'' AND v.AttemptId IS NULL)
+           OR (d.Id IS NULL AND i.StudyTaskId IS NOT NULL AND NOT EXISTS (
+                 SELECT 1 FROM study.Tasks t WITH (HOLDLOCK)
+                 WHERE t.Id=i.StudyTaskId AND t.CancelledAt IS NULL AND t.CompletedAttemptId IS NULL
+           ))
            OR (d.Id IS NULL AND i.RetryOfId IS NOT NULL AND NOT EXISTS (
                  SELECT 1 FROM study.Attempts AS a
                  JOIN study.BlockResults AS r ON r.AttemptId=a.Id
                  WHERE a.Id=i.RetryOfId AND a.State=''Completed'' AND a.LearnerId=i.LearnerId
-                   AND a.VersionId=i.VersionId AND r.IsCorrect=0 AND r.DoneAt IS NOT NULL
+                   AND a.VersionId=i.VersionId AND a.Mode=i.Mode AND r.IsCorrect=0 AND r.DoneAt IS NOT NULL
            ))
     )
         THROW 51051, N''An attempt needs current access and an eligible lesson version.'', 1;
+    IF EXISTS (
+        SELECT 1 FROM inserted i LEFT JOIN deleted d ON d.Id=i.Id
+        WHERE d.Id IS NULL AND (
+            (i.Intent=''Test'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind IN (''Quiz'',''Typing'',''Translation'')))
+            OR (i.Module=''Pronounce'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind IN (''Sound'',''Audio'')))
+            OR (i.Module=''Video'' AND i.Mode=''Standard'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind=''Video''))
+            OR (i.Mode IN (''Flashcards'',''Deep'') AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind=''Card''))
+            OR (i.Mode=''Read'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind IN (''Text'',''Translation'')))
+            OR (i.Mode=''Quiz'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind=''Quiz''))
+            OR (i.Mode IN (''ViEn'',''EnVi'') AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind=''Translation''))
+            OR (i.Module=''Typing'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind=''Typing''))
+            OR (i.Module=''Typing'' AND i.Mode IN (''Dictation'',''Shadowing'') AND EXISTS (
+                SELECT 1 FROM catalog.Blocks b LEFT JOIN catalog.vReadyAudio m ON m.Id=b.AssetId
+                WHERE b.VersionId=i.VersionId AND b.Kind=''Typing'' AND m.Id IS NULL))
+            OR (i.Mode=''Read'' AND EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Required=1
+                AND (b.Kind IN (''Typing'',''Quiz'') OR (i.StudyTaskId IS NOT NULL AND b.Kind=''Translation''))))
+        )
+    )
+        THROW 51051, N''The attempt mode must match its lesson content.'', 1;
     IF EXISTS (
         SELECT 1 FROM inserted AS i JOIN deleted AS d ON d.Id=i.Id
         JOIN study.vAttemptReadiness AS r ON r.AttemptId=i.Id
@@ -1960,7 +2014,8 @@ BEGIN
     SET NOCOUNT ON;
     IF EXISTS (
         SELECT 1 FROM inserted AS i JOIN study.Attempts AS a WITH (HOLDLOCK) ON a.Id=i.AttemptId
-        WHERE a.Intent=''Test'' AND (i.HintUsed=1 OR i.Revealed=1)
+        WHERE (a.Intent=''Test'' AND (i.HintUsed=1 OR i.Revealed=1))
+           OR (a.Mode=''Read'' AND (i.ChoiceNo IS NOT NULL OR i.AnswerText IS NOT NULL OR i.IsCorrect IS NOT NULL OR i.DraftText IS NOT NULL))
     ) OR (EXISTS (SELECT 1 FROM deleted) AND (UPDATE(AttemptId) OR UPDATE(BlockId) OR UPDATE(VersionId)))
        OR EXISTS (
         SELECT 1 FROM (
@@ -1988,7 +2043,9 @@ BEGIN
         JOIN study.Attempts AS a WITH (HOLDLOCK) ON a.Id=i.AttemptId
         LEFT JOIN study.vAccessibleAttempts AS v WITH (HOLDLOCK) ON v.AttemptId=a.Id
         WHERE (i.Kind<>''Abandon'' AND v.AttemptId IS NULL)
+           OR (i.Kind=''Navigate'' AND a.ClassId IS NULL)
            OR (a.Intent=''Test'' AND i.Kind IN (''Hint'',''Reveal''))
+           OR (a.Mode=''Read'' AND i.Kind IN (''Answer'',''Draft'',''Hint'',''Reveal''))
            OR a.State<>CASE i.Kind WHEN ''Pause'' THEN ''Paused'' WHEN ''Complete'' THEN ''Completed''
                                     WHEN ''Abandon'' THEN ''Abandoned'' ELSE ''Active'' END
            OR (a.RetryOfId IS NOT NULL AND i.BlockId IS NOT NULL AND NOT EXISTS (
@@ -2003,21 +2060,21 @@ END;');
 EXEC(N'CREATE VIEW [study].[vLessonProgress] AS
 SELECT a.LearnerId,a.LessonId,
        CASE WHEN c.FirstCompletedAt IS NOT NULL THEN ''Completed''
-            WHEN o.Id IS NOT NULL THEN ''InProgress'' ELSE ''Abandoned'' END AS ProgressState,
+            WHEN o.Id IS NOT NULL THEN ''InProgress'' WHEN a.HasPractice=1 THEN ''Practiced'' ELSE ''Abandoned'' END AS ProgressState,
        c.FirstCompletedAt,o.Id AS OpenAttemptId,b.ScorePct AS BestScore,a.LastActivityAt
 FROM (
-    SELECT LearnerId,LessonId,MAX(UpdatedAt) AS LastActivityAt
+    SELECT LearnerId,LessonId,MAX(UpdatedAt) AS LastActivityAt,MAX(IIF(State=''Completed'',1,0)) AS HasPractice
     FROM study.Attempts GROUP BY LearnerId,LessonId
 ) AS a
 LEFT JOIN study.Attempts AS o ON o.LearnerId=a.LearnerId AND o.LessonId=a.LessonId AND o.EndedAt IS NULL
 LEFT JOIN (
     SELECT LearnerId,LessonId,MIN(EndedAt) AS FirstCompletedAt FROM study.Attempts
-    WHERE State=''Completed'' AND RetryOfId IS NULL GROUP BY LearnerId,LessonId
+    WHERE State=''Completed'' AND RetryOfId IS NULL AND (ClassId IS NOT NULL OR Id IN (SELECT Id FROM study.vStudyCompletions)) GROUP BY LearnerId,LessonId
 ) AS c ON c.LearnerId=a.LearnerId AND c.LessonId=a.LessonId
 OUTER APPLY (
     SELECT TOP (1) h.ScorePct FROM study.Attempts AS h
     WHERE h.LearnerId=a.LearnerId AND h.LessonId=a.LessonId AND h.State=''Completed''
-      AND h.RetryOfId IS NULL AND h.ScorePct IS NOT NULL
+      AND h.ClassId IS NULL AND h.RetryOfId IS NULL AND h.ScorePct IS NOT NULL
     ORDER BY h.ScorePct DESC
 ) AS b;');
 

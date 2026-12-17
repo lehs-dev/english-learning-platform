@@ -12,6 +12,7 @@ internal static class AttemptsMapping
             b.ToTable("Attempts", "study", t => t.UseSqlOutputClause(false));
             b.HasKey(x => x.Id);
             b.Property(x => x.Id).UseIdentityColumn();
+            b.Property(x => x.StudyTaskId).HasColumnType("bigint");
             b.Property(x => x.Module).HasColumnType("varchar(12)");
             b.Property(x => x.Mode).HasColumnType("varchar(16)");
             b.Property(x => x.Intent).HasColumnType("varchar(10)");

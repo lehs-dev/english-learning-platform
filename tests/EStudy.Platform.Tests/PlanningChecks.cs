@@ -303,8 +303,8 @@ internal static class PlanningChecks
             result.ScorePct == 100
                 && result.XpAwarded + checkedIn.Awarded == 45
                 && events.Count(e => e.Kind == "Daily") == 1
-                && events.Sum(e => e.Points) == 115
-                && (await xp.LevelAsync(learner, ct)).TotalXp == 115,
+                && events.Sum(e => e.Points) == 45
+                && (await xp.LevelAsync(learner, ct)).TotalXp == 45,
             "concurrent completion and check-in pay exactly 20 + 10 + 15"
         );
         Check(
@@ -348,7 +348,7 @@ internal static class PlanningChecks
         Check(
             again.Awarded == 0
                 && again.Day.CheckedInAt == checkedIn.Day.CheckedInAt
-                && (await xp.LevelAsync(learner, ct)).TotalXp == 100,
+                && (await xp.LevelAsync(learner, ct)).TotalXp == 30,
             "reversal cannot reopen first check-in or daily reward"
         );
         var preferences = (await accounts.PreferencesAsync(learner, ct))!;
@@ -518,6 +518,14 @@ internal static class PlanningChecks
         Check(
             typed.IsCorrect == true && typedDone.XpAwarded == 20,
             "alternative typed answer, reveal excludes perfect award"
+        );
+        await FlexiblePlanChecks.RunAsync(
+            app,
+            users,
+            clock,
+            self.Id,
+            typing.Id,
+            ct
         );
     }
 }

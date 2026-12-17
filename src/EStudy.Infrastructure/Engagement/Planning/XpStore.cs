@@ -1,6 +1,5 @@
 using EStudy.Application.Engagement.Planning;
 using EStudy.Domain.Engagement.Planning;
-using EStudy.Domain.Learning.Attempts;
 using EStudy.Domain.Retention.Cards;
 using EStudy.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -9,49 +8,16 @@ namespace EStudy.Infrastructure.Engagement.Planning;
 
 internal sealed class XpStore(PlatformDbContext db) : IXpStore
 {
-    public Task<LearningAttempt> AttemptAsync(
-        Guid learnerId,
-        long id,
-        CancellationToken ct
-    ) =>
-        db.Set<LearningAttempt>()
-            .SingleAsync(a => a.Id == id && a.LearnerId == learnerId, ct);
-
-    public Task<SectionProgress?> SectionAsync(
-        Guid learnerId,
-        long lessonId,
-        CancellationToken ct
-    ) =>
-        db
-            .Database.SqlQuery<SectionProgress>(
-                $"""
-                SELECT l.SectionKey,COUNT(*) AS LessonCount,COUNT(p.FirstCompletedAt) AS CompletedCount
-                FROM catalog.Lessons currentLesson
-                JOIN catalog.Lessons l ON l.ClassId=currentLesson.ClassId AND l.SectionKey=currentLesson.SectionKey
-                JOIN catalog.vAvailableLessons available WITH (HOLDLOCK) ON available.LessonId=l.Id
-                LEFT JOIN study.vLessonProgress p ON p.LearnerId={learnerId} AND p.LessonId=l.Id
-                WHERE currentLesson.Id={lessonId} AND currentLesson.SectionKey IS NOT NULL
-                  AND EXISTS (SELECT 1 FROM catalog.vAvailableLessons WHERE LessonId={lessonId})
-                GROUP BY l.SectionKey
-                """
-            )
-            .SingleOrDefaultAsync(ct);
-
     public async Task<IReadOnlySet<string>> GrantsAsync(
         Guid learnerId,
         long lessonId,
-        Guid? section,
         CancellationToken ct
     ) =>
         await db.Set<XpAward>()
             .Where(x =>
                 x.LearnerId == learnerId
-                && (
-                    (
-                        x.LessonId == lessonId
-                        && (x.Kind == "Lesson" || x.Kind == "Perfect")
-                    ) || (section != null && x.SectionKey == section)
-                )
+                && x.LessonId == lessonId
+                && (x.Kind == "Lesson" || x.Kind == "Perfect")
             )
             .Select(x => x.Kind)
             .ToHashSetAsync(ct);

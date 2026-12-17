@@ -1,25 +1,13 @@
 using EStudy.Domain.Engagement.Planning;
-using EStudy.Domain.Learning.Attempts;
 using EStudy.Domain.Retention.Cards;
 
 namespace EStudy.Application.Engagement.Planning;
 
 public interface IXpStore
 {
-    Task<LearningAttempt> AttemptAsync(
-        Guid learnerId,
-        long id,
-        CancellationToken ct
-    );
-    Task<SectionProgress?> SectionAsync(
-        Guid learnerId,
-        long lessonId,
-        CancellationToken ct
-    );
     Task<IReadOnlySet<string>> GrantsAsync(
         Guid learnerId,
         long lessonId,
-        Guid? section,
         CancellationToken ct
     );
     Task<CardReview> ReviewAsync(

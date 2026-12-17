@@ -61,10 +61,14 @@ public sealed class StudyTask
             CancelledAt != null
             || CompletedAttemptId != null
             || day.LearnerId != LearnerId
-            || day.StudyDate != StudyDate
+            || (
+                attempt.StudyTaskId is long target
+                    ? target != Id
+                    : day.StudyDate != StudyDate
+            )
             || attempt.LearnerId != LearnerId
             || attempt.LessonId != LessonId
-            || attempt.ClassId != null
+            || !attempt.IsSelfStudy
             || attempt.Id <= 0
             || attempt.RetryOfId != null
             || attempt.State != "Completed"
@@ -73,7 +77,7 @@ public sealed class StudyTask
         )
             throw new DomainException(
                 "planning.invalid_completion",
-                "Finish this self-study lesson on the assigned day."
+                "Complete the selected self-study task with a matching original attempt."
             );
         CompletedAttemptId = attempt.Id;
     }

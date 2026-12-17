@@ -8,5 +8,6 @@ public sealed record StartAttemptCommand(
     byte? Difficulty = null,
     long? RetryOfId = null,
     bool Restart = false,
-    byte[]? ExpectedStamp = null
+    byte[]? ExpectedStamp = null,
+    long? StudyTaskId = null
 );

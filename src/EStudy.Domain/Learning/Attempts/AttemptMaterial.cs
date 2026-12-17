@@ -14,6 +14,7 @@ public sealed record AttemptMaterial(
 )
 {
     public long? RetryOfId { get; private init; }
+    public string? RetryMode { get; private init; }
     public Guid? RetryOwner { get; private init; }
 
     public AttemptMaterial ForRetry(
@@ -23,6 +24,8 @@ public sealed record AttemptMaterial(
     {
         if (
             original.State != "Completed"
+            || original.Module != Module
+            || original.ClassId != ClassId
             || original.LessonId != LessonId
             || original.VersionId != VersionId
             || RetryOfId.HasValue
@@ -51,7 +54,7 @@ public sealed record AttemptMaterial(
             );
         return this with
         {
-            CompletionRule = "AllRequired",
+            RetryMode = original.Mode,
             Blocks = subset,
             RetryOfId = original.Id,
             RetryOwner = original.LearnerId,

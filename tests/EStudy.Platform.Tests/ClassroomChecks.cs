@@ -65,7 +65,8 @@ internal static class ClassroomChecks
             "Quiz",
             "Select the plural",
             Choices: [new("cats", true), new("cat", false)],
-            Hint: "More than one"
+            Hint: "More than one",
+            Explanation: "Add s"
         );
         var recording = await catalog.RegisterAssetAsync(
             teacher,
@@ -82,7 +83,7 @@ internal static class ClassroomChecks
             "Unit one",
             1,
             5,
-            "ContentOrQuiz",
+            "Manual",
             [
                 new("Text", "Cats"),
                 quiz,
@@ -402,12 +403,18 @@ internal static class ClassroomChecks
         );
         var done = await attempts.ApplyAsync(learner, complete, ct);
         Check(
-            done.IsCorrect == null
-                && done.ScorePct == 0
-                && done.XpAwarded == 70
+            answer.IsCorrect == false
+                && answer.Feedback == "Add s"
+                && done.State == "Completed"
+                && done.ScorePct == null
+                && done.XpAwarded == 0
                 && (await attempts.ApplyAsync(learner, complete, ct)).XpAwarded
-                    == 70,
-            "wrong quiz completes ContentOrQuiz, lesson and section paid once, replay returns receipt"
+                    == 0
+                && !await db.Set<EStudy.Domain.Engagement.Planning.LearningDay>()
+                    .AnyAsync()
+                && !await db.Set<EStudy.Domain.Engagement.Planning.XpAward>()
+                    .AnyAsync(),
+            "wrong quiz gives feedback, manual completion and replay create neither a study day nor XP"
         );
         await Denied(
             () =>
@@ -478,7 +485,53 @@ internal static class ClassroomChecks
                 .State == "Active",
             "suspension preserves attempts"
         );
+        var beforeLeave = await attempts.StartAsync(
+            learner,
+            new(lesson.Id, Guid.NewGuid()),
+            ct
+        );
         await classes.LeaveAsync(learner, classroom.Id, joined.Stamp, ct);
+        await Denied(
+            () => directory.ProgressAsync(learner, classroom.Id, ct),
+            "classroom.not_found"
+        );
+        await Denied(
+            () =>
+                directory.CommentsAsync(
+                    learner,
+                    classroom.Id,
+                    lesson.Id,
+                    false,
+                    ct
+                ),
+            "classroom.not_found"
+        );
+        await Denied(
+            () =>
+                comments.WriteAsync(
+                    learner,
+                    classroom.Id,
+                    lesson.Id,
+                    "Lost access",
+                    null,
+                    ct
+                ),
+            "classroom.not_found"
+        );
+        await Denied(
+            () =>
+                attempts.ApplyAsync(
+                    learner,
+                    new(
+                        beforeLeave.AttemptId,
+                        "left",
+                        "Complete",
+                        beforeLeave.Stamp
+                    ),
+                    ct
+                ),
+            "content.not_found"
+        );
         await Denied(
             () =>
                 attempts.ResolveAttemptMediaAsync(

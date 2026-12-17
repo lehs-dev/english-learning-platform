@@ -110,6 +110,10 @@ Host HTTP hiện tại dùng migration `InitialSchema` của `StudyDbContext`. [
 
 Trong 1.2, `Identity/Profiles` quản lý quyền hiện hành, `Classroom` quản lý lớp và ghi danh, `Catalog` quản lý nội dung có phiên bản. `Learning/Attempts` dùng chung cho tự học và bài lớp. `Engagement/Planning` xét nhiệm vụ và XP trong giao dịch của lượt học, điểm danh hoặc ôn thẻ. `Retention/Lexicon`, `Retention/Cards` và `Social` quản lý từ vựng, lịch ôn và hội thoại. SQL sở hữu tính toàn vẹn tham chiếu, còn các quyết định nghiệp vụ nằm ở Domain và Application.
 
+Trong 1.2, `StudyModePolicy` chọn chế độ theo module, nội dung và mục đích. `LearningAttempt` ghim phiên bản và nhiệm vụ được chọn. Application lấy khóa `learner:{id}`, kiểm tra quyền, rồi khóa lớp nếu có và khóa bài. Lượt lớp dùng Manual và chỉ ghi tiến độ thực tế, trạng thái và biên nhận. Lượt tự học đủ điều kiện lưu Completed trước khi gắn tối đa một việc và xét XP. Điểm danh dùng chung khóa học viên. Mọi bước ghi của một lệnh cùng commit hoặc rollback.
+
+`PlanningService` và `ClassroomDirectory` trả tiến độ từ projection theo quyền hiện hành. Infrastructure dùng các view SQL cùng lịch sử lượt học, không lưu bản sao phần trăm hoặc thời điểm hoàn thành nhiệm vụ. Xem [hợp đồng cho màn hình học](README-1.2.md#hợp-đồng-cho-màn-hình-học).
+
 ## Kiểm soát thay đổi
 
 CI chạy kiểm tra reference graph, import boundary, tên file/type, entrypoint và media manifest; biên dịch; kiểm tra hành vi Domain/Application; so sánh EF model snapshot; sinh và đối chiếu OpenAPI/TypeScript; kiểm tra frontend rồi build.

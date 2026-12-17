@@ -64,6 +64,46 @@ internal sealed class ClassroomQueries(PlatformDbContext db) : IClassroomQueries
             .ThenBy(e => e.LearnerId)
             .ToListAsync(ct);
 
+    public async Task<IReadOnlyList<ClassLessonProgress>> ProgressAsync(
+        Guid learner,
+        long classId,
+        CancellationToken ct
+    )
+    {
+        var rows = await db
+            .Database.SqlQuery<ClassLessonProgress>(
+                $"""
+                SELECT v.LessonId,v.VersionId,v.Title,v.SortNo,l.SectionKey,s.Title AS SectionTitle,s.SortNo AS SectionSortNo,
+                       p.FirstCompletedAt,h.Id AS LastAttemptId,h.VersionId AS LastVersionId,h.CursorNo,h.UpdatedAt AS LastActivityAt
+                FROM catalog.vAvailableLessons v WITH (HOLDLOCK)
+                JOIN catalog.Lessons l ON l.Id=v.LessonId
+                LEFT JOIN classroom.Sections s ON s.SectionKey=l.SectionKey
+                LEFT JOIN study.vLessonProgress p ON p.LearnerId={learner} AND p.LessonId=l.Id
+                OUTER APPLY (
+                    SELECT TOP (1) a.Id,a.VersionId,a.CursorNo,a.UpdatedAt
+                    FROM study.Attempts a JOIN study.vAccessibleAttempts x ON x.AttemptId=a.Id
+                    WHERE a.LearnerId={learner} AND a.LessonId=l.Id AND a.State<> 'Abandoned'
+                    ORDER BY a.UpdatedAt DESC,a.Id DESC
+                ) h
+                WHERE v.ClassId={classId}
+                ORDER BY s.SortNo,v.SortNo
+                """
+            )
+            .ToListAsync(ct);
+        return rows.Select(row =>
+                row with
+                {
+                    FirstCompletedAt = row.FirstCompletedAt is DateTime first
+                        ? DateTime.SpecifyKind(first, DateTimeKind.Utc)
+                        : null,
+                    LastActivityAt = row.LastActivityAt is DateTime last
+                        ? DateTime.SpecifyKind(last, DateTimeKind.Utc)
+                        : null,
+                }
+            )
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<CommentView>> CommentsAsync(
         long classId,
         long lessonId,

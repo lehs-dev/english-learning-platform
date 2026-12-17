@@ -30,14 +30,7 @@ internal sealed class SqlAttemptLessons(PlatformDbContext db) : IAttemptLessons
                     CAST(CASE WHEN e.State='Active' THEN 1 ELSE 0 END AS bit) AS Enrolled,
                     CAST(CASE WHEN EXISTS (
                         SELECT 1 FROM catalog.vPublishIssues AS x WITH (HOLDLOCK) WHERE x.VersionId=v.Id
-                    ) THEN 1 ELSE 0 END AS bit) AS HasIssues,
-                    CAST(CASE WHEN EXISTS (
-                        SELECT 1 FROM catalog.vAvailableLessons AS prior
-                        WHERE prior.ClassId=l.ClassId AND prior.SortNo<l.SortNo
-                          AND NOT EXISTS (SELECT 1 FROM study.Attempts AS a
-                              WHERE a.LearnerId={learnerId} AND a.LessonId=prior.LessonId
-                                AND a.RetryOfId IS NULL AND a.State='Completed')
-                    ) THEN 1 ELSE 0 END AS bit) AS PreviousIncomplete
+                    ) THEN 1 ELSE 0 END AS bit) AS HasIssues
                 FROM catalog.Lessons AS l WITH (HOLDLOCK)
                 JOIN catalog.LessonVersions AS v WITH (HOLDLOCK) ON v.LessonId=l.Id
                 LEFT JOIN classroom.vClassState AS c WITH (HOLDLOCK) ON c.ClassId=l.ClassId
@@ -79,6 +72,7 @@ internal sealed class SqlAttemptLessons(PlatformDbContext db) : IAttemptLessons
             {
                 Block = block,
                 EndMs = block.EndMs ?? media.DurationMs,
+                AssetKind = media.Kind,
             }
         ).ToListAsync(ct);
         var options = await (
@@ -115,7 +109,8 @@ internal sealed class SqlAttemptLessons(PlatformDbContext db) : IAttemptLessons
                     byBlock[b.Id].ToArray(),
                     b.AcceptedJson is null
                         ? null
-                        : JsonSerializer.Deserialize<string[]>(b.AcceptedJson)
+                        : JsonSerializer.Deserialize<string[]>(b.AcceptedJson),
+                    row.AssetKind
                 );
             })
             .ToArray();

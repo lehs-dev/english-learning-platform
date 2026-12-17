@@ -1,11 +1,12 @@
+using EStudy.Domain.Learning.Attempts;
+
 namespace EStudy.Application.Engagement;
 
 // Called after saving the attempt or review, under the learner lock in the caller's transaction.
 public interface IStudyAwards
 {
     Task<int> AwardCompletionAsync(
-        Guid learnerId,
-        long attemptId,
+        LearningAttempt attempt,
         bool perfect,
         DateTime utc,
         CancellationToken ct

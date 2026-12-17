@@ -7,5 +7,6 @@ public sealed record StudySchedule(
     StudyPlan? Plan,
     StudyPlan? UpcomingPlan,
     IReadOnlyList<StudyTask> Tasks,
-    int Awarded
+    int Awarded,
+    int Streak
 );

@@ -14,7 +14,6 @@ public sealed class XpAward
     public string Kind { get; private set; } = null!;
     public long? LessonId { get; private set; }
     public long? AttemptId { get; private set; }
-    public Guid? SectionKey { get; private set; }
     public long? ReviewId { get; private set; }
     public long? OriginalGrantId { get; private set; }
     public Guid? ModeratedBy { get; private set; }
@@ -66,7 +65,6 @@ public sealed class XpAward
         LearningDay day,
         LearningAttempt attempt,
         bool perfect,
-        Guid? completedSection,
         IReadOnlySet<string> previous,
         DateTime utc
     )
@@ -78,22 +76,18 @@ public sealed class XpAward
             || attempt.RetryOfId != null
             || attempt.EndedAt is not { } end
             || !day.Contains(end)
-            || (
-                completedSection != null
-                && (attempt.ClassId == null || completedSection == Guid.Empty)
-            )
+            || !attempt.IsSelfStudy
         )
             throw new DomainException(
                 "xp.invalid_attempt",
                 "A completed original attempt in this study day is required."
             );
 
-        XpAward ForAttempt(string kind, int points, Guid? section = null)
+        XpAward ForAttempt(string kind, int points)
         {
             var award = Grant(day, kind, points, utc);
             award.LessonId = attempt.LessonId;
             award.AttemptId = attempt.Id;
-            award.SectionKey = section;
             return award;
         }
 
@@ -101,12 +95,6 @@ public sealed class XpAward
             yield return ForAttempt("Lesson", XpPoints.Lesson);
         if (perfect && attempt.ScorePct == 100 && !previous.Contains("Perfect"))
             yield return ForAttempt("Perfect", XpPoints.Perfect);
-        if (completedSection != null && !previous.Contains("Section"))
-            yield return ForAttempt(
-                "Section",
-                XpPoints.Section,
-                completedSection
-            );
     }
 
     public static XpAward? DueReview(

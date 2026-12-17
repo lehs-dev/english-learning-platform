@@ -59,6 +59,35 @@ public sealed class ClassroomDirectory(
         return result;
     }
 
+    public async Task<ClassProgress> ProgressAsync(
+        Guid learner,
+        long classId,
+        CancellationToken ct
+    )
+    {
+        await using var tx = await session.BeginAsync(ct);
+        await session.LockAsync($"learner:{learner:D}", ct);
+        await session.RequireAsync(learner, "study.learn", ct);
+        await session.LockAsync($"class:{classId}", ct);
+        var classroom = await classes.FindAsync(classId, ct) ?? throw Missing();
+        if (
+            (await classes.EnrollmentAsync(classId, learner, ct))?.State
+                != "Active"
+            || classroom.EffectiveState(
+                await classes.CurrentAsync(classId, ct),
+                await classes.TeacherActiveAsync(classroom.TeacherId, ct)
+            )
+                is not ("Open" or "Closed")
+        )
+            throw Missing();
+        var result = new ClassProgress(
+            classId,
+            await queries.ProgressAsync(learner, classId, ct)
+        );
+        await tx.CommitAsync(ct);
+        return result;
+    }
+
     public async Task<IReadOnlyList<CommentView>> CommentsAsync(
         Guid actor,
         long classId,
@@ -81,6 +110,8 @@ public sealed class ClassroomDirectory(
         else
         {
             await session.RequireAsync(actor, "comment.write", ct);
+            if (!owner)
+                await session.RequireAsync(actor, "study.learn", ct);
             if (
                 !await comments.AvailableAsync(classId, lessonId, ct)
                 || (

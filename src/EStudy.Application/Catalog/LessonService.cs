@@ -188,7 +188,10 @@ public sealed class LessonService(
             if (part.Block.AssetId is long assetId)
                 (
                     assets.GetValueOrDefault(assetId) ?? throw Missing()
-                ).RequireUsable(part.Block);
+                ).RequireUsable(
+                    part.Block,
+                    requireDuration: draft.CompletionRule != "Manual"
+                );
         }
         if (await store.HasIssuesAsync(versionId, ct))
             throw new UseCaseException(

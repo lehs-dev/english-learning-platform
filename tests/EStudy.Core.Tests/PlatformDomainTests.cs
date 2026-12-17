@@ -41,7 +41,7 @@ internal static class PlatformDomainTests
                 Sync(FrozenVersion)
             ),
             ("A quiz needs exactly one correct choice", () => Sync(Choices)),
-            ("A nonempty completed group satisfies ContentOrQuiz", () =>
+            ("Manual class completion needs no work and has no grade", () =>
                 Sync(Content)
             ),
             ("Test mode disallows help or revision after grading", () =>
@@ -124,9 +124,7 @@ internal static class PlatformDomainTests
     {
         var lesson = Lesson.Create(Owner, "Grammar", null, null, null, Now);
         Reject(() => lesson.Move(1, null));
-        Reject(() =>
-            lesson.CreateDraft(1, Owner, "Quiz", 1, 5, "ContentOrQuiz", Now)
-        );
+        Reject(() => lesson.CreateDraft(1, Owner, "Quiz", 1, 5, "Manual", Now));
         var draft = lesson.CreateDraft(
             1,
             Owner,
@@ -146,15 +144,7 @@ internal static class PlatformDomainTests
     private static void Choices()
     {
         var lesson = Lesson.Create(Owner, "Class", 1, 1, null, Now);
-        var draft = lesson.CreateDraft(
-            1,
-            Owner,
-            "Quiz",
-            1,
-            5,
-            "ContentOrQuiz",
-            Now
-        );
+        var draft = lesson.CreateDraft(1, Owner, "Quiz", 1, 5, "Manual", Now);
         var block = draft.AddBlock(1, "Quiz", "Plural?");
         var first = block.AddChoice(1, "cats", true);
         Reject(() => draft.ValidatePublication([new(block, [first])]));
@@ -169,7 +159,7 @@ internal static class PlatformDomainTests
     }
 
     private static AttemptMaterial Material(params AttemptBlock[] blocks) =>
-        new(1, 2, "Class", 3, "Live", "ContentOrQuiz", "Test", blocks);
+        new(1, 2, "Class", 3, "Live", "Manual", "Test", blocks);
 
     private static AttemptBlock Quiz() =>
         new(
@@ -215,19 +205,12 @@ internal static class PlatformDomainTests
             Now
         );
         Equal(true, attempt.Evaluate(material, [read]).CanComplete);
-        Equal(false, attempt.Evaluate(Material(Quiz()), []).CanComplete);
-        Equal(
-            false,
-            attempt
-                .Evaluate(
-                    material with
-                    {
-                        CompletionRule = "AllRequired",
-                    },
-                    [read]
-                )
-                .CanComplete
-        );
+        var empty = Start(material);
+        Equal(true, empty.Evaluate(material, []).CanComplete);
+        empty.Complete(material, [], Now);
+        Equal("Completed", empty.State);
+        Equal<decimal?>(null, empty.ScorePct);
+        Reject(() => Start(material with { CompletionRule = "AllRequired" }));
         var wrong = attempt.Record(
             material,
             null,
@@ -239,7 +222,7 @@ internal static class PlatformDomainTests
             Now
         );
         attempt.Complete(material, [wrong], Now);
-        Equal<decimal?>(0, attempt.ScorePct);
+        Equal<decimal?>(null, attempt.ScorePct);
         Reject(() =>
             attempt.Record(material, wrong, 5, "Answer", 1, null, null, Now)
         );
@@ -247,7 +230,12 @@ internal static class PlatformDomainTests
 
     private static void TestMode()
     {
-        var material = Material(Quiz());
+        var material = Material(Quiz()) with
+        {
+            Module = "Grammar",
+            ClassId = null,
+            CompletionRule = "AllRequired",
+        };
         var attempt = Start(material, "Test");
         Reject(() =>
             attempt.Record(material, null, 5, "Hint", null, null, null, Now)
@@ -275,7 +263,12 @@ internal static class PlatformDomainTests
 
     private static void Assisted()
     {
-        var material = Material(Quiz());
+        var material = Material(Quiz()) with
+        {
+            Module = "Grammar",
+            ClassId = null,
+            CompletionRule = "AllRequired",
+        };
         var attempt = Start(material);
         var result = attempt.Record(
             material,
@@ -306,7 +299,12 @@ internal static class PlatformDomainTests
                 StartMs: 2000,
                 EndMs: 5000
             )
-        );
+        ) with
+        {
+            Module = "Video",
+            ClassId = null,
+            CompletionRule = "AllRequired",
+        };
         var attempt = Start(material);
         attempt.Pause(Now.AddSeconds(1));
         attempt.Resume(Now.AddMinutes(1));

@@ -75,8 +75,8 @@ public sealed class LessonVersion
             lesson.Id != LessonId
             || cefr is < 1 or > 6
             || minutes <= 0
-            || completionRule is not ("AllRequired" or "ContentOrQuiz")
-            || (completionRule == "ContentOrQuiz" && lesson.Module != "Class")
+            || completionRule
+                != (lesson.Module == "Class" ? "Manual" : "AllRequired")
         )
             throw new DomainException(
                 "catalog.invalid_version",
@@ -153,13 +153,14 @@ public sealed class LessonVersion
     {
         RequireDraft();
         if (
-            !parts.Any(x => x.Block.Required)
+            parts.Count == 0
+            || (CompletionRule != "Manual" && !parts.Any(x => x.Block.Required))
             || parts.Select(x => x.Block.SortNo).Distinct().Count()
                 != parts.Count
         )
             throw new DomainException(
                 "catalog.invalid_structure",
-                "At least one required block and distinct block positions are required."
+                "Provide content at distinct positions and at least one required block for self-study."
             );
         foreach (var part in parts)
         {
@@ -167,8 +168,7 @@ public sealed class LessonVersion
             if (
                 block.VersionId != Id
                 || (
-                    CompletionRule == "ContentOrQuiz"
-                    && block.Required
+                    CompletionRule == "Manual"
                     && block.Kind
                         is not ("Video" or "Audio" or "Text" or "Quiz")
                 )

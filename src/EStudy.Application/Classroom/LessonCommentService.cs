@@ -25,6 +25,8 @@ public sealed class LessonCommentService(
         await session.LockAsync($"lesson:{lessonId}", ct);
         await session.RequireAsync(actor, "comment.write", ct);
         var classroom = await classes.FindAsync(classId, ct) ?? throw Missing();
+        if (classroom.TeacherId != actor)
+            await session.RequireAsync(actor, "study.learn", ct);
         if (
             !await comments.AvailableAsync(classId, lessonId, ct)
             || (

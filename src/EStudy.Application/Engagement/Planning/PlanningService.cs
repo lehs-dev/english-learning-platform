@@ -105,10 +105,38 @@ public sealed class PlanningService(
             await plans.EffectiveAsync(learner, day.StudyDate, ct),
             active?.StartsOn > day.StudyDate ? active : null,
             await plans.TasksAsync(learner, day.StudyDate, ct),
-            points
+            points,
+            await plans.StreakAsync(
+                learner,
+                day.CheckedInAt.HasValue
+                    ? day.StudyDate
+                    : day.StudyDate.AddDays(-1),
+                ct
+            )
         );
         await tx.CommitAsync(ct);
         return schedule;
+    }
+
+    public async Task<PlanProgress> ProgressAsync(
+        Guid learner,
+        long? planId,
+        CancellationToken ct
+    )
+    {
+        await using var tx = await session.BeginAsync(ct);
+        await RequireAsync(learner, ct);
+        var day = await calendar.CurrentAsync(
+            learner,
+            clock.GetUtcNow().UtcDateTime,
+            ct
+        );
+        var result = new PlanProgress(
+            day.StudyDate,
+            await plans.ProgressAsync(learner, planId, ct)
+        );
+        await tx.CommitAsync(ct);
+        return result;
     }
 
     public async Task<StudyPlan> FinishAsync(
