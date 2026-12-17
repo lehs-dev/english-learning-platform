@@ -1,3 +1,4 @@
+import { workspaces } from './browserWorkspaces.mjs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import assert from 'node:assert/strict';
@@ -93,6 +94,7 @@ try {
       );
       assert.deepEqual(errors, []);
       console.log(width, 'firstLesson OK');
+      await workspaces({ browser, page, width, origin });
     } catch (e) {
       console.error(
         errors,

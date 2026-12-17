@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useCommand } from '../../shared/api/useQuery';
-import { request, urlFor } from '../../shared/api/v2';
+import { clearSession, request, urlFor } from '../../shared/api/v2';
 import { useAccount } from '../../shared/api/session';
 import { go } from '../../shared/navigation/useHashRoute';
 import { Status, fields } from '../../shared/ui/Remote';
@@ -80,7 +80,6 @@ export function Access({ mode, token }: { mode: string; token: string }) {
           if (signin)
             job.run('login', { body: { email, password } }, async () => {
               if (mode === 'link') {
-                const { clearSession } = await import('../../shared/api/v2');
                 clearSession();
                 await request('linkGoogle', { body: {} });
               }
