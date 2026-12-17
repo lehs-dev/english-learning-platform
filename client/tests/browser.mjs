@@ -112,6 +112,12 @@ try {
         await page.screenshot({ path: '/tmp/estudy-study-' + width + '.png' });
       await click('Hoàn thành');
       await visible('95 XP · Cấp 1');
+      await fits();
+      if (process.env.ESTUDY_SHOTS)
+        await page.screenshot({
+          path: '/tmp/estudy-xp-' + width + '.png',
+          fullPage: true,
+        });
       const writes = calls.filter(r => r.method() === 'POST');
       assert.deepEqual(
         writes.map(r => r.postDataJSON()),

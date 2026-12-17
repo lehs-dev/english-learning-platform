@@ -23,7 +23,13 @@ export function Remote<T>({
   if (data.error)
     return (
       <p role="alert">
-        {data.error.message} <button onClick={data.reload}>Thử lại</button>
+        {data.error.message}{' '}
+        <button
+          type="button"
+          onClick={data.reload}
+        >
+          Thử lại
+        </button>
       </p>
     );
   return data.value != null ? (
@@ -88,6 +94,7 @@ function Page<O extends Paged>({
             {(pages.length > 0 || nextCursor) && (
               <div className="bar">
                 <button
+                  type="button"
                   disabled={!pages.length}
                   onClick={() => set(pages.slice(0, -1))}
                 >
@@ -95,6 +102,7 @@ function Page<O extends Paged>({
                 </button>
                 <span>Trang {pages.length + 1}</span>
                 <button
+                  type="button"
                   disabled={!nextCursor}
                   onClick={() => nextCursor && set([...pages, nextCursor])}
                 >

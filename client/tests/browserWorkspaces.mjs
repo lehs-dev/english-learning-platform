@@ -300,6 +300,33 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await admin.open('accounts');
     await admin.visible('@teacher');
     await admin.fits();
+    await admin.open('publish');
+    await admin.fill('Tên lộ trình', 'Hai nhóm bài');
+    await admin.fill('Mã lộ trình', 'two-groups');
+    await admin.fill('Tên nhóm bài', 'Lời chào');
+    await admin.button('Chọn từ kho học liệu');
+    await admin.fill('Tìm bài học', 'Lời chào');
+    await admin.button('Thêm vào nhóm');
+    await admin.button('Đóng danh sách');
+    await admin.button('Thêm nhóm bài');
+    await admin.p.getByLabel('Tên nhóm bài').last().fill('Video');
+    await admin.p
+      .getByLabel('Mã bài theo thứ tự', { exact: false })
+      .last()
+      .fill('9007199254740993');
+    await admin.button('↑ Đưa lên');
+    await admin.fits();
+    const create = admin.p.waitForRequest(r => r.method() === 'POST');
+    await admin.button('Tạo phiên bản');
+    const payload = (await create).postDataJSON();
+    assert.deepEqual(payload.groups, [
+      { title: 'Video', items: [{ lessonId: '9007199254740993' }] },
+      { title: 'Lời chào', items: [{ lessonId: '43' }] },
+    ]);
+    await admin.visible('2 bài · Bản nháp');
+    await admin.button('Xuất bản lộ trình');
+    await admin.visible('2 bài · Đã xuất bản');
+    await admin.fits();
     await admin.open('roles');
     await admin.visible('Tạo nhóm quyền');
     await open('friends');

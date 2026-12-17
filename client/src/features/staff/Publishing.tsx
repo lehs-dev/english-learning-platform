@@ -277,10 +277,96 @@ export function Imports() {
     </>
   );
 }
+const skills: Record<Schema['Skill'], string> = {
+  Typing: 'Gõ câu',
+  Vocabulary: 'Từ vựng',
+  Grammar: 'Ngữ pháp',
+  Pronunciation: 'Phát âm',
+  Reading: 'Đọc',
+  Video: 'Video',
+  Mixed: 'Tổng hợp',
+};
+function GroupLessons({ name }: { name: string }) {
+  const [text, set] = useState('');
+  const [selecting, show] = useState(false);
+  const [q, search] = useState('');
+  const selected = ids(text);
+  return (
+    <>
+      <label>
+        Mã bài theo thứ tự, cách nhau bằng dấu phẩy
+        <input
+          name={name}
+          required
+          pattern="[1-9][0-9]{0,18}(?:[, ]+[1-9][0-9]{0,18})*"
+          value={text}
+          onChange={e => set(e.target.value)}
+        />
+      </label>
+      <button
+        type="button"
+        aria-expanded={selecting}
+        onClick={() => show(!selecting)}
+      >
+        {selecting ? 'Đóng danh sách' : 'Chọn từ kho học liệu'}
+      </button>
+      {selecting && (
+        <>
+          <label>
+            Tìm bài học
+            <input
+              type="search"
+              value={q}
+              onKeyDown={e => {
+                if (e.key === 'Enter') e.preventDefault();
+              }}
+              onChange={e => search(e.target.value)}
+            />
+          </label>
+          <List
+            id="listStudioLessons"
+            input={{ query: { q, visibility: 'Active', limit: 8 } }}
+            render={l => (
+              <div
+                className="bar"
+                key={l.lessonId}
+              >
+                <span>
+                  {l.title ?? 'Chưa đặt tên'} · #{l.lessonId}
+                </span>
+                {!l.liveVersionId || l.classId ? (
+                  <small>{l.classId ? 'Bài trong lớp' : 'Chưa xuất bản'}</small>
+                ) : (
+                  <button
+                    type="button"
+                    aria-pressed={selected.includes(l.lessonId)}
+                    onClick={() =>
+                      set(
+                        (selected.includes(l.lessonId)
+                          ? selected.filter(x => x !== l.lessonId)
+                          : [...selected, l.lessonId]
+                        ).join(', ')
+                      )
+                    }
+                  >
+                    {selected.includes(l.lessonId)
+                      ? 'Bỏ chọn'
+                      : 'Thêm vào nhóm'}
+                  </button>
+                )}
+              </div>
+            )}
+          />
+        </>
+      )}
+    </>
+  );
+}
 export function Publishing() {
   const { can } = useAccount(),
     job = useCommand(),
     [path, set] = useState<Schema['PathVersion']>(),
+    [groups, arrange] = useState(['first']),
     [kind, choose] = useState<Schema['PathKind']>('Level');
   return (
     <>
@@ -288,8 +374,7 @@ export function Publishing() {
       {can('selfstudy.edit') && (
         <form
           onSubmit={e => {
-            const get = fields(e),
-              lessons = ids(get('lessons'));
+            const get = fields(e);
             const vocabularyItems =
               kind === 'Vocabulary'
                 ? get('items')
@@ -317,12 +402,21 @@ export function Publishing() {
                   kind,
                   minLevel: get('min') as Schema['Level'],
                   maxLevel: get('max') as Schema['Level'],
-                  groups: [
-                    {
-                      title: get('group'),
-                      items: lessons.map(lessonId => ({ lessonId })),
-                    },
-                  ],
+                  topicId: get('topic') || undefined,
+                  extendsPathId: get('extends') || undefined,
+                  accent: (get('accent') ||
+                    undefined) as Schema['PathInput']['accent'],
+                  groups: groups.map(key => ({
+                    title: get('group-' + key),
+                    skill: (get('skill-' + key) ||
+                      undefined) as Schema['GroupInput']['skill'],
+                    cefr: (get('level-' + key) ||
+                      undefined) as Schema['GroupInput']['cefr'],
+                    topicId: get('topic-' + key) || undefined,
+                    items: ids(get('lessons-' + key)).map(lessonId => ({
+                      lessonId,
+                    })),
+                  })),
                   vocabularyItems,
                 },
               },
@@ -391,20 +485,107 @@ export function Publishing() {
               value="B1"
             />
           </div>
-          <label>
-            Tên nhóm bài
-            <input
-              required
-              name="group"
-            />
-          </label>
-          <label>
-            Mã bài theo thứ tự, cách nhau bằng dấu phẩy
-            <input
-              name="lessons"
-              required
-            />
-          </label>
+          <div className="bar">
+            <label>
+              Mã chủ đề (nếu có)
+              <input
+                name="topic"
+                pattern="[1-9][0-9]{0,18}"
+              />
+            </label>
+            <label>
+              Mở rộng từ lộ trình (nếu có)
+              <input
+                name="extends"
+                pattern="[1-9][0-9]{0,18}"
+              />
+            </label>
+            <label>
+              Giọng đọc
+              <select name="accent">
+                <option value="">Không giới hạn</option>
+                <option value="US">Anh – Mỹ</option>
+                <option value="UK">Anh – Anh</option>
+              </select>
+            </label>
+          </div>
+          {groups.map((key, i) => (
+            <section
+              className="paper graph"
+              key={key}
+            >
+              <div className="bar">
+                <h2>Nhóm {i + 1}</h2>
+                {i > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const copy = groups.slice();
+                      copy.splice(i, 1);
+                      copy.splice(i - 1, 0, key);
+                      arrange(copy);
+                    }}
+                  >
+                    ↑ Đưa lên
+                  </button>
+                )}
+                {groups.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => arrange(groups.filter(k => k !== key))}
+                  >
+                    Xóa nhóm
+                  </button>
+                )}
+              </div>
+              <label>
+                Tên nhóm bài
+                <input
+                  required
+                  name={'group-' + key}
+                />
+              </label>
+              <div className="bar">
+                <label>
+                  Trình độ
+                  <select name={'level-' + key}>
+                    <option value="">Tất cả</option>
+                    {levels.map(l => (
+                      <option key={l}>{l}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Kỹ năng
+                  <select name={'skill-' + key}>
+                    <option value="">Tất cả</option>
+                    {Object.entries(skills).map(([k, v]) => (
+                      <option
+                        key={k}
+                        value={k}
+                      >
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Mã chủ đề của nhóm
+                  <input
+                    name={'topic-' + key}
+                    pattern="[1-9][0-9]{0,18}"
+                  />
+                </label>
+              </div>
+              <GroupLessons name={'lessons-' + key} />
+            </section>
+          ))}
+          <button
+            type="button"
+            onClick={() => arrange([...groups, crypto.randomUUID()])}
+          >
+            Thêm nhóm bài
+          </button>
           {kind === 'Vocabulary' && (
             <label>
               Mỗi dòng một mục đã duyệt · mã từ | cấp | mã chủ đề | mã bài
@@ -419,11 +600,20 @@ export function Publishing() {
       )}
       {path && (
         <p role="status">
-          {path.title} · #{path.pathId} · {path.pathKey} · {path.stamp} ·{' '}
-          {path.state}
+          {path.title} · Phiên bản {path.versionNo} · {path.lessonCount} bài ·{' '}
+          {
+            {
+              Draft: 'Bản nháp',
+              Live: 'Đã xuất bản',
+              Hidden: 'Đã ẩn',
+              Archived: 'Đã lưu trữ',
+            }[path.state]
+          }
+          <br />
+          Mã phiên bản #{path.pathId} · Khóa {path.pathKey} · Stamp {path.stamp}
         </p>
       )}
-      {can('selfstudy.publish') && (
+      {can('selfstudy.publish') && path?.state !== 'Live' && (
         <form
           key={path?.stamp}
           onSubmit={e => {
