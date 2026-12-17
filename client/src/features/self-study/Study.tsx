@@ -98,7 +98,8 @@ function Runner({
     [parallel, toggle] = useState(false);
   const [result, mark] = useState<Record<string, Schema['AttemptReceipt']>>({});
   const job = useCommand(),
-    { blocks, mode, enrollmentId, intent } = initial;
+    { mode, enrollmentId, intent } = initial;
+  const [blocks, replace] = useState(initial.blocks);
   const active = r.state === 'Active',
     test = intent === 'Test',
     finished = r.state === 'Completed';
@@ -117,6 +118,26 @@ function Runner({
       },
       v => {
         set(v);
+        if (action.kind === 'Progress' || action.kind === 'Answer') {
+          replace(current =>
+            current.map(b =>
+              b.blockId === action.blockId
+                ? {
+                    ...b,
+                    done: true,
+                    ...('choiceNo' in action
+                      ? { choiceNo: action.choiceNo }
+                      : {}),
+                    ...('answerText' in action
+                      ? { answerText: action.answerText }
+                      : {}),
+                    isCorrect: v.isCorrect,
+                    solution: v.solution,
+                  }
+                : b
+            )
+          );
+        }
         if (
           'blockId' in action &&
           ['Answer', 'Progress', 'Reveal', 'Hint'].includes(action.kind)
@@ -148,7 +169,7 @@ function Runner({
   const correct = feedback?.isCorrect ?? x?.isCorrect;
   return (
     <>
-      <section className="sheet">
+      <section className="paper study-page">
         <div className="bar">
           <a href={back}>← Quay lại</a>
           <small>
@@ -160,7 +181,12 @@ function Runner({
             · {modes[mode]}
           </small>
         </div>
-        <h1>{initial.title}</h1>
+        <div className="bar">
+          <h1>{initial.title}</h1>
+          {r.scorePct != null && !enrollmentId && canShow && (
+            <strong>Điểm {r.scorePct}%</strong>
+          )}
+        </div>
         {finished && (
           <p role="status">
             ✓ Đã hoàn thành{' '}
@@ -327,16 +353,17 @@ function Runner({
                       </div>
                     </form>
                   )}
-                {active && x.kind === 'Card' && (
-                  <button
-                    disabled={job.busy}
-                    onClick={() =>
-                      act({ kind: 'Progress', blockId: x.blockId })
-                    }
-                  >
-                    Đã xem thẻ
-                  </button>
-                )}
+                {active &&
+                  (x.kind === 'Card' || (x.kind === 'Sound' && x.required)) && (
+                    <button
+                      disabled={job.busy}
+                      onClick={() =>
+                        act({ kind: 'Progress', blockId: x.blockId })
+                      }
+                    >
+                      {x.kind === 'Card' ? 'Đã xem thẻ' : 'Đã luyện âm'}
+                    </button>
+                  )}
                 {finished &&
                   x.choices.map(c => (
                     <p key={c.choiceNo}>
@@ -346,7 +373,16 @@ function Runner({
                   ))}
                 {x.answerText && <p>Đã nộp · {x.answerText}</p>}
                 {canShow ? (
-                  <div aria-live="polite">
+                  <div
+                    className={
+                      correct == null
+                        ? ''
+                        : correct
+                          ? 'answer-good'
+                          : 'answer-retry'
+                    }
+                    aria-live="polite"
+                  >
                     <b>
                       {correct == null
                         ? ''
@@ -373,6 +409,19 @@ function Runner({
             >
               Tạm dừng
             </button>
+            {x && blocks.indexOf(x) + 1 < blocks.length && mode !== 'Read' && (
+              <button
+                disabled={job.busy}
+                onClick={() =>
+                  act({
+                    kind: 'Navigate',
+                    blockId: blocks[blocks.indexOf(x) + 1].blockId,
+                  })
+                }
+              >
+                Phần tiếp theo →
+              </button>
+            )}
             {(!enrollmentId || x === blocks.at(-1)) && (
               <button
                 className="primary"

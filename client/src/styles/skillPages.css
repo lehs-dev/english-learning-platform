@@ -471,3 +471,39 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.notebook .study-page .exercise {
+  background: #fffefa;
+  padding: clamp(14px, 3vw, 32px);
+  border-radius: 16px;
+  box-shadow: 0 5px 13px #43383214;
+}
+.study-page .parts {
+  border-block: 1px dashed #8a73494d;
+  padding-block: 12px;
+}
+.notebook .study-page .exercise h2 {
+  font-size: 21px;
+}
+.notebook .study-page .exercise label.option {
+  padding: 10px;
+  background: #f3f6f5;
+  border: 1px solid #3c4e5026;
+  border-radius: 9px;
+}
+.notebook .study-page .exercise label.option:has(:checked) {
+  background: #d6eaff;
+  border-color: #72abd1;
+}
+.notebook .study-page .exercise .answer-good,
+.notebook .study-page .exercise .answer-retry {
+  background: #e3f3e8;
+  padding: 12px;
+  border-radius: 10px;
+}
+.notebook .study-page .exercise .answer-retry {
+  color: #85360d;
+  background: #ffead8;
+}
+.notebook .study-page .exercise [aria-live]:empty {
+  display: none;
+}

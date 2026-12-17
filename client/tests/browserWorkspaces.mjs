@@ -127,6 +127,13 @@ export async function workspaces({ browser, page, width, origin, stream }) {
       }
     }
     if (wide) await p.setViewportSize({ width, height: 860 });
+    await open('typing');
+    await p.locator('.level-list .path-link').first().click();
+    await p.getByRole('link', { name: 'Nói nhại' }).first().click();
+    await visible('Đã luyện âm');
+    await button('Đã luyện âm');
+    await button('Phần tiếp theo →');
+    await visible('She is my friend.');
     await open('study/46');
     await visible('Ghi âm trên máy');
     const sent = [];

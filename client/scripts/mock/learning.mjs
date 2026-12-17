@@ -179,6 +179,8 @@ function act(ctx, a) {
         ? 'completed-3'
         : uuid();
   a.updated = now();
+  if (b.kind === 'Complete')
+    Object.assign(r, { grants, xpAwarded: points(grants) });
   return { ...r, ...result, grants, xpAwarded: points(grants) };
 }
 function start({ membership, user, db, body: b, reply }) {
