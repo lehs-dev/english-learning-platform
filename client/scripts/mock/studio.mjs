@@ -121,6 +121,7 @@ export async function studio(ctx) {
             l =>
               (q.classId ? l.classId === q.classId : !l.classId) &&
               (!q.module || l.module === q.module) &&
+              (!q.visibility || l.visibility === q.visibility) &&
               match(l.title, q.q) &&
               (rights(ctx, l, 'edit') ||
                 rights(ctx, l, 'publish') ||

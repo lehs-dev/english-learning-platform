@@ -12,8 +12,19 @@ export function adminPages(can: (key: string) => boolean) {
   if (can('class.approve')) pages.approvals = 'Duyệt lớp';
   if (can('accounts.manage')) pages.accounts = 'Tài khoản';
   if (can('roles.manage')) pages.roles = 'Phân quyền';
-  if (can('selfstudy.edit') || can('selfstudy.publish')) {
+  if (
+    can('selfstudy.edit') ||
+    can('selfstudy.publish') ||
+    can('lesson.read.all')
+  )
     pages.editor = 'Học liệu';
+  if (
+    can('lesson.read.all') ||
+    can('lesson.edit.all') ||
+    can('lesson.publish.all')
+  )
+    pages.classroom = 'Bài học theo lớp';
+  if (can('selfstudy.edit') || can('selfstudy.publish')) {
     pages.publish = 'Lộ trình';
   }
   if (can('selfstudy.edit')) {
@@ -32,11 +43,35 @@ export function adminPages(can: (key: string) => boolean) {
   if (can('audit.read')) pages.audit = 'Nhật ký';
   return pages;
 }
-export function Administration({ page }: { page: string }) {
+export function Administration({ page, id }: { page: string; id?: string }) {
   const { can } = useAccount();
   const pages = adminPages(can);
   if (!Object.hasOwn(pages, page)) return <p>Không có quyền truy cập.</p>;
   if (page === 'editor') return <Studio />;
+  if (page === 'classroom')
+    return (
+      <>
+        <section className="sheet">
+          <h1>Bài học theo lớp</h1>
+          <form
+            className="bar"
+            onSubmit={e => go('/classroom/' + fields(e)('id'))}
+          >
+            <label>
+              Mã lớp
+              <input
+                name="id"
+                required
+                pattern="[1-9][0-9]{0,18}"
+                defaultValue={id}
+              />
+            </label>
+            <button>Mở lớp</button>
+          </form>
+        </section>
+        {id && <Studio classId={id} />}
+      </>
+    );
   return (
     <section className="sheet">
       <h1>{pages[page]}</h1>
@@ -115,6 +150,7 @@ function Dashboard() {
   );
 }
 function Approvals({ teachers }: { teachers: boolean }) {
+  const { can } = useAccount();
   const job = useCommand(),
     [version, set] = useState(0),
     reload = () => {
@@ -246,6 +282,9 @@ function Approvals({ teachers }: { teachers: boolean }) {
                       Returned: 'Trả sửa',
                     }[r.outcome]}
                 </p>
+                {adminPages(can).classroom && (
+                  <a href={'#/classroom/' + r.classId}>Xem bài trong lớp →</a>
+                )}
                 {r.isCurrent && r.outcome === 'Pending' && (
                   <div className="bar">
                     <button

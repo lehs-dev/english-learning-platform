@@ -205,7 +205,13 @@ function Shell({ token }: { token: string }) {
         />
       );
     if (user && page === 'profile') return <Profile />;
-    if (admin) return <Administration page={page} />;
+    if (admin)
+      return (
+        <Administration
+          page={page}
+          id={id}
+        />
+      );
     if (teach) return <Teaching page={page} />;
     if (learn && can('teacher.apply') && page === 'apply') return <Apply />;
     if (learn) {

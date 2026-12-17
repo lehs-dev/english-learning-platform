@@ -79,20 +79,40 @@ export function Upload({
 type Lesson = Schema['Lesson'];
 type Block = Schema['BlockDraft'];
 type Draft = Schema['DraftInput'];
-export function Studio({ course }: { course?: Schema['ManagedClass'] }) {
+export function Studio({
+  course,
+  classId = course?.classId,
+}: {
+  course?: Schema['ManagedClass'];
+  classId?: string;
+}) {
   const { can } = useAccount(),
     job = useCommand(),
     [selected, set] = useState<Lesson>(),
     [rev, refresh] = useState(0);
-  const edit = can(course ? 'lesson.edit.own' : 'selfstudy.edit'),
-    publish = can(course ? 'lesson.publish.own' : 'selfstudy.publish');
+  const edit = can(
+      course
+        ? 'lesson.edit.own'
+        : classId
+          ? 'lesson.edit.all'
+          : 'selfstudy.edit'
+    ),
+    publish = can(
+      course
+        ? 'lesson.publish.own'
+        : classId
+          ? 'lesson.publish.all'
+          : 'selfstudy.publish'
+    );
   function open(l: Lesson) {
     set(l);
     refresh(v => v + 1);
   }
   return (
     <section className="sheet">
-      <h1>{course ? 'Bài học trong lớp' : 'Biên soạn học liệu'}</h1>
+      <h1>
+        {classId ? 'Bài học trong lớp #' + classId : 'Biên soạn học liệu'}
+      </h1>
       {edit && (
         <form
           className="bar"
@@ -101,12 +121,14 @@ export function Studio({ course }: { course?: Schema['ManagedClass'] }) {
             job.run(
               'createLesson',
               {
-                body: course
+                body: classId
                   ? {
                       module: 'Class',
-                      classId: course.classId,
+                      classId,
                       sectionKey: get('section') || undefined,
-                      sortNo: course.lessons + 1,
+                      sortNo: course
+                        ? course.lessons + 1
+                        : Number(get('order')),
                     }
                   : { module: get('module') as Schema['Module'] },
               },
@@ -129,6 +151,16 @@ export function Studio({ course }: { course?: Schema['ManagedClass'] }) {
                 </option>
               ))}
             </select>
+          ) : classId ? (
+            <label>
+              Thứ tự bài
+              <input
+                type="number"
+                name="order"
+                required
+                min="1"
+              />
+            </label>
           ) : (
             <select
               aria-label="Kỹ năng"
@@ -147,9 +179,9 @@ export function Studio({ course }: { course?: Schema['ManagedClass'] }) {
             </select>
           )}
           <button disabled={job.busy}>Tạo bài học</button>
-          <Status job={job} />
         </form>
       )}
+      <Status job={job} />
       {selected && (
         <Editor
           key={selected.lessonId + rev}
@@ -165,7 +197,7 @@ export function Studio({ course }: { course?: Schema['ManagedClass'] }) {
       <List
         key={rev}
         id="listStudioLessons"
-        input={{ query: { classId: course?.classId } }}
+        input={{ query: { classId } }}
         render={l => (
           <div
             className="bar"
@@ -182,11 +214,43 @@ export function Studio({ course }: { course?: Schema['ManagedClass'] }) {
             {(edit || l.draftVersionId || l.liveVersionId) && (
               <button onClick={() => set(l)}>Mở bài</button>
             )}
-            {course && l.liveVersionId && (
-              <a href={'#/comments/' + course.classId + '/' + l.lessonId}>
-                Thảo luận
-              </a>
+            {can('lesson.hide') && l.visibility !== 'Archived' && (
+              <button
+                disabled={job.busy}
+                onClick={() => {
+                  const reason = prompt(
+                    'Lý do thay đổi hiển thị bài học'
+                  )?.trim();
+                  if (!reason) return;
+                  job.run(
+                    'setLessonVisibility',
+                    {
+                      path: { lessonId: l.lessonId },
+                      body: {
+                        expectedStamp: l.stamp,
+                        visibility:
+                          l.visibility === 'Active' ? 'Hidden' : 'Active',
+                        reason,
+                      },
+                    },
+                    () => {
+                      set(undefined);
+                      refresh(v => v + 1);
+                      job.notify('Đã cập nhật hiển thị.');
+                    }
+                  );
+                }}
+              >
+                {l.visibility === 'Active' ? 'Ẩn bài' : 'Hiện bài'}
+              </button>
             )}
+            {classId &&
+              (course || can('comment.moderate.all')) &&
+              l.liveVersionId && (
+                <a href={'#/comments/' + classId + '/' + l.lessonId}>
+                  Thảo luận
+                </a>
+              )}
           </div>
         )}
       />
@@ -204,6 +268,7 @@ function Editor({
   publish: boolean;
   saved: (l: Lesson) => void;
 }) {
+  const { can } = useAccount();
   const job = useCommand(),
     versionId = lesson.draftVersionId ?? lesson.liveVersionId,
     lessonId = lesson.lessonId;
@@ -245,6 +310,7 @@ function Editor({
     <form
       onSubmit={e => {
         e.preventDefault();
+        if (!edit || conflict) return;
         if (lesson.draftVersionId && expectedStamp)
           job.run(
             'replaceDraft',
@@ -443,6 +509,37 @@ function Editor({
         >
           Lưu bản nháp
         </button>
+      )}
+      {can('lesson.hide') &&
+        versionId &&
+        expectedStamp &&
+        data.value?.version.state === 'Live' && (
+          <button
+            type="button"
+            disabled={job.busy || !!draft}
+            onClick={() => {
+              const reason = prompt(
+                'Chặn truy cập phiên bản này kể cả với lượt đang học. Nhập lý do để xác nhận.'
+              )?.trim();
+              if (reason)
+                job.run(
+                  'blockVersion',
+                  {
+                    path: { lessonId, versionId },
+                    body: { expectedStamp, reason },
+                  },
+                  () => {
+                    data.reload();
+                    job.notify('Đã chặn phiên bản.');
+                  }
+                );
+            }}
+          >
+            Chặn phiên bản
+          </button>
+        )}
+      {data.value?.version.state === 'Blocked' && (
+        <p role="status">Phiên bản đã bị chặn.</p>
       )}
       {publish && lesson.draftVersionId && expectedStamp && (
         <button

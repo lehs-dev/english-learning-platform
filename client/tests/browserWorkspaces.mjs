@@ -290,6 +290,13 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await teacher.visible('Đã phát hành');
     const admin = await actor('admin');
     await admin.visible('Hoạt động từ');
+    await admin.open('classroom');
+    await admin.fill('Mã lớp', '12');
+    await admin.button('Mở lớp');
+    await admin.visible('Bài học trong lớp #12');
+    await admin.button('Mở bài');
+    await admin.p.getByRole('heading', { name: 'Mở đầu' }).waitFor();
+    await admin.fits();
     await admin.open('accounts');
     await admin.visible('@teacher');
     await admin.fits();
