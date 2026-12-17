@@ -25,6 +25,7 @@ export function Learner({
 
   const {
     home,
+    studyCache,
     materials,
     data,
     patch,
@@ -75,7 +76,17 @@ export function Learner({
         role={home.error ? 'alert' : 'status'}
       >
         <Brand />
-        {home.error || 'Đang tải hồ sơ…'}
+        {home.error || (
+          <span className="study-loading-message">
+            <img
+              src="/owl-estudy.svg"
+              width="98"
+              height="98"
+              alt=""
+            />
+            Đang tải hồ sơ học tập…
+          </span>
+        )}
         {home.error && (
           <button
             className="btn"
@@ -106,6 +117,7 @@ export function Learner({
 
   const context = {
     data,
+    studyCache,
     parts,
     params,
     route,
@@ -122,6 +134,7 @@ export function Learner({
 
   return (
     <LearnerLayout
+      studyCache={studyCache}
       {...{ route, parts, data, logout }}
       error={home.error}
       onTour={startTour}

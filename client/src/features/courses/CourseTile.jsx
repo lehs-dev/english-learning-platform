@@ -1,4 +1,5 @@
 import { courseHref } from './courseRoutes.js';
+import { SkillArt } from '../../shared/ui/SkillArt.jsx';
 
 export function CourseTile({ course, enrolled }) {
   const state =
@@ -33,6 +34,7 @@ export function CourseTile({ course, enrolled }) {
             {status}
           </span>
         )}
+        <SkillArt kind="Teacher" />
       </div>
       <div className="course-hub__course-body">
         <h3>{course.title}</h3>

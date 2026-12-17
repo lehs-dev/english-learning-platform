@@ -44,7 +44,13 @@ export function ReadingPage(ctx) {
             .join(' · ')}
         />
         {mode !== 'translate' && (
-          <section className="study-card">
+          <section
+            className={
+              bilingual
+                ? 'study-card reading-sheet is-bilingual'
+                : 'study-card reading-sheet'
+            }
+          >
             <div className="study-between">
               <h2>Bài đọc</h2>
               <div className="study-actions">
@@ -54,7 +60,10 @@ export function ReadingPage(ctx) {
                 >
                   🔊 Nghe toàn bài
                 </AudioButton>
-                <Button onClick={() => setBilingual(!bilingual)}>
+                <Button
+                  aria-pressed={bilingual}
+                  onClick={() => setBilingual(!bilingual)}
+                >
                   {bilingual ? 'Ẩn bản dịch' : 'Hiện bản dịch'}
                 </Button>
               </div>
@@ -64,7 +73,10 @@ export function ReadingPage(ctx) {
                 className="study-paragraph"
                 key={index}
               >
-                <p className="study-material-body">
+                <p
+                  className="study-material-body"
+                  lang="en"
+                >
                   {en
                     .split(
                       /(\p{L}[\p{L}\p{M}]*(?:['’\-‐‑]\p{L}[\p{L}\p{M}]*)*)/u
@@ -149,12 +161,18 @@ export function ReadingPage(ctx) {
           count={filtered.length}
         />
         <div className="study-reading-grid">
-          {filtered.map(article => (
+          {filtered.map((article, index) => (
             <a
               key={article.id}
               className="study-tile study-reading-tile"
               href={'#/' + article.id}
             >
+              <span
+                className="reading-bookmark"
+                aria-hidden="true"
+              >
+                {String(index + 1).padStart(2, '0')}
+              </span>
               <span className="study-tag">
                 {article.level || 'Tổng hợp'} · {article.itemCount} đoạn
               </span>

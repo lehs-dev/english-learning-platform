@@ -9,13 +9,14 @@ export async function requestApi(path, body, accountId, signal) {
  * @template T
  * @returns {{value:T|null, error:string, loading:boolean, reload:()=>Promise<T|null>}}
  */
-export function useRemote(path, accountId) {
+export function useRemote(path, accountId, cache) {
+  const cached = path ? cache?.peek(path) : null;
   const [state, setState] = useState({
     path,
     accountId,
-    value: null,
+    value: cached ?? null,
     error: '',
-    loading: Boolean(path),
+    loading: Boolean(path && !cached),
   });
   const generation = useRef(0);
   const reload = useCallback(async () => {
@@ -23,6 +24,11 @@ export function useRemote(path, accountId) {
     if (!path) {
       setState({ path, accountId, value: null, error: '', loading: false });
       return null;
+    }
+    const hit = cache?.peek(path);
+    if (hit != null) {
+      setState({ path, accountId, value: hit, error: '', loading: false });
+      return hit;
     }
     setState(current => ({
       path,
@@ -35,7 +41,9 @@ export function useRemote(path, accountId) {
           : null,
     }));
     try {
-      const value = await requestApi(path, undefined, accountId);
+      const value = await (cache
+        ? cache.load(path)
+        : requestApi(path, undefined, accountId));
       if (request === generation.current)
         setState({ path, accountId, value, error: '', loading: false });
       return value;
@@ -50,7 +58,7 @@ export function useRemote(path, accountId) {
         });
       throw error;
     }
-  }, [path, accountId]);
+  }, [path, accountId, cache]);
 
   useEffect(() => {
     reload().catch(() => {});
@@ -61,5 +69,10 @@ export function useRemote(path, accountId) {
 
   return state.path === path && state.accountId === accountId
     ? { value: state.value, error: state.error, loading: state.loading, reload }
-    : { value: null, error: '', loading: Boolean(path), reload };
+    : {
+        value: cached ?? null,
+        error: '',
+        loading: Boolean(path && !cached),
+        reload,
+      };
 }

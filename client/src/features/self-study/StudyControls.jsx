@@ -31,6 +31,7 @@ export function AudioButton({
   ...buttonProps
 }) {
   const stop = useRef(null);
+  const [playing, setPlaying] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     setError('');
@@ -40,6 +41,7 @@ export function AudioButton({
     <>
       <Button
         {...buttonProps}
+        data-speaking={playing || undefined}
         aria-label={
           error && iconOnly ? 'Thử phát lại' : buttonProps['aria-label']
         }
@@ -53,7 +55,8 @@ export function AudioButton({
               setError(message);
               notify?.(message);
             },
-            onEnd
+            onEnd,
+            setPlaying
           );
         }}
       >

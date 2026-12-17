@@ -149,7 +149,10 @@ export function Recorder({ Button }) {
   }
 
   return (
-    <div className="study-record">
+    <div
+      className="study-record"
+      data-phase={phase}
+    >
       <div className="study-actions">
         <Button
           disabled={['RequestingPermission', 'Recording', 'Stopping'].includes(

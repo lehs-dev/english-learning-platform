@@ -148,34 +148,6 @@ html[data-dark='yes'] .study-workspace {
   pointer-events: none;
 }
 
-.study-hero-art {
-  display: grid;
-  place-items: center;
-  width: clamp(50px, 7vw, 91px);
-  aspect-ratio: 1;
-  border-radius: 28%;
-  background: var(--skill-edge);
-  color: var(--skill-ink);
-  transform: rotate(-8deg);
-}
-
-.study-hero-art span {
-  display: grid;
-  place-items: center;
-  width: 84%;
-  height: 84%;
-  border: 1px solid var(--skill-edge);
-  border-radius: 24%;
-  background: var(--skill-surface);
-  box-shadow: 0 4px 8px #2334401c;
-  transform: rotate(13deg) translate(4%, -5%);
-}
-
-.study-hero-art svg {
-  width: 61%;
-  height: 61%;
-}
-
 .study-hero-copy h1 {
   margin: 0;
   font-size: clamp(1.54rem, 3.2vw, 2.65rem);

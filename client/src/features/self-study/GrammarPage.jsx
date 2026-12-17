@@ -36,7 +36,7 @@ export function GrammarPage(ctx) {
             .join(' · ')}
           back="/ngu-phap"
         />
-        <section className="study-card">
+        <section className="study-card grammar-notebook">
           <h2>Quy tắc cần nhớ</h2>
           <p className="study-rule study-material-body">{lesson.body}</p>
           {lesson.examples?.length > 0 && (
@@ -48,7 +48,12 @@ export function GrammarPage(ctx) {
                   className="study-example"
                 >
                   <span>{text}</span>
-                  <AudioButton {...{ text, data, notify }}>🔊</AudioButton>
+                  <AudioButton
+                    {...{ text, data, notify }}
+                    aria-label={'Nghe ' + text}
+                  >
+                    Nghe
+                  </AudioButton>
                 </div>
               ))}
             </>
@@ -112,9 +117,14 @@ export function GrammarPage(ctx) {
             <div className="study-grid">
               {filtered
                 .filter(item => item.level === groupLevel)
-                .map(item => (
+                .map((item, index) => (
                   <MaterialLink
                     key={item.id}
+                    icon={
+                      data.done.includes(item.id)
+                        ? '✓'
+                        : String(index + 1).padStart(2, '0')
+                    }
                     title={item.title}
                     sub={item.itemCount + ' câu · Lý thuyết và bài tập'}
                     tag={data.done.includes(item.id) ? 'Đã học' : undefined}

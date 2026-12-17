@@ -110,25 +110,43 @@ export function FlashCardRound({
         </div>
       </header>
       <div className="vocab-round-tools">
-        <label htmlFor={frontId + '-direction'}>Chiều lật thẻ</label>
-        <select
-          id={frontId + '-direction'}
-          value={direction}
-          onChange={event => {
-            setDirection(event.target.value);
-            setRevealed(null);
-          }}
+        <div
+          className="vocab-direction-control"
+          role="group"
+          aria-label="Chiều lật thẻ"
         >
-          <option value="en">Anh → Việt</option>
-          <option value="vi">Việt → Anh</option>
-        </select>
+          <span>Chiều học</span>
+          <button
+            type="button"
+            className={direction === 'en' ? 'is-selected' : ''}
+            aria-pressed={direction === 'en'}
+            onClick={() => {
+              setDirection('en');
+              setRevealed(null);
+            }}
+          >
+            Anh → Việt
+          </button>
+          <button
+            type="button"
+            className={direction === 'vi' ? 'is-selected' : ''}
+            aria-pressed={direction === 'vi'}
+            onClick={() => {
+              setDirection('vi');
+              setRevealed(null);
+            }}
+          >
+            Việt → Anh
+          </button>
+        </div>
         <button
           type="button"
-          className="btn"
+          className="btn vocab-save-action"
           disabled={saved || busy}
           onClick={onSave}
         >
-          {saved ? '✓ Đã lưu' : '☆ Lưu từ'}
+          <span aria-hidden="true">{saved ? '✓' : '☆'}</span>
+          {saved ? 'Đã lưu' : 'Lưu từ'}
         </button>
       </div>
       <div

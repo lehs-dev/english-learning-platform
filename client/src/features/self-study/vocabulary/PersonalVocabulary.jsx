@@ -84,101 +84,200 @@ export function PersonalVocabulary({ ctx }) {
   }
 
   return (
-    <>
-      <div className="study-grid study-quick-links">
+    <div className="vocab-personal">
+      <section className="vocab-personal-overview">
+        <div>
+          <span className="vocab-kicker">Không gian của bạn</span>
+          <h2>Những từ đáng nhớ, ở đúng một nơi.</h2>
+          <p>
+            Lưu từ khi bạn bắt gặp chúng, gom thành bộ và quay lại ôn theo nhịp
+            riêng.
+          </p>
+        </div>
+        <div
+          className="vocab-personal-orbit"
+          aria-hidden="true"
+        >
+          <span>✦</span>
+        </div>
+      </section>
+      <div
+        className="vocab-personal-stats"
+        aria-label="Tổng quan từ vựng cá nhân"
+      >
+        <div>
+          <span className="vocab-stat-label">Từ đã lưu</span>
+          <strong>{formatVocabularyCount(data.saved.length)}</strong>
+          <small>Sẵn sàng để học</small>
+        </div>
+        <div>
+          <span className="vocab-stat-label">Đến hạn ôn</span>
+          <strong>{formatVocabularyCount(data.dueWords)}</strong>
+          <small>Giữ nhịp ghi nhớ</small>
+        </div>
+        <div>
+          <span className="vocab-stat-label">Bộ tự tạo</span>
+          <strong>{formatVocabularyCount(sets.length)}</strong>
+          <small>Học theo mục tiêu</small>
+        </div>
+      </div>
+      <div className="vocab-personal-actions">
         <a
-          className="study-tile"
+          className="vocab-personal-action vocab-personal-action-primary"
           href="#/tu-vung/review"
         >
-          <div>
+          <span
+            className="vocab-action-icon"
+            aria-hidden="true"
+          >
+            ↻
+          </span>
+          <span>
             <b>Ôn từ đến hạn</b>
             <small>{formatVocabularyCount(data.dueWords)} từ cần ôn</small>
-          </div>
+          </span>
+          <span aria-hidden="true">→</span>
         </a>
         <a
-          className="study-tile"
+          className="vocab-personal-action"
           href="#/tu-vung/saved"
         >
-          <div>
+          <span
+            className="vocab-action-icon"
+            aria-hidden="true"
+          >
+            ☆
+          </span>
+          <span>
             <b>Tất cả từ đã lưu</b>
-            <small>{formatVocabularyCount(data.saved.length)} từ</small>
-          </div>
+            <small>
+              {formatVocabularyCount(data.saved.length)} từ trong thư viện
+            </small>
+          </span>
+          <span aria-hidden="true">→</span>
         </a>
       </div>
-      <section className="study-card">
-        <h2>Bộ từ cá nhân</h2>
+      <section className="vocab-personal-section">
+        <div className="vocab-section-heading">
+          <div>
+            <span className="vocab-kicker">Bộ học tập</span>
+            <h2>Bộ từ cá nhân</h2>
+          </div>
+          <span className="vocab-section-note">
+            {formatVocabularyCount(sets.length)} bộ
+          </span>
+        </div>
         <form
           onSubmit={create}
-          className="study-actions"
+          className="vocab-create-set"
         >
-          <input
-            aria-label="Tên bộ từ mới"
-            placeholder="Tên bộ từ mới"
-            maxLength={50}
-            value={name}
-            required
-            onChange={event => setName(event.target.value)}
-          />
+          <label>
+            <span className="study-sr-only">Tên bộ từ mới</span>
+            <input
+              aria-label="Tên bộ từ mới"
+              placeholder="Ví dụ: Từ vựng cho chuyến đi…"
+              maxLength={50}
+              value={name}
+              required
+              onChange={event => setName(event.target.value)}
+            />
+          </label>
           <button
             type="submit"
             className="btn study-primary"
           >
-            Tạo bộ
+            + Tạo bộ
           </button>
         </form>
-        {sets.map(set => (
-          <div
-            key={set.id}
-            className="study-set"
-          >
-            <div className="study-between">
-              <b>
-                {set.name} · {formatVocabularyCount(set.words.length)} từ
-              </b>
-              <div className="study-actions">
-                <Link to={'/tu-vung/set-' + set.id}>Học bộ</Link>
-                <Button onClick={() => openEdit(set, 'rename')}>Đổi tên</Button>
-                <Button onClick={() => openEdit(set, 'remove')}>Xóa bộ</Button>
-              </div>
-            </div>
-            <div className="study-actions">
-              {set.words.map(term => (
-                <Button
-                  key={term}
-                  onClick={() =>
-                    updateSets(items =>
-                      items.map(item =>
-                        item.id === set.id
-                          ? {
-                              ...item,
-                              words: item.words.filter(word => word !== term),
-                            }
-                          : item
-                      )
-                    ).catch(() => {})
-                  }
+        <div className="vocab-set-grid">
+          {sets.map(set => (
+            <article
+              key={set.id}
+              className="vocab-set-card"
+            >
+              <div className="vocab-set-card-top">
+                <span
+                  className="vocab-set-mark"
+                  aria-hidden="true"
                 >
-                  {term} ×
-                </Button>
-              ))}
-            </div>
+                  {set.name.slice(0, 1).toUpperCase()}
+                </span>
+                <span className="vocab-set-count">
+                  {formatVocabularyCount(set.words.length)} từ
+                </span>
+              </div>
+              <h3>{set.name}</h3>
+              <div className="vocab-set-card-actions">
+                <Link
+                  className="btn study-primary"
+                  to={'/tu-vung/set-' + set.id}
+                >
+                  Học bộ <span aria-hidden="true">→</span>
+                </Link>
+                <Button onClick={() => openEdit(set, 'rename')}>Đổi tên</Button>
+                <Button onClick={() => openEdit(set, 'remove')}>Xóa</Button>
+              </div>
+              {set.words.length > 0 && (
+                <div
+                  className="vocab-set-terms"
+                  aria-label="Từ trong bộ"
+                >
+                  {set.words.slice(0, 4).map(term => (
+                    <Button
+                      key={term}
+                      onClick={() =>
+                        updateSets(items =>
+                          items.map(item =>
+                            item.id === set.id
+                              ? {
+                                  ...item,
+                                  words: item.words.filter(
+                                    word => word !== term
+                                  ),
+                                }
+                              : item
+                          )
+                        ).catch(() => {})
+                      }
+                    >
+                      {term} ×
+                    </Button>
+                  ))}
+                  {set.words.length > 4 && (
+                    <small>+{set.words.length - 4} từ khác</small>
+                  )}
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+        {!sets.length && (
+          <div className="vocab-empty vocab-empty-panel">
+            <span aria-hidden="true">✦</span>
+            <strong>Bộ đầu tiên của bạn bắt đầu từ một từ.</strong>
+            <small>Lưu từ trong kho hoặc tạo một bộ mới ở phía trên.</small>
           </div>
-        ))}
+        )}
         {data.sets?.length > 0 && (
           <p className="muted">Tên bộ cũ V4: {data.sets.join(', ')}.</p>
         )}
       </section>
-      <section className="study-card">
-        <h2>Từ đã lưu</h2>
+      <section className="vocab-personal-section vocab-saved-section">
+        <div className="vocab-section-heading">
+          <div>
+            <span className="vocab-kicker">Thư viện cá nhân</span>
+            <h2>Từ đã lưu</h2>
+          </div>
+          {!data.saved.length && (
+            <Button onClick={() => openDictionary('')}>Tra từ ngay</Button>
+          )}
+        </div>
         <VocabularyWordList
           words={data.savedWords || []}
           ctx={ctx}
           empty="Chưa có từ đã lưu."
           manage
         />
-        {!data.saved.length && (
-          <Button onClick={() => openDictionary('')}>Tra từ ngay</Button>
-        )}
       </section>
       {edit?.action === 'rename' && (
         <Modal
@@ -240,6 +339,6 @@ export function PersonalVocabulary({ ctx }) {
           error={error}
         />
       )}
-    </>
+    </div>
   );
 }

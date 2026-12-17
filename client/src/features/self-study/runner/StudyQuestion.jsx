@@ -274,8 +274,9 @@ function ChoiceAnswer({ practice, submitLabel, submit }) {
   return (
     <>
       <div className="study-choices">
-        {item.options.map(option => (
+        {item.options.map((option, index) => (
           <button
+            data-letter={String.fromCharCode(65 + index)}
             key={option}
             aria-pressed={(graded?.value ?? answer) === option}
             className={optionClass(option)}

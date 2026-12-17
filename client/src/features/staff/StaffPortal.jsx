@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Brand } from '../../shared/ui/Brand.jsx';
+import { SkillArt } from '../../shared/ui/SkillArt.jsx';
 import { useRemote } from '../../shared/api/useRemote.js';
 import { LoadState } from '../../shared/ui/LoadState.jsx';
 import { AccountFooter } from '../../shared/ui/AccountFooter.jsx';
@@ -73,8 +74,11 @@ export function StaffPortal({ account, parts, logout, onRename }) {
       >
         {teacherOverview ? (
           <header className="teacher-overview-heading">
-            <p>Chào {account.name}</p>
-            <h1>Tổng quan giảng dạy</h1>
+            <div>
+              <p>Chào {account.name}</p>
+              <h1>Tổng quan giảng dạy</h1>
+            </div>
+            <SkillArt kind="Teacher" />
           </header>
         ) : (
           <header className="v6-top">
@@ -84,7 +88,10 @@ export function StaffPortal({ account, parts, logout, onRename }) {
               </small>
               <h1>{title}</h1>
             </div>
-            <span>Demo · UTC+7</span>
+            <div className="staff-heading-meta">
+              <span>Demo · UTC+7</span>
+              <SkillArt kind={admin ? 'Settings' : 'Teacher'} />
+            </div>
           </header>
         )}
         <LoadState remote={dashboard} />

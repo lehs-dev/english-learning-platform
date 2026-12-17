@@ -12,6 +12,12 @@ export function SessionResult({
   const { session, busy, begin, reset } = practice;
   return (
     <section className="study-card study-result">
+      <span
+        className="study-finish-mark"
+        aria-hidden="true"
+      >
+        ✓
+      </span>
       <span className="study-kicker">ĐÃ LƯU KẾT QUẢ</span>
       <h2>
         {session.result.percent === null

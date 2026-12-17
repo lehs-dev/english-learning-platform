@@ -1,7 +1,10 @@
 import React from 'react';
 import { Link } from './StudyControls.jsx';
+import { SkillArt } from '../../shared/ui/SkillArt.jsx';
 
 const paths = {
+  Home: 'M3 11 12 3 21 11M5 10v11h5v-7h4v7h5V10',
+  Teacher: 'M2 9 12 4 22 9 12 14 2 9Zm4 2v6q6 5 12 0v-6m4-2v7',
   Typing:
     'M4 6h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm3 4h.01m3.3 0h.01m3.3 0h.01m3.3 0h.01M7 14h.01m3.3 0h7',
   Vocabulary:
@@ -47,37 +50,46 @@ export function StudyGlyph({ kind }) {
   );
 }
 
+const labels = {
+  Typing: 'Gõ câu',
+  Grammar: 'Ngữ pháp',
+  Reading: 'Đọc & dịch',
+  Pronunciation: 'Phát âm',
+  Video: 'Video',
+  Roadmap: 'Lộ trình',
+  Progress: 'Tiến độ',
+};
 export function StudyHero({ title, kind, sub, back, action }) {
   return (
-    <header className="study-hero">
-      <div
-        className="study-hero-art"
-        aria-hidden="true"
-      >
-        <span>
-          <StudyGlyph kind={kind} />
-        </span>
-      </div>
+    <header className={back ? 'study-hero is-lesson' : 'study-hero'}>
       <div className="study-hero-copy">
-        {back && (
+        {back ? (
           <a
             className="study-back"
             href={'#' + back}
           >
-            ← Quay lại
+            ← {labels[kind] || 'Quay lại'}
           </a>
+        ) : (
+          <span className="study-eyebrow">
+            <StudyGlyph kind={kind} />
+            {kind === 'Progress' || kind === 'Settings'
+              ? 'Góc học viên'
+              : 'Góc tự học'}
+          </span>
         )}
         <h1>{title}</h1>
         {sub && <p>{sub}</p>}
+        {action && (
+          <Link
+            className="btn study-button study-primary study-hero-action"
+            to={action.to}
+          >
+            {action.label} →
+          </Link>
+        )}
       </div>
-      {action && (
-        <Link
-          className="btn study-button study-primary study-hero-action"
-          to={action.to}
-        >
-          {action.label} →
-        </Link>
-      )}
+      <SkillArt kind={kind} />
     </header>
   );
 }
@@ -90,8 +102,12 @@ export function LessonPath({ lessons, done }) {
         const complete = done.includes(lesson.id);
         const current = lesson === next;
         return (
-          <li key={lesson.id}>
+          <li
+            key={lesson.id}
+            className={complete ? 'is-complete' : ''}
+          >
             <a
+              aria-current={current ? 'step' : undefined}
               className={'study-tile' + (current ? ' study-next' : '')}
               href={'#/' + lesson.id}
             >

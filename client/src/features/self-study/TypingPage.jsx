@@ -59,10 +59,6 @@ export function TypingPage(ctx) {
             back={groupRoute}
             onSessionHeadingChange={setSessionHeading}
           />
-          <p className="study-note">
-            Bài gõ đối chiếu với kho đáp án mẫu. Một số cách dịch đúng có thể
-            chưa có trong kho.
-          </p>
         </>
       );
     }
