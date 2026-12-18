@@ -32,6 +32,8 @@ const smtp = smtpServer(socket => {
     socket.write('250 OK\r\n');
   });
 });
+const adminPassword = process.env.ESTUDY_BOOTSTRAP_PASSWORD;
+delete process.env.ESTUDY_BOOTSTRAP_PASSWORD;
 const host = '127.0.0.1';
 const db = process.env.ESTUDY_TEST_DATABASE;
 assert(db?.includes('Database=EStudyCli;'));
@@ -64,7 +66,7 @@ try {
     const line = String(d);
     const url = line.match(/Now listening on: (http:\/\/127\.0\.0\.1:\d+)/);
     if (url) target = url[1];
-    if (!target && line.includes('Exception'))
+    if (line.includes('Exception') && !line.includes('UseCaseException'))
       console.error(line.slice(0, 450));
   });
   for (let i = 0; i < 150 && !target && api.exitCode === null; i++)
@@ -130,6 +132,8 @@ try {
   const me = await page.request.get(origin + '/api/v2/me');
   assert.equal(me.status(), 200);
   assert.equal((await me.json()).nextStep, 'Onboarding');
+  const { firstLesson } = await import('./platform-learning.mjs');
+  await firstLesson({ browser, origin, page, email, password, adminPassword });
   const rejected = await page.request.post(origin + '/api/v2/auth/logout', {
     data: {},
   });

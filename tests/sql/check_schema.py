@@ -66,6 +66,7 @@ def main():
                           f"Password={password};Encrypt=True;TrustServerCertificate=True")
             api = HERE.parents[1] / "src/EStudy.Api/bin/Release/net10.0/EStudy.Api.dll"
             execute("CREATE DATABASE EStudyCli", "master")
+            bootstrap_password = secrets.token_urlsafe(32) + "9t!X"
             for command in ("--init-platform", "--bootstrap-platform-admin"):
                 subprocess.run(
                     ["dotnet", str(api), command],
@@ -75,7 +76,7 @@ def main():
                         "DOTNET_ENVIRONMENT": "Development",
                         "ConnectionStrings__PlatformDb": connection.replace("Database=EStudyCheck;", "Database=EStudyCli;"),
                         "PlatformAdmin__Email": "bootstrap@example.test",
-                        "PlatformAdmin__Password": secrets.token_urlsafe(32) + "9t!X",
+                        "PlatformAdmin__Password": bootstrap_password,
                         "Logging__LogLevel__Default": "Warning",
                     }, check=True, timeout=60,
                 )
@@ -88,9 +89,17 @@ def main():
                 subprocess.run(
                     ["node", "tests/platform.mjs"], cwd=HERE.parents[1] / "client",
                     env={**os.environ, "ESTUDY_API": str(api),
+                         "ESTUDY_BOOTSTRAP_PASSWORD": bootstrap_password,
                          "ESTUDY_TEST_DATABASE": connection.replace("Database=EStudyCheck;", "Database=EStudyCli;")},
                     check=True, timeout=150,
                 )
+                execute('''
+                    IF (SELECT SUM(Points) FROM study.XpEvents) <> 95 OR (SELECT COUNT(*) FROM study.XpEvents) <> 4
+                      THROW 52000, 'Expected 4 durable grants worth 95 XP.', 1;
+                    IF (SELECT COUNT(*) FROM study.Tasks WHERE CompletedAttemptId IS NOT NULL) <> 1
+                      THROW 52000, 'Expected one completed study task.', 1;
+                ''', "EStudyCli")
+                print("PASS committed XP and task in SQL Server", flush=True)
                 if not args.platform:
                     return
             subprocess.run(
