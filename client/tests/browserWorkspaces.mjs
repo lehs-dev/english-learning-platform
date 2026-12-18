@@ -236,7 +236,9 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await visible('Không mở được micro');
     assert.equal(await recording.count(), 1);
     assert.equal(await p.locator('audio[src*="assets"]').count(), 1);
+    const released = p.waitForResponse('**/me/study-device/release');
     await button('Kết thúc phiên học trên máy');
+    assert.equal((await released).status(), 204);
     await p.waitForURL('**/#/');
     await open('dictionary');
     await visible('He set his bag');

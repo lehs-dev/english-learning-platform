@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { HttpError, request, sessionEvents } from '../../shared/api/v2';
 import { go } from '../../shared/navigation/useHashRoute';
 export function Device({ children }: { children: ReactNode }) {
+  const sharedLock = useRef(Promise.resolve());
   const [lease, save] = useState(''),
     [stop, release] = useState(false);
   const [ready, set] = useState(false),
@@ -83,7 +84,7 @@ export function Device({ children }: { children: ReactNode }) {
     const held = new Promise<void>(resolve => {
       unlock = resolve;
     });
-    void navigator.locks.request(
+    sharedLock.current = navigator.locks.request(
       'estudy-learning',
       { mode: 'shared' },
       () => held
@@ -93,14 +94,23 @@ export function Device({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!stop) return;
     const controller = new AbortController();
-    navigator.locks
-      .request('estudy-learning', { ifAvailable: true }, async lock => {
-        if (lock)
-          await request('releaseStudyDevice', {
-            body: { leaseId: lease },
-            signal: controller.signal,
-          });
-        if (!controller.signal.aborted) go('/');
+    // Resolving the shared callback only schedules its release. Wait for the
+    // browser to drop our own lock before checking for other studying tabs.
+    sharedLock.current
+      .then(() => {
+        if (controller.signal.aborted) return;
+        return navigator.locks.request(
+          'estudy-learning',
+          { ifAvailable: true },
+          async lock => {
+            if (lock)
+              await request('releaseStudyDevice', {
+                body: { leaseId: lease },
+                signal: controller.signal,
+              });
+            if (!controller.signal.aborted) go('/');
+          }
+        );
       })
       .catch(e => {
         if (!controller.signal.aborted) {
