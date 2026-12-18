@@ -1,10 +1,11 @@
+import { useClassReviews } from '../social/Social';
 import { useCollection } from '../../shared/api/useCollection';
 import { go } from '../../shared/navigation/useHashRoute';
 import { SkillArt } from '../../shared/ui/SkillArt';
 import { ClassCard, ClassFacts, classStates } from '../../shared/ui/ClassCard';
 import { Avatar, Heading, Metric, Blank } from '../../shared/ui/WorkspaceUI';
 import { Search } from '../../shared/ui/Remote';
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { List, Remote, Status, fields } from '../../shared/ui/Remote';
 import { useAccount } from '../../shared/api/session';
@@ -119,6 +120,7 @@ export function Teaching({
     'getTeacherDashboard',
     page === 'manage' ? null : {}
   );
+  useClassReviews(dashboard.reload);
   if (page === 'manage')
     return (
       <Classes
@@ -385,6 +387,14 @@ function Classes({ id, tab }: { id?: string; tab?: string }) {
     'listManagedClasses',
     id && id !== 'new' ? {} : null
   );
+  const [revision, bump] = useState(0);
+  const refreshDetail = detail.reload;
+  useClassReviews(
+    useCallback(() => {
+      if (!id) bump(v => v + 1);
+      else if (id !== 'new' && !tab) refreshDetail();
+    }, [id, tab, refreshDetail])
+  );
   if (id === 'new' && can('class.create'))
     return (
       <>
@@ -458,6 +468,7 @@ function Classes({ id, tab }: { id?: string; tab?: string }) {
       </Heading>
       <div className="directory-grid">
         <List
+          key={revision}
           id="listManagedClasses"
           input={{ query: { q, state } }}
           empty="Chưa có lớp phù hợp."
@@ -701,6 +712,18 @@ function Course({
             </div>
             <p>{c.description}</p>
             <ClassFacts course={c} />
+            {c.effectiveState === 'Pending' && (
+              <div className="bar slip">
+                <span>Đã gửi lớp cho quản trị viên duyệt.</span>
+                <button onClick={reload}>Cập nhật trạng thái</button>
+              </div>
+            )}
+            {c.currentReview?.outcome === 'Approved' &&
+              c.effectiveState === 'Closed' && (
+                <p className="slip">
+                  Lớp đã được duyệt. Mở đăng ký khi bạn sẵn sàng nhận học viên.
+                </p>
+              )}
             {c.currentReview?.reason && (
               <p className="slip">{c.currentReview.reason}</p>
             )}

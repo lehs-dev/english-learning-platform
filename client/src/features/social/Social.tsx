@@ -10,6 +10,24 @@ import {
 } from '../../shared/api/v2';
 import { go } from '../../shared/navigation/useHashRoute';
 const events = new EventTarget();
+export function useClassReviews(refresh: () => void) {
+  useEffect(() => {
+    function changed(e: Event) {
+      const live = (e as CustomEvent<Schema['LiveEvent']>).detail;
+      if (
+        live.kind === 'NotificationCreated' &&
+        live.notification.kind === 'ClassReview'
+      )
+        refresh();
+    }
+    events.addEventListener('live', changed);
+    events.addEventListener('reconnect', refresh);
+    return () => {
+      events.removeEventListener('live', changed);
+      events.removeEventListener('reconnect', refresh);
+    };
+  }, [refresh]);
+}
 export function useEvents() {
   const { user } = useAccount();
   const unread = useQuery(

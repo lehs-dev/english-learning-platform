@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { request, type Input, type Result } from './v2';
 
 // Use a complete collection only where grouping or cross-page selection requires it.
@@ -59,6 +59,6 @@ export function useCollection<O extends Catalog>(
     value: current?.value,
     error: current?.error,
     loading: !!input && !current,
-    reload: () => bump(v => v + 1),
+    reload: useCallback(() => bump(v => v + 1), []),
   };
 }

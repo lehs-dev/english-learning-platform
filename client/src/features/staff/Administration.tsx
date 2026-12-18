@@ -63,6 +63,9 @@ export function Administration({ page, id }: { page: string; id?: string }) {
       tone={tone}
     >
       <a href="#/">← Tổng quan</a>
+      {page === 'teachers' && can('accounts.manage') && (
+        <a href="#/accounts/Teacher">Tài khoản giảng viên →</a>
+      )}
       {page === 'roles' && can('accounts.manage') && (
         <a href="#/accounts">Gán nhóm cho tài khoản</a>
       )}
@@ -104,7 +107,7 @@ export function Administration({ page, id }: { page: string; id?: string }) {
       {heading}
       <section className={'sheet admin-content ' + page}>
         {page === 'accounts' ? (
-          <Accounts />
+          <Accounts teachers={id === 'Teacher'} />
         ) : page === 'roles' ? (
           <Roles />
         ) : page === 'moderate' ? (
@@ -331,6 +334,17 @@ function Dashboard() {
     </>
   );
 }
+const applicationLabels: Record<Schema['ApplicationState'], string> = {
+  Pending: 'Chờ duyệt',
+  Active: 'Đang dạy',
+  Rejected: 'Đã từ chối',
+  Suspended: 'Đình chỉ',
+};
+const reviewLabels: Record<Schema['ReviewState'], string> = {
+  Pending: 'Chờ duyệt',
+  Approved: 'Đã duyệt',
+  Returned: 'Yêu cầu sửa',
+};
 function Approvals({ teachers }: { teachers: boolean }) {
   const { can } = useAccount();
   const job = useCommand(),
@@ -339,7 +353,14 @@ function Approvals({ teachers }: { teachers: boolean }) {
       set(v => v + 1);
       job.notify('Đã xử lý.');
     },
-    [showAll, toggle] = useState(false);
+    [teacherState, setTeacherState] = useState<
+      Schema['ApplicationState'] | undefined
+    >('Pending'),
+    [reviewState, setReviewState] = useState<Schema['ReviewState'] | undefined>(
+      'Pending'
+    );
+  const labels = teachers ? applicationLabels : reviewLabels;
+  const current = teachers ? teacherState : reviewState;
   return (
     <>
       {teachers && (
@@ -384,16 +405,38 @@ function Approvals({ teachers }: { teachers: boolean }) {
         </details>
       )}
       <Status job={job} />
-      <button onClick={() => toggle(!showAll)}>
-        {showAll ? 'Chỉ xem đang chờ' : 'Xem cả lịch sử'}
-      </button>
+      <div className="bar review-head">
+        <h2>
+          <SkillArt kind={teachers ? 'Teacher' : 'Grammar'} />
+          {teachers ? 'Hồ sơ đăng ký dạy.' : 'Các vòng duyệt lớp.'}
+        </h2>
+        <div className="tabs">
+          {[...Object.entries(labels), ['', 'Tất cả']].map(([state, label]) => (
+            <button
+              key={state}
+              aria-pressed={state === (current ?? '')}
+              onClick={() =>
+                teachers
+                  ? setTeacherState(
+                      (state as Schema['ApplicationState']) || undefined
+                    )
+                  : setReviewState(
+                      (state as Schema['ReviewState']) || undefined
+                    )
+              }
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
       {teachers ? (
         <List
           key={version}
           id="listTeacherApplications"
-          input={{ query: { state: showAll ? undefined : 'Pending' } }}
+          input={{ query: { state: teacherState } }}
           empty={
-            showAll
+            teacherState !== 'Pending'
               ? 'Chưa có hồ sơ giảng viên.'
               : 'Đã xử lý hết hồ sơ giảng viên.'
           }
@@ -402,10 +445,31 @@ function Approvals({ teachers }: { teachers: boolean }) {
               className="slip"
               key={a.userId}
             >
-              <h2>{a.displayName}</h2>
-              <p>
-                {a.education} · {a.bio}
-              </p>
+              <div className="bar">
+                <div className="byline">
+                  <Avatar
+                    name={a.displayName}
+                    src={a.avatarUrl}
+                  />
+                  <div>
+                    <h2>{a.displayName}</h2>
+                    <small>{a.education}</small>
+                  </div>
+                </div>
+                <span className={'state ' + a.state}>
+                  {applicationLabels[a.state]}
+                </span>
+              </div>
+              {a.bio && <p>{a.bio}</p>}
+              {a.reason && <p>Lý do · {a.reason}</p>}
+              {a.decidedAt && (
+                <small>
+                  Đã xử lý ngày {new Date(a.decidedAt).toLocaleDateString('vi')}
+                </small>
+              )}
+              {a.credentialAssetIds.length > 0 && (
+                <b>Ảnh bằng cấp · {a.credentialAssetIds.length}</b>
+              )}
               {a.credentialAssetIds.map(assetId => (
                 <img
                   key={assetId}
@@ -422,6 +486,8 @@ function Approvals({ teachers }: { teachers: boolean }) {
                     ['Pending', 'Pending', 'Active', 'Suspended'][i] ===
                       a.state && (
                       <button
+                        className={i === 0 || i === 3 ? 'primary' : ''}
+                        disabled={job.busy}
                         key={decision}
                         onClick={() => {
                           const reason =
@@ -456,9 +522,11 @@ function Approvals({ teachers }: { teachers: boolean }) {
           key={version}
           id="listClassReviews"
           empty={
-            showAll ? 'Chưa có yêu cầu duyệt lớp.' : 'Không còn lớp chờ duyệt.'
+            reviewState !== 'Pending'
+              ? 'Chưa có yêu cầu duyệt lớp.'
+              : 'Không còn lớp chờ duyệt.'
           }
-          input={{ query: { state: showAll ? undefined : 'Pending' } }}
+          input={{ query: { state: reviewState } }}
           render={r => {
             const path = { classId: r.classId, reviewId: r.reviewId },
               expectedStamp = r.stamp;
@@ -467,23 +535,32 @@ function Approvals({ teachers }: { teachers: boolean }) {
                 className="slip"
                 key={r.reviewId}
               >
-                <h2>
-                  Lớp #{r.classId} · Vòng {r.roundNo}
-                </h2>
-                <p>
-                  {r.reason ??
-                    {
-                      Pending: 'Đang chờ',
-                      Approved: 'Đã duyệt',
-                      Returned: 'Trả sửa',
-                    }[r.outcome]}
-                </p>
+                <div className="bar">
+                  <div className="byline">
+                    <SkillArt kind="Teacher" />
+                    <div>
+                      <h2>
+                        Lớp #{r.classId} · Vòng {r.roundNo}
+                      </h2>
+                      <small>
+                        Gửi ngày {new Date(r.submittedAt).toLocaleString('vi')}
+                        {!r.isCurrent && ' · Lịch sử'}
+                      </small>
+                    </div>
+                  </div>
+                  <span className={'state ' + r.outcome}>
+                    {reviewLabels[r.outcome]}
+                  </span>
+                </div>
+                {r.reason && <p>{r.reason}</p>}
                 {adminPages(can).classroom && (
                   <a href={'#/classroom/' + r.classId}>Xem bài trong lớp →</a>
                 )}
                 {r.isCurrent && r.outcome === 'Pending' && (
                   <div className="bar">
                     <button
+                      className="primary"
+                      disabled={job.busy}
                       onClick={() =>
                         job.run(
                           'decideClassReview',
@@ -498,6 +575,7 @@ function Approvals({ teachers }: { teachers: boolean }) {
                       Duyệt lớp
                     </button>
                     <button
+                      disabled={job.busy}
                       onClick={() => {
                         const reason = prompt('Nội dung cần sửa');
                         if (reason)
@@ -527,10 +605,12 @@ function Approvals({ teachers }: { teachers: boolean }) {
     </>
   );
 }
-function Accounts() {
+function Accounts({ teachers }: { teachers: boolean }) {
   const [q, find] = useState(''),
     [rev, set] = useState(0),
-    [role, choose] = useState<Schema['Role']>(),
+    [role, choose] = useState<Schema['Role'] | undefined>(
+      teachers ? 'Teacher' : undefined
+    ),
     job = useCommand(),
     { can } = useAccount();
   const catalog = useQuery('getPermissions', can('roles.manage') ? {} : null);

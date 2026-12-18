@@ -444,10 +444,28 @@ export function Comments({
     };
   return (
     <section className="paper taped conversation">
-      <h2>
-        <SkillArt kind="Messages" />
-        Thảo luận và hỏi đáp
-      </h2>
+      <div className="bar">
+        <h2>
+          <SkillArt kind="Messages" />
+          Thảo luận và hỏi đáp
+        </h2>
+        <a
+          className="action"
+          href={
+            user?.accountKind === 'Teacher'
+              ? '#/questions/' + classId
+              : user?.accountKind === 'Admin'
+                ? '#/moderate'
+                : '#/khoa-hoc/' + classId
+          }
+        >
+          {user?.accountKind === 'Teacher'
+            ? '← Hỏi đáp theo lớp'
+            : user?.accountKind === 'Admin'
+              ? '← Kiểm duyệt'
+              : '← Về lớp'}
+        </a>
+      </div>
       {can('comment.write') && (
         <form
           onSubmit={e => {
@@ -510,11 +528,20 @@ export function Comments({
             <article
               className="slip"
               key={c.commentId}
-              style={{ paddingLeft: c.parentId ? 22 : 0 }}
+              data-reply={!!c.parentId}
             >
-              <b>
-                {c.authorName} {c.isQuestion && '· Câu hỏi'}
-              </b>
+              <div className="byline">
+                <Avatar name={c.authorName} />
+                <div>
+                  <b>
+                    {c.authorName} {c.isQuestion && '· Câu hỏi'}
+                  </b>
+                  <small>
+                    {new Date(c.createdAt).toLocaleString('vi')}
+                    {c.editedAt && ' · Đã sửa'}
+                  </small>
+                </div>
+              </div>
               <p>
                 {c.state === 'Visible'
                   ? c.body

@@ -114,6 +114,11 @@ export function seed(db) {
       name,
       true
     );
+    if (name === 'Teacher') {
+      user.education = 'Cử nhân Sư phạm tiếng Anh';
+      user.bio =
+        'Mình dạy giao tiếp qua tình huống hằng ngày, từ hỏi đường đến thuyết trình trong công việc.';
+    }
     if (name === 'Learner') {
       user.day = example('P05');
       user.preferences = {

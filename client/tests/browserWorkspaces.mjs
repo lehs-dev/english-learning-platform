@@ -297,9 +297,29 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await button('Ghi danh');
     await visible('0/4 bài');
     await fits();
+    await p
+      .getByRole('link', { name: 'Thảo luận', exact: true })
+      .first()
+      .click();
+    await fill('Bình luận', 'Khi nào dùng Good evening ạ?');
+    await p.getByLabel('Đặt câu hỏi').check();
+    await button('Gửi bình luận');
+    await visible('Khi nào dùng Good evening ạ?');
     const teacher = await actor('teacher');
     await teacher.visible('Tổng quan giảng dạy');
     await teacher.shot('teacher');
+    await teacher.open('questions');
+    await teacher.visible('Câu hỏi cần trả lời');
+    await teacher.shot('questions');
+    await teacher.p.locator('main a[href^="#/comments/"]').first().click();
+    await teacher.visible('Khi nào dùng Good evening ạ?');
+    await teacher.button('Trả lời');
+    await teacher.fill('Bình luận', 'Em dùng khi chào ai đó vào buổi tối nhé.');
+    await teacher.button('Gửi bình luận');
+    await teacher.visible('Em dùng khi chào');
+    await teacher.shot('discussion');
+    await teacher.open('questions');
+    await teacher.visible('Bạn đã trả lời hết');
     await teacher.open('students');
     await teacher.visible('Hoài An');
     await teacher.shot('roster');
@@ -362,9 +382,30 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     contexts.pop();
     await teacher.button('Xuất bản');
     await teacher.visible('Đã phát hành');
+    await teacher.open('manage/new');
+    await teacher.fill('Tên lớp', 'Tiếng Anh cho kỳ nghỉ');
+    await teacher.fill(
+      'Giới thiệu',
+      'Cùng luyện giao tiếp khi đặt phòng và mua vé.'
+    );
+    await teacher.fill('Mã chủ đề', '4');
+    await teacher.shot('new-class');
+    await teacher.button('Tạo lớp mới');
+    await teacher.visible('Gửi duyệt');
+    await teacher.button('Gửi duyệt');
+    await teacher.visible('Chờ duyệt');
     const admin = await actor('admin');
     await admin.visible('Hoạt động từ');
     await admin.shot('admin');
+    await admin.open('approvals');
+    await admin.visible('Vòng 1');
+    await admin.shot('approvals');
+    await admin.button('Duyệt lớp');
+    await admin.visible('Không còn lớp chờ duyệt');
+    await admin.button('Đã duyệt');
+    await admin.visible('Vòng 1');
+    await teacher.visible('Đã đóng');
+    await teacher.shot('managed-detail');
     await admin.open('editor');
     await admin.p.getByLabel('Lọc theo kỹ năng').selectOption('Grammar');
     await admin.visible('Động từ to be');
@@ -533,6 +574,8 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await oldTab.goto(origin + '/#/lessons');
     await oldTab.getByText('Ở quán cà phê').first().waitFor();
     await admin.open('teachers');
+    await admin.visible('Giảng dạy tiếng Anh');
+    await admin.shot('applications');
     await admin.button('Duyệt');
     await second.visible('Chơi thử ngay');
     await oldTab
