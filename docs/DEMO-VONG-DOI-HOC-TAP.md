@@ -33,6 +33,20 @@ Bộ ảnh kiến thức và gợi ý có các chiều rộng 390, 1280, 1892. �
 5. Mở **Kiến thức của tôi**. Lịch chính chiếm 10 phút, còn 20 phút cho ôn thêm. Thử **Để hôm khác** rồi mở **Xem căn cứ và luyện thêm**. Chọn *Chọn đúng dạng động từ* để làm trắc nghiệm, sau đó *Kể về một ngày của bạn* để dịch. Hai bài luyện tùy chọn này không cộng XP. Có thể mở từ kho bài nếu muốn học chính thức.
 6. Vào **Lịch học** và xác nhận kết thúc. Tổng kết chỉ hiện kết quả kiểm tra của chặng gần nhất. Nếu còn thiếu mẫu, làm thêm bài kiểm tra ở ngữ cảnh khác hoặc ôn duy trì. Trình độ CEFR chỉ đổi khi người học chọn.
 
+### Thêm học liệu cho các màn tự học
+
+Dùng trên database demo riêng có Admin mặc định `admin` và từ điển trống. Từ thư mục gốc, đặt `SQL_CONTAINER`, `DEMO_DB`, `SQLCMDPASSWORD` của SQL Server demo và hai biến Admin ở bước 2. Chạy một lần sau khi API và Vite đã sẵn sàng.
+
+```sh
+node client/scripts/demo-reference.mjs | docker exec -i -e SQLCMDPASSWORD "$SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d "$DEMO_DB" -b -f 65001
+node client/scripts/daily-routines.mjs --library
+unset PlatformAdmin__Password SQLCMDPASSWORD
+```
+
+- SQL thêm từ điển mẫu, họ từ *write*, dạng bất quy tắc, tiền tố, hậu tố và hai âm /ɪ/, /iː/ ở mỗi bảng IPA. Có bản thu từ mẫu giọng Mỹ. Bảng Anh–Anh chỉ có hướng dẫn chữ.
+- Lệnh `--library` dùng Studio qua API để tạo chủ đề *Một ngày ở trường* và 7 bài A1. Có gõ từ, cụm, câu và nghe chép, thẻ *ship/sheep*, ngữ pháp *is/are*, phân biệt âm, thư, báo song ngữ và video *Chào bạn mới* kèm câu hỏi. Video EStudy dùng ba đoạn âm thanh có sẵn của dự án.
+- Kiểm tra Studio nếu quá trình bị ngắt. Lệnh này độc lập với 4 bài và 2 lộ trình ở bước 2. Các lệnh chuẩn bị học liệu không tạo lượt học hoặc cấp XP. File Excel được Admin nhập riêng theo hướng dẫn bên dưới.
+
 ### Đối chiếu điểm
 
 | Tình huống độc lập, tài khoản mới | XP |
