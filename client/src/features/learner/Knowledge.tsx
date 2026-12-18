@@ -1,4 +1,5 @@
 import { Assessment } from './Assessment';
+import { modes } from './lessonLabels';
 import { Suggestions } from './Suggestions';
 import { useState } from 'react';
 import { useQuery } from '../../shared/api/useQuery';
@@ -35,8 +36,57 @@ const feedback: Record<string, string> = {
   Again: 'Quên',
 };
 const day = (s: string) => s.split('-').reverse().join('/');
+function History({ unitId }: { unitId: string }) {
+  const data = useQuery('getMyKnowledgeDetail', { path: { unitId } });
+  return (
+    <Remote data={data}>
+      {({ items, lessons }) => (
+        <>
+          {items.length === 0 ? (
+            <p>Lịch sử tạm ẩn trong khi kiểm tra.</p>
+          ) : (
+            <>
+              <h3>Các lần học gần nhất</h3>
+              {items.map((r, index) => (
+                <p key={index}>
+                  <b>{r.title}</b>
+                  <br />
+                  <small>
+                    {day(r.studyDate)} · {skills[r.skill]} ·{' '}
+                    {feedback[r.outcome]}
+                  </small>
+                </p>
+              ))}
+              {lessons.length > 0 && (
+                <>
+                  <h3>Luyện thêm · không cộng XP</h3>
+                  {lessons.map(l => (
+                    <a
+                      key={l.lessonId + l.mode}
+                      className="action"
+                      href={
+                        '#/study/' +
+                        l.lessonId +
+                        '?intent=Practice&mode=' +
+                        l.mode
+                      }
+                    >
+                      {l.title} · {modes[l.mode as keyof typeof modes]} ·{' '}
+                      {l.minutes} phút
+                    </a>
+                  ))}
+                </>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </Remote>
+  );
+}
 export function Knowledge() {
   const data = useQuery('getMyKnowledge', {});
+  const [expanded, expand] = useState('');
   const [q, search] = useState(''),
     [filter, select] = useState('all');
   return (
@@ -49,7 +99,20 @@ export function Knowledge() {
       <Assessment />
       <Suggestions />
       <Remote data={data}>
-        {({ today, items }) => {
+        {({ today, items, testId }) => {
+          if (testId)
+            return (
+              <div className="paper sky">
+                <h2>Đang làm bài kiểm tra</h2>
+                <p>Hồ sơ sẽ hiển thị lại khi bạn kết thúc bài.</p>
+                <a
+                  className="action primary"
+                  href={'#/attempt/' + testId}
+                >
+                  Mở lại bài kiểm tra
+                </a>
+              </div>
+            );
           const units = new Set(items.map(x => x.unitId));
           const matches = items.filter(
             x =>
@@ -63,7 +126,7 @@ export function Knowledge() {
           );
           return (
             <>
-              <section className="paper mint">
+              <section className="paper mint knowledge-filters">
                 <h2>
                   {units.size} mục kiến thức ·{' '}
                   {items.filter(x => x.nextReview <= today).length} kỹ năng đến
@@ -153,13 +216,27 @@ export function Knowledge() {
                         ? 'Đến hạn ôn'
                         : 'Ôn lại ngày ' + day(x.nextReview)}
                     </small>
-                    <details>
-                      <summary>Xem căn cứ</summary>
+                    <details
+                      open={expanded === x.unitId + x.skill}
+                      onToggle={e => {
+                        const key = x.unitId + x.skill;
+                        if (e.currentTarget.open) expand(key);
+                        else
+                          expand(current => (current === key ? '' : current));
+                      }}
+                    >
+                      <summary>Xem căn cứ và luyện thêm</summary>
                       <p>
                         {x.correct} lần tự trả lời đúng · {x.misses} lỗi xác
                         định được · {x.distinctDays} ngày trong chuỗi trả lời
                         đúng.
                       </p>
+                      {x.skill === 'Review' && (
+                        <a href="#/decks">Xem lịch từng bộ từ</a>
+                      )}
+                      {expanded === x.unitId + x.skill && (
+                        <History unitId={x.unitId} />
+                      )}
                     </details>
                   </article>
                 ))}

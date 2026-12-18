@@ -855,3 +855,30 @@
   font-weight: 650;
   margin-top: 1rem;
 }
+
+.notebook .knowledge-grid details[open] .action {
+  display: block;
+  max-width: 100%;
+  margin-block: 0.5rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 950px) {
+  .notebook .knowledge-filters .bar {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+  }
+  .notebook .knowledge-grid:has(article:only-child) article {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1.5rem;
+  }
+  .notebook .knowledge-grid:has(article:only-child) article > * {
+    grid-column: 1;
+  }
+  .notebook .knowledge-grid:has(article:only-child) article details {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: start;
+  }
+}

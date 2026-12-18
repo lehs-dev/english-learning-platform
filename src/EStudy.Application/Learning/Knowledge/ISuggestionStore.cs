@@ -4,7 +4,7 @@ public interface ISuggestionStore
 {
     Task<List<PracticeOption>> OptionsAsync(
         Guid owner,
-        DateOnly day,
+        DateOnly? day,
         CancellationToken ct
     );
     Task<int> MinutesAsync(Guid owner, CancellationToken ct);

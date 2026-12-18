@@ -15,6 +15,56 @@ public sealed class Suggestions(
     IPlatformSession session
 )
 {
+    public async Task<List<PracticeOption>> RelatedAsync(
+        Guid owner,
+        long unit,
+        CancellationToken ct
+    )
+    {
+        List<PracticeOption> choices = [];
+        var states = await evidence.SummariesAsync(owner, ct);
+        foreach (
+            var option in (await store.OptionsAsync(owner, null, ct))
+                .Where(x =>
+                    x.UnitId == unit
+                    && (
+                        x.PrerequisiteId == null
+                        || states.Any(h =>
+                            h.UnitId == x.PrerequisiteId && h.Correct > 0
+                        )
+                    )
+                )
+                .OrderBy(x => x.LastPracticed)
+                .ThenBy(x => x.LessonId)
+                .ThenBy(x => x.Mode, StringComparer.Ordinal)
+                .DistinctBy(x => (x.LessonId, x.Mode))
+        )
+        {
+            if (await CanPracticeAsync(option, ct))
+                choices.Add(option);
+            if (choices.Count == 5)
+                break;
+        }
+        return choices;
+    }
+
+    private async Task<bool> CanPracticeAsync(
+        PracticeOption option,
+        CancellationToken ct
+    )
+    {
+        try
+        {
+            var material = await materials.MaterialAsync(option.VersionId, ct);
+            return StudyModePolicy.Resolve(material, option.Mode, "Practice")
+                == option.Mode;
+        }
+        catch (DomainException)
+        {
+            return false;
+        }
+    }
+
     public async Task<StudyWindow> ForAsync(
         Guid owner,
         DateOnly day,
@@ -74,22 +124,8 @@ public sealed class Suggestions(
                 .ThenBy(x => x.Mode, StringComparer.Ordinal);
             foreach (var x in choices)
             {
-                try
-                {
-                    var material = await materials.MaterialAsync(
-                        x.VersionId,
-                        ct
-                    );
-                    if (
-                        StudyModePolicy.Resolve(material, x.Mode, "Practice")
-                        != x.Mode
-                    )
-                        continue;
-                }
-                catch (DomainException)
-                {
+                if (!await CanPracticeAsync(x, ct))
                     continue;
-                }
                 result.Suggestions.Add(
                     new(
                         s,

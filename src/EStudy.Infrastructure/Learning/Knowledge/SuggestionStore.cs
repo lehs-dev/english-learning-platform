@@ -26,7 +26,7 @@ internal sealed class SuggestionStore(PlatformDbContext db) : ISuggestionStore
 
     public Task<List<PracticeOption>> OptionsAsync(
         Guid owner,
-        DateOnly day,
+        DateOnly? day,
         CancellationToken ct
     ) =>
         db
@@ -41,7 +41,7 @@ WHERE a.LearnerId={owner} AND a.LessonId=l.LessonId AND a.State='Completed') h
 WHERE l.ClassId IS NULL AND k.Relation='Target'
 AND EXISTS(SELECT 1 FROM study.KnowledgeStates s WHERE s.UnitId=k.UnitId AND s.LearnerId={owner})
 AND NOT EXISTS(SELECT 1 FROM study.SkippedSuggestions x WHERE x.LearnerId={owner} AND x.StudyDate={day} AND x.UnitId=k.UnitId)
-AND NOT EXISTS(SELECT 1 FROM study.Attempts a WHERE a.LearnerId={owner} AND a.State='Active' AND a.Intent='Test')
+AND NOT EXISTS(SELECT 1 FROM study.Attempts a WHERE a.LearnerId={owner} AND a.State IN ('Active','Paused') AND a.Intent='Test')
 """
             )
             .ToListAsync(ct);

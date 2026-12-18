@@ -122,12 +122,17 @@ export function Task({
       ) : (
         can('study.learn') &&
         !['Cancelled', 'Exempt'].includes(t.timing) && (
-          <a
-            className="action primary"
-            href={taskLink(t, lesson)}
-          >
-            Học ngay →
-          </a>
+          <div className="bar">
+            <a
+              className="action primary"
+              href={taskLink(t, lesson)}
+            >
+              Học ngay →
+            </a>
+            {lesson?.module === 'Typing' && (
+              <a href={taskLink(t, lesson) + '&intent=Test'}>Tự kiểm tra</a>
+            )}
+          </div>
         )
       )}
     </article>

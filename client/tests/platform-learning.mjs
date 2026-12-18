@@ -1,3 +1,5 @@
+import Ajv from 'ajv/dist/2020.js';
+import { readFileSync } from 'node:fs';
 import { publishRoutines } from '../scripts/daily-routines.mjs';
 import { definitions, validate, schema } from '../scripts/mock/contract.mjs';
 import assert from 'node:assert/strict';
@@ -12,6 +14,30 @@ export async function firstLesson({
   letters,
   seen,
 }) {
+  const contract3 = JSON.parse(
+    readFileSync(
+      new URL('../../contracts/EStudy.Api.v3.json', import.meta.url),
+      'utf8'
+    )
+  );
+  const ajv = new Ajv({ strict: false });
+  const covered = new Set();
+  const validateExtra = (path, method, response) => {
+    const operation = Object.entries(contract3.paths).find(([route]) =>
+      new RegExp('^' + route.replace(/\{\w+\}/g, '[0-9]+') + '$').test(
+        '/api/v3/' + path.split('?')[0]
+      )
+    )?.[1][method];
+    assert.ok(operation, path);
+    const validate = ajv.compile(
+      operation.responses['200'].content['application/json'].schema
+    );
+    assert(
+      validate(response),
+      operation.operationId + ' ' + ajv.errorsText(validate.errors)
+    );
+    covered.add(operation.operationId);
+  };
   const extra = async (ctx, path, data, status = 200) => {
     const url = origin + '/api/v3/' + path;
     const token = (
@@ -29,7 +55,10 @@ export async function firstLesson({
       status,
       path + ' ' + (await r.text()).slice(0, 150)
     );
-    return r.json();
+    const response = await r.json();
+    if (status === 200)
+      validateExtra(path, data === undefined ? 'get' : 'post', response);
+    return response;
   };
   const violations = [];
   const admin = await browser.newContext(),
@@ -510,8 +539,15 @@ export async function firstLesson({
     assert.equal(wrong.isCorrect, intent === 'Test' ? null : false);
     assert.equal(wrong.solution, intent === 'Test' ? null : answer.answerText);
     assert.equal((await learn(item)).blocks[0].solution, wrong.solution);
-    if (intent === 'Test')
-      assert.equal((await extra(page, 'me/knowledge')).items[0].misses, 0);
+    if (intent === 'Test') {
+      const hidden = await extra(page, 'me/knowledge');
+      assert.equal(hidden.testId, opened.attemptId);
+      assert.deepEqual(hidden.items, []);
+      assert.deepEqual(
+        (await extra(page, 'me/knowledge/' + unit.unitId)).items,
+        []
+      );
+    }
     const final =
       intent === 'Test'
         ? wrong
@@ -1070,6 +1106,11 @@ export async function firstLesson({
     firstDay.tasks[0].studyTaskId
   );
   assert.equal(mistake.xpAwarded, 20);
+  const editorUnits = await extra(admin, 'editor/knowledge');
+  assert.equal(
+    editorUnits.items.find(x => x.unitId === routines.unitId).assessable,
+    4
+  );
   const recommended = await extra(teacher, 'me/suggestions');
   assert.equal(recommended.today.available, 20);
   assert.equal(recommended.today.items.length, 1);
@@ -1097,9 +1138,38 @@ export async function firstLesson({
       );
     }
   }
+  const dismissed = learnerTab.waitForResponse(r =>
+    r.url().endsWith('/dismiss')
+  );
   await skip.click();
+  validateExtra(
+    'me/suggestions/' + routines.unitId + '/dismiss',
+    'post',
+    await (await dismissed).json()
+  );
   await learnerTab.getByText('Đã bỏ qua gợi ý hôm nay.').waitFor();
+  await learnerTab.getByText('Xem căn cứ và luyện thêm').click();
+  const grammarLink = learnerTab.getByRole('link', {
+    name: /Chọn đúng dạng động từ/,
+  });
+  await grammarLink.waitFor();
+  assert.match(
+    await grammarLink.getAttribute('href'),
+    /intent=Practice&mode=Quiz/
+  );
+  if (process.env.ESTUDY_SHOTS)
+    await learnerTab.screenshot({
+      path: '/tmp/estudy-history-390.png',
+      fullPage: true,
+    });
   await learnerTab.close();
+  const detail = await extra(teacher, 'me/knowledge/' + routines.unitId);
+  assert.equal(detail.items[0].outcome, 'Miss');
+  assert.equal(detail.lessons.length, 4);
+  assert.deepEqual(
+    (await extra(page, 'me/knowledge/' + routines.unitId)).items,
+    []
+  );
   assert.equal((await extra(teacher, 'me/suggestions')).today.items.length, 0);
   assert.equal(
     (await run(routines.grammar, 'Quiz', 'Practice', { choiceNo: 2 }))
@@ -1508,6 +1578,16 @@ export async function firstLesson({
   });
   await teacher.close();
 
+  const operations3 = Object.values(contract3.paths)
+    .flatMap(Object.values)
+    .map(x => x.operationId);
+  assert.deepEqual(
+    operations3.filter(x => !covered.has(x)),
+    []
+  );
+  console.log(
+    'PASS ' + covered.size + ' V3 operations with response validation'
+  );
   assert.deepEqual(violations, []);
   await other.close();
   await admin.close();

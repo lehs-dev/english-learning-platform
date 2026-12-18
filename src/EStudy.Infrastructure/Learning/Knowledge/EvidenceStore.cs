@@ -7,6 +7,31 @@ namespace EStudy.Infrastructure.Learning.Knowledge;
 
 internal sealed class EvidenceStore(PlatformDbContext db) : IEvidenceStore
 {
+    public Task<long?> OpenTestAsync(Guid owner, CancellationToken ct) =>
+        db
+            .Database.SqlQuery<long?>(
+                $"SELECT MAX(Id) AS Value FROM study.Attempts WHERE LearnerId={owner} AND ClassId IS NULL AND Intent='Test' AND State IN ('Active','Paused')"
+            )
+            .SingleAsync(ct);
+
+    public Task<List<ResultEntry>> DetailsAsync(
+        Guid owner,
+        long unit,
+        CancellationToken ct
+    ) =>
+        db
+            .Database.SqlQuery<ResultEntry>(
+                $"""
+                    SELECT TOP(12) e.StudyDate,e.Skill,e.Outcome,COALESCE(v.Title,N'Ôn thẻ cá nhân') Title,COALESCE(a.Mode,'Review') Mode
+                    FROM study.KnowledgeEvidence e LEFT JOIN study.Attempts a ON a.Id=e.AttemptId
+                    LEFT JOIN catalog.LessonVersions v ON v.Id=e.VersionId
+                    WHERE e.LearnerId={owner} AND e.UnitId={unit} AND (e.ReviewId IS NOT NULL OR a.State='Completed' AND a.ClassId IS NULL)
+                    AND NOT EXISTS(SELECT 1 FROM study.Attempts ongoing WHERE ongoing.LearnerId={owner} AND ongoing.State IN ('Active','Paused') AND ongoing.Intent='Test')
+                    ORDER BY e.Id DESC
+                """
+            )
+            .ToListAsync(ct);
+
     public Task<long?> ReviewUnitAsync(long review, CancellationToken ct) =>
         db
             .Database.SqlQuery<long?>(

@@ -42,24 +42,52 @@ internal static class KnowledgeEndpoints
                 }),
             };
         });
-        V2Call.Map(api, "getMyKnowledge", async c => new
+        V2Call.Map(api, "getMyKnowledgeDetail", async c =>
         {
-            today = c.Command.Today,
-            items = (
-                await c.Get<IEvidenceStore>().SummariesAsync(c.Actor, c.Ct)
-            ).Select(x => new
+            var unit = c.Id("unitId");
+            var entries = await c.Get<IEvidenceStore>()
+                .DetailsAsync(c.Actor, unit, c.Ct);
+            var choices =
+                entries.Count == 0
+                    ? new List<PracticeOption>()
+                    : await c.Get<Suggestions>()
+                        .RelatedAsync(c.Actor, unit, c.Ct);
+            return new
             {
-                unitId = Str(x.UnitId),
-                x.Label,
-                x.Skill,
-                x.Stage,
-                x.Correct,
-                x.Misses,
-                x.DistinctDays,
-                x.NextReview,
-                x.LastSeen,
-                x.LastOutcome,
-            }),
+                items = entries,
+                lessons = choices.Select(x => new
+                {
+                    lessonId = Str(x.LessonId),
+                    x.Title,
+                    x.Mode,
+                    x.Minutes,
+                }),
+            };
+        });
+        V2Call.Map(api, "getMyKnowledge", async c =>
+        {
+            var store = c.Get<IEvidenceStore>();
+            var test = await store.OpenTestAsync(c.Actor, c.Ct);
+            var records =
+                test == null ? await store.SummariesAsync(c.Actor, c.Ct) : [];
+            return new
+            {
+                testId = Str(test),
+                today = c.Command.Today,
+                items = records.Select(x => new
+                {
+                    unitId = Str(x.UnitId),
+                    x.Label,
+                    x.Skill,
+                    x.Stage,
+                    x.Correct,
+                    x.Misses,
+                    x.DistinctDays,
+                    x.NextReview,
+                    x.LastSeen,
+                    x.LastOutcome,
+                }),
+            };
         });
         V2Call.Map(api, "listKnowledgeUnits", async c => new
         {
