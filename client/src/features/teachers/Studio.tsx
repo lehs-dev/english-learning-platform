@@ -20,13 +20,17 @@ export function Upload({
 }) {
   const job = useCommand(),
     [asset, set] = useState<Schema['Asset']>();
+  const latest = useRef(done);
+  useEffect(() => {
+    latest.current = done;
+  }, [done]);
   const data = useQuery(
     'getAssetStatus',
     asset?.state === 'Pending' ? { path: { assetId: asset.assetId } } : null
   );
   function receive(a: Schema['Asset']) {
     set(a);
-    if (a.state === 'Ready') done(a.assetId);
+    if (a.state === 'Ready') latest.current(a.assetId);
   }
   useEffect(() => {
     if (!data.value) return;
@@ -44,15 +48,18 @@ export function Upload({
         <input
           type="file"
           accept={kind.toLowerCase() + '/*'}
-          disabled={job.busy}
+          disabled={job.busy || (asset?.state === 'Pending' && !data.error)}
           onChange={e => {
             const file = e.target.files?.[0];
-            if (file)
+            if (file) {
+              set(undefined);
+              e.target.value = '';
               job.run(
                 'uploadAsset',
                 { body: { file, kind, purpose } },
                 receive
               );
+            }
           }}
         />
       </label>
@@ -382,6 +389,12 @@ export function Studio({
     </section>
   );
 }
+function requiresSubmission(block: Block) {
+  return (
+    block.required && ['Typing', 'Translation', 'Quiz'].includes(block.kind)
+  );
+}
+
 function Editor({
   lesson,
   edit,
@@ -418,6 +431,16 @@ function Editor({
       blocks: [],
     };
   const blocks = base.blocks;
+  const graded = !lesson.classId && blocks.some(requiresSubmission);
+  const publicationIssue =
+    base.completionRule === 'Manual' && graded
+      ? 'Có câu bắt buộc. Chọn “Nộp đủ câu” rồi lưu lại bản nháp.'
+      : base.completionRule === 'AllRequired' && !blocks.some(b => b.required)
+        ? 'Đánh dấu ít nhất một phần bắt buộc trước khi xuất bản.'
+        : base.completionRule === 'CardsOrQuiz' &&
+            !blocks.some(b => b.kind === 'Card' || b.kind === 'Quiz')
+          ? 'Thêm thẻ từ hoặc trắc nghiệm trước khi xuất bản.'
+          : '';
   const path = { lessonId },
     expectedStamp = data.value?.version.stamp;
   function save(v: Schema['Version']) {
@@ -429,7 +452,16 @@ function Editor({
     });
   }
   function patch(p: Partial<Draft>) {
-    set({ ...base, ...p });
+    const next = { ...base, ...p };
+    if (
+      !lesson.classId &&
+      p.blocks &&
+      next.completionRule === 'Manual' &&
+      p.blocks.some(requiresSubmission)
+    ) {
+      next.completionRule = 'AllRequired';
+    }
+    set(next);
   }
   function replace(i: number, b: Block) {
     patch({ blocks: blocks.map((x, j) => (i === j ? b : x)) });
@@ -573,7 +605,14 @@ function Editor({
                   >
                     {!['Typing', 'Sentence', 'Vocab'].includes(
                       lesson.module
-                    ) && <option value="Manual">Tự xác nhận</option>}
+                    ) && (
+                      <option
+                        value="Manual"
+                        disabled={graded}
+                      >
+                        Tự xác nhận
+                      </option>
+                    )}
                     <option value="AllRequired">Nộp đủ câu</option>
                     {lesson.module === 'Vocab' && (
                       <option value="CardsOrQuiz">Thẻ hoặc trắc nghiệm</option>
@@ -678,6 +717,9 @@ function Editor({
           )}
         </fieldset>
         <Status job={job} />
+        {publicationIssue && blocks.length > 0 && (
+          <p role="alert">{publicationIssue}</p>
+        )}
         {conflict && (
           <>
             <p>Bản đang soạn được giữ tại đây. Đối chiếu trước khi lưu lại.</p>
@@ -753,7 +795,7 @@ function Editor({
         {publish && lesson.draftVersionId && expectedStamp && (
           <button
             type="button"
-            disabled={job.busy || !!draft}
+            disabled={job.busy || !!draft || !!publicationIssue}
             onClick={() =>
               job.run(
                 'publishLesson',
@@ -1046,6 +1088,7 @@ function BlockEditor({
             onPick={soundId => change({ ...b, soundId })}
           />
         )}
+        {b.kind === 'Sound' && b.assetId && <p>Tệp #{b.assetId}</p>}
         {edit && b.kind === 'Sound' && (
           <Upload
             purpose="Pronunciation"

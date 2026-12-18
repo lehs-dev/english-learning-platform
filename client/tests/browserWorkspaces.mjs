@@ -480,6 +480,20 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await admin.fill('Lý do thay đổi hiển thị', 'Đã kiểm tra');
     await admin.button('Xác nhận hiện');
     await admin.visible('Ẩn bài');
+    await admin.p
+      .getByLabel('Kỹ năng', { exact: true })
+      .selectOption('Passage');
+    await admin.button('Tạo bài học');
+    await admin.fill('Tiêu đề', 'Dịch đoạn văn');
+    await admin.button('+ Dịch');
+    const rule = admin.p.getByLabel('Hoàn thành', { exact: true });
+    assert.equal(await rule.inputValue(), 'AllRequired');
+    assert(await rule.locator('option[value=Manual]').isDisabled());
+    await admin.fill('Tiếng Anh', 'I read books.');
+    await admin.fill('Tiếng Việt', 'Tôi đọc sách.');
+    await admin.button('Lưu bản nháp');
+    await admin.button('Xuất bản');
+    await admin.visible('Chặn phiên bản');
     await admin.open('classroom');
     await admin.fill('Mã lớp', '12');
     await admin.button('Mở lớp');
