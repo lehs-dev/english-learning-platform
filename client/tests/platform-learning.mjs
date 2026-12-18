@@ -423,6 +423,12 @@ export async function firstLesson({
     assert.equal(done.xpAwarded, 0);
     assert.equal((await learn(item)).blocks[0].solution, answer.answerText);
   }
+  const sameTopic = await staff(
+    'admin/topics',
+    { slug: 'routine', title: 'Daily routines', sortNo: 9 },
+    201
+  );
+  const versions = new Map();
   const publish = async (module, completionRule, blocks) => {
     const { lessonId } = await staff('studio/lessons', { module }, 201);
     const url = 'studio/lessons/' + lessonId;
@@ -433,7 +439,7 @@ export async function firstLesson({
         cefr: 'A2',
         minutes: 10,
         completionRule,
-        topicIds: [],
+        topicIds: [sameTopic.topicId],
         blocks,
       },
       201
@@ -441,6 +447,7 @@ export async function firstLesson({
     await staff(url + '/versions/' + draft.versionId + '/publish', {
       expectedStamp: draft.stamp,
     });
+    versions.set(lessonId, url + '/versions/' + draft.versionId);
     return lessonId;
   };
   const dictionary = await learn('dictionary/words/' + station.wordId);
@@ -587,6 +594,42 @@ export async function firstLesson({
   console.log(
     'PASS replan after finish, stale revision rejected, today preserved'
   );
+  const alternative = await publish('Grammar', 'Manual', [
+    { kind: 'Document', required: false, markdown: '## Daily routine' },
+  ]);
+  const beforeChange = await learn('me/tasks?planId=' + upcoming.planId);
+  const hidden = await staff(versions.get(theory));
+  await staff(
+    'admin/lessons/' + theory + '/visibility',
+    {
+      visibility: 'Hidden',
+      reason: 'Unavailable material',
+      expectedStamp: hidden.lesson.stamp,
+    },
+    204
+  );
+  const changed = await learn('me/tasks?planId=' + upcoming.planId);
+  assert.equal(
+    changed.items[0].replacesTaskId,
+    beforeChange.items[0].studyTaskId
+  );
+  assert.equal(changed.items[0].lessonId, alternative);
+  assert.equal(changed.items[0].studyDate, beforeChange.items[0].studyDate);
+  const replacement = await staff(versions.get(alternative));
+  await staff(
+    'admin/lessons/' + alternative + '/visibility',
+    {
+      visibility: 'Hidden',
+      reason: 'Unavailable replacement',
+      expectedStamp: replacement.lesson.stamp,
+    },
+    204
+  );
+  const amended = await learn('me/tasks?planId=' + upcoming.planId);
+  assert.equal(amended.total, 0);
+  assert.equal(amended.items[0].timing, 'Exempt');
+  assert.equal((await learn('me/xp')).totalXp, 95);
+  console.log('PASS removed lesson exempt without artificial XP');
   const teacher = await browser.newContext(),
     teach = api(teacher);
   const teacherEmail = 'teacher@example.test';

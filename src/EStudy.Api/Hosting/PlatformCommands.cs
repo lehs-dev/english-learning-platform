@@ -33,6 +33,11 @@ internal static class PlatformCommands
                 CancellationToken.None
             );
         }
+        if (command is "--init-platform" or "--upgrade-platform")
+            await PlatformSchema.UpgradeAsync(
+                services.GetRequiredService<PlatformDbContext>(),
+                CancellationToken.None
+            );
         else
             await services
                 .GetRequiredService<AccountService>()

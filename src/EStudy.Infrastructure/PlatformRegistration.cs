@@ -127,6 +127,8 @@ public static class PlatformRegistration
             EStudy.Infrastructure.Social.InboxQueries
         >();
         services.AddScoped<GroupService>();
+        services.AddScoped<ITaskRepairStore, TaskRepairStore>();
+        services.AddScoped<TaskRepair>();
         services.AddScoped<IGoogleIdentity, GoogleIdentity>();
         services.AddScoped<GoogleIdentityService>();
         services.AddScoped<EStudy.Application.Catalog.VocabularyPublisher>();

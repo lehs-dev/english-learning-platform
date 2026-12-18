@@ -74,7 +74,7 @@ dotnet run --project src/EStudy.Api --launch-profile http -- --bootstrap-platfor
 unset PlatformAdmin__Password
 ```
 
-Lệnh khởi tạo cài cả [schema nền](docs/EStudy-1.2.sql) và [các bảng cho HTTP](src/EStudy.Infrastructure/Persistence/Platform/Http.sql). Database 1.2 hoặc bản tích hợp cũ chưa có đường nâng cấp tại chỗ. Giữ nguyên database cũ và trỏ cấu hình sang database mới. Cài FFmpeg để kiểm tra tệp âm thanh và video. Ví dụ chạy API dưới đây dùng SMTP thử nghiệm ở cổng 1025.
+Lệnh khởi tạo cài cả [schema nền](docs/EStudy-1.2.sql) và [các bảng cho HTTP](src/EStudy.Infrastructure/Persistence/Platform/Http.sql). Cài mới tự áp dụng các script Platform/Upgrades. Với database HTTP PlatformV2 có app.CommandReceipts, sao lưu và dừng API trước khi chạy `dotnet run --project src/EStudy.Api --launch-profile http -- --upgrade-platform`. Các script đã chạy được kiểm tra checksum. Database 1.2 thuần và demo v1 cần giữ riêng. Cài FFmpeg để kiểm tra tệp âm thanh và video. Ví dụ chạy API dưới đây dùng SMTP thử nghiệm ở cổng 1025.
 
 ```bash
 export Application__Mode=PlatformV2

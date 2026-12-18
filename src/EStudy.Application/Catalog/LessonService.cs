@@ -9,7 +9,8 @@ public sealed class LessonService(
     ILessonStore store,
     IClassroomStore classes,
     IPlatformSession session,
-    TimeProvider clock
+    TimeProvider clock,
+    EStudy.Application.Engagement.Planning.TaskRepair? repair = null
 )
 {
     private DateTime UtcNow => clock.GetUtcNow().UtcDateTime;
@@ -260,6 +261,8 @@ public sealed class LessonService(
     )
     {
         await using var tx = await session.BeginAsync(ct);
+        var owners =
+            repair == null ? null : await repair.LockAsync(lessonId, null, ct);
         var lesson = await LoadAsync(lessonId, ct);
         await session.RequireAsync(actor, "lesson.hide", ct);
         RequireCurrent(lesson.Stamp, stamp);
@@ -273,6 +276,8 @@ public sealed class LessonService(
             UtcNow
         );
         await session.SaveAsync(ct);
+        if (repair != null)
+            await repair.RepairAsync(lessonId, null, owners!, ct);
         await tx.CommitAsync(ct);
     }
 
@@ -286,6 +291,8 @@ public sealed class LessonService(
     )
     {
         await using var tx = await session.BeginAsync(ct);
+        var owners =
+            repair == null ? null : await repair.LockAsync(lessonId, null, ct);
         await LoadAsync(lessonId, ct);
         await session.RequireAsync(actor, "lesson.hide", ct);
         var version = await VersionAsync(lessonId, versionId, stamp, ct);
@@ -299,6 +306,8 @@ public sealed class LessonService(
             UtcNow
         );
         await session.SaveAsync(ct);
+        if (repair != null)
+            await repair.RepairAsync(lessonId, null, owners!, ct);
         await tx.CommitAsync(ct);
     }
 

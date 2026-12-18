@@ -84,7 +84,7 @@ def main():
             api = HERE.parents[1] / "src/EStudy.Api/bin/Release/net10.0/EStudy.Api.dll"
             execute("CREATE DATABASE EStudyCli", "master")
             bootstrap_password = secrets.token_urlsafe(32) + "9t!X"
-            for command in ("--init-platform", "--bootstrap-platform-admin"):
+            for command in ("--init-platform", "--upgrade-platform", "--bootstrap-platform-admin"):
                 subprocess.run(
                     ["dotnet", str(api), command],
                     env={

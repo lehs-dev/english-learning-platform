@@ -170,7 +170,8 @@ try {
     .first()
     .waitFor();
   assert.equal((await page.request.get(origin + '/api/v2/me')).status(), 401);
-  assert.deepEqual(failures, []);
+  // Deliberate attempt conflict when resuming a scheduled lesson from the library.
+  assert.deepEqual(failures, [['/api/v2/attempts', 409]]);
   assert.deepEqual(
     definitions.filter(o => !seen.has(o.id)).map(o => o.id),
     []

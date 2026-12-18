@@ -3,7 +3,14 @@ using EStudy.Infrastructure;
 using EStudy.Infrastructure.Development;
 using EStudy.Infrastructure.Identity;
 
-if (args is ["--init-platform" or "--bootstrap-platform-admin"])
+if (
+    args
+    is [
+        "--init-platform"
+        or "--upgrade-platform"
+        or "--bootstrap-platform-admin",
+    ]
+)
 {
     await PlatformCommands.RunAsync(WebApplication.CreateBuilder(), args[0]);
     return;

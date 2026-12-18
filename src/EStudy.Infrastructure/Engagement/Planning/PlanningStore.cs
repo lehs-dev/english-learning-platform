@@ -6,7 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EStudy.Infrastructure.Engagement.Planning;
 
-internal sealed class PlanningStore(PlatformDbContext db) : IPlanningStore
+internal sealed class PlanningStore(
+    PlatformDbContext db,
+    ITaskRepairStore? repair = null
+) : IPlanningStore
 {
     private sealed record Options(string Minutes, byte[] Stamp);
 
@@ -204,19 +207,30 @@ internal sealed class PlanningStore(PlatformDbContext db) : IPlanningStore
         CancellationToken ct
     )
     {
+        FormattableString query =
+            repair == null
+                ? (FormattableString)$"""
+                    SELECT CAST(NULL AS bigint) ReplacesTaskId,CAST(0 AS bit) Exempt,t.Id AS StudyTaskId,t.PlanId,t.LessonId,t.StudyDate,t.SortNo,t.BudgetMinutes,
+                        t.CompletedAttemptId,a.EndedAt AS CompletedAt,d.StudyDate AS CompletedOn,t.Stamp,COALESCE(v.Title,N'Bài học') AS Title
+                    FROM study.Tasks t
+                    LEFT JOIN study.Attempts a ON a.Id=t.CompletedAttemptId
+                    OUTER APPLY (SELECT TOP 1 Title FROM catalog.LessonVersions WHERE LessonId=t.LessonId AND (Id=a.VersionId OR State='Live') ORDER BY Id DESC) v
+                    LEFT JOIN study.StudyDays d ON d.LearnerId=t.LearnerId AND a.EndedAt>=d.StartUtc AND a.EndedAt<d.EndUtc
+                    WHERE t.LearnerId={learner} AND t.CancelledAt IS NULL AND ({planId} IS NULL OR t.PlanId={planId})
+                    ORDER BY t.StudyDate,t.PlanId,t.SortNo
+                    """
+                : $"""
+                    SELECT t.ReplacesTaskId,CONVERT(bit,IIF(t.Resolution='Exempt',1,0)) Exempt,t.Id AS StudyTaskId,t.PlanId,t.LessonId,t.StudyDate,t.SortNo,t.BudgetMinutes,
+                        t.CompletedAttemptId,a.EndedAt AS CompletedAt,d.StudyDate AS CompletedOn,t.Stamp,COALESCE(v.Title,N'Bài học') AS Title
+                    FROM study.Tasks t
+                    LEFT JOIN study.Attempts a ON a.Id=t.CompletedAttemptId
+                    OUTER APPLY (SELECT TOP 1 Title FROM catalog.LessonVersions WHERE LessonId=t.LessonId AND (Id=a.VersionId OR State='Live') ORDER BY Id DESC) v
+                    LEFT JOIN study.StudyDays d ON d.LearnerId=t.LearnerId AND a.EndedAt>=d.StartUtc AND a.EndedAt<d.EndUtc
+                    WHERE t.LearnerId={learner} AND (t.CancelledAt IS NULL OR t.Resolution='Exempt') AND ({planId} IS NULL OR t.PlanId={planId})
+                    ORDER BY t.StudyDate,t.PlanId,t.SortNo
+                    """;
         var rows = await db
-            .Database.SqlQuery<TaskProgress>(
-                $"""
-                SELECT t.Id AS StudyTaskId,t.PlanId,t.LessonId,t.StudyDate,t.SortNo,t.BudgetMinutes,
-                    t.CompletedAttemptId,a.EndedAt AS CompletedAt,d.StudyDate AS CompletedOn,t.Stamp,COALESCE(v.Title,N'Bài học') AS Title
-                FROM study.Tasks t
-                LEFT JOIN study.Attempts a ON a.Id=t.CompletedAttemptId
-                OUTER APPLY (SELECT TOP 1 Title FROM catalog.LessonVersions WHERE LessonId=t.LessonId AND (Id=a.VersionId OR State='Live') ORDER BY Id DESC) v
-                LEFT JOIN study.StudyDays d ON d.LearnerId=t.LearnerId AND a.EndedAt>=d.StartUtc AND a.EndedAt<d.EndUtc
-                WHERE t.LearnerId={learner} AND t.CancelledAt IS NULL AND ({planId} IS NULL OR t.PlanId={planId})
-                ORDER BY t.StudyDate,t.PlanId,t.SortNo
-                """
-            )
+            .Database.SqlQuery<TaskProgress>(query)
             .ToListAsync(ct);
         return rows.Select(t =>
                 t with
