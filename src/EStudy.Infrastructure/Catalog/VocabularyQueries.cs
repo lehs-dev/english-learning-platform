@@ -1,0 +1,199 @@
+using System.IO.Compression;
+using System.Text.Json;
+using System.Xml;
+using System.Xml.Linq;
+using EStudy.Application.Catalog;
+using EStudy.Application.Common;
+using EStudy.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace EStudy.Infrastructure.Catalog;
+
+internal sealed class VocabularyQueries(PlatformDbContext db)
+    : IVocabularyQueries
+{
+    public IReadOnlyList<ImportLine> Parse(Stream file)
+    {
+        try
+        {
+            using var archive = new ZipArchive(file, ZipArchiveMode.Read, true);
+            if (
+                archive.Entries.Count > 500
+                || archive.Entries.Sum(x => x.Length) > 48000000
+            )
+                throw Invalid();
+            XDocument Read(string path)
+            {
+                var entry = archive.GetEntry(path) ?? throw Invalid();
+                using var stream = entry.Open();
+                using var reader = XmlReader.Create(
+                    stream,
+                    new XmlReaderSettings
+                    {
+                        DtdProcessing = DtdProcessing.Prohibit,
+                        XmlResolver = null,
+                        MaxCharactersInDocument = 24000000,
+                    }
+                );
+                return XDocument.Load(reader);
+            }
+            XNamespace ns =
+                "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+            var shared =
+                archive.GetEntry("xl/sharedStrings.xml") == null
+                    ? []
+                    : Read("xl/sharedStrings.xml")
+                        .Descendants(ns + "si")
+                        .Select(x => x.Value)
+                        .ToArray();
+            var lines = new List<ImportLine>();
+            foreach (
+                var row in Read("xl/worksheets/sheet1.xml")
+                    .Descendants(ns + "row")
+            )
+            {
+                string Value(char column)
+                {
+                    var cell = row.Elements(ns + "c")
+                        .FirstOrDefault(c =>
+                            ((string?)c.Attribute("r"))?.StartsWith(column)
+                            == true
+                        );
+                    if (cell == null)
+                        return "";
+                    var raw = cell.Element(ns + "v")?.Value
+                        ?? cell.Element(ns + "is")?.Value
+                        ?? "";
+                    return (
+                        (string?)cell.Attribute("t") == "s"
+                            ? shared[int.Parse(raw)]
+                            : raw
+                    ).Trim();
+                }
+                if (string.IsNullOrEmpty(Value('B')))
+                    continue;
+                if (
+                    !int.TryParse(Value('A'), out _)
+                    && lines.Count == 0
+                    && ((string?)row.Attribute("r")) == "1"
+                )
+                    continue;
+                lines.Add(
+                    new(Value('B'), Value('D'), Value('E').ToUpperInvariant())
+                );
+            }
+            return lines;
+        }
+        catch (Exception ex)
+            when (ex
+                    is InvalidDataException
+                        or XmlException
+                        or FormatException
+                        or IndexOutOfRangeException
+                        or OverflowException
+            )
+        {
+            throw Invalid();
+        }
+    }
+
+    private static UseCaseException Invalid() =>
+        new(422, "validation.failed", "Invalid vocabulary spreadsheet.");
+
+    public async Task<long> InsertAsync(
+        string collection,
+        IReadOnlyList<ImportLine> lines,
+        CancellationToken ct
+    )
+    {
+        var id = (
+            await db
+                .Database.SqlQuery<long>(
+                    $"INSERT lex.Imports(Collection) OUTPUT inserted.Id AS [Value] VALUES({collection})"
+                )
+                .ToListAsync(ct)
+        ).Single();
+        var json = JsonSerializer.Serialize(lines);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+INSERT lex.ImportRows(Batch,Label,Part,Level,WordId)
+SELECT {id},l.Label,l.Part,l.Level,w.Id FROM OPENJSON({json}) j
+CROSS APPLY OPENJSON(j.value) WITH(Label nvarchar(300),Part nvarchar(80),Level varchar(2)) l
+OUTER APPLY(SELECT TOP 1 Id FROM lex.Entries WHERE State='Live' AND Headword=l.Label AND PartOfSpeech=l.Part ORDER BY Id) w
+ORDER BY CONVERT(int,j.[key])
+""",
+            ct
+        );
+        return id;
+    }
+
+    public Task<List<ImportedWord>> LoadAsync(
+        long? batch,
+        CancellationToken ct
+    ) =>
+        db
+            .Database.SqlQuery<ImportedWord>(
+                $"SELECT r.Batch,i.Collection,r.Id,r.Label,r.Part,r.Level,r.WordId,r.State,r.Topics,r.Stamp FROM lex.ImportRows r JOIN lex.Imports i ON i.Id=r.Batch WHERE ({batch} IS NULL AND r.State='Approved') OR r.Batch={batch} ORDER BY r.Id"
+            )
+            .ToListAsync(ct);
+
+    public async Task DecideAsync(
+        long row,
+        long? word,
+        string level,
+        long[] topics,
+        byte[] stamp,
+        CancellationToken ct
+    )
+    {
+        var state = word == null ? "Rejected" : "Approved";
+        var json = JsonSerializer.Serialize(topics);
+        if (
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE lex.ImportRows SET WordId={word},Level={level},Topics={json},State={state} WHERE Id={row} AND Stamp={stamp}",
+                ct
+            ) != 1
+        )
+            throw new UseCaseException(
+                409,
+                "resource.changed",
+                "Refresh import."
+            );
+    }
+
+    public Task SaveAsync(
+        long id,
+        VocabularyLink[] links,
+        CancellationToken ct
+    ) =>
+        db.Database.ExecuteSqlInterpolatedAsync(
+            $"INSERT lex.Assignments(PathId,Links) VALUES({id},{JsonSerializer.Serialize(links)})",
+            ct
+        );
+
+    public async Task<VocabularyLink[]> LinksAsync(
+        long id,
+        CancellationToken ct
+    )
+    {
+        var json = await db
+            .Database.SqlQuery<string>(
+                $"SELECT Links AS [Value] FROM lex.Assignments WHERE PathId={id}"
+            )
+            .SingleOrDefaultAsync(ct);
+        return json == null
+            ? []
+            : JsonSerializer.Deserialize<VocabularyLink[]>(json)!;
+    }
+
+    public Task<HashSet<long>> CompletedAsync(
+        Guid actor,
+        long id,
+        CancellationToken ct
+    ) =>
+        db
+            .Database.SqlQuery<long>(
+                $"SELECT DISTINCT a.LessonId AS [Value] FROM study.vStudyCompletions a JOIN catalog.PathItems i ON i.LessonId=a.LessonId JOIN catalog.PathGroups g ON g.Id=i.GroupId WHERE g.PathId={id} AND a.LearnerId={actor}"
+            )
+            .ToHashSetAsync(ct);
+}

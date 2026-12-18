@@ -144,7 +144,9 @@ internal sealed class LocalMediaInspector(string mime, bool decode)
         };
     }
 
-    private static async Task<bool> DecodeAsync(
+    internal int? DurationMs { get; private set; }
+
+    private async Task<bool> DecodeAsync(
         Stream staging,
         string mime,
         CancellationToken ct
@@ -190,7 +192,7 @@ internal sealed class LocalMediaInspector(string mime, bool decode)
         }
     }
 
-    private static async Task<bool> DecodeCoreAsync(
+    private async Task<bool> DecodeCoreAsync(
         Stream staging,
         string mime,
         string? filePath,
@@ -240,7 +242,15 @@ internal sealed class LocalMediaInspector(string mime, bool decode)
                 .Concat(input)
                 .Concat(["-i", filePath ?? "pipe:0"])
                 .Concat(streams)
-                .Concat(["-threads", "1", "-f", "null", "-"])
+                .Concat([
+                    "-progress",
+                    "pipe:1",
+                    "-threads",
+                    "1",
+                    "-f",
+                    "null",
+                    "-",
+                ])
         )
             process.StartInfo.ArgumentList.Add(arg);
         try
@@ -258,10 +268,7 @@ internal sealed class LocalMediaInspector(string mime, bool decode)
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
         try
         {
-            var output = process.StandardOutput.BaseStream.CopyToAsync(
-                Stream.Null,
-                deadline.Token
-            );
+            var output = process.StandardOutput.ReadToEndAsync(deadline.Token);
             var error = process.StandardError.BaseStream.CopyToAsync(
                 Stream.Null,
                 deadline.Token
@@ -283,7 +290,22 @@ internal sealed class LocalMediaInspector(string mime, bool decode)
             }
             await process.WaitForExitAsync(deadline.Token);
             await Task.WhenAll(output, error);
-            return process.ExitCode == 0;
+            if (process.ExitCode != 0)
+                return false;
+            foreach (var line in (await output).Split('\n'))
+            {
+                if (
+                    line.StartsWith("out_time_us=", StringComparison.Ordinal)
+                    && long.TryParse(
+                        line.AsSpan(12),
+                        CultureInfo.InvariantCulture,
+                        out var us
+                    )
+                    && us is > 0 and <= 2147483647000L
+                )
+                    DurationMs = (int)((us + 999) / 1000);
+            }
+            return true;
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

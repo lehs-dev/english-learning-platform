@@ -1,0 +1,27 @@
+namespace EStudy.Application.Catalog;
+
+public interface IVocabularyQueries
+{
+    IReadOnlyList<ImportLine> Parse(Stream file);
+    Task<long> InsertAsync(
+        string collection,
+        IReadOnlyList<ImportLine> lines,
+        CancellationToken ct
+    );
+    Task<List<ImportedWord>> LoadAsync(long? batch, CancellationToken ct);
+    Task DecideAsync(
+        long row,
+        long? word,
+        string level,
+        long[] topics,
+        byte[] stamp,
+        CancellationToken ct
+    );
+    Task SaveAsync(long id, VocabularyLink[] links, CancellationToken ct);
+    Task<VocabularyLink[]> LinksAsync(long id, CancellationToken ct);
+    Task<HashSet<long>> CompletedAsync(
+        Guid actor,
+        long id,
+        CancellationToken ct
+    );
+}
