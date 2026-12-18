@@ -252,19 +252,85 @@ export function Vocabulary() {
     </>
   );
 }
+function GrammarChapters({ pathId }: { pathId: string }) {
+  const detail = useQuery('getPath', { path: { pathId } });
+  const { can } = useAccount();
+  return (
+    <Remote data={detail}>
+      {p => (
+        <>
+          <h2>
+            {p.title}{' '}
+            <small>
+              · {p.groups.length} nhóm · {p.lessonCount} bài
+            </small>
+          </h2>
+          <div className="grammar-chapters">
+            {p.groups.map(g => (
+              <article
+                className="slip"
+                key={g.groupId}
+              >
+                <h3>
+                  <b>{g.sortNo}</b>
+                  {g.title}
+                </h3>
+                {g.items.map(({ lesson: l, sortNo }) => (
+                  <div
+                    key={sortNo}
+                    className="rule-row"
+                  >
+                    <span aria-hidden="true" />
+                    <a
+                      href={
+                        can('study.learn')
+                          ? '#/study/' + l.lessonId + '?mode=' + l.defaultMode
+                          : '#/login'
+                      }
+                    >
+                      {l.title}
+                      <small>{l.minutes} phút</small>
+                    </a>
+                    {can('study.learn') &&
+                      l.availableModes.includes('Quiz') && (
+                        <a
+                          className="rule-quiz"
+                          href={'#/study/' + l.lessonId + '?mode=Quiz'}
+                          aria-label={'Luyện tập ' + l.title}
+                        >
+                          Luyện →
+                        </a>
+                      )}
+                  </div>
+                ))}
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+    </Remote>
+  );
+}
 export function Grammar() {
-  const [cefr, set] = useState<Schema['Level']>(),
+  const [cefr, set] = useState<Schema['Level']>('A1'),
     [core, select] = useState(false);
+  const paths = useCollection('listPaths', {
+    query: {
+      module: 'Grammar',
+      kind: core ? 'Core' : 'Grammar',
+      cefr: core ? undefined : cefr,
+    },
+  });
   return (
     <>
       <PageTitle
         page="grammar"
         action={
           <a
-            href="#/paths"
+            href="#/lessons?module=Grammar"
             className="action"
           >
-            Lộ trình của tôi →
+            Tất cả bài →
           </a>
         }
       >
@@ -272,7 +338,7 @@ export function Grammar() {
           aria-pressed={!core}
           onClick={() => select(false)}
         >
-          Theo trình độ
+          Theo lộ trình
         </button>
         <button
           aria-pressed={core}
@@ -282,56 +348,103 @@ export function Grammar() {
         </button>
       </PageTitle>
       <section className="paper sand taped grammar-list">
-        <div className="bar">
-          <h2>
-            <SkillArt kind="Grammar" />
-            {core ? 'Ngữ pháp cốt lõi' : (cefr ?? 'Tất cả trình độ')}.
-          </h2>
-          <LevelFilter
-            value={cefr}
-            set={set}
-          />
-        </div>
-        {core ? (
-          <List
-            id="listPaths"
-            input={{ query: { kind: 'Core', module: 'Grammar', cefr } }}
-            render={p => (
-              <PathLink
-                key={p.pathId}
-                p={p}
-              />
-            )}
-          />
-        ) : (
-          <List
-            id="listLessons"
-            input={{ query: { module: 'Grammar', cefr } }}
-            render={l => (
-              <Lesson
-                key={l.lessonId}
-                item={l}
-              />
-            )}
-          />
+        {!core && (
+          <div className="tabs">
+            {levels.map(l => (
+              <button
+                key={l}
+                aria-pressed={l === cefr}
+                onClick={() => set(l)}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
         )}
+        <Remote data={paths}>
+          {rows =>
+            !rows.length ? (
+              <>
+                <p>Chưa có lộ trình phù hợp. Chọn bài ngữ pháp bên dưới.</p>
+                <List
+                  id="listLessons"
+                  input={{
+                    query: { module: 'Grammar', cefr: core ? undefined : cefr },
+                  }}
+                  render={l => (
+                    <Lesson
+                      key={l.lessonId}
+                      item={l}
+                    />
+                  )}
+                />
+              </>
+            ) : core ? (
+              <>
+                <h2>
+                  <SkillArt kind="Grammar" />
+                  Ngữ pháp cốt lõi.{' '}
+                  <small>
+                    {rows.length} nhóm ·{' '}
+                    {rows.reduce((n, p) => n + p.lessonCount, 0)} bài
+                  </small>
+                </h2>
+                <div className="rows">
+                  {rows.map(p => (
+                    <PathLink
+                      key={p.pathId}
+                      p={p}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : (
+              rows.map(p => (
+                <GrammarChapters
+                  key={p.pathId}
+                  pathId={p.pathId}
+                />
+              ))
+            )
+          }
+        </Remote>
       </section>
-      <section className="paper sky level-list">
-        <h2>
-          <SkillArt kind="Roadmap" />
-          Học theo lộ trình.
-        </h2>
-        <List
-          id="listPaths"
-          input={{ query: { module: 'Grammar' } }}
-          render={p => (
-            <PathLink
-              key={p.pathId}
-              p={p}
-            />
-          )}
-        />
-      </section>
+      {!core && (
+        <section className="paper sky level-list">
+          <h2>
+            <SkillArt kind="Roadmap" />
+            Các cấp độ khác.
+          </h2>
+          <div className="rows">
+            {levels.map(
+              (l, i) =>
+                l !== cefr && (
+                  <button
+                    className="slip byline"
+                    key={l}
+                    onClick={() => {
+                      set(l);
+                      window.scrollTo(0, 0);
+                    }}
+                  >
+                    <strong>{l}</strong>
+                    {
+                      [
+                        'Khởi đầu',
+                        'Sơ cấp',
+                        'Trung cấp',
+                        'Trung cao cấp',
+                        'Cao cấp',
+                        'Thành thạo',
+                      ][i]
+                    }{' '}
+                    →
+                  </button>
+                )
+            )}
+          </div>
+        </section>
+      )}
     </>
   );
 }

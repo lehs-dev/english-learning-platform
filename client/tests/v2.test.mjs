@@ -1224,3 +1224,41 @@ test('IPA practice inventory and video filters match playable questions', async 
     assert.equal(blocks[1].solution, null);
   }
 });
+
+test('Grammar • 51 shared topics across fourteen groups and six graded paths', async () => {
+  const api = client(mockServer());
+  await api.login('learner');
+  const list = async kind =>
+    (await api.get('P02', {}, { kind, module: 'Grammar', limit: 100 })).items;
+  const core = await list('Core');
+  const graded = await list('Grammar');
+  assert.equal(core.length, 14);
+  assert.deepEqual(
+    graded.map(p => p.minLevel),
+    ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
+  );
+  const ids = async paths => {
+    const all = new Set();
+    for (const p of paths) {
+      const { groups } = await api.get('P03', { pathId: p.pathId });
+      if (p.kind === 'Grammar')
+        assert(groups.length >= 2 && groups.length <= 15);
+      for (const g of groups) {
+        if (p.kind === 'Grammar')
+          assert(g.items.length >= 2 && g.items.length <= 5);
+        for (const x of g.items) all.add(x.lesson.lessonId);
+      }
+    }
+    return all;
+  };
+  const topics = await ids(core);
+  assert.equal(topics.size, 51);
+  assert.deepEqual(topics, await ids(graded));
+  await api('L06', {});
+  for (const mode of ['Standard', 'Quiz']) {
+    const { attemptId } = await api('L01', { lessonId: [...topics][0], mode });
+    const { blocks } = await api.get('L02', { attemptId });
+    assert.equal(blocks[0].kind, mode === 'Quiz' ? 'Quiz' : 'Document');
+    assert(blocks.some(b => b.kind === 'Quiz' && b.required));
+  }
+});

@@ -601,3 +601,73 @@
   max-width: 100%;
   background: #fffc;
 }
+
+.grammar-chapters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.notebook .grammar-chapters .slip {
+  padding: 14px;
+  background: #fffcf4cd;
+}
+.notebook .grammar-chapters h3 {
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+}
+.grammar-chapters h3 b {
+  background: #ddc48f;
+  color: #594528;
+  padding: 5px 9px;
+  border-radius: 7px;
+}
+.grammar-list h2 small {
+  font-weight: 500;
+  margin-left: 7px;
+}
+.rule-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 3px;
+  border-radius: 8px;
+}
+.rule-row:hover,
+.rule-row:focus-within {
+  background: #fffc;
+}
+.rule-row span {
+  border: 1.5px solid #318660;
+  border-radius: 100%;
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.notebook .rule-row a {
+  font-size: 13px;
+  flex: 1;
+  font-weight: 600;
+}
+.notebook .rule-row small {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+}
+.notebook .rule-row .rule-quiz {
+  flex: none;
+  font-size: 11px;
+  color: #72562b;
+}
+.notebook .level-list button strong {
+  display: grid;
+  place-items: center;
+  background: #c4e5fb;
+  color: #205279;
+  border-radius: 100%;
+  height: 35px;
+  width: 35px;
+}

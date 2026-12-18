@@ -8,6 +8,7 @@ import {
 } from '../../src/features/self-study/catalog.js';
 import { contentDefault } from '../../src/features/self-study/data/authoredCatalog.js';
 import { sample } from './speech.mjs';
+import { grammarPaths } from './grammar.mjs';
 import { schedule } from './calendar.mjs';
 import { uuid } from './contract.mjs';
 
@@ -60,7 +61,10 @@ export function materials(db, word) {
   }
   function path(title, kind, level, lessonIds, topicId = '4') {
     const p = {
-      ...db.paths[0],
+      versionNo: 1,
+      accent: null,
+      state: 'Live',
+      vocabularyItems: [],
       title,
       pathKey: uuid(),
       pathId: db.id(),
@@ -126,8 +130,7 @@ export function materials(db, word) {
       )
     );
   }
-  const core = path('Ngữ pháp cốt lõi', 'Core', 'A1', grammar);
-  core.maxLevel = 'B2';
+
   for (const r of readingLessons) {
     const blocks = r.paragraphs.map(([textEn, textVi]) => ({
       kind: 'Translation',
@@ -248,6 +251,12 @@ export function materials(db, word) {
   });
   // Preserve the fixture's Level path when creating a fresh plan.
   db.paths.unshift(db.paths.pop());
+  grammarPaths({
+    lesson,
+    path,
+    grammarTopic,
+    existing: db.lessons.filter(l => grammar.includes(l.lessonId)),
+  });
   const endings = [
     ['-ed', 'worked', 'Sau âm /k/ vô thanh, đọc đuôi -ed là /t/.'],
     ['-(e)s', 'cats', 'Sau âm /t/ vô thanh, đọc đuôi số nhiều là /s/.'],
