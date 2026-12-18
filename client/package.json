@@ -38,6 +38,6 @@
     "prettier": "3.6.2",
     "read-excel-file": "^6.0.3",
     "typescript": "5.7.3",
-    "vite": "^5.4.11"
+    "vite": "^6.4.6"
   }
 }
