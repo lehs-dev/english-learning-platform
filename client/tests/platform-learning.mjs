@@ -538,6 +538,44 @@ export async function firstLesson({
     randomUUID(),
     'DELETE'
   );
+  const another = await learn('me/decks', { title: 'Personal' }, 201);
+  const saveTo = target =>
+    learn(
+      'me/decks/' + target.deckId + '/cards',
+      { wordId: station.wordId },
+      201
+    );
+  const one = await saveTo(deck),
+    two = await saveTo(another);
+  assert.notEqual(one.cardId, two.cardId);
+  assert.equal(two.isLastCopy, false);
+  await learn(
+    'me/cards/' + one.cardId,
+    { isPaused: true, expectedStamp: one.stamp },
+    200,
+    randomUUID(),
+    'PATCH'
+  );
+  const untouched = (await learn('me/cards?deckId=' + another.deckId)).items[0];
+  assert.equal(untouched.isPaused, false);
+  assert.equal(untouched.dueAt, two.dueAt);
+  const removeWord = async (d, c) =>
+    learn(
+      'me/decks/' + d.deckId + '/cards/' + c.cardId,
+      c,
+      204,
+      randomUUID(),
+      'DELETE'
+    );
+  const first = (await learn('me/cards?deckId=' + deck.deckId)).items.find(
+    x => x.cardId === one.cardId
+  );
+  await removeWord(deck, first);
+  assert.equal(
+    (await learn('me/cards?deckId=' + another.deckId)).items[0].isLastCopy,
+    true
+  );
+  console.log('PASS independent deck schedules');
   await transfer('auth/login', { email, password });
   const conflict = await transfer('me/study-device/claim', {}, 409);
   const moved = await transfer('me/study-device/transfer', {

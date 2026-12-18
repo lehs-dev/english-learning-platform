@@ -16,36 +16,17 @@ internal sealed class FlashcardQueries(PlatformDbContext db) : IFlashcardQueries
             .FirstOrDefaultAsync(ct);
 
     public Task<List<SavedCard>> SavedAsync(Guid owner, CancellationToken ct) =>
-        (
-            from link in db.Set<DeckCard>()
-            join card in db.Set<ReviewCard>() on link.CardId equals card.Id
-            join s in db.Set<WordSense>()
-                on card.SenseId equals s.Id
-                into senses
-            from sense in senses.DefaultIfEmpty()
-            join e in db.Set<DictionaryEntry>()
-                on sense.EntryId equals e.Id
-                into words
-            from word in words.DefaultIfEmpty()
-            where
-                link.LearnerId == owner
-                && card.LearnerId == owner
-                && (card.SenseId == null || word.State == "Live")
-            orderby card.DueAt, card.Id, link.DeckId
-            select new SavedCard(
-                card.Id,
-                link.DeckId,
-                (long?)word.Id,
-                card.CustomEn ?? word.Headword,
-                card.CustomVi ?? sense.MeaningVi,
-                card.Stage,
-                card.DueAt,
-                card.IsPaused,
-                !db.Set<DeckCard>()
-                    .Any(other =>
-                        other.CardId == card.Id && other.DeckId != link.DeckId
-                    ),
-                card.Stamp
+        db
+            .Database.SqlQuery<SavedCard>(
+                $"""
+                SELECT c.Id,d.DeckId,d.WordId,COALESCE(c.CustomEn,e.Headword) AS English,COALESCE(c.CustomVi,m.Definitions) AS Vietnamese,
+                c.Stage,c.DueAt,c.IsPaused,CONVERT(bit,IIF(d.WordId IS NULL OR COUNT(*) OVER(PARTITION BY d.WordId)=1,1,0)) AS IsLastCopy,c.Stamp
+                FROM study.DeckCards d JOIN study.Cards c ON c.Id=d.CardId
+                LEFT JOIN lex.Entries e ON e.Id=d.WordId
+                OUTER APPLY (SELECT STRING_AGG(CONVERT(nvarchar(max),s.MeaningVi),N' • ') WITHIN GROUP (ORDER BY s.SenseNo) AS Definitions FROM lex.Senses s WHERE s.EntryId=d.WordId) m
+                WHERE c.LearnerId={owner} AND d.LearnerId={owner} AND (d.WordId IS NULL OR e.State='Live')
+                ORDER BY c.DueAt,c.Id
+                """
             )
-        ).ToListAsync(ct);
+            .ToListAsync(ct);
 }

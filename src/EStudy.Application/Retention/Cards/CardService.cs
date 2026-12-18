@@ -105,9 +105,10 @@ public sealed class CardService(
         var deck = await RequireDeckAsync(learnerId, deckId, ct);
         await RequireSenseAsync(senseId, ct);
         var utc = clock.GetUtcNow().UtcDateTime;
-        var card = senseId is long id
-            ? await store.ForSenseAsync(learnerId, id, ct)
-            : null;
+        var card =
+            !platformV2 && senseId is long id
+                ? await store.ForSenseAsync(learnerId, id, ct)
+                : null;
         if (card is null)
         {
             card = create(utc);
