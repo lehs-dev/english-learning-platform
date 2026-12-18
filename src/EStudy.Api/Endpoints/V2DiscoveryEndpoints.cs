@@ -21,31 +21,24 @@ internal static class V2DiscoveryEndpoints
     internal static void Map(RouteGroupBuilder api)
     {
         api.MapGet("/classes", Classes).WithName("listClasses");
-        api.MapGet(
-                "/me/planning-options",
-                async (PlanningService plans, CancellationToken ct) =>
-                {
-                    var targets = await plans.TargetsAsync(ct);
-                    return Results.Ok(
-                        new
-                        {
-                            currentLevels = targets.Keys.Select(level =>
-                                Levels[level - 1]
-                            ),
-                            targetsByLevel = targets.ToDictionary(
-                                pair => Levels[pair.Key - 1],
-                                pair =>
-                                    pair.Value.Select(level =>
-                                        Levels[level - 1]
-                                    )
-                            ),
-                            minutesPerDayOptions = PlanningService.MinutesPerDayOptions,
-                        }
-                    );
-                }
-            )
-            .RequireAuthorization()
-            .WithName("getPlanningOptions");
+        V2Call.Map(api, "getPlanningOptions", async call =>
+        {
+            var plans = call.Get<PlanningService>();
+            var ct = call.Ct;
+
+            var targets = await plans.TargetsAsync(ct);
+            return new
+            {
+                currentLevels = targets.Keys.Select(level => Levels[level - 1]),
+                targetsByLevel = targets.ToDictionary(
+                    pair => Levels[pair.Key - 1],
+                    pair => pair.Value.Select(level => Levels[level - 1])
+                ),
+                (
+                    await call.Get<IPlanningStore>().SettingsAsync(ct)
+                ).MinutesPerDayOptions,
+            };
+        });
     }
 
     private static async Task<IResult> Classes(

@@ -9,5 +9,7 @@ public sealed record TaskProgress(
     short BudgetMinutes,
     long? CompletedAttemptId,
     DateTime? CompletedAt,
-    DateOnly? CompletedOn
+    DateOnly? CompletedOn,
+    string Title,
+    byte[] Stamp
 );

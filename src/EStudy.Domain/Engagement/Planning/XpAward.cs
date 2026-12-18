@@ -44,6 +44,26 @@ public sealed class XpAward
         };
     }
 
+    public static XpAward? CheckIn(
+        LearningDay day,
+        bool already,
+        DateTime utc
+    ) =>
+        day.CheckedInAt != null && !already
+            ? Grant(day, "CheckIn", 15, utc)
+            : null;
+
+    public static XpAward? DailyPlan(
+        LearningDay day,
+        int tasks,
+        int completed,
+        bool already,
+        DateTime utc
+    ) =>
+        day.CheckedInAt != null && tasks > 0 && tasks == completed && !already
+            ? Grant(day, "DailyPlan", 50, utc)
+            : null;
+
     public static XpAward? Daily(
         LearningDay day,
         int tasks,
@@ -93,7 +113,12 @@ public sealed class XpAward
 
         if (!previous.Contains("Lesson"))
             yield return ForAttempt("Lesson", XpPoints.Lesson);
-        if (perfect && attempt.ScorePct == 100 && !previous.Contains("Perfect"))
+        if (
+            !previous.Contains("Lesson")
+            && perfect
+            && attempt.ScorePct == 100
+            && !previous.Contains("Perfect")
+        )
             yield return ForAttempt("Perfect", XpPoints.Perfect);
     }
 

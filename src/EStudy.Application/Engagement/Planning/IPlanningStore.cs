@@ -5,6 +5,21 @@ namespace EStudy.Application.Engagement.Planning;
 
 public interface IPlanningStore
 {
+    Task<PlanningSettings> SettingsAsync(CancellationToken ct);
+    Task SetAsync(short[] minutes, byte[] stamp, CancellationToken ct);
+    Task<IReadOnlyList<PeriodRank>> RanksAsync(
+        Guid learner,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken ct
+    );
+    Task<IReadOnlyList<PlannedLesson>> RemainingAsync(
+        Guid learner,
+        long path,
+        byte start,
+        byte target,
+        CancellationToken ct
+    );
     Task<IReadOnlyList<LearningPathVersion>> PublishedAsync(
         CancellationToken ct
     );

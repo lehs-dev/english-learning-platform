@@ -60,7 +60,9 @@ public static class CompletionPolicy
             canComplete
                 && scored > 0
                 && correct == scored
-                && !results.Any(result => result.Revealed)
+                && !results.Any(result =>
+                    result.Revealed || result.TryCount > 1
+                )
         );
     }
 }

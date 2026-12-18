@@ -11,6 +11,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Persistence/Platform/Http.sql" LogicalName="EStudy.Http.sql" />
     <EmbeddedResource Include="../../docs/EStudy-1.2.sql" LogicalName="EStudy.Platform.sql" />
     <EmbeddedResource Include="SelfStudy/Catalog/Data/catalog.json" />
     <EmbeddedResource Include="SelfStudy/Catalog/Data/study-materials.json" />

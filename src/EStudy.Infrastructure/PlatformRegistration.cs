@@ -82,6 +82,9 @@ public static class PlatformRegistration
     )
     {
         services.AddPlatform(connection);
+        services.AddScoped(sp =>
+            ActivatorUtilities.CreateInstance<StudyAwards>(sp, true)
+        );
         services
             .AddIdentityCore<IdentityUser<Guid>>()
             .AddDefaultTokenProviders();
@@ -92,6 +95,8 @@ public static class PlatformRegistration
             provider.GetRequiredService<SmtpConfirmationDelivery>()
         );
         services.AddScoped<V2IdentityService>();
+        services.AddScoped<ICommandStore, CommandStore>();
+        services.AddScoped<PlatformCommand>();
         return services;
     }
 }

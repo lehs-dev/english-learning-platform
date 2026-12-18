@@ -19,6 +19,9 @@ internal static class ApiEndpoints
         {
             V2IdentityEndpoints.Map(v2);
             V2DiscoveryEndpoints.Map(v2);
+            V2PlanningEndpoints.Map(v2);
+            V2AttemptEndpoints.Map(v2);
+            V2StudioEndpoints.Map(v2);
         }
 
         if (!platformRuntime)

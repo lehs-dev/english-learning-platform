@@ -54,7 +54,7 @@ public sealed class AccountService(
         var profile = admin
             ? AccountProfile.ProvisionAdmin(id, handle, displayName, now)
             : AccountProfile.Register(id, handle, displayName, now);
-        await credentials.CreateAsync(id, email, password, ct);
+        await credentials.CreateAsync(id, email, password, ct, admin);
         store.Add(profile);
         await session.SaveAsync(ct);
         await tx.CommitAsync(ct);

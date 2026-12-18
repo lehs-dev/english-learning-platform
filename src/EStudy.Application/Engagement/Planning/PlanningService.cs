@@ -2,6 +2,7 @@ using EStudy.Application.Common;
 using EStudy.Application.Identity.Profiles;
 using EStudy.Domain.Catalog;
 using EStudy.Domain.Engagement.Planning;
+using EStudy.Domain.Identity.Profiles;
 
 namespace EStudy.Application.Engagement.Planning;
 
@@ -14,8 +15,116 @@ public sealed class PlanningService(
     TimeProvider clock
 )
 {
-    public static IReadOnlyList<int> MinutesPerDayOptions { get; } =
-    [30, 60, 120];
+    public async Task<PlanningSettings> ConfigureAsync(
+        Guid actor,
+        short[] minutes,
+        byte[] stamp,
+        CancellationToken ct
+    )
+    {
+        await session.RequireAsync(actor, "selfstudy.edit", ct);
+        if (
+            minutes.Length is < 1 or > 48
+            || minutes.Any(n => n is < 5 or > 480)
+            || minutes.Distinct().Count() != minutes.Length
+        )
+            throw new UseCaseException(
+                422,
+                "planning.invalid_minutes",
+                "Invalid daily budget."
+            );
+        await plans.SetAsync(minutes.Order().ToArray(), stamp, ct);
+        session.Audit(
+            actor,
+            "planning.configure",
+            "PlanningOptions",
+            "1",
+            null,
+            clock.GetUtcNow().UtcDateTime
+        );
+        await session.SaveAsync(ct);
+        return await plans.SettingsAsync(ct);
+    }
+
+    public async Task<StudyPlan> SetupAsync(
+        Guid learner,
+        byte start,
+        byte target,
+        short minutes,
+        byte[]? stamp,
+        CancellationToken ct
+    )
+    {
+        await using var tx = await session.BeginAsync(ct);
+        await RequireAsync(learner, ct);
+        if (
+            !(await plans.SettingsAsync(ct)).MinutesPerDayOptions.Contains(
+                minutes
+            )
+        )
+            throw new UseCaseException(
+                422,
+                "planning.invalid_minutes",
+                "Choose an available daily budget."
+            );
+        var active = await plans.ActiveAsync(learner, ct);
+        PlatformConcurrency.Check(active?.Stamp, stamp);
+        var now = clock.GetUtcNow().UtcDateTime;
+        foreach (
+            var path in (await plans.PublishedAsync(ct))
+                .Where(p =>
+                    p.Kind == "Level"
+                    && p.MinLevel <= start
+                    && p.MaxLevel == target
+                    && start < target
+                )
+                .OrderByDescending(p => p.MinLevel)
+                .ThenBy(p => p.Id)
+        )
+        {
+            await session.LockAsync($"path:{path.PathKey:D}", ct);
+            if ((await plans.PathAsync(path.Id, ct))?.State != "Live")
+                continue;
+            var remaining = await plans.RemainingAsync(
+                learner,
+                path.Id,
+                start,
+                target,
+                ct
+            );
+            if (remaining.Count == 0)
+                continue;
+            var profile = await profiles.LearnerAsync(learner, ct);
+            var preferences = new LearnerPreferences(
+                start,
+                target,
+                minutes,
+                Accent: profile?.Accent ?? "US",
+                Goal: profile?.Goal,
+                InRanking: profile?.InRanking ?? false,
+                AllowFriendRequests: profile?.AllowFriendRequests ?? true
+            );
+            if (profile == null)
+                profiles.Add(LearnerProfile.Onboard(learner, preferences, now));
+            else
+                profile.Change(preferences);
+            await session.SaveAsync(ct);
+            var plan = await ChooseAsync(
+                learner,
+                path.Id,
+                stamp,
+                ct,
+                remaining
+            );
+            await tx.CommitAsync(ct);
+            return plan;
+        }
+        throw new UseCaseException(
+            422,
+            "planning.no_matching_path",
+            "No published lessons match this goal."
+        );
+    }
 
     public async Task<IReadOnlyDictionary<byte, byte[]>> TargetsAsync(
         CancellationToken ct
@@ -55,7 +164,8 @@ public sealed class PlanningService(
         Guid learner,
         long pathId,
         byte[]? stamp,
-        CancellationToken ct
+        CancellationToken ct,
+        IReadOnlyList<PlannedLesson>? selected = null
     )
     {
         await using var tx = await session.BeginAsync(ct);
@@ -83,7 +193,7 @@ public sealed class PlanningService(
                 "planning.path_missing",
                 "Path not found."
             );
-        var lessons = await plans.LessonsAsync(pathId, ct);
+        var lessons = selected ?? await plans.LessonsAsync(pathId, ct);
         var startsOn =
             active != null
             || (await plans.TasksAsync(learner, day.StudyDate, ct)).Count > 0

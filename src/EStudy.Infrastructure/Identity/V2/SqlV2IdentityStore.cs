@@ -174,6 +174,7 @@ internal sealed class SqlV2IdentityStore(
             );
         var identity = new ClaimsIdentity(
             [
+                new Claim("estudy.browser", Guid.NewGuid().ToString("D")),
                 new Claim(
                     ClaimTypes.NameIdentifier,
                     snapshot.UserId.ToString("D")

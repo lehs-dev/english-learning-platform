@@ -799,11 +799,11 @@ CREATE TABLE [study].[XpEvents] (
     CONSTRAINT [CK_XpEvents_01] CHECK (
         ([Kind]='Lesson' AND [Points]=20) OR ([Kind]='Perfect' AND [Points]=10)
         OR ([Kind]='DueReview' AND [Points]=2)
-        OR ([Kind]='Daily' AND [Points]=15) OR ([Kind]='Reversal' AND [Points]<0)
+        OR ([Kind]='CheckIn' AND [Points]=15) OR ([Kind]='DailyPlan' AND [Points]=50) OR ([Kind]='Daily' AND [Points]=15) OR ([Kind]='Reversal' AND [Points]<0)
     ),
     CONSTRAINT [CK_XpEvents_02] CHECK (
         ([Kind] IN ('Lesson','Perfect') AND [LessonId] IS NOT NULL AND [AttemptId] IS NOT NULL)
-        OR ([Kind] IN ('Daily','DueReview','Reversal') AND [LessonId] IS NULL AND [AttemptId] IS NULL)
+        OR ([Kind] IN ('Daily','DailyPlan','CheckIn','DueReview','Reversal') AND [LessonId] IS NULL AND [AttemptId] IS NULL)
     ),
     CONSTRAINT [CK_XpEvents_04] CHECK (
         ([Kind]='DueReview' AND [ReviewId] IS NOT NULL) OR ([Kind]<>'DueReview' AND [ReviewId] IS NULL)
@@ -819,6 +819,8 @@ CREATE TABLE [study].[XpEvents] (
 );
 CREATE UNIQUE INDEX [UX_XpEvents_01_LearnerId] ON [study].[XpEvents] ([LearnerId], [LessonId]) WHERE [Kind]='Lesson';
 CREATE UNIQUE INDEX [UX_XpEvents_02_LearnerId] ON [study].[XpEvents] ([LearnerId], [StudyDate]) WHERE [Kind]='Daily';
+CREATE UNIQUE INDEX UX_XpEvents_CheckIn ON study.XpEvents(LearnerId,StudyDate) WHERE Kind='CheckIn';
+CREATE UNIQUE INDEX UX_XpEvents_DailyPlan ON study.XpEvents(LearnerId,StudyDate) WHERE Kind='DailyPlan';
 CREATE INDEX [IX_XpEvents_03_AwardedAt] ON [study].[XpEvents] ([AwardedAt], [LearnerId]);
 CREATE INDEX [IX_XpEvents_04_AttemptId] ON [study].[XpEvents] ([AttemptId]) WHERE [AttemptId] IS NOT NULL;
 CREATE UNIQUE INDEX [UX_XpEvents_05_Perfect] ON [study].[XpEvents] ([LearnerId], [LessonId]) WHERE [Kind]='Perfect';
@@ -1548,7 +1550,7 @@ BEGIN
             SELECT LearnerId,StudyDate FROM deleted WHERE CancelledAt IS NULL
         ) AS t
         JOIN study.XpEvents AS x WITH (HOLDLOCK) ON x.LearnerId=t.LearnerId AND x.StudyDate=t.StudyDate
-        WHERE x.Kind=''Daily''
+        WHERE x.Kind IN (''Daily'',''DailyPlan'')
     )
         THROW 51024, N''Tasks used for a daily XP award must be preserved.'', 1;
     IF EXISTS (
@@ -1573,6 +1575,11 @@ AFTER INSERT, UPDATE, DELETE
 AS
 BEGIN
     SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted i JOIN study.StudyDays d WITH (HOLDLOCK)
+          ON d.LearnerId=i.LearnerId AND d.StudyDate=i.StudyDate
+        WHERE i.Kind=''CheckIn'' AND (d.CheckedInAt IS NULL OR i.AwardedAt<d.CheckedInAt OR i.AwardedAt>=d.EndUtc)
+    ) THROW 51015, N''Check-in required.'', 1;
     IF EXISTS (SELECT 1 FROM deleted)
         THROW 51025, N''XP events are append-only. Insert a reversal to correct an award.'', 1;
     IF EXISTS (
@@ -1585,7 +1592,7 @@ BEGIN
         SELECT 1
         FROM inserted AS i
         JOIN study.StudyDays AS d WITH (HOLDLOCK) ON d.LearnerId=i.LearnerId AND d.StudyDate=i.StudyDate
-        WHERE i.Kind=''Daily'' AND (d.CheckedInAt IS NULL OR i.AwardedAt<d.CheckedInAt OR i.AwardedAt>=d.EndUtc OR NOT EXISTS (
+        WHERE i.Kind IN (''Daily'',''DailyPlan'') AND (d.CheckedInAt IS NULL OR i.AwardedAt<d.CheckedInAt OR i.AwardedAt>=d.EndUtc OR NOT EXISTS (
             SELECT 1 FROM study.vDailyProgress AS p WITH (HOLDLOCK)
             WHERE p.LearnerId=i.LearnerId AND p.StudyDate=i.StudyDate AND p.TaskCount>0 AND p.AllDone=1 AND p.LastCompletedAt<=i.AwardedAt
         ))

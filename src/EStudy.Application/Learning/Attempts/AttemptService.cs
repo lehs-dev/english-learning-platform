@@ -361,6 +361,7 @@ public sealed class AttemptService(
         var xp =
             kind == "Complete"
             && !repeatCompletion
+            && attempt.Intent != "Practice"
             && StudyModePolicy.CountsForStudy(material, attempt.Mode)
                 ? await awards.AwardCompletionAsync(
                     attempt,

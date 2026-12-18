@@ -16,7 +16,8 @@ internal sealed class PlatformCredentials(
         Guid id,
         string email,
         string password,
-        CancellationToken ct
+        CancellationToken ct,
+        bool bootstrapAdmin = false
     )
     {
         ct.ThrowIfCancellationRequested();
@@ -35,6 +36,7 @@ internal sealed class PlatformCredentials(
             Id = id,
             UserName = id.ToString("N"),
             Email = email.Trim(),
+            EmailConfirmed = bootstrapAdmin,
         };
         try
         {
