@@ -1,3 +1,4 @@
+import { partLabel } from './partLabel';
 import { WordSearch } from './WordSearch';
 import { Pronunciations } from './Pronunciations';
 import { useCollection } from '../../shared/api/useCollection';
@@ -23,22 +24,6 @@ function Sound({ id }: { id: string | null }) {
     <small>Chưa có âm mẫu</small>
   );
 }
-const grammarLabels = new Map(
-  Object.entries({
-    verb: 'Động từ',
-    noun: 'Danh từ',
-    adjective: 'Tính từ',
-    adverb: 'Trạng từ',
-    pronoun: 'Đại từ',
-    preposition: 'Giới từ',
-    conjunction: 'Liên từ',
-    determiner: 'Từ hạn định',
-    interjection: 'Thán từ',
-  })
-);
-const partLabel = (name: string) =>
-  grammarLabels.get(name.toLowerCase()) ?? name;
-
 function FeaturedWord() {
   const verbs = useQuery('listIrregularVerbs', { query: { limit: 1 } });
   return (

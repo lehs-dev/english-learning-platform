@@ -1,3 +1,4 @@
+import { partLabel } from './partLabel';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '../../shared/api/useQuery';
 import type { Schema } from '../../shared/api/v2';
@@ -172,6 +173,12 @@ export function LessonLookup({
       className="word-dialog"
       aria-label="Tra từ trong bài"
       onClose={close}
+      onKeyDown={e => {
+        if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          e.currentTarget.close();
+        }
+      }}
     >
       <div className="bar">
         <h2>Tra từ trong bài</h2>
@@ -197,7 +204,7 @@ export function LessonLookup({
               <Pronunciations word={w} />
               {w.groups.map((group, i) => (
                 <div key={i}>
-                  <b>{group.partOfSpeech}</b>
+                  <b>{partLabel(group.partOfSpeech)}</b>
                   {group.senses.slice(0, 2).map(s => (
                     <div key={s.senseId}>
                       <p>{s.meaningVi}</p>
