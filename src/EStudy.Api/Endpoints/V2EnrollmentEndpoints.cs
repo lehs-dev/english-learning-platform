@@ -515,6 +515,7 @@ internal static class V2EnrollmentEndpoints
             var d = await Details(c, row, true);
             return new[]
             {
+                "stamp",
                 "title",
                 "teacherName",
                 "description",

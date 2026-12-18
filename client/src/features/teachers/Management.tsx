@@ -628,7 +628,7 @@ function Course({
   const studio = can('lesson.edit.own') || can('lesson.publish.own');
   useVisibleRefresh(
     reload,
-    !tab && c.effectiveState === 'Pending' && !job.busy
+    !tab && c.effectiveState !== 'Archived' && !job.busy
   );
   const root = '#/manage/' + c.classId;
   return (

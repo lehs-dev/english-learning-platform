@@ -1003,18 +1003,44 @@ function Moderation() {
     ['comment.moderate.all', 'Xem bình luận'],
   ];
   const [action, set] = useState(choices.findIndex(([p]) => can(p)));
+  const [target, setTarget] = useState('');
+  const lookup = action <= 1 && can('class.approve');
+  const details = useQuery(
+    'getClassReviewDetail',
+    lookup && /^[1-9][0-9]{0,18}$/.test(target)
+      ? { path: { classId: target } }
+      : null
+  );
   return (
     <form
       onSubmit={e => {
         const get = fields(e),
           id = get('id'),
-          expectedStamp = get('stamp'),
+          expectedStamp = lookup ? (details.value?.stamp ?? '') : get('stamp'),
           reason = get('reason');
+        if (action < 5 && !expectedStamp) return;
         if (action <= 1)
-          job.run('setClassVisibility', {
-            path: { classId: id },
-            body: { expectedStamp, reason, hidden: action === 0 },
-          });
+          job.run(
+            'setClassVisibility',
+            {
+              path: { classId: id },
+              body: { expectedStamp, reason, hidden: action === 0 },
+            },
+            () => {
+              job.notify(
+                action === 0
+                  ? 'Đã ẩn lớp #' + id + '.'
+                  : 'Đã hiện lớp #' +
+                      id +
+                      '. Giảng viên cần mở lại đăng ký để nhận học viên mới.'
+              );
+              details.reload();
+            },
+            error => {
+              if (error.code === 'resource.changed') details.reload();
+              return false;
+            }
+          );
         if (action === 2 || action === 3)
           job.run('setLessonVisibility', {
             path: { lessonId: id },
@@ -1039,7 +1065,12 @@ function Moderation() {
       <select
         aria-label="Thao tác"
         value={action}
-        onChange={e => set(Number(e.target.value))}
+        disabled={job.busy}
+        onChange={e => {
+          set(Number(e.target.value));
+          setTarget('');
+          job.notify('');
+        }}
       >
         {choices.map(
           ([p, label], i) =>
@@ -1063,9 +1094,24 @@ function Moderation() {
         <input
           required
           name="id"
-          pattern="[1-9][0-9]*"
+          value={target}
+          onChange={e => {
+            setTarget(e.target.value);
+            job.notify('');
+          }}
+          disabled={job.busy}
+          pattern="[1-9][0-9]{0,18}"
         />
       </label>
+      {lookup && (
+        <Remote data={details}>
+          {row => (
+            <p>
+              {row.title} · {row.teacherName}
+            </p>
+          )}
+        </Remote>
+      )}
       {action === 7 ? (
         <label>
           Mã bài
@@ -1092,7 +1138,7 @@ function Moderation() {
               />
             </label>
           )}
-          {action < 5 && (
+          {action < 5 && !lookup && (
             <label>
               Stamp hiện tại
               <input
@@ -1104,7 +1150,9 @@ function Moderation() {
         </>
       )}
       <Status job={job} />
-      <button disabled={job.busy}>Thực hiện</button>
+      <button disabled={job.busy || (lookup && !details.value?.stamp)}>
+        Thực hiện
+      </button>
     </form>
   );
 }

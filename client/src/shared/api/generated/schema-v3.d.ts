@@ -371,6 +371,7 @@ export interface operations {
             lessons: number;
             maxLevel: string;
             minLevel: string;
+            stamp: string;
             teacherName: string;
             title: string;
             topicName: string;

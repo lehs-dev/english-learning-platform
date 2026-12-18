@@ -411,6 +411,10 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "stamp": {
+                      "type": "string",
+                      "maxLength": 10000
+                    },
                     "title": {
                       "type": "string",
                       "maxLength": 10000
@@ -446,6 +450,7 @@
                     }
                   },
                   "required": [
+                    "stamp",
                     "title",
                     "description",
                     "teacherName",
