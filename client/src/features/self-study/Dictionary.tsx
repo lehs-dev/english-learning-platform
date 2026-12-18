@@ -572,6 +572,7 @@ function DueCard({
         {card.dueAt && ' · ' + new Date(card.dueAt).toLocaleString('vi')}
       </small>
       <FlipCard
+        autoFocus
         back={back}
         turn={() => flip(!back)}
         english={card.english}

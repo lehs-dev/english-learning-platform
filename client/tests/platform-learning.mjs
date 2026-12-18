@@ -499,6 +499,7 @@ export async function firstLesson({
   assert.deepEqual(a, b);
   assert.equal(a.completedTaskId, start.studyTaskId);
   assert.equal(a.xpAwarded, 80);
+  assert.equal((await learn(url)).attempt.xpAwarded, 80);
   assert.deepEqual(a.grants.map(g => g.points).sort(), [10, 20, 50]);
   const xp = await learn('me/xp');
   assert.equal(xp.totalXp, 95);
@@ -531,6 +532,13 @@ export async function firstLesson({
     );
     if (intent === 'Test')
       await learn(submit, { ...data, kind: 'Reveal' }, 422);
+    if (intent === 'Study') {
+      const help = await learn(submit, { ...data, kind: 'Hint' });
+      assert.ok(help.feedback);
+      assert.equal(help.solution, null);
+      data.expectedStamp = help.stamp;
+      assert.equal((await learn(item)).blocks[0].hint, help.feedback);
+    } else await learn(submit, { ...data, kind: 'Hint' }, 422);
     const wrong = await learn(submit, {
       ...data,
       kind: 'Answer',

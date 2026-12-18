@@ -878,6 +878,21 @@ function BlockEditor({
             onChange={e => change({ ...b, textVi: e.target.value })}
           />
         </label>
+        {['Quiz', 'Typing', 'Translation'].includes(b.kind) && (
+          <label>
+            Gợi ý riêng (tùy chọn)
+            <input
+              maxLength={800}
+              value={b.hint ?? ''}
+              onChange={e =>
+                change({
+                  ...b,
+                  hint: e.target.value.trim() ? e.target.value : undefined,
+                })
+              }
+            />
+          </label>
+        )}
         {b.kind === 'Quiz' && (
           <>
             {b.choices.map((c, i) => (

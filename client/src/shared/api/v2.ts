@@ -198,7 +198,7 @@ export async function request<O extends Operation>(
     else if (
       id !== 'getSession' &&
       id !== 'login' &&
-      (error.code === 'session.expired' || error.status === 403)
+      (error.code === 'session.expired' || error.status === 401)
     )
       sessionEvents.dispatchEvent(new Event('invalidate'));
     throw error;

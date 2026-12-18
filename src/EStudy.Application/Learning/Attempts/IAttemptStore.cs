@@ -18,6 +18,11 @@ public interface IAttemptStore
         long lessonId,
         CancellationToken ct
     );
+    Task<string?> CompletionReceiptAsync(
+        Guid learnerId,
+        long attemptId,
+        CancellationToken ct
+    );
     Task<AttemptAction?> ReceiptAsync(
         Guid learnerId,
         string requestKey,

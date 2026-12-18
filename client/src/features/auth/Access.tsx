@@ -286,14 +286,6 @@ export function Access({
             <div className="access-password">
               <div className="bar">
                 <label htmlFor="entry-password">Mật khẩu</label>
-                {signin && (
-                  <a
-                    href="#/forgot"
-                    onClick={changeView}
-                  >
-                    Quên mật khẩu?
-                  </a>
-                )}
               </div>
               <div className="access-input">
                 <AccessIcon kind="password" />
@@ -317,6 +309,14 @@ export function Access({
                   <AccessIcon kind={visible ? 'hide' : 'eye'} />
                 </button>
               </div>
+              {signin && (
+                <a
+                  href="#/forgot"
+                  onClick={changeView}
+                >
+                  Quên mật khẩu?
+                </a>
+              )}
               {errorFor('password')}
             </div>
           )}

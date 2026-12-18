@@ -44,15 +44,24 @@ export function useEvents() {
     });
     const seen = new Set<string>();
     let disconnected = false;
+    const controller = new AbortController();
     source.onerror = () => {
       disconnected = true;
-      request('getSession', {})
+      request('getSession', { signal: controller.signal })
         .then(s => {
-          if (s.userId !== user.userId || s.stamp !== user.stamp)
+          if (
+            !controller.signal.aborted &&
+            (s.userId !== user.userId ||
+              s.accountKind !== user.accountKind ||
+              s.onboardingRequired !== user.onboardingRequired ||
+              !s.emailVerified ||
+              [...s.permissions].sort().join() !==
+                [...user.permissions].sort().join())
+          )
             sessionEvents.dispatchEvent(new Event('invalidate'));
         })
         .catch(e => {
-          if ([401, 403].includes(e.status))
+          if (!controller.signal.aborted && [401, 403].includes(e.status))
             sessionEvents.dispatchEvent(new Event('invalidate'));
         });
     };
@@ -99,6 +108,7 @@ export function useEvents() {
       source.addEventListener(kind, receive as EventListener);
     events.addEventListener('read', refresh);
     return () => {
+      controller.abort();
       source.close();
       events.removeEventListener('read', refresh);
     };

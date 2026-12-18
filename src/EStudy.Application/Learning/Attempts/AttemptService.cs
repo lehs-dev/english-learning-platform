@@ -254,8 +254,19 @@ public sealed class AttemptService(
         );
         var results = await store.ResultsAsync(attempt.Id, ct);
         var byBlock = results.ToDictionary(result => result.BlockId);
+        // The original receipt includes any daily award. A later completion retry can award zero.
+        var snapshot = Response(attempt, attempt.Evaluate(material, results));
+        if (
+            attempt.State == "Completed"
+            && await store.CompletionReceiptAsync(learnerId, attemptId, ct)
+                is string receipt
+        )
+            snapshot = snapshot with
+            {
+                XpAwarded = DeserializeReceipt(receipt).XpAwarded,
+            };
         var view = new AttemptView(
-            Response(attempt, attempt.Evaluate(material, results)),
+            snapshot,
             material.Title,
             attempt.Mode,
             attempt.Intent,
@@ -395,7 +406,7 @@ public sealed class AttemptService(
                 var block = material.Block(blockId);
                 feedback = kind switch
                 {
-                    "Hint" => block.Hint,
+                    "Hint" => block.StudyHint,
                     "Reveal" => block.Solution(attempt.Mode),
                     "Answer" when attempt.Intent != "Test" => block.Explanation,
                     _ => null,
@@ -565,10 +576,12 @@ public sealed class AttemptService(
                 "learning.conflicting_request",
                 "This request key was already used for a different command."
             );
-        return JsonSerializer.Deserialize<AttemptResponse>(
-            recorded.ResponseJson
-        ) ?? throw new InvalidOperationException("Unreadable attempt receipt.");
+        return DeserializeReceipt(recorded.ResponseJson);
     }
+
+    private static AttemptResponse DeserializeReceipt(string json) =>
+        JsonSerializer.Deserialize<AttemptResponse>(json)
+        ?? throw new InvalidOperationException("Unreadable attempt receipt.");
 
     private async Task RecordAsync(
         LearningAttempt attempt,

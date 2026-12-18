@@ -76,7 +76,7 @@ public sealed record AttemptBlockView(
             result?.TryCount ?? 0,
             answered,
             hide ? null : result?.IsCorrect,
-            !hide && result?.HintUsed == true ? block.Hint : null,
+            !hide && result?.HintUsed == true ? block.StudyHint : null,
             solution ? block.Solution(attempt.Mode) : null,
             !hide && answered ? block.Explanation : null
         );

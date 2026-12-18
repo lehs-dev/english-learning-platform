@@ -372,12 +372,14 @@ export function Publishing() {
   const [selected, open] =
     useState<Result<'listPathDrafts'>['items'][number]>();
   const [revision, reload] = useState(0);
+  const [confirming, confirmPath] = useState<string>();
   const topics = useQuery(
     'listEditorialTopics',
     real && can('selfstudy.edit') ? {} : null
   );
   const selectedGroup = (key: string) => selected?.groups[Number(key)];
   function saved(row: Schema['PathVersion']) {
+    confirmPath(undefined);
     set(row);
     reload(x => x + 1);
     open(undefined);
@@ -423,7 +425,8 @@ export function Publishing() {
                       disabled={job.busy}
                       className="primary"
                       onClick={() => {
-                        if (confirm('Xuất bản ' + d.title + '?'))
+                        if (confirming !== d.stamp) confirmPath(d.stamp);
+                        else
                           job.run(
                             'publishPath',
                             {
@@ -437,10 +440,26 @@ export function Publishing() {
                           );
                       }}
                     >
-                      Xuất bản
+                      {confirming === d.stamp
+                        ? 'Xác nhận xuất bản ' + d.title
+                        : 'Xuất bản'}
                     </button>
                   )}
                 </div>
+                {confirming === d.stamp && (
+                  <div
+                    className="bar"
+                    role="status"
+                  >
+                    Phiên bản này sẽ được phát hành cho học viên.{' '}
+                    <button
+                      disabled={job.busy}
+                      onClick={() => confirmPath(undefined)}
+                    >
+                      Hủy
+                    </button>
+                  </div>
+                )}
                 <details>
                   <summary>Nội dung bản nháp</summary>
                   {d.groups.map((g, i) => (
