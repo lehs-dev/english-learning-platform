@@ -39,8 +39,13 @@ public sealed class StudyPlan
         {
             LearnerId = profile.UserId,
             PathId = path.Id,
-            StartLevel = profile.CurrentLevel,
-            GoalLevel = profile.TargetLevel,
+            // The plan stores the first CEFR band. A beginner has no attained level.
+            StartLevel = profile.CurrentLevel ?? 1,
+            GoalLevel = profile.TargetLevel
+                ?? throw new DomainException(
+                    "planning.empty",
+                    "Choose a target."
+                ),
             DailyMinutes = profile.MinutesPerDay,
             StartsOn = startsOn,
             CreatedAt = utc,

@@ -11,5 +11,7 @@ public sealed record TaskProgress(
     DateTime? CompletedAt,
     DateOnly? CompletedOn,
     string Title,
-    byte[] Stamp
+    byte[] Stamp,
+    long? ReplacesTaskId,
+    bool Exempt
 );

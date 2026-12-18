@@ -82,7 +82,15 @@ try {
   assert(target, 'PlatformV2 did not start');
   vite = await createServer({
     mode: 'development',
-    server: { host, port: 5198, strictPort: true, proxy: { '/api': target } },
+    cacheDir: 'node_modules/.vite-platform-tests',
+    server: {
+      hmr: false,
+      watch: { ignored: ['**/*'] },
+      host,
+      port: 5198,
+      strictPort: true,
+      proxy: { '/api': target },
+    },
   });
   await vite.listen();
   browser = await chromium.launch();
@@ -137,8 +145,9 @@ try {
   await submit();
   await page.getByRole('heading', { name: 'Lập lịch học của bạn' }).waitFor();
   await page
-    .getByText('Chưa có lộ trình được phát hành.', { exact: false })
+    .getByText('Chưa có chặng mới phù hợp.', { exact: false })
     .waitFor();
+  await page.getByRole('button', { name: 'Học tự do, lập lịch sau' }).waitFor();
   const classes = await page.request.get(
     origin + '/api/v2/classes?limit=4&cefr=A1'
   );
@@ -170,7 +179,8 @@ try {
     .first()
     .waitFor();
   assert.equal((await page.request.get(origin + '/api/v2/me')).status(), 401);
-  assert.deepEqual(failures, []);
+  // Deliberate attempt conflict when resuming a scheduled lesson from the library.
+  assert.deepEqual(failures, [['/api/v2/attempts', 409]]);
   assert.deepEqual(
     definitions.filter(o => !seen.has(o.id)).map(o => o.id),
     []

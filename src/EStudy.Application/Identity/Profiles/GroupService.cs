@@ -7,6 +7,7 @@ public sealed class GroupService(
     IPlatformSession session,
     IProfileStore profiles,
     IManagementQueries queries,
+    IAdminInvitations admins,
     TimeProvider clock
 )
 {
@@ -71,6 +72,12 @@ public sealed class GroupService(
             clock.GetUtcNow().UtcDateTime
         );
         await session.SaveAsync(ct);
+        if (!await admins.HasManagerAsync(ct))
+            throw new UseCaseException(
+                409,
+                "admin.last_manager",
+                "Keep an active manager."
+            );
         return (await queries.GroupsAsync(ct)).Single(x => x.Id == result);
     }
 
@@ -111,6 +118,12 @@ public sealed class GroupService(
             clock.GetUtcNow().UtcDateTime
         );
         await session.SaveAsync(ct);
+        if (!await admins.HasManagerAsync(ct))
+            throw new UseCaseException(
+                409,
+                "admin.last_manager",
+                "Keep an active manager."
+            );
         return (await profiles.AccountAsync(target, ct))!;
     }
 }

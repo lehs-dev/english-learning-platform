@@ -213,7 +213,7 @@ internal static class V2PlanningEndpoints
     {
         if (p == null)
             return null;
-        var rows = tasks.Where(t => t.PlanId == p.Id).ToList();
+        var rows = tasks.Where(t => !t.Exempt && t.PlanId == p.Id).ToList();
         var end = rows.Select(r => r.StudyDate)
             .DefaultIfEmpty(p.StartsOn)
             .Max();
@@ -226,7 +226,9 @@ internal static class V2PlanningEndpoints
             goalLevel = Level(p.GoalLevel),
             p.DailyMinutes,
             totalMinutes = rows.Sum(r => r.BudgetMinutes),
-            scheduledDays = end.DayNumber - p.StartsOn.DayNumber + 1,
+            scheduledDays = rows.Count == 0
+                ? 0
+                : end.DayNumber - p.StartsOn.DayNumber + 1,
             estimatedEndDate = end,
             state = p.StartsOn > c.Command.Today && p.State == "Active"
                 ? "Scheduled"
@@ -236,17 +238,14 @@ internal static class V2PlanningEndpoints
     }
 
     private static string Timing(TaskProgress t, DateOnly day) =>
-        t.CompletedOn is { } whenDone
-            ? whenDone < t.StudyDate
-                ? "Early"
-                : whenDone == t.StudyDate
-                    ? "OnTime"
-                    : "Late"
-            : t.StudyDate == day
-                ? "Today"
-                : t.StudyDate < day
-                    ? "Overdue"
-                    : "Upcoming";
+        t.Exempt ? "Exempt"
+        : t.CompletedOn is { } whenDone
+            ? whenDone < t.StudyDate ? "Early"
+                : whenDone == t.StudyDate ? "OnTime"
+                : "Late"
+        : t.StudyDate == day ? "Today"
+        : t.StudyDate < day ? "Overdue"
+        : "Upcoming";
 
     private static object Row(TaskProgress t, DateOnly day) =>
         new
@@ -258,7 +257,7 @@ internal static class V2PlanningEndpoints
             t.StudyDate,
             t.SortNo,
             t.BudgetMinutes,
-            replacesTaskId = (string?)null,
+            replacesTaskId = Str(t.ReplacesTaskId),
             t.Stamp,
             completedAttemptId = Str(t.CompletedAttemptId),
             completedAt = Utc(t.CompletedAt),

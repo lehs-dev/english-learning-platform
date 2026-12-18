@@ -9,7 +9,9 @@ public sealed class AccountService(
     IProfileStore store,
     IPlatformCredentials credentials,
     StudyCalendar calendar,
-    TimeProvider clock
+    TimeProvider clock,
+    IAdminInvitations? admins = null,
+    IWorkspaceStore? spaces = null
 )
 {
     public Task<AccountProfile> RegisterAsync(
@@ -137,6 +139,8 @@ public sealed class AccountService(
     )
     {
         await using var tx = await session.BeginAsync(ct);
+        if (admins != null)
+            await session.LockAsync("platform:groups", ct);
         await session.LockAsync($"learner:{target:D}", ct);
         await session.RequireAsync(admin, "admin.access", ct);
         var account = await store.AccountAsync(target, ct)
@@ -161,6 +165,16 @@ public sealed class AccountService(
             )
         );
         await session.SaveAsync(ct);
+        if (
+            admins != null
+            && account.AccountKind == "Admin"
+            && !await admins.HasManagerAsync(ct)
+        )
+            throw new UseCaseException(
+                409,
+                "admin.last_manager",
+                "Keep an active manager."
+            );
         await tx.CommitAsync(ct);
         return account;
     }
@@ -239,9 +253,11 @@ public sealed class AccountService(
                 "Application not found."
             );
         PlatformConcurrency.Check(teacher.Stamp, stamp);
+        var promotion = teacher.State == "Pending";
+        var dual = spaces != null && await spaces.HasOptedInAsync(target, ct);
         if (
-            account.AccountKind
-            != (teacher.State == "Pending" ? "Learner" : "Teacher")
+            account.AccountKind != (promotion ? "Learner" : "Teacher")
+            && !(dual && account.AccountKind == "Learner")
         )
             throw new UseCaseException(
                 409,
@@ -252,7 +268,16 @@ public sealed class AccountService(
         await session.SaveAsync(ct);
         // SQL changes the account, membership, security stamp and audit atomically.
         var result = await ActiveAsync(target, ct);
-        if (decision == "Active" && result.AccountKind != "Teacher")
+        if (dual && decision == "Suspended" && result.AccountKind == "Teacher")
+        {
+            await spaces!.ChangeAsync(target, "Learner", result.Stamp, ct);
+            result = await ActiveAsync(target, ct);
+        }
+        if (
+            promotion
+            && decision == "Active"
+            && result.AccountKind != "Teacher"
+        )
             throw new UseCaseException(
                 409,
                 "teacher.promotion_failed",

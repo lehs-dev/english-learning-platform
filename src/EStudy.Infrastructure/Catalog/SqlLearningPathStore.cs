@@ -8,6 +8,19 @@ namespace EStudy.Infrastructure.Catalog;
 internal sealed class SqlLearningPathStore(PlatformDbContext db)
     : ILearningPathStore
 {
+    public Task<List<LearningPathVersion>> DraftsAsync(CancellationToken ct) =>
+        db.Set<LearningPathVersion>()
+            .AsNoTracking()
+            .Where(x =>
+                x.State == "Draft"
+                && !db.Set<LearningPathVersion>()
+                    .Any(y =>
+                        y.PathKey == x.PathKey && y.VersionNo > x.VersionNo
+                    )
+            )
+            .OrderByDescending(x => x.Id)
+            .ToListAsync(ct);
+
     public Task<LearningPathVersion?> LatestAsync(
         Guid key,
         CancellationToken ct

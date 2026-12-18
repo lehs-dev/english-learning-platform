@@ -1,4 +1,11 @@
-import type { V2Components, V2Operations, V2Paths } from './client.ts';
+import type {
+  V2Components,
+  V2Operations as Frozen,
+  V2Paths as Paths,
+} from './client.ts';
+import type { operations, paths } from './generated/schema-v3.d.ts';
+type V2Operations = Frozen & operations;
+type V2Paths = Paths & paths;
 export type Schema = V2Components['schemas'];
 export type Operation = keyof V2Operations;
 declare const __ROUTES__: Record<
@@ -18,11 +25,13 @@ type Body<O extends Operation> = V2Operations[O] extends {
       ? { body: Omit<F, 'file'> & { file: File } }
       : never
   : { body?: never };
-type Match<O extends Operation> = V2Operations[O]['parameters'] extends {
-  header: { 'If-Match': string };
-}
-  ? { stamp: string }
-  : { stamp?: never };
+type Match<O extends Operation> = O extends 'createPathVersion'
+  ? { stamp?: string }
+  : V2Operations[O]['parameters'] extends {
+        header: { 'If-Match': string };
+      }
+    ? { stamp: string }
+    : { stamp?: never };
 export type Input<O extends Operation> = Param<O, 'path'> &
   Param<O, 'query'> &
   Body<O> &
@@ -67,6 +76,8 @@ const errors: Record<string, string> = {
   'class.enrollment_changed': 'Ghi danh đã thay đổi. Hãy mở lại lớp.',
   'learning.device_in_use': 'Thiết bị khác đang học.',
   'rate.limited': 'Thao tác quá nhanh. Vui lòng đợi.',
+  'admin.last_manager':
+    'Cần giữ ít nhất một quản trị viên có quyền quản lý tài khoản và phân quyền.',
   'server.unavailable': 'Máy chủ chưa sẵn sàng.',
   'validation.failed': 'Vui lòng kiểm tra thông tin đã nhập.',
 };

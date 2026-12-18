@@ -1,3 +1,4 @@
+import { KnowledgeEditor } from '../staff/KnowledgeEditor';
 import { SkillArt } from '../../shared/ui/SkillArt';
 import { artFor } from '../learner/lessonLabels';
 import { useRef, useState, useEffect } from 'react';
@@ -399,285 +400,306 @@ function Editor({
   if (versionId && !data.value)
     return <Remote data={data}>{() => null}</Remote>;
   return (
-    <form
-      onSubmit={e => {
-        e.preventDefault();
-        if (!edit || conflict) return;
-        const body = {
-          ...base,
-          blocks: blocks.map(block => {
-            const copy = { ...block };
-            if ('textEn' in copy && !copy.textEn?.trim()) delete copy.textEn;
-            if ('textVi' in copy && !copy.textVi?.trim()) delete copy.textVi;
-            return copy;
-          }),
-        };
-        if (lesson.draftVersionId && expectedStamp)
-          job.run(
-            'replaceDraft',
-            {
-              path: { lessonId, versionId: lesson.draftVersionId },
-              body: { ...body, expectedStamp },
-            },
-            save,
-            e => {
-              if (e.code === 'resource.changed') mark(true);
-              return false;
-            }
-          );
-        else job.run('createDraft', { path, body }, save);
-      }}
-    >
-      <div className="bar">
-        <h2>
-          <SkillArt kind={artFor(lesson.module)} />
-          {base.title || 'Bài học mới'}
-        </h2>
-        <small>
-          Bài #{lessonId} · {blocks.length} phần{' '}
-          {data.value && ' · Phiên bản ' + data.value.version.versionNo}
-        </small>
-      </div>
-      <fieldset
-        className="stack"
-        disabled={!edit || job.busy}
-      >
-        <label>
-          Tiêu đề
-          <input
-            required
-            value={base.title}
-            onChange={e => patch({ title: e.target.value })}
+    <>
+      {import.meta.env.MODE !== 'mock' &&
+        edit &&
+        !draft &&
+        !lesson.classId &&
+        lesson.draftVersionId &&
+        expectedStamp &&
+        can('selfstudy.edit') && (
+          <KnowledgeEditor
+            key={lesson.draftVersionId}
+            lessonId={lessonId}
+            versionId={lesson.draftVersionId}
+            blocks={blocks}
+            stamp={expectedStamp}
+            module={lesson.module}
+            refresh={data.reload}
           />
-        </label>
+        )}
+      <form
+        onSubmit={e => {
+          e.preventDefault();
+          if (!edit || conflict) return;
+          const body = {
+            ...base,
+            blocks: blocks.map(block => {
+              const copy = { ...block };
+              if ('textEn' in copy && !copy.textEn?.trim()) delete copy.textEn;
+              if ('textVi' in copy && !copy.textVi?.trim()) delete copy.textVi;
+              return copy;
+            }),
+          };
+          if (lesson.draftVersionId && expectedStamp)
+            job.run(
+              'replaceDraft',
+              {
+                path: { lessonId, versionId: lesson.draftVersionId },
+                body: { ...body, expectedStamp },
+              },
+              save,
+              e => {
+                if (e.code === 'resource.changed') mark(true);
+                return false;
+              }
+            );
+          else job.run('createDraft', { path, body }, save);
+        }}
+      >
         <div className="bar">
-          <label>
-            Trình độ
-            <select
-              value={base.cefr}
-              onChange={e => patch({ cefr: e.target.value as Schema['Level'] })}
-            >
-              {levels.map(l => (
-                <option key={l}>{l}</option>
-              ))}
-            </select>
-          </label>
-          {!lesson.classId && (
-            <>
-              <label>
-                Phút dự kiến
-                <input
-                  type="number"
-                  min="0"
-                  value={base.minutes}
-                  onChange={e => patch({ minutes: Number(e.target.value) })}
-                />
-              </label>
-              <label>
-                Hoàn thành
-                <select
-                  value={base.completionRule}
-                  onChange={e =>
-                    patch({
-                      completionRule: e.target
-                        .value as Schema['CompletionRule'],
-                    })
-                  }
-                >
-                  <option value="Manual">Tự xác nhận</option>
-                  <option value="AllRequired">Nộp đủ câu</option>
-                  <option value="CardsOrQuiz">Thẻ hoặc trắc nghiệm</option>
-                </select>
-              </label>
-              <label>
-                Mã chủ đề, cách nhau bằng dấu phẩy
-                <input
-                  defaultValue={base.topicIds.join(',')}
-                  onChange={e =>
-                    patch({
-                      topicIds: e.target.value
-                        .split(',')
-                        .map(s => s.trim())
-                        .filter(Boolean),
-                    })
-                  }
-                />
-              </label>
-            </>
-          )}
+          <h2>
+            <SkillArt kind={artFor(lesson.module)} />
+            {base.title || 'Bài học mới'}
+          </h2>
+          <small>
+            Bài #{lessonId} · {blocks.length} phần{' '}
+            {data.value && ' · Phiên bản ' + data.value.version.versionNo}
+          </small>
         </div>
-        {blocks.map((b, i) => (
-          <article key={i + b.kind}>
-            <div className="bar">
-              <h3>
-                <SkillArt
-                  kind={
-                    b.kind === 'Quiz'
-                      ? 'Grammar'
-                      : b.kind === 'Video'
-                        ? 'Video'
-                        : b.kind === 'Document'
-                          ? 'Reading'
-                          : artFor(lesson.module)
-                  }
-                />
-                Phần {i + 1} · {types[b.kind]}
-              </h3>
-              {edit && (
-                <>
-                  <button
-                    type="button"
-                    disabled={!i}
-                    onClick={() => {
-                      const copy = blocks.slice();
-                      copy.splice(i, 1);
-                      copy.splice(i - 1, 0, b);
-                      patch({ blocks: copy });
-                    }}
-                  >
-                    ↑ Đưa lên
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      patch({ blocks: blocks.filter((_, j) => j !== i) })
+        <fieldset
+          className="stack"
+          disabled={!edit || job.busy}
+        >
+          <label>
+            Tiêu đề
+            <input
+              required
+              value={base.title}
+              onChange={e => patch({ title: e.target.value })}
+            />
+          </label>
+          <div className="bar">
+            <label>
+              Trình độ
+              <select
+                value={base.cefr}
+                onChange={e =>
+                  patch({ cefr: e.target.value as Schema['Level'] })
+                }
+              >
+                {levels.map(l => (
+                  <option key={l}>{l}</option>
+                ))}
+              </select>
+            </label>
+            {!lesson.classId && (
+              <>
+                <label>
+                  Phút dự kiến
+                  <input
+                    type="number"
+                    min="0"
+                    value={base.minutes}
+                    onChange={e => patch({ minutes: Number(e.target.value) })}
+                  />
+                </label>
+                <label>
+                  Hoàn thành
+                  <select
+                    value={base.completionRule}
+                    onChange={e =>
+                      patch({
+                        completionRule: e.target
+                          .value as Schema['CompletionRule'],
+                      })
                     }
                   >
-                    Xóa phần
-                  </button>
-                </>
-              )}
-            </div>
-            <BlockEditor
-              block={b}
-              change={x => replace(i, x)}
-              edit={edit}
-            />
-            {!lesson.classId && (
-              <label className="option">
-                <input
-                  type="checkbox"
-                  checked={b.required}
-                  onChange={e =>
-                    replace(i, { ...b, required: e.target.checked })
-                  }
-                />
-                Bắt buộc
-              </label>
+                    <option value="Manual">Tự xác nhận</option>
+                    <option value="AllRequired">Nộp đủ câu</option>
+                    <option value="CardsOrQuiz">Thẻ hoặc trắc nghiệm</option>
+                  </select>
+                </label>
+                <label>
+                  Mã chủ đề, cách nhau bằng dấu phẩy
+                  <input
+                    defaultValue={base.topicIds.join(',')}
+                    onChange={e =>
+                      patch({
+                        topicIds: e.target.value
+                          .split(',')
+                          .map(s => s.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                  />
+                </label>
+              </>
             )}
-          </article>
-        ))}
-        {edit && (
-          <div className="bar add-block">
-            {(Object.keys(types) as Block['kind'][])
-              .filter(
-                k =>
-                  !lesson.classId || ['Document', 'Video', 'Quiz'].includes(k)
-              )
-              .map(k => (
-                <button
-                  type="button"
-                  key={k}
-                  onClick={() => patch({ blocks: [...blocks, blank(k)] })}
-                >
-                  + {types[k]}
-                </button>
-              ))}
           </div>
-        )}
-      </fieldset>
-      <Status job={job} />
-      {conflict && (
-        <>
-          <p>Bản đang soạn được giữ tại đây. Đối chiếu trước khi lưu lại.</p>
-          <button
-            type="button"
-            onClick={() => {
-              data.reload();
-              mark(false);
-            }}
-          >
-            Đọc phiên bản mới để đối chiếu
-          </button>
-        </>
-      )}
-      {draft && data.value && (
-        <details>
-          <summary>Nội dung đã lưu trên máy chủ</summary>
-          {data.value.draft.title}
-          {data.value.draft.blocks.map((b, i) => (
-            <BlockEditor
-              key={i}
-              block={b}
-              edit={false}
-              change={() => {}}
-            />
+          {blocks.map((b, i) => (
+            <article key={i + b.kind}>
+              <div className="bar">
+                <h3>
+                  <SkillArt
+                    kind={
+                      b.kind === 'Quiz'
+                        ? 'Grammar'
+                        : b.kind === 'Video'
+                          ? 'Video'
+                          : b.kind === 'Document'
+                            ? 'Reading'
+                            : artFor(lesson.module)
+                    }
+                  />
+                  Phần {i + 1} · {types[b.kind]}
+                </h3>
+                {edit && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!i}
+                      onClick={() => {
+                        const copy = blocks.slice();
+                        copy.splice(i, 1);
+                        copy.splice(i - 1, 0, b);
+                        patch({ blocks: copy });
+                      }}
+                    >
+                      ↑ Đưa lên
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        patch({ blocks: blocks.filter((_, j) => j !== i) })
+                      }
+                    >
+                      Xóa phần
+                    </button>
+                  </>
+                )}
+              </div>
+              <BlockEditor
+                block={b}
+                change={x => replace(i, x)}
+                edit={edit}
+              />
+              {!lesson.classId && (
+                <label className="option">
+                  <input
+                    type="checkbox"
+                    checked={b.required}
+                    onChange={e =>
+                      replace(i, { ...b, required: e.target.checked })
+                    }
+                  />
+                  Bắt buộc
+                </label>
+              )}
+            </article>
           ))}
-        </details>
-      )}
-      {edit && (
-        <button
-          className="primary"
-          disabled={
-            job.busy ||
-            !blocks.length ||
-            conflict ||
-            blocks.some(b => 'assetId' in b && b.assetId === '')
-          }
-        >
-          Lưu bản nháp
-        </button>
-      )}
-      {can('lesson.hide') &&
-        versionId &&
-        expectedStamp &&
-        data.value?.version.state === 'Live' && (
+          {edit && (
+            <div className="bar add-block">
+              {(Object.keys(types) as Block['kind'][])
+                .filter(
+                  k =>
+                    !lesson.classId || ['Document', 'Video', 'Quiz'].includes(k)
+                )
+                .map(k => (
+                  <button
+                    type="button"
+                    key={k}
+                    onClick={() => patch({ blocks: [...blocks, blank(k)] })}
+                  >
+                    + {types[k]}
+                  </button>
+                ))}
+            </div>
+          )}
+        </fieldset>
+        <Status job={job} />
+        {conflict && (
+          <>
+            <p>Bản đang soạn được giữ tại đây. Đối chiếu trước khi lưu lại.</p>
+            <button
+              type="button"
+              onClick={() => {
+                data.reload();
+                mark(false);
+              }}
+            >
+              Đọc phiên bản mới để đối chiếu
+            </button>
+          </>
+        )}
+        {draft && data.value && (
+          <details>
+            <summary>Nội dung đã lưu trên máy chủ</summary>
+            {data.value.draft.title}
+            {data.value.draft.blocks.map((b, i) => (
+              <BlockEditor
+                key={i}
+                block={b}
+                edit={false}
+                change={() => {}}
+              />
+            ))}
+          </details>
+        )}
+        {edit && (
+          <button
+            className="primary"
+            disabled={
+              job.busy ||
+              !blocks.length ||
+              conflict ||
+              blocks.some(b => 'assetId' in b && b.assetId === '')
+            }
+          >
+            Lưu bản nháp
+          </button>
+        )}
+        {can('lesson.hide') &&
+          versionId &&
+          expectedStamp &&
+          data.value?.version.state === 'Live' && (
+            <button
+              type="button"
+              disabled={job.busy || !!draft}
+              onClick={() => {
+                const reason = prompt(
+                  'Chặn truy cập phiên bản này kể cả với lượt đang học. Nhập lý do để xác nhận.'
+                )?.trim();
+                if (reason)
+                  job.run(
+                    'blockVersion',
+                    {
+                      path: { lessonId, versionId },
+                      body: { expectedStamp, reason },
+                    },
+                    () => {
+                      data.reload();
+                      job.notify('Đã chặn phiên bản.');
+                    }
+                  );
+              }}
+            >
+              Chặn phiên bản
+            </button>
+          )}
+        {data.value?.version.state === 'Blocked' && (
+          <p role="status">Phiên bản đã bị chặn.</p>
+        )}
+        {publish && lesson.draftVersionId && expectedStamp && (
           <button
             type="button"
             disabled={job.busy || !!draft}
-            onClick={() => {
-              const reason = prompt(
-                'Chặn truy cập phiên bản này kể cả với lượt đang học. Nhập lý do để xác nhận.'
-              )?.trim();
-              if (reason)
-                job.run(
-                  'blockVersion',
-                  {
-                    path: { lessonId, versionId },
-                    body: { expectedStamp, reason },
-                  },
-                  () => {
-                    data.reload();
-                    job.notify('Đã chặn phiên bản.');
-                  }
-                );
-            }}
+            onClick={() =>
+              job.run(
+                'publishLesson',
+                {
+                  path: { lessonId, versionId: lesson.draftVersionId! },
+                  body: { expectedStamp },
+                },
+                save
+              )
+            }
           >
-            Chặn phiên bản
+            Xuất bản
           </button>
         )}
-      {data.value?.version.state === 'Blocked' && (
-        <p role="status">Phiên bản đã bị chặn.</p>
-      )}
-      {publish && lesson.draftVersionId && expectedStamp && (
-        <button
-          type="button"
-          disabled={job.busy || !!draft}
-          onClick={() =>
-            job.run(
-              'publishLesson',
-              {
-                path: { lessonId, versionId: lesson.draftVersionId! },
-                body: { expectedStamp },
-              },
-              save
-            )
-          }
-        >
-          Xuất bản
-        </button>
-      )}
-    </form>
+      </form>
+    </>
   );
 }
 const types = {

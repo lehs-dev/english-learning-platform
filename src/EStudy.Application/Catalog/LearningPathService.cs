@@ -16,7 +16,8 @@ public sealed class LearningPathService(
         Guid actor,
         Guid? pathKey,
         PathDraft input,
-        CancellationToken ct
+        CancellationToken ct,
+        byte[]? previous = null
     )
     {
         await using var tx = await session.BeginAsync(ct);
@@ -26,6 +27,16 @@ public sealed class LearningPathService(
         var latest = pathKey.HasValue
             ? await store.LatestAsync(key, ct) ?? throw Missing()
             : null;
+        if (previous != null)
+        {
+            if (latest?.State != "Draft")
+                throw new UseCaseException(
+                    409,
+                    "resource.changed",
+                    "Reload the latest draft."
+                );
+            PlatformConcurrency.Check(latest.Stamp, previous);
+        }
         var draft = LearningPathVersion.Draft(
             key,
             checked((latest?.VersionNo ?? 0) + 1),

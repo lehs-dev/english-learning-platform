@@ -25,10 +25,12 @@ import { useCommand } from '../shared/api/useQuery';
 import { Status } from '../shared/ui/Remote';
 import { Welcome, Directory, Comments } from '../features/courses/Classroom';
 import { Access, accessMode, consumeLink } from '../features/auth/Access';
+import { SwitchWorkspace } from '../features/auth/SwitchWorkspace';
 import { AccessDialog } from '../features/auth/AccessDialog';
 import { Goals } from '../features/onboarding/Goals';
 import { Today } from '../features/learner/Today';
 import { Schedule, Xp } from '../features/learner/Plan';
+import { Knowledge } from '../features/learner/Knowledge';
 import { Study } from '../features/self-study/Study';
 import { Library, Ranking, Profile } from '../features/learner/Library';
 import { Dictionary, Decks } from '../features/self-study/Dictionary';
@@ -164,7 +166,13 @@ function Shell({ token }: { token: string }) {
           token={token}
         />
       );
-    if (user?.nextStep === 'Onboarding') return <Goals />;
+    if (user?.nextStep === 'Onboarding')
+      return (
+        <>
+          <Goals />
+          <SwitchWorkspace />
+        </>
+      );
     if (['dictionary', 'sounds', 'affixes', 'verbs'].includes(page))
       return (
         <Dictionary
@@ -242,6 +250,8 @@ function Shell({ token }: { token: string }) {
       );
     if (learn && can('teacher.apply') && page === 'apply') return <Apply />;
     if (learn) {
+      if (page === 'knowledge' && import.meta.env.MODE !== 'mock')
+        return <Knowledge />;
       if (page === 'typing') return <Typing />;
       if (page === 'vocabulary') return <Vocabulary />;
       if (page === 'grammar') return <Grammar />;
@@ -269,6 +279,7 @@ function Shell({ token }: { token: string }) {
       if (can('study.learn') && (page === 'study' || page === 'attempt') && id)
         return (
           <Study
+            key={page + '/' + id + '?' + params.toString()}
             id={id}
             resume={page === 'attempt'}
             params={params}

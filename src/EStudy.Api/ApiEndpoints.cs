@@ -17,6 +17,9 @@ internal static class ApiEndpoints
         v2.AddEndpointFilter(ApiFilters.ValidateCsrf);
         if (platformRuntime && !OpenApiGeneration.IsActive)
         {
+            var v3 = app.MapGroup("/api/v3");
+            v3.AddEndpointFilter(ApiFilters.ValidateCsrf);
+            LearningEndpoints.Map(v3);
             V2IdentityEndpoints.Map(v2);
             V2DiscoveryEndpoints.Map(v2);
             V2PlanningEndpoints.Map(v2);

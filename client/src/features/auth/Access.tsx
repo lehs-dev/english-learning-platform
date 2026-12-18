@@ -186,10 +186,16 @@ export function Access({
                 refresh();
               });
             if (mode === 'reset')
-              job.run('resetPassword', { body: { token, password } }, () => {
-                switchTo('login');
-                refresh();
-              });
+              job.run(
+                token.startsWith('invite-')
+                  ? 'acceptAdminInvite'
+                  : 'resetPassword',
+                { body: { token, password } },
+                () => {
+                  switchTo('login');
+                  refresh();
+                }
+              );
             if (mode === 'google')
               job.run('registerGoogle', { body: name }, r => {
                 if (r.nextStep === 'VerifyEmail') switchTo('verify');

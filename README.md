@@ -66,6 +66,8 @@ Mở [localhost:5173](http://localhost:5173/). Vite chuyển tiếp API đến [
 
 ### Chạy HTTP v2 trên PlatformDbContext
 
+Xem [hướng dẫn demo vòng đời học tập](docs/DEMO-VONG-DOI-HOC-TAP.md) để nạp bài mẫu, đối soát XP và kiểm tra trước khi nâng cấp. Host này cũng phục vụ [24 thao tác V3](contracts/EStudy.Api.v3.json).
+
 Tạo một database SQL Server trống riêng. Cấu hình `ConnectionStrings__PlatformDb`, `PlatformAdmin__Email` và `PlatformAdmin__Password` bằng biến môi trường bảo mật. Chạy một lần trong môi trường Development.
 
 ```bash
@@ -74,7 +76,7 @@ dotnet run --project src/EStudy.Api --launch-profile http -- --bootstrap-platfor
 unset PlatformAdmin__Password
 ```
 
-Lệnh khởi tạo cài cả [schema nền](docs/EStudy-1.2.sql) và [các bảng cho HTTP](src/EStudy.Infrastructure/Persistence/Platform/Http.sql). Database 1.2 hoặc bản tích hợp cũ chưa có đường nâng cấp tại chỗ. Giữ nguyên database cũ và trỏ cấu hình sang database mới. Cài FFmpeg để kiểm tra tệp âm thanh và video. Ví dụ chạy API dưới đây dùng SMTP thử nghiệm ở cổng 1025.
+Lệnh khởi tạo cài cả [schema nền](docs/EStudy-1.2.sql) và [các bảng cho HTTP](src/EStudy.Infrastructure/Persistence/Platform/Http.sql). Cài mới tự áp dụng các script Platform/Upgrades. Với database HTTP PlatformV2 có app.CommandReceipts, sao lưu và dừng API trước khi chạy `dotnet run --project src/EStudy.Api --launch-profile http -- --upgrade-platform`. Các script đã chạy được kiểm tra checksum. Database 1.2 thuần và demo v1 cần giữ riêng. Cài FFmpeg để kiểm tra tệp âm thanh và video. Ví dụ chạy API dưới đây dùng SMTP thử nghiệm ở cổng 1025.
 
 ```bash
 export Application__Mode=PlatformV2
@@ -107,6 +109,7 @@ python3 -B tests/sql/check_schema.py --platform
 ```bash
 client/node_modules/.bin/playwright install chromium
 python3 -B tests/sql/check_schema.py --http
+python3 -B tests/sql/check_schema.py --upgrade
 ```
 
 ## Kiểm tra thay đổi

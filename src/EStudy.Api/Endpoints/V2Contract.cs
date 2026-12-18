@@ -5,12 +5,10 @@ internal static class V2Contract
 {
     private static readonly JsonElement Root = Load();
 
-    private static JsonElement Load()
+    private static JsonElement Load(string resource = "EStudy.Http.json")
     {
         using var stream =
-            typeof(V2Contract).Assembly.GetManifestResourceStream(
-                "EStudy.Http.json"
-            )!;
+            typeof(V2Contract).Assembly.GetManifestResourceStream(resource)!;
         return JsonSerializer.Deserialize<JsonElement>(stream);
     }
 
@@ -32,6 +30,18 @@ internal static class V2Contract
         )
         .ToDictionary(r => r.Value.GetProperty("operationId").GetString()!);
 
+    internal static readonly Dictionary<
+        string,
+        (string Method, string Path, JsonElement Spec)
+    > Extensions = Load("EStudy.Learning.json")
+        .GetProperty("paths")
+        .EnumerateObject()
+        .SelectMany(p =>
+            p.Value.EnumerateObject()
+                .Select(m => (m.Name.ToUpperInvariant(), p.Name[7..], m.Value))
+        )
+        .ToDictionary(x => x.Value.GetProperty("operationId").GetString()!);
+
     internal static void Verify(IEndpointRouteBuilder app)
     {
         var routes = app
@@ -42,16 +52,22 @@ internal static class V2Contract
                     "/api/v2/",
                     StringComparison.Ordinal
                 ) == true
+                || x.RoutePattern.RawText?.StartsWith(
+                    "/api/v3/",
+                    StringComparison.Ordinal
+                ) == true
             )
             .ToDictionary(x =>
                 x
                     .Metadata.GetRequiredMetadata<IEndpointNameMetadata>()
                     .EndpointName!
             );
-        foreach (var (name, (method, path, _)) in Routes)
+        foreach (var (name, (method, path, _)) in Routes.Concat(Extensions))
             if (
                 !routes.TryGetValue(name, out var endpoint)
-                || endpoint.RoutePattern.RawText != "/api/v2" + path
+                || endpoint.RoutePattern.RawText
+                    != (Extensions.ContainsKey(name) ? "/api/v3" : "/api/v2")
+                        + path
                 || endpoint
                     .Metadata.GetRequiredMetadata<IHttpMethodMetadata>()
                     .HttpMethods.Single() != method

@@ -40,7 +40,12 @@ public static class PlatformRegistration
         services.AddHttpContextAccessor();
         services.TryAddSingleton<TimeProvider>(new PlatformClock());
         services.AddDbContext<PlatformDbContext>(options =>
-            options.UseSqlServer(connection)
+            options
+                .UseSqlServer(connection)
+                .ReplaceService<
+                    Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory,
+                    PlatformModelKey
+                >()
         );
         services
             .AddIdentityCore<IdentityUser<Guid>>(options =>
@@ -82,6 +87,7 @@ public static class PlatformRegistration
     )
     {
         services.AddPlatform(connection);
+        services.AddSingleton(new PlatformModel(true));
         services.AddScoped(sp =>
             ActivatorUtilities.CreateInstance<StudyAwards>(sp, true)
         );
@@ -126,7 +132,36 @@ public static class PlatformRegistration
             EStudy.Application.Social.IInboxQueries,
             EStudy.Infrastructure.Social.InboxQueries
         >();
+        services.AddScoped<IAdminDelivery>(sp =>
+            sp.GetRequiredService<SmtpConfirmationDelivery>()
+        );
+        services.AddScoped<IAdminInvitations, AdminInvitations>();
+        services.AddScoped<AdminAccess>();
+        services.AddScoped<IWorkspaceStore, WorkspaceStore>();
+        services.AddScoped<WorkspaceService>();
         services.AddScoped<GroupService>();
+        services.AddScoped<
+            EStudy.Application.Learning.Knowledge.IEvidenceStore,
+            EStudy.Infrastructure.Learning.Knowledge.EvidenceStore
+        >();
+        services.AddScoped<EStudy.Application.Learning.Knowledge.LearningRecord>();
+        services.AddScoped<
+            EStudy.Application.Learning.Knowledge.ICheckStore,
+            EStudy.Infrastructure.Learning.Knowledge.CheckStore
+        >();
+        services.AddScoped<EStudy.Application.Learning.Knowledge.AssessmentService>();
+        services.AddScoped<
+            EStudy.Application.Learning.Knowledge.ISuggestionStore,
+            EStudy.Infrastructure.Learning.Knowledge.SuggestionStore
+        >();
+        services.AddScoped<EStudy.Application.Learning.Knowledge.Suggestions>();
+        services.AddScoped<
+            EStudy.Application.Learning.Knowledge.IKnowledgeStore,
+            EStudy.Infrastructure.Learning.Knowledge.KnowledgeStore
+        >();
+        services.AddScoped<EStudy.Application.Learning.Knowledge.KnowledgeEditor>();
+        services.AddScoped<ITaskRepairStore, TaskRepairStore>();
+        services.AddScoped<TaskRepair>();
         services.AddScoped<IGoogleIdentity, GoogleIdentity>();
         services.AddScoped<GoogleIdentityService>();
         services.AddScoped<EStudy.Application.Catalog.VocabularyPublisher>();

@@ -46,8 +46,10 @@ def main():
                         help="Run the .NET application tests against a fresh 1.2 database")
     parser.add_argument("--http", action="store_true",
                         help="Exercise the React client and PlatformV2 host on disposable SQL Server")
+    parser.add_argument("--upgrade", action="store_true",
+                        help="Run the HTTP upgrade twice against a populated legacy database")
     args = parser.parse_args()
-    platform = args.platform or args.http
+    platform = args.platform or args.http or args.upgrade
     network = ["-p", "127.0.0.1::1433"] if platform else ["--network", "none"]
     password = secrets.token_urlsafe(32) + "9t!X"
     container = docker(
@@ -82,9 +84,29 @@ def main():
             connection = (f"Server=127.0.0.1,{port};Database=EStudyCheck;User Id=sa;"
                           f"Password={password};Encrypt=True;TrustServerCertificate=True")
             api = HERE.parents[1] / "src/EStudy.Api/bin/Release/net10.0/EStudy.Api.dll"
+            if args.upgrade:
+                execute("CREATE DATABASE EStudyLegacy", "master")
+                execute(SCHEMA.read_text(encoding="utf-8-sig"), "EStudyLegacy")
+                http = HERE.parents[1] / "src/EStudy.Infrastructure/Persistence/Platform/Http.sql"
+                execute(http.read_text(encoding="utf-8-sig"), "EStudyLegacy")
+                execute((HERE / "platform-before-upgrade.sql").read_text(), "EStudyLegacy")
+                report = (HERE.parents[1] / "docs/platform-preflight.sql").read_text()
+                execute(report, "EStudyLegacy")
+                for _ in range(2):
+                    subprocess.run(["dotnet", str(api), "--upgrade-platform"], env={
+                        **os.environ, "ASPNETCORE_ENVIRONMENT": "Development",
+                        "DOTNET_ENVIRONMENT": "Development",
+                        "ConnectionStrings__PlatformDb": connection.replace("Database=EStudyCheck;", "Database=EStudyLegacy;"),
+                        "Logging__LogLevel__Default": "Warning",
+                    }, check=True, timeout=60)
+                    execute((HERE / "platform-after-upgrade.sql").read_text(), "EStudyLegacy")
+                    execute(report, "EStudyLegacy")
+                print("PASS repeated populated HTTP upgrade, independent cards and original XP", flush=True)
+                if not args.http and not args.platform:
+                    return
             execute("CREATE DATABASE EStudyCli", "master")
             bootstrap_password = secrets.token_urlsafe(32) + "9t!X"
-            for command in ("--init-platform", "--bootstrap-platform-admin"):
+            for command in ("--init-platform", "--upgrade-platform", "--bootstrap-platform-admin"):
                 subprocess.run(
                     ["dotnet", str(api), command],
                     env={
@@ -110,10 +132,6 @@ def main():
                     recording.setparams((1, 2, 8000, 0, "NONE", ""))
                     recording.writeframes(bytes(1600))
                 execute(f"""
-                    DECLARE @target uniqueidentifier=NEWID();
-                    INSERT dbo.AspNetUsers(Id) VALUES(@target);
-                    INSERT app.Profiles(UserId,Handle,PublicCode,DisplayName,AccountKind)
-                    VALUES(@target,N'other-admin','10000002',N'Second admin','Admin');
                     INSERT catalog.Assets(UploadedBy,Kind,Location,State,DurationMs)
                     SELECT UserId,'Audio','Dictionary/test.wav','Ready',100 FROM app.Profiles WHERE Handle='admin';
                     DECLARE @audio bigint=SCOPE_IDENTITY();
@@ -132,9 +150,15 @@ def main():
                     check=True, timeout=300,
                 )
                 execute('''
-                    IF (SELECT SUM(Points) FROM study.XpEvents) <> 95 OR (SELECT COUNT(*) FROM study.XpEvents) <> 6
+                    DECLARE @teacher uniqueidentifier = (SELECT UserId FROM app.Profiles WHERE Handle='teacher');
+                    IF (SELECT SUM(Points) FROM study.XpEvents WHERE LearnerId<>@teacher) <> 95 OR (SELECT COUNT(*) FROM study.XpEvents WHERE LearnerId<>@teacher) <> 6
                       THROW 52000, 'Expected 95 XP after 4 grants, review and reversal.', 1;
-                    IF (SELECT COUNT(*) FROM study.Tasks WHERE CompletedAttemptId IS NOT NULL) <> 1
+                    IF (SELECT COUNT(*) FROM study.XpEvents WHERE LearnerId=@teacher) <> 1 OR
+                       NOT EXISTS(SELECT 1 FROM study.XpEvents WHERE LearnerId=@teacher AND Kind='Lesson' AND Points=20)
+                      THROW 52000, 'Expected only the initial lesson XP for the second learner.', 1;
+                    IF (SELECT COUNT(*) FROM study.Tasks WHERE LearnerId=@teacher AND CompletedAttemptId IS NOT NULL) <> 1
+                      THROW 52000, 'Beginner task missing.', 1;
+                    IF (SELECT COUNT(*) FROM study.Tasks WHERE LearnerId<>@teacher AND CompletedAttemptId IS NOT NULL) <> 1
                       THROW 52000, 'Expected one completed study task.', 1;
                 ''', "EStudyCli")
                 print("PASS committed XP and task in SQL Server", flush=True)

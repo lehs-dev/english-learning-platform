@@ -1,3 +1,6 @@
+import Ajv from 'ajv/dist/2020.js';
+import { readFileSync } from 'node:fs';
+import { publishRoutines } from '../scripts/daily-routines.mjs';
 import { definitions, validate, schema } from '../scripts/mock/contract.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -11,6 +14,52 @@ export async function firstLesson({
   letters,
   seen,
 }) {
+  const contract3 = JSON.parse(
+    readFileSync(
+      new URL('../../contracts/EStudy.Api.v3.json', import.meta.url),
+      'utf8'
+    )
+  );
+  const ajv = new Ajv({ strict: false });
+  const covered = new Set();
+  const validateExtra = (path, method, response) => {
+    const operation = Object.entries(contract3.paths).find(([route]) =>
+      new RegExp('^' + route.replace(/\{\w+\}/g, '[0-9]+') + '$').test(
+        '/api/v3/' + path.split('?')[0]
+      )
+    )?.[1][method];
+    assert.ok(operation, path);
+    const validate = ajv.compile(
+      operation.responses['200'].content['application/json'].schema
+    );
+    assert(
+      validate(response),
+      operation.operationId + ' ' + ajv.errorsText(validate.errors)
+    );
+    covered.add(operation.operationId);
+  };
+  const extra = async (ctx, path, data, status = 200) => {
+    const url = origin + '/api/v3/' + path;
+    const token = (
+      await (await ctx.request.get(origin + '/api/v2/auth/csrf')).json()
+    ).token;
+    const r =
+      data === undefined
+        ? await ctx.request.get(url)
+        : await ctx.request.post(url, {
+            data,
+            headers: { 'X-CSRF-TOKEN': token, 'Idempotency-Key': randomUUID() },
+          });
+    assert.equal(
+      r.status(),
+      status,
+      path + ' ' + (await r.text()).slice(0, 150)
+    );
+    const response = await r.json();
+    if (status === 200)
+      validateExtra(path, data === undefined ? 'get' : 'post', response);
+    return response;
+  };
   const violations = [];
   const admin = await browser.newContext(),
     other = await browser.newContext();
@@ -104,9 +153,29 @@ export async function firstLesson({
     'PUT'
   );
   assert.equal((await staff('admin/permissions')).groups.length, 2);
+  const inviteBody = {
+    email: 'second@example.test',
+    handle: 'other-admin',
+    displayName: 'Second admin',
+    groupId: group.groupId,
+  };
+  await extra(admin, 'admin/invitations', inviteBody);
+  const pending = (await extra(admin, 'admin/invitations')).items[0];
+  const acceptToken = () =>
+    Buffer.from(letters.at(-1).split('\n\n').slice(1).join('\n'), 'base64')
+      .toString()
+      .match(/invite-[A-F0-9]{64}/)[0];
+  const cancelled = acceptToken();
+  await extra(admin, 'admin/invitations/' + pending.id + '/revoke', {});
+  await extra(other, 'invitations/accept', { token: cancelled, password }, 422);
+  await extra(admin, 'admin/invitations', inviteBody);
+  const secret = acceptToken();
+  await extra(other, 'invitations/accept', { token: secret, password });
+  await extra(other, 'invitations/accept', { token: secret, password }, 422);
   const admins = (await staff('admin/accounts')).items;
   const root = admins.find(a => a.handle === 'admin');
   const colleague = admins.find(a => a.handle === 'other-admin');
+  assert.deepEqual(colleague.groupIds, [group.groupId]);
   const assigned = await staff(
     'admin/accounts/' + colleague.userId + '/permission-groups',
     { groupIds: [group.groupId], expectedStamp: colleague.stamp },
@@ -163,9 +232,30 @@ export async function firstLesson({
     },
     201
   );
+  const unit = await extra(admin, 'editor/knowledge', {
+    kind: 'Phrase',
+    label: 'Asking for directions',
+  });
+  const mappings =
+    'editor/lessons/' +
+    lessonId +
+    '/versions/' +
+    draft.versionId +
+    '/knowledge';
+  const binding = {
+    position: 1,
+    unitId: unit.unitId,
+    expectedStamp: draft.stamp,
+    mode: 'Typing',
+    relation: 'Target',
+    errorPattern: 'Where station?',
+  };
+  const assignedSkill = await extra(admin, mappings, binding);
+  await extra(admin, mappings, binding, 409);
+  assert.equal((await extra(admin, mappings)).items[0].unitId, unit.unitId);
   await staff(
     'studio/lessons/' + lessonId + '/versions/' + draft.versionId + '/publish',
-    { expectedStamp: draft.stamp }
+    { expectedStamp: assignedSkill.stamp }
   );
   const path = await staff(
     'admin/paths',
@@ -179,6 +269,9 @@ export async function firstLesson({
     },
     201
   );
+  const inbox = await extra(admin, 'admin/path-drafts');
+  assert.equal(inbox.items[0].pathId, path.pathId);
+  assert.equal(inbox.items[0].groups[0].items[0].lessonId, lessonId);
   await staff('admin/paths/' + path.pathId + '/publish', {
     pathKey: path.pathKey,
     expectedStamp: path.stamp,
@@ -272,9 +365,17 @@ export async function firstLesson({
   await learn('dictionary/audio/123', undefined, 404);
   await learn('sounds?accent=US');
   const deck = await learn('me/decks', { title: 'Travel' }, 201);
+  const source = (
+    await extra(admin, 'editor/sources?kind=Sense&q=station')
+  ).items.find(x => x.sourceId === entry.groups[0].senses[0].senseId);
+  const sense = await extra(admin, 'editor/knowledge', {
+    kind: 'Sense',
+    sourceId: source.sourceId,
+    label: 'Station · nhà ga',
+  });
   const card = await learn(
     'me/decks/' + deck.deckId + '/cards',
-    { english: 'station', vietnamese: 'nhà ga' },
+    { wordId: station.wordId },
     201
   );
   assert.equal((await learn('me/decks')).items[0].cardCount, 1);
@@ -310,6 +411,11 @@ export async function firstLesson({
   const start = begin.postDataJSON();
   assert.equal(start.lessonId, lessonId);
   assert.equal(start.studyTaskId, day.tasks[0].studyTaskId);
+  await page.getByText('Nhà ga ở đâu?').first().waitFor();
+  await page.evaluate(id => {
+    location.hash = '#/study/' + id;
+  }, lessonId);
+  await click('Tiếp tục lượt cũ');
   await page.getByText('Nhà ga ở đâu?').first().waitFor();
   const url = 'attempts/' + started.attemptId;
   const view = await learn(url);
@@ -356,12 +462,39 @@ export async function firstLesson({
   ]);
   assert.deepEqual(complete.postDataJSON(), finish);
   await page.getByText('95 XP · Cấp 1').first().waitFor();
-  console.log('PASS plan, answer, completion and 95 XP in Chromium');
   if (process.env.ESTUDY_SHOTS)
     await page.screenshot({
       path: '/tmp/estudy-real-95xp.png',
       fullPage: true,
     });
+  const recorded = (await extra(page, 'me/knowledge')).items;
+  assert.equal(recorded.length, 1);
+  assert.equal(recorded[0].unitId, unit.unitId);
+  assert.equal(recorded[0].correct, 1);
+  assert.equal(recorded[0].stage, 'Consolidate');
+  await page.getByRole('link', { name: 'Kiến thức của tôi →' }).click();
+  await page
+    .getByRole('heading', { name: 'Asking for directions' })
+    .first()
+    .waitFor();
+  if (process.env.ESTUDY_SHOTS) {
+    const original = page.viewportSize();
+    for (const width of [1892, 1280, 390]) {
+      await page.setViewportSize({ width, height: width === 1892 ? 944 : 860 });
+      await page.screenshot({
+        path: '/tmp/estudy-knowledge-' + width + '.png',
+        fullPage: true,
+      });
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        ),
+        true
+      );
+    }
+    if (original) await page.setViewportSize(original);
+  }
+  console.log('PASS plan, answer, completion and 95 XP in Chromium');
   await page.goto(origin + '/#/');
   assert.deepEqual(a, b);
   assert.equal(a.completedTaskId, start.studyTaskId);
@@ -401,11 +534,20 @@ export async function firstLesson({
     const wrong = await learn(submit, {
       ...data,
       kind: 'Answer',
-      answerText: 'Wrong answer.',
+      answerText: intent === 'Test' ? 'Where station?' : 'Wrong answer.',
     });
     assert.equal(wrong.isCorrect, intent === 'Test' ? null : false);
     assert.equal(wrong.solution, intent === 'Test' ? null : answer.answerText);
     assert.equal((await learn(item)).blocks[0].solution, wrong.solution);
+    if (intent === 'Test') {
+      const hidden = await extra(page, 'me/knowledge');
+      assert.equal(hidden.testId, opened.attemptId);
+      assert.deepEqual(hidden.items, []);
+      assert.deepEqual(
+        (await extra(page, 'me/knowledge/' + unit.unitId)).items,
+        []
+      );
+    }
     const final =
       intent === 'Test'
         ? wrong
@@ -418,6 +560,16 @@ export async function firstLesson({
     assert.equal(done.xpAwarded, 0);
     assert.equal((await learn(item)).blocks[0].solution, answer.answerText);
   }
+  const snapshot = (await extra(page, 'me/knowledge')).items[0];
+  assert.equal(snapshot.misses, 1);
+  assert.equal(snapshot.correct, 1);
+  assert.equal(snapshot.stage, 'Learning');
+  const sameTopic = await staff(
+    'admin/topics',
+    { slug: 'routine', title: 'Daily routines', sortNo: 9 },
+    201
+  );
+  const versions = new Map();
   const publish = async (module, completionRule, blocks) => {
     const { lessonId } = await staff('studio/lessons', { module }, 201);
     const url = 'studio/lessons/' + lessonId;
@@ -428,14 +580,35 @@ export async function firstLesson({
         cefr: 'A2',
         minutes: 10,
         completionRule,
-        topicIds: [],
+        topicIds: [sameTopic.topicId],
         blocks,
       },
       201
     );
+    let stamp = draft.stamp;
+    if (module === 'Vocab') {
+      for (const [position, mode, unitId] of [
+        [1, 'Deep', sense.unitId],
+        [1, 'Flashcards', sense.unitId],
+        [2, 'Quiz', unit.unitId],
+      ]) {
+        stamp = (
+          await extra(
+            admin,
+            'editor/lessons/' +
+              lessonId +
+              '/versions/' +
+              draft.versionId +
+              '/knowledge',
+            { expectedStamp: stamp, mode, position, unitId, relation: 'Target' }
+          )
+        ).stamp;
+      }
+    }
     await staff(url + '/versions/' + draft.versionId + '/publish', {
-      expectedStamp: draft.stamp,
+      expectedStamp: stamp,
     });
+    versions.set(lessonId, url + '/versions/' + draft.versionId);
     return lessonId;
   };
   const dictionary = await learn('dictionary/words/' + station.wordId);
@@ -448,13 +621,18 @@ export async function firstLesson({
     {
       kind: 'Quiz',
       required: true,
-      textEn: 'Choose the place',
+      textEn: 'Where is the …? Choose the place.',
       choices: [
         { label: 'Station', isCorrect: true },
         { label: 'Train', isCorrect: false },
       ],
     },
   ]);
+  const proposed = await extra(page, 'me/suggestions');
+  assert.equal(proposed.today.available, 0);
+  assert.equal(proposed.today.items.length, 0);
+  assert.equal(proposed.tomorrow.items[0].lessonId, vocabulary);
+  assert.equal(proposed.tomorrow.items[0].reason, 'Repair');
   const theory = await publish('Grammar', 'Manual', [
     { kind: 'Document', required: false, markdown: '## Past tense' },
   ]);
@@ -497,6 +675,13 @@ export async function firstLesson({
       0
     );
   }
+  const skills = (await extra(page, 'me/knowledge')).items;
+  assert.equal(skills.find(x => x.skill === 'Recall').lastOutcome, 'Seen');
+  assert.equal(
+    skills.find(x => x.skill === 'Recognition').lastOutcome,
+    'Practice'
+  );
+  assert.equal(skills.find(x => x.skill === 'Recognition').correct, 0);
   const paused = (await learn('me/cards')).items[0];
   const active = await learn(
     'me/cards/' + card.cardId,
@@ -510,6 +695,11 @@ export async function firstLesson({
     expectedStamp: active.stamp,
   });
   assert.equal(reviewCard.xpAwarded, 2);
+  const rating = (await extra(page, 'me/knowledge')).items.find(
+    x => x.unitId === sense.unitId && x.skill === 'Review'
+  );
+  assert.equal(rating.lastOutcome, 'Good');
+  assert.equal(rating.correct, 0);
   const undo = await staff(
     'admin/xp/' + reviewCard.grants[0].eventId + '/reverse',
     { reason: 'Correct duplicate exercise' },
@@ -526,6 +716,44 @@ export async function firstLesson({
     randomUUID(),
     'DELETE'
   );
+  const another = await learn('me/decks', { title: 'Personal' }, 201);
+  const saveTo = target =>
+    learn(
+      'me/decks/' + target.deckId + '/cards',
+      { wordId: station.wordId },
+      201
+    );
+  const one = await saveTo(deck),
+    two = await saveTo(another);
+  assert.notEqual(one.cardId, two.cardId);
+  assert.equal(two.isLastCopy, false);
+  await learn(
+    'me/cards/' + one.cardId,
+    { isPaused: true, expectedStamp: one.stamp },
+    200,
+    randomUUID(),
+    'PATCH'
+  );
+  const untouched = (await learn('me/cards?deckId=' + another.deckId)).items[0];
+  assert.equal(untouched.isPaused, false);
+  assert.equal(untouched.dueAt, two.dueAt);
+  const removeWord = async (d, c) =>
+    learn(
+      'me/decks/' + d.deckId + '/cards/' + c.cardId,
+      c,
+      204,
+      randomUUID(),
+      'DELETE'
+    );
+  const first = (await learn('me/cards?deckId=' + deck.deckId)).items.find(
+    x => x.cardId === one.cardId
+  );
+  await removeWord(deck, first);
+  assert.equal(
+    (await learn('me/cards?deckId=' + another.deckId)).items[0].isLastCopy,
+    true
+  );
+  console.log('PASS independent deck schedules');
   await transfer('auth/login', { email, password });
   const conflict = await transfer('me/study-device/claim', {}, 409);
   const moved = await transfer('me/study-device/transfer', {
@@ -538,6 +766,18 @@ export async function firstLesson({
     expectedStamp: plan.stamp,
   });
   assert.equal(finished.state, 'Finished');
+  const assessed = await extra(page, 'me/assessment');
+  assert.equal(assessed.finished, true);
+  assert.equal(assessed.stats.units, 1);
+  assert.equal(assessed.stats.missing, 1);
+  assert.equal(assessed.stats.testedUnits, 1);
+  assert.equal(assessed.enough, false);
+  assert.ok(
+    assessed.items.some(x => x.lessonId === vocabulary && x.mode === 'Quiz')
+  );
+  assert.ok(!JSON.stringify(assessed).includes('Where station?'));
+  console.log('PASS versioned assessment, no automatic promotion');
+
   assert.equal((await learn('me/day')).plan.stamp, finished.stamp);
   const nextPath = await staff(
     'admin/paths',
@@ -581,6 +821,56 @@ export async function firstLesson({
   assert.equal((await learn('me/xp')).totalXp, 95);
   console.log(
     'PASS replan after finish, stale revision rejected, today preserved'
+  );
+  const alternative = await publish('Grammar', 'Manual', [
+    { kind: 'Document', required: false, markdown: '## Daily routine' },
+  ]);
+  const beforeChange = await learn('me/tasks?planId=' + upcoming.planId);
+  const hidden = await staff(versions.get(theory));
+  await staff(
+    'admin/lessons/' + theory + '/visibility',
+    {
+      visibility: 'Hidden',
+      reason: 'Unavailable material',
+      expectedStamp: hidden.lesson.stamp,
+    },
+    204
+  );
+  const changed = await learn('me/tasks?planId=' + upcoming.planId);
+  assert.equal(
+    changed.items[0].replacesTaskId,
+    beforeChange.items[0].studyTaskId
+  );
+  assert.equal(changed.items[0].lessonId, alternative);
+  assert.equal(changed.items[0].studyDate, beforeChange.items[0].studyDate);
+  const replacement = await staff(versions.get(alternative));
+  await staff(
+    'admin/lessons/' + alternative + '/visibility',
+    {
+      visibility: 'Hidden',
+      reason: 'Unavailable replacement',
+      expectedStamp: replacement.lesson.stamp,
+    },
+    204
+  );
+  const amended = await learn('me/tasks?planId=' + upcoming.planId);
+  assert.equal(amended.total, 0);
+  assert.equal(amended.items[0].timing, 'Exempt');
+  assert.equal((await learn('me/xp')).totalXp, 95);
+  const noTasks = (await learn('me/day')).upcomingPlan;
+  assert.equal(noTasks.totalMinutes, 0);
+  assert.equal(noTasks.scheduledDays, 0);
+  await page.goto(origin + '/#/schedule');
+  await page.getByText('Chặng này không còn bài bắt buộc').waitFor();
+  await page
+    .getByRole('button', { name: 'Xác nhận kết thúc lộ trình' })
+    .click();
+  await page.getByText('Đã kết thúc lộ trình.').waitFor();
+  assert.equal((await learn('me/day')).upcomingPlan, null);
+  assert.equal((await learn('me/xp')).totalXp, 95);
+  await page.goto(origin + '/#/');
+  console.log(
+    'PASS removed lesson exempt, scheduled plan closed without artificial XP'
   );
   const teacher = await browser.newContext(),
     teach = api(teacher);
@@ -689,6 +979,16 @@ export async function firstLesson({
     201
   );
   const pc = 'teacher/classes/' + info.classId;
+  assert.equal(
+    (await extra(admin, 'admin/classes/' + info.classId + '/profile')).title,
+    info.title
+  );
+  await extra(
+    page,
+    'admin/classes/' + info.classId + '/profile',
+    undefined,
+    403
+  );
   const review = await teach(
     pc + '/submissions',
     { expectedStamp: info.stamp },
@@ -713,6 +1013,208 @@ export async function firstLesson({
     200,
     randomUUID(),
     'PUT'
+  );
+  const noAccess = await extra(page, 'me/workspace');
+  assert.equal(noAccess.alternative, null);
+  await extra(
+    page,
+    'me/workspace',
+    { destination: 'Teacher', expectedStamp: noAccess.stamp },
+    403
+  );
+  const oldTeacher = await browser.newContext({
+    storageState: await teacher.storageState(),
+  });
+  const workspace = await extra(teacher, 'me/workspace');
+  assert.equal(workspace.alternative, 'Learner');
+  await extra(teacher, 'me/workspace', {
+    destination: 'Learner',
+    expectedStamp: workspace.stamp,
+  });
+  assert.equal(
+    (await oldTeacher.request.get(origin + '/api/v2/me')).status(),
+    401
+  );
+  await oldTeacher.close();
+  assert.equal((await teach('me')).accountKind, 'Learner');
+  if ((await teach('me')).onboardingRequired)
+    await extra(teacher, 'me/setup', { mode: 'Free' });
+  assert.equal((await teach('me')).nextStep, 'Learn');
+  assert.equal((await teach('me/day')).plan, null);
+  assert.equal((await teach('me/xp')).totalXp, 0);
+  const freeProfile = (await extra(teacher, 'me/study-settings')).preferences;
+  assert.equal(freeProfile.currentLevel, null);
+  await teach(
+    'me/preferences',
+    { accent: 'UK', expectedStamp: freeProfile.stamp },
+    409,
+    randomUUID(),
+    'PATCH'
+  );
+  const freeSettings = (await extra(teacher, 'me/study-settings')).preferences;
+  assert.equal(freeSettings.stamp, freeProfile.stamp);
+  await extra(teacher, 'me/study-settings', {
+    accent: 'UK',
+    inRanking: false,
+    allowFriendRequests: true,
+    expectedStamp: freeSettings.stamp,
+  });
+  assert.equal(
+    (await extra(teacher, 'me/study-settings')).preferences.accent,
+    'UK'
+  );
+  assert.equal(
+    (await teacher.request.get(origin + '/api/v2/teacher/classes')).status(),
+    403
+  );
+  const own = await teach('classes/' + info.classId);
+  assert.deepEqual(own.allowedActions, []);
+  const denied = await teacher.request.post(
+    origin + '/api/v2/classes/' + info.classId + '/enrollments',
+    {
+      data: {},
+      headers: {
+        'X-CSRF-TOKEN': (await teach('auth/csrf')).token,
+        'Idempotency-Key': randomUUID(),
+      },
+    }
+  );
+  assert.equal(denied.status(), 403);
+  assert.ok(
+    (await learn('classes')).items.some(x => x.classId === info.classId)
+  );
+  const createRoutines = () =>
+    publishRoutines(staff, (...args) => extra(admin, ...args));
+  const routines = await createRoutines();
+  await assert.rejects(createRoutines(), /đã tồn tại/);
+  assert.ok((await extra(teacher, 'me/setup')).beginnerTargets.includes('A1'));
+  await extra(teacher, 'me/setup', {
+    mode: 'Beginner',
+    minutesPerDay: 30,
+    targetLevel: 'A1',
+  });
+  const firstDay = await teach('me/day');
+  assert.equal(firstDay.tasks[0].lessonId, routines.typing);
+  await teach('me/study-device/claim', {});
+  const run = async (lessonId, mode, intent, data, studyTaskId) => {
+    const start = await teach(
+      'attempts',
+      { lessonId, mode, intent, studyTaskId },
+      201
+    );
+    const url = 'attempts/' + start.attemptId;
+    const [block] = (await teach(url)).blocks;
+    const { stamp } = await teach(url + '/actions', {
+      kind: 'Answer',
+      blockId: block.blockId,
+      ...data,
+      expectedStamp: start.stamp,
+    });
+    return teach(url + '/actions', { kind: 'Complete', expectedStamp: stamp });
+  };
+  const mistake = await run(
+    routines.typing,
+    'Typing',
+    'Test',
+    { answerText: 'She go to work by bus.' },
+    firstDay.tasks[0].studyTaskId
+  );
+  assert.equal(mistake.xpAwarded, 20);
+  const editorUnits = await extra(admin, 'editor/knowledge');
+  assert.equal(
+    editorUnits.items.find(x => x.unitId === routines.unitId).assessable,
+    4
+  );
+  const recommended = await extra(teacher, 'me/suggestions');
+  assert.equal(recommended.today.available, 20);
+  assert.equal(recommended.today.items.length, 1);
+  assert.equal(recommended.today.items[0].unitId, routines.unitId);
+  const learnerTab = await teacher.newPage();
+  learnerTab.setDefaultTimeout(12000);
+  await learnerTab.goto(origin + '/#/knowledge');
+  const skip = learnerTab.getByRole('button', { name: 'Để hôm khác' });
+  await skip.waitFor();
+  if (process.env.ESTUDY_SHOTS) {
+    for (const width of [1892, 1280, 390]) {
+      await learnerTab.setViewportSize({
+        width,
+        height: width === 1892 ? 944 : 860,
+      });
+      await learnerTab.screenshot({
+        path: '/tmp/estudy-routines-' + width + '.png',
+        fullPage: true,
+      });
+      assert.equal(
+        await learnerTab.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        ),
+        true
+      );
+    }
+  }
+  const dismissed = learnerTab.waitForResponse(r =>
+    r.url().endsWith('/dismiss')
+  );
+  await skip.click();
+  validateExtra(
+    'me/suggestions/' + routines.unitId + '/dismiss',
+    'post',
+    await (await dismissed).json()
+  );
+  await learnerTab.getByText('Đã bỏ qua gợi ý hôm nay.').waitFor();
+  await learnerTab.getByText('Xem căn cứ và luyện thêm').click();
+  const grammarLink = learnerTab.getByRole('link', {
+    name: /Chọn đúng dạng động từ/,
+  });
+  await grammarLink.waitFor();
+  assert.match(
+    await grammarLink.getAttribute('href'),
+    /intent=Practice&mode=Quiz/
+  );
+  if (process.env.ESTUDY_SHOTS)
+    await learnerTab.screenshot({
+      path: '/tmp/estudy-history-390.png',
+      fullPage: true,
+    });
+  await learnerTab.close();
+  const detail = await extra(teacher, 'me/knowledge/' + routines.unitId);
+  assert.equal(detail.items[0].outcome, 'Miss');
+  assert.equal(detail.lessons.length, 4);
+  assert.deepEqual(
+    (await extra(page, 'me/knowledge/' + routines.unitId)).items,
+    []
+  );
+  assert.equal((await extra(teacher, 'me/suggestions')).today.items.length, 0);
+  assert.equal(
+    (await run(routines.grammar, 'Quiz', 'Practice', { choiceNo: 2 }))
+      .xpAwarded,
+    0
+  );
+  assert.equal(
+    (
+      await run(routines.translate, 'ViEn', 'Practice', {
+        answerText: 'He reads books every evening.',
+      })
+    ).xpAwarded,
+    0
+  );
+  assert.equal((await teach('me/xp')).totalXp, 20);
+  console.log(
+    'PASS free → beginner A1 → missed rule → dismiss → grammar → translation, 20 XP'
+  );
+  const back = await extra(teacher, 'me/workspace');
+  assert.equal(back.alternative, 'Teacher');
+  await extra(teacher, 'me/workspace', {
+    destination: 'Teacher',
+    expectedStamp: back.stamp,
+  });
+  assert.equal((await teach('me')).nextStep, 'Teach');
+  assert.equal(
+    (await teacher.request.get(origin + '/api/v2/me/day')).status(),
+    403
+  );
+  console.log(
+    'PASS workspace switch, old session revoked, self-enrollment denied, class still public'
   );
   const section = await teach(
     pc + '/sections',
@@ -861,6 +1363,10 @@ export async function firstLesson({
     reason: 'Pause access',
   });
   await learn(session, undefined, 404);
+  assert.equal(
+    (await extra(teacher, pc + '/removed')).items[0].stamp,
+    removed.stamp
+  );
   await teach(decisions, {
     action: 'AllowRejoin',
     expectedStamp: removed.stamp,
@@ -1086,6 +1592,16 @@ export async function firstLesson({
   });
   await teacher.close();
 
+  const operations3 = Object.values(contract3.paths)
+    .flatMap(Object.values)
+    .map(x => x.operationId);
+  assert.deepEqual(
+    operations3.filter(x => !covered.has(x)),
+    []
+  );
+  console.log(
+    'PASS ' + covered.size + ' V3 operations with response validation'
+  );
   assert.deepEqual(violations, []);
   await other.close();
   await admin.close();

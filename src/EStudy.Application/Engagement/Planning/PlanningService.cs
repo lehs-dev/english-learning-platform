@@ -82,7 +82,7 @@ public sealed class PlanningService(
             var path in (await plans.PublishedAsync(ct))
                 .Where(p =>
                     p.Kind == "Level"
-                    && p.MinLevel <= start
+                    && p.MinLevel <= Math.Max(1, (int)start)
                     && p.MaxLevel == target
                     && start < target
                 )
@@ -100,11 +100,17 @@ public sealed class PlanningService(
                 target,
                 ct
             );
-            if (remaining.Count == 0)
+            if (
+                remaining.Count == 0
+                || (
+                    start == 0
+                    && !await HasFirstLessonsAsync(learner, path.Id, ct)
+                )
+            )
                 continue;
             var profile = await profiles.LearnerAsync(learner, ct);
             var preferences = new LearnerPreferences(
-                start,
+                start == 0 ? null : start,
                 target,
                 minutes,
                 Accent: profile?.Accent ?? "US",
@@ -132,6 +138,54 @@ public sealed class PlanningService(
             "planning.no_matching_path",
             "No published lessons match this goal."
         );
+    }
+
+    private async Task<bool> HasFirstLessonsAsync(
+        Guid learner,
+        long path,
+        CancellationToken ct
+    ) => (await plans.RemainingAsync(learner, path, 0, 1, ct)).Count > 0;
+
+    public async Task<Dictionary<byte, byte[]>> AvailableAsync(
+        Guid learner,
+        CancellationToken ct
+    )
+    {
+        var paths = (await plans.PublishedAsync(ct))
+            .Where(p => p.Kind == "Level")
+            .ToArray();
+        var options = new Dictionary<byte, byte[]>();
+        for (byte start = 0; start < 6; start++)
+        {
+            var valid = new SortedSet<byte>();
+            foreach (
+                var path in paths.Where(p =>
+                    p.MinLevel <= Math.Max(1, (int)start) && p.MaxLevel > start
+                )
+            )
+            {
+                if (
+                    start == 0
+                    && !await HasFirstLessonsAsync(learner, path.Id, ct)
+                )
+                    continue;
+                if (
+                    (
+                        await plans.RemainingAsync(
+                            learner,
+                            path.Id,
+                            start,
+                            path.MaxLevel,
+                            ct
+                        )
+                    ).Count > 0
+                )
+                    valid.Add(path.MaxLevel);
+            }
+            if (valid.Count > 0)
+                options.Add(start, valid.ToArray());
+        }
+        return options;
     }
 
     public async Task<IReadOnlyDictionary<byte, byte[]>> TargetsAsync(
