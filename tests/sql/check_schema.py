@@ -90,6 +90,8 @@ def main():
                 http = HERE.parents[1] / "src/EStudy.Infrastructure/Persistence/Platform/Http.sql"
                 execute(http.read_text(encoding="utf-8-sig"), "EStudyLegacy")
                 execute((HERE / "platform-before-upgrade.sql").read_text(), "EStudyLegacy")
+                report = (HERE.parents[1] / "docs/platform-preflight.sql").read_text()
+                execute(report, "EStudyLegacy")
                 for _ in range(2):
                     subprocess.run(["dotnet", str(api), "--upgrade-platform"], env={
                         **os.environ, "ASPNETCORE_ENVIRONMENT": "Development",
@@ -98,6 +100,7 @@ def main():
                         "Logging__LogLevel__Default": "Warning",
                     }, check=True, timeout=60)
                     execute((HERE / "platform-after-upgrade.sql").read_text(), "EStudyLegacy")
+                    execute(report, "EStudyLegacy")
                 print("PASS repeated populated HTTP upgrade, independent cards and original XP", flush=True)
                 if not args.http and not args.platform:
                     return

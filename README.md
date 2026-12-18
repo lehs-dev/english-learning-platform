@@ -66,6 +66,8 @@ Mở [localhost:5173](http://localhost:5173/). Vite chuyển tiếp API đến [
 
 ### Chạy HTTP v2 trên PlatformDbContext
 
+Xem [hướng dẫn demo vòng đời học tập](docs/DEMO-VONG-DOI-HOC-TAP.md) để nạp bài mẫu, đối soát XP và kiểm tra trước khi nâng cấp. Host này cũng phục vụ [24 thao tác V3](contracts/EStudy.Api.v3.json).
+
 Tạo một database SQL Server trống riêng. Cấu hình `ConnectionStrings__PlatformDb`, `PlatformAdmin__Email` và `PlatformAdmin__Password` bằng biến môi trường bảo mật. Chạy một lần trong môi trường Development.
 
 ```bash
@@ -107,6 +109,7 @@ python3 -B tests/sql/check_schema.py --platform
 ```bash
 client/node_modules/.bin/playwright install chromium
 python3 -B tests/sql/check_schema.py --http
+python3 -B tests/sql/check_schema.py --upgrade
 ```
 
 ## Kiểm tra thay đổi

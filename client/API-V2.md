@@ -4,6 +4,15 @@
 
 Tại 12d79ddf, main.jsx khởi động App.jsx. useSession, useRemote, CourseHub và các workspace cũ phụ thuộc dữ liệu v1. Giữ chế độ demo v1 tách biệt ở điểm ghép App. Dùng lại LandingPage, Trial cục bộ, Brand, điều hướng hash, các thành phần giao diện và CSS nền giấy. Phiên v2 do getSession quyết định. Không chuyển đổi tài khoản demo thành phiên cookie.
 
+## Mở rộng trên host PlatformV2
+
+[Hợp đồng V3](../contracts/EStudy.Api.v3.json) có 24 thao tác bổ sung. `npm run contracts:check` kiểm tra cả khai báo sinh từ V3. Mock vẫn dành cho V2. Xem [kịch bản demo](../docs/DEMO-VONG-DOI-HOC-TAP.md) và `tests/platform-learning.mjs` để chạy trên SQL Server.
+
+- Thiết lập học từ đầu và học tự do dùng `getLearningSetup`, `completeLearningSetup`, `getStudySettings`, `saveStudySettings`. Khi chưa có cấp, A10 trả preferences rỗng và A11 từ chối cập nhật với HTTP 409. Giao diện HTTP dùng V3 để sửa tùy chọn.
+- Kiến thức và đánh giá dùng `getMyKnowledge`, `getMyKnowledgeDetail`, `listStudyRecommendations`, `dismissStudyRecommendation`, `getPlanAssessment`. Các liên kết luyện thêm và kiểm tra vẫn mở L01 rồi đọc L02 và gửi L03.
+- Studio dùng `listKnowledgeSources`, `listKnowledgeUnits`, `createKnowledgeUnit`, `getDraftKnowledge`, `setDraftKnowledge`. Khi lưu lại nội dung, block cũ bị thay thế và phải gắn lại liên kết.
+- Phân quyền dùng `inviteAdmin`, `listAdminInvites`, `revokeAdminInvite`, `acceptAdminInvite`, `getWorkspaceOptions` và `switchWorkspace`. Khi đổi không gian, phát lại cookie, xóa cache giao diện và tải lại các tab.
+
 ## Bản đồ màn hình và hợp đồng
 
 Đây là phạm vi tích hợp, không phải kết quả kiểm thử. Mã ngắn tương ứng với x-id trong OpenAPI.
@@ -146,9 +155,9 @@ Các mã sau chỉ dẫn tới nhóm kiểm thử có liên quan. Nhiều kịch
 
 - A06 `confirmEmail` và A08 `resetPassword` dùng các đường dẫn SPA `/confirm-email#token=…` và `/reset-password#token=…`. Ứng dụng đọc token rồi xóa khỏi thanh địa chỉ. Đặt `Email__PublicOrigin` đúng với địa chỉ giao diện. A12, A13, A15 và A16 dùng chuyển hướng và danh tính giả lập trong mock.
 - P01 `listTopics` giới hạn ở Learner. Khi T04 `createClass`, T05 `patchClass` hoặc M08 `createPathVersion` cần chủ đề, người quản lý nhập mã. P04 `listLessons` thiếu ảnh bìa, nên trang video dùng minh họa EStudy. L04 `getAttemptAsset` chỉ được dùng trong lượt học hợp lệ. Không có API tạo bài bằng AI, dán YouTube hoặc thi nâng cấp như trong ảnh tham khảo.
-- T09 `listClassLearners` và T20 `listEnrollmentRequests` không cung cấp danh sách người đã bị loại. T10 `decideEnrollment` cho phép mở lại quyền ngay sau khi loại, trong khi màn hình còn thông tin người đó.
-- M03 `listClassReviews` không có hồ sơ lớp đầy đủ. Có thể mở bài qua T19 `listStudioLessons` và T14 `previewDraft` khi có quyền. M05 `setClassVisibility` cần mã lớp và stamp, M14 `reverseXp` cần mã khoản điểm do người quản lý cung cấp.
-- M09 `publishPath` nhận thông tin phiên bản từ M08 ngay khi tạo. Sau khi rời trang phải nhập lại mã, khóa và stamp vì chưa có danh sách bản nháp cho quản trị. Giao diện gán nhóm M22 `setAdminGroups` qua M10 `listAccounts` cần cả `accounts.manage` và `roles.manage`.
+- V3 `listRemovedLearners` bổ sung danh sách người bị loại có phân trang. T10 khôi phục quyền ghi danh sau tải lại trang.
+- V3 `getClassReviewDetail` bổ sung hồ sơ lớp cho M03. M05 còn cần mã lớp và stamp. M14 cần mã khoản điểm.
+- V3 `listPathDrafts` và `listEditorialTopics` cho phép quản trị tìm, sửa và xuất bản lại từ bản nháp. M22 vẫn cần cả `accounts.manage` và `roles.manage`.
 - Việc hiển thị 20 chủ đề mỗi cấp với 15–100 từ mỗi chủ đề hoặc 1.975 từ mở rộng cần nội dung đã biên tập và phát hành. Giao diện không tự suy diễn tư cách thành viên Oxford từ số dòng hoặc cấp độ. Dữ liệu từ điển chỉ hiển thị phiên âm, ví dụ, họ từ và cụm từ khi có dữ liệu tương ứng.
 - M27–M29 kiểm tra tệp XLSX mẫu. Dữ liệu từ vựng và bài tập trong mock phục vụ kiểm thử, không đại diện toàn bộ kho Oxford hoặc thư viện video. Âm thanh mẫu được tổng hợp cục bộ trong middleware phát triển.
 - Bộ HTTP chạy trên một tiến trình API và một SQL Server tạm. Chưa kiểm tra nhà cung cấp SMTP bên ngoài, đăng nhập thực với Google, nhiều tiến trình API, trình duyệt khác Chromium hoặc micro trên điện thoại thật. Kiểm tra kích thước, nhãn và vai trò trong Chromium chưa bao quát hết việc dùng bàn phím và trình đọc màn hình.
