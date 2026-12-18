@@ -839,3 +839,19 @@
     display: none;
   }
 }
+
+.notebook .knowledge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
+  align-items: start;
+  gap: 1.1rem;
+}
+.notebook .knowledge-grid article {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.notebook .knowledge-grid summary {
+  cursor: pointer;
+  font-weight: 650;
+  margin-top: 1rem;
+}

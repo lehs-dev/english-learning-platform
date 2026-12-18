@@ -29,6 +29,7 @@ import { AccessDialog } from '../features/auth/AccessDialog';
 import { Goals } from '../features/onboarding/Goals';
 import { Today } from '../features/learner/Today';
 import { Schedule, Xp } from '../features/learner/Plan';
+import { Knowledge } from '../features/learner/Knowledge';
 import { Study } from '../features/self-study/Study';
 import { Library, Ranking, Profile } from '../features/learner/Library';
 import { Dictionary, Decks } from '../features/self-study/Dictionary';
@@ -242,6 +243,8 @@ function Shell({ token }: { token: string }) {
       );
     if (learn && can('teacher.apply') && page === 'apply') return <Apply />;
     if (learn) {
+      if (page === 'knowledge' && import.meta.env.MODE !== 'mock')
+        return <Knowledge />;
       if (page === 'typing') return <Typing />;
       if (page === 'vocabulary') return <Vocabulary />;
       if (page === 'grammar') return <Grammar />;

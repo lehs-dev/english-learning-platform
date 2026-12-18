@@ -564,6 +564,9 @@ function Runner({
         {finished && (
           <div className="bar">
             <a href={back}>Trở về</a>
+            {!enrollmentId && import.meta.env.MODE !== 'mock' && (
+              <a href="#/knowledge">Kiến thức của tôi →</a>
+            )}
             {r.scorePct != null && r.scorePct < 100 && !enrollmentId && (
               <a
                 href={

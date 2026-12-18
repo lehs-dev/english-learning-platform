@@ -1446,6 +1446,104 @@
           }
         }
       }
+    },
+    "/api/v3/me/knowledge": {
+      "get": {
+        "operationId": "getMyKnowledge",
+        "x-access": "learner",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "today": {
+                      "type": "string",
+                      "maxLength": 10000
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "unitId": {
+                            "type": "string",
+                            "pattern": "^[1-9][0-9]{0,18}$"
+                          },
+                          "label": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "skill": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "stage": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "correct": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "misses": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "distinctDays": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "nextReview": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "lastSeen": {
+                            "type": "string",
+                            "maxLength": 10000
+                          },
+                          "lastOutcome": {
+                            "type": "string",
+                            "maxLength": 10000
+                          }
+                        },
+                        "required": [
+                          "unitId",
+                          "label",
+                          "skill",
+                          "stage",
+                          "correct",
+                          "misses",
+                          "distinctDays",
+                          "nextReview",
+                          "lastSeen",
+                          "lastOutcome"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 1000
+                    }
+                  },
+                  "required": [
+                    "today",
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details"
+          }
+        }
+      }
     }
   },
   "components": {

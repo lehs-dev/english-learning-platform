@@ -424,12 +424,39 @@ export async function firstLesson({
   ]);
   assert.deepEqual(complete.postDataJSON(), finish);
   await page.getByText('95 XP · Cấp 1').first().waitFor();
-  console.log('PASS plan, answer, completion and 95 XP in Chromium');
   if (process.env.ESTUDY_SHOTS)
     await page.screenshot({
       path: '/tmp/estudy-real-95xp.png',
       fullPage: true,
     });
+  const recorded = (await extra(page, 'me/knowledge')).items;
+  assert.equal(recorded.length, 1);
+  assert.equal(recorded[0].unitId, unit.unitId);
+  assert.equal(recorded[0].correct, 1);
+  assert.equal(recorded[0].stage, 'Consolidate');
+  await page.getByRole('link', { name: 'Kiến thức của tôi →' }).click();
+  await page
+    .getByRole('heading', { name: 'Asking for directions' })
+    .first()
+    .waitFor();
+  if (process.env.ESTUDY_SHOTS) {
+    const original = page.viewportSize();
+    for (const width of [1892, 1280, 390]) {
+      await page.setViewportSize({ width, height: width === 1892 ? 944 : 860 });
+      await page.screenshot({
+        path: '/tmp/estudy-knowledge-' + width + '.png',
+        fullPage: true,
+      });
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        ),
+        true
+      );
+    }
+    if (original) await page.setViewportSize(original);
+  }
+  console.log('PASS plan, answer, completion and 95 XP in Chromium');
   await page.goto(origin + '/#/');
   assert.deepEqual(a, b);
   assert.equal(a.completedTaskId, start.studyTaskId);
@@ -469,11 +496,13 @@ export async function firstLesson({
     const wrong = await learn(submit, {
       ...data,
       kind: 'Answer',
-      answerText: 'Wrong answer.',
+      answerText: intent === 'Test' ? 'Where station?' : 'Wrong answer.',
     });
     assert.equal(wrong.isCorrect, intent === 'Test' ? null : false);
     assert.equal(wrong.solution, intent === 'Test' ? null : answer.answerText);
     assert.equal((await learn(item)).blocks[0].solution, wrong.solution);
+    if (intent === 'Test')
+      assert.equal((await extra(page, 'me/knowledge')).items[0].misses, 0);
     const final =
       intent === 'Test'
         ? wrong
@@ -486,6 +515,10 @@ export async function firstLesson({
     assert.equal(done.xpAwarded, 0);
     assert.equal((await learn(item)).blocks[0].solution, answer.answerText);
   }
+  const snapshot = (await extra(page, 'me/knowledge')).items[0];
+  assert.equal(snapshot.misses, 1);
+  assert.equal(snapshot.correct, 1);
+  assert.equal(snapshot.stage, 'Learning');
   const sameTopic = await staff(
     'admin/topics',
     { slug: 'routine', title: 'Daily routines', sortNo: 9 },

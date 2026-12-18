@@ -128,6 +128,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v3/me/knowledge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getMyKnowledge'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v3/me/setup': {
     parameters: {
       query?: never;
@@ -633,6 +649,47 @@ export interface operations {
         content: {
           'application/json': {
             saved: boolean;
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getMyKnowledge: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: {
+              correct: number;
+              distinctDays: number;
+              label: string;
+              lastOutcome: string;
+              lastSeen: string;
+              misses: number;
+              nextReview: string;
+              skill: string;
+              stage: string;
+              unitId: string;
+            }[];
+            today: string;
           };
         };
       };

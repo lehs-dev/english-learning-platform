@@ -133,6 +133,11 @@ public static class PlatformRegistration
         services.AddScoped<AdminAccess>();
         services.AddScoped<GroupService>();
         services.AddScoped<
+            EStudy.Application.Learning.Knowledge.IEvidenceStore,
+            EStudy.Infrastructure.Learning.Knowledge.EvidenceStore
+        >();
+        services.AddScoped<EStudy.Application.Learning.Knowledge.LearningRecord>();
+        services.AddScoped<
             EStudy.Application.Learning.Knowledge.IKnowledgeStore,
             EStudy.Infrastructure.Learning.Knowledge.KnowledgeStore
         >();

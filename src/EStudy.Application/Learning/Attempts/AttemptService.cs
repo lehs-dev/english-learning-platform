@@ -16,7 +16,8 @@ public sealed class AttemptService(
     IStudyAwards awards,
     IPlanningStore plans,
     TimeProvider clock,
-    EStudy.Application.Classroom.IEnrollmentQueries? admissions = null
+    EStudy.Application.Classroom.IEnrollmentQueries? admissions = null,
+    EStudy.Application.Learning.Knowledge.LearningRecord? learning = null
 )
 {
     public async Task<IReadOnlyList<LessonProgress>> ProgressAsync(
@@ -424,6 +425,8 @@ public sealed class AttemptService(
                     ct
                 )
                 : 0;
+        if (kind == "Complete" && !repeatCompletion && learning != null)
+            await learning.CompletedAsync(attempt, material, results, utc, ct);
         var response = Response(attempt, evaluation) with
         {
             XpAwarded = xp,

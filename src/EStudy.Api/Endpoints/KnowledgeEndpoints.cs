@@ -5,6 +5,25 @@ internal static class KnowledgeEndpoints
 {
     internal static void Map(RouteGroupBuilder api)
     {
+        V2Call.Map(api, "getMyKnowledge", async c => new
+        {
+            today = c.Command.Today,
+            items = (
+                await c.Get<IEvidenceStore>().SummariesAsync(c.Actor, c.Ct)
+            ).Select(x => new
+            {
+                unitId = Str(x.UnitId),
+                x.Label,
+                x.Skill,
+                x.Stage,
+                x.Correct,
+                x.Misses,
+                x.DistinctDays,
+                x.NextReview,
+                x.LastSeen,
+                x.LastOutcome,
+            }),
+        });
         V2Call.Map(api, "listKnowledgeUnits", async c => new
         {
             items = (await c.Get<IKnowledgeStore>().UnitsAsync(c.Ct)).Select(
