@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 
 export function Recorder() {
   const recorder = useRef<MediaRecorder>(),
+    player = useRef<HTMLAudioElement>(null),
     live = useRef(true);
   const [state, change] = useState<'idle' | 'asking' | 'active' | 'stopping'>(
     'idle'
@@ -34,6 +35,7 @@ export function Recorder() {
     [url]
   );
   async function start() {
+    player.current?.pause();
     change('asking');
     fail('');
     let stream: MediaStream | undefined;
@@ -108,13 +110,24 @@ export function Recorder() {
           <small>Chỉ nghe lại trên thiết bị này.</small>
         )}
       </div>
-      {url && state === 'idle' && (
-        <audio
-          controls
-          src={url}
-          aria-label="Nghe lại bản ghi"
-        />
-      )}
+      <div className="recording-preview">
+        {url && state === 'idle' ? (
+          <audio
+            ref={player}
+            controls
+            src={url}
+            aria-label="Nghe lại bản ghi"
+          />
+        ) : (
+          <small aria-live="polite">
+            {active
+              ? 'Đang thu âm… Bấm Dừng ghi để nghe lại.'
+              : state === 'idle'
+                ? 'Bản ghi sẽ xuất hiện ở đây.'
+                : 'Vui lòng đợi…'}
+          </small>
+        )}
+      </div>
       {error && <p role="alert">{error}</p>}
     </div>
   );

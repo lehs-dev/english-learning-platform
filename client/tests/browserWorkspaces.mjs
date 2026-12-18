@@ -219,11 +219,11 @@ export async function workspaces({ browser, page, width, origin, stream }) {
       .waitFor();
     await button('Dừng ghi');
     const recording = p.locator('audio[src^="blob:"]');
-    await recording.evaluate(a => a.play());
+    await recording.press('Space');
     await p.waitForFunction(
       () => document.querySelector('audio[src^="blob:"]')?.currentTime > 0
     );
-    await recording.evaluate(a => a.pause());
+    await recording.press('Space');
     p.off('request', recordRequest);
     await compareLayouts(p, 'recorded', fits);
     assert.deepEqual(sent, []);
@@ -234,6 +234,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     });
     await button('Ghi âm trên máy');
     await visible('Không mở được micro');
+    assert.equal(await recording.count(), 1);
     assert.equal(await p.locator('audio[src*="assets"]').count(), 1);
     await button('Kết thúc phiên học trên máy');
     await p.waitForURL('**/#/');
