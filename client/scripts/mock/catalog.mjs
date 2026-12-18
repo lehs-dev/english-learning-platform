@@ -1,3 +1,4 @@
+import { lexicon } from './lexicon.mjs';
 import { sample } from './speech.mjs';
 import { materials } from './materials.mjs';
 import { readFileSync } from 'node:fs';
@@ -231,6 +232,7 @@ export function catalog(db) {
     lessonIds: ['43', '45', '47'],
   });
   materials(db, word);
+  lexicon(db);
   video(
     db.id(),
     '6003',
@@ -458,38 +460,37 @@ export function vocabulary(ctx) {
     case 'V02':
       return reply(
         page(
-          [
-            {
-              wordId: '51',
-              infinitive: 'set',
-              pastSimple: ['set'],
-              pastParticiple: ['set'],
-              meaningVi: 'đặt',
-            },
-          ].filter(v => match(v.infinitive, q.q))
+          db.verbs.filter(v =>
+            [
+              v.infinitive,
+              ...v.pastSimple,
+              ...v.pastParticiple,
+              v.meaningVi,
+            ].some(x => match(x, q.q))
+          )
         )
       );
     case 'V03':
       return reply(
         page(
-          [
-            { affixId: '1', kind: 'Prefix', form: 're-', meaningVi: 'lại' },
-          ].filter(a => match(a.form, q.q))
+          db.affixes.filter(
+            a =>
+              (!q.kind || q.kind === a.kind) &&
+              (match(a.form, q.q) || match(a.meaningVi, q.q))
+          )
         )
       );
     case 'V04':
+      if (!db.affixes.some(a => a.affixId === path.affixId)) missing();
       return reply(
         page(
-          path.affixId === '1' && match('reset', q.q)
-            ? [
-                {
-                  ...summary,
-                  wordId: '53',
-                  headword: 'reset',
-                  shortMeaningVi: 'đặt lại',
-                },
-              ]
-            : []
+          db.words
+            .filter(
+              w =>
+                w.affixes.some(a => a.affixId === path.affixId) &&
+                match(w.headword, q.q)
+            )
+            .map(describe)
         )
       );
     case 'V05':
@@ -545,6 +546,7 @@ export function vocabulary(ctx) {
       );
     case 'V10': {
       if (!deck) missing();
+      if (b.wordId && !db.words.some(w => w.wordId === b.wordId)) missing();
       const old =
         b.wordId &&
         cards.find(c => c.deckId === deck.deckId && c.wordId === b.wordId);
@@ -554,13 +556,8 @@ export function vocabulary(ctx) {
         cardId: db.id(),
         deckId: deck.deckId,
         wordId: b.wordId ?? null,
-        english:
-          b.english ??
-          (b.wordId === '53' ? 'reset' : (source?.headword ?? 'set')),
-        vietnamese:
-          b.vietnamese ??
-          source?.shortMeaningVi ??
-          (b.wordId === '53' ? 'đặt lại' : 'đặt'),
+        english: b.english ?? source?.headword,
+        vietnamese: b.vietnamese ?? source?.shortMeaningVi ?? '',
         stage: 0,
         dueAt: date + 'T02:00:00Z',
         isPaused: false,
@@ -597,18 +594,6 @@ export function vocabulary(ctx) {
       requireStamp(card, stamp);
       return reply(show(update(card, { isPaused: b.isPaused })));
     case 'V14':
-      if (path.wordId === '53')
-        return reply({
-          ...word,
-          wordId: '53',
-          headword: 'reset',
-          shortMeaningVi: 'đặt lại',
-          groups: [],
-          family: [],
-          forms: [],
-          collocations: [],
-          audioUsId: null,
-        });
       if (path.wordId !== word.wordId) {
         const other = db.words.find(w => w.wordId === path.wordId);
         if (!other) missing();

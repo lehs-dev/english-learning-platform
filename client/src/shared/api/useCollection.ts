@@ -8,6 +8,7 @@ type Catalog =
   | 'listTopics'
   | 'listPaths'
   | 'listAffixes'
+  | 'listIrregularVerbs'
   | 'listLessons'
   | 'getVocabularyProgress';
 type Row<O extends Catalog> =

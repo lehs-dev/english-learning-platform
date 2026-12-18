@@ -1312,3 +1312,45 @@ test('Typing • guided and topic chapters, approved vocabulary by release and l
     }
   }
 });
+
+test('Dictionary • entries and filters link irregular forms and affix examples to words', async () => {
+  const api = client(mockServer());
+  async function all(id, query = {}) {
+    let cursor;
+    const rows = [];
+    do {
+      const page = await api.get(
+        id,
+        {},
+        { ...query, limit: 100, ...(cursor ? { cursor } : {}) }
+      );
+      rows.push(...page.items);
+      cursor = page.nextCursor;
+    } while (cursor);
+    return rows;
+  }
+  const verbs = await all('V02');
+  assert.equal(new Set(verbs.map(v => v.infinitive)).size, 235);
+  const went = await all('V02', { q: 'went' });
+  assert(
+    went.some(v => v.infinitive === 'go' && v.pastParticiple.includes('gone'))
+  );
+  for (const v of verbs)
+    assert.equal(
+      (await api.get('V14', { wordId: v.wordId })).headword,
+      v.infinitive
+    );
+  for (const [kind, n] of [
+    ['Prefix', 26],
+    ['Suffix', 46],
+  ]) {
+    const affixes = await all('V03', { kind });
+    assert.equal(new Set(affixes.map(x => x.form)).size, n);
+    for (const a of affixes) {
+      const { items } = await api.get('V04', { affixId: a.affixId });
+      assert(items.length);
+      const word = await api.get('V14', { wordId: items[0].wordId });
+      assert(word.affixes.some(x => x.affixId === a.affixId));
+    }
+  }
+});

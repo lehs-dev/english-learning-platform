@@ -1,3 +1,4 @@
+import { useCollection } from '../../shared/api/useCollection';
 import { SaveWord } from './SaveWord';
 import { PageTitle, useSummaryData } from '../learner/Notebook';
 import { SkillArt } from '../../shared/ui/SkillArt';
@@ -261,9 +262,11 @@ const summary = (w: Schema['WordSummary'], onClick?: () => void) => (
     href={'#/dictionary/' + w.wordId}
   >
     <h2>
-      {w.headword} · {w.displayLevel}
+      {w.headword}
+      {w.displayLevel && ' · ' + w.displayLevel}
     </h2>
-    {w.ipaUs} · {w.shortMeaningVi}
+    {w.ipaUs && w.ipaUs + ' · '}
+    {w.shortMeaningVi}
   </a>
 );
 function Pronunciation() {
@@ -375,6 +378,161 @@ function Pronunciation() {
     </>
   );
 }
+function Formations({ q, id }: { q: string; id?: string }) {
+  const [kind, pick] = useState<Schema['AffixKind']>('Prefix');
+  const all = useCollection('listAffixes', {
+    query: { q: id ? undefined : q || undefined },
+  });
+  return (
+    <Remote data={all}>
+      {items => {
+        if (id) {
+          const active = items.find(x => x.affixId === id);
+          return (
+            <>
+              <div className="bar">
+                <h2>
+                  {active && (
+                    <>
+                      {active.form} · {active.meaningVi}
+                    </>
+                  )}
+                </h2>
+                <a
+                  className="action"
+                  href="#/affixes"
+                >
+                  ← Cấu tạo từ
+                </a>
+              </div>
+              <List
+                id="getAffixWords"
+                input={{ path: { affixId: id }, query: { q: q || undefined } }}
+                render={w => summary(w)}
+              />
+            </>
+          );
+        }
+        const visible = items.filter(a => a.kind === kind);
+        return (
+          <>
+            <h2>
+              <SkillArt kind="Vocabulary" />
+              Cấu tạo từ.
+            </h2>
+            <div className="tabs">
+              {(['Prefix', 'Suffix'] as const).map(t => (
+                <button
+                  key={t}
+                  aria-pressed={t === kind}
+                  onClick={() => pick(t)}
+                >
+                  {t === 'Prefix' ? 'Tiền tố' : 'Hậu tố'} ·{' '}
+                  {items.filter(x => x.kind === t).length}
+                </button>
+              ))}
+            </div>
+            {visible.length ? (
+              <div className="topic-grid">
+                {visible.map(a => (
+                  <a
+                    className="slip formation"
+                    href={'#/affixes/' + a.affixId}
+                    key={a.affixId}
+                  >
+                    <b>{a.form}</b>
+                    {a.meaningVi}
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <p>Chưa có kết quả trong nhóm này.</p>
+            )}
+          </>
+        );
+      }}
+    </Remote>
+  );
+}
+function Irregulars({ q }: { q: string }) {
+  const all = useCollection('listIrregularVerbs', {
+    query: { q: q || undefined },
+  });
+  const [initial, pick] = useState('');
+  return (
+    <Remote data={all}>
+      {items => {
+        const verbs = [...items].sort((a, b) =>
+          a.infinitive.localeCompare(b.infinitive, 'en')
+        );
+        const initials = [
+          ...new Set(verbs.map(x => x.infinitive[0].toUpperCase())),
+        ];
+        const rows = verbs.filter(
+          v => !initial || v.infinitive.toUpperCase().startsWith(initial)
+        );
+        return (
+          <>
+            <div className="bar">
+              <h2>
+                <SkillArt kind="Grammar" />
+                Động từ bất quy tắc.
+              </h2>
+              <b>{rows.length} động từ</b>
+            </div>
+            <div className="tabs">
+              <button
+                aria-pressed={!initial}
+                onClick={() => pick('')}
+              >
+                Tất cả
+              </button>
+              {initials.map(i => (
+                <button
+                  key={i}
+                  aria-pressed={initial === i}
+                  onClick={() => pick(i)}
+                >
+                  {i}
+                </button>
+              ))}
+            </div>
+            {!rows.length ? (
+              <p>Chưa tìm thấy động từ phù hợp.</p>
+            ) : (
+              <div className="verb-table">
+                <table aria-label="Động từ bất quy tắc">
+                  <thead>
+                    <tr>
+                      <th>Nguyên thể</th>
+                      <th>Quá khứ</th>
+                      <th>Phân từ II</th>
+                      <th>Nghĩa</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map(v => (
+                      <tr key={v.wordId}>
+                        <th scope="row">
+                          <a href={'#/dictionary/' + v.wordId}>
+                            {v.infinitive}
+                          </a>
+                        </th>
+                        <td>{v.pastSimple.join(', ')}</td>
+                        <td>{v.pastParticiple.join(', ')}</td>
+                        <td>{v.meaningVi}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        );
+      }}
+    </Remote>
+  );
+}
 export function Dictionary({ id, page }: { id?: string; page: string }) {
   const [q, set] = useState(''),
     [direction, choose] = useState<Schema['Direction']>('EnVi');
@@ -418,39 +576,14 @@ export function Dictionary({ id, page }: { id?: string; page: string }) {
       ) : (
         <section className="paper taped">
           {page === 'affixes' ? (
-            id ? (
-              <List
-                id="getAffixWords"
-                input={{ path: { affixId: id }, query: { q } }}
-                render={w => summary(w)}
-              />
-            ) : (
-              <List
-                id="listAffixes"
-                input={{ query: { q } }}
-                render={a => (
-                  <a
-                    href={'#/affixes/' + a.affixId}
-                    key={a.affixId}
-                  >
-                    {a.form} · {a.meaningVi}
-                  </a>
-                )}
-              />
-            )
+            <Formations
+              q={q}
+              id={id}
+            />
           ) : page === 'verbs' ? (
-            <List
-              id="listIrregularVerbs"
-              input={{ query: { q } }}
-              render={v => (
-                <a
-                  key={v.wordId}
-                  href={'#/dictionary/' + v.wordId}
-                >
-                  {v.infinitive} · {v.pastSimple.join(', ')} ·{' '}
-                  {v.pastParticiple.join(', ')} · {v.meaningVi}
-                </a>
-              )}
+            <Irregulars
+              q={q}
+              key={q}
             />
           ) : (
             q && (

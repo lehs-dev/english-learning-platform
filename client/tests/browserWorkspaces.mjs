@@ -206,6 +206,18 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await capture('dictionary');
     if (wide) await p.setViewportSize({ width, height: 860 });
     await fits();
+    await open('verbs');
+    await visible('235 động từ');
+    await learner.shot('verbs');
+    await p.getByRole('searchbox').fill('went');
+    await button('Tìm');
+    await p.getByRole('link', { name: 'go', exact: true }).click();
+    await visible('Quá khứ đơn · went');
+    await open('affixes');
+    await button('Hậu tố · 46');
+    await learner.shot('affixes');
+    await p.getByRole('link', { name: /^-er/ }).first().click();
+    await visible('teacher');
     await open('decks');
     const retryKeys = [];
     await p.route('**/api/v2/me/decks', async route => {
