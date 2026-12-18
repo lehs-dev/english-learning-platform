@@ -11,14 +11,20 @@ internal sealed class PlatformSession(PlatformDbContext db, TimeProvider time)
     public async Task<IApplicationTransaction> BeginAsync(
         CancellationToken ct
     ) =>
-        new PlatformTransaction(
-            db,
-            await db.Database.BeginTransactionAsync(ct)
-        );
+        db.Database.CurrentTransaction != null
+            ? new JoinedTransaction()
+            : new PlatformTransaction(
+                db,
+                await db.Database.BeginTransactionAsync(ct)
+            );
 
     public bool IsDeadlock(Exception error) =>
-        error is UseCaseException { Code: "platform.deadlock" }
-        || error.GetBaseException() is SqlException { Number: 1205 or 51101 };
+        db.Database.CurrentTransaction == null
+        && (
+            error is UseCaseException { Code: "platform.deadlock" }
+            || error.GetBaseException()
+                is SqlException { Number: 1205 or 51101 }
+        );
 
     public async Task LockAsync(string resource, CancellationToken ct)
     {

@@ -23,11 +23,14 @@ import '../styles/learnerSettings.css';
 import '../styles/staffWorkspace.css';
 import '../styles/learningStudio.css';
 
-const StaffPortal = lazy(() =>
-  import('../features/staff/StaffPortal.jsx').then(({ StaffPortal }) => ({
-    default: StaffPortal,
-  }))
-);
+const StaffPortal =
+  import.meta.env.VITE_API_VERSION === '1'
+    ? lazy(() =>
+        import('../features/staff/StaffPortal.jsx').then(({ StaffPortal }) => ({
+          default: StaffPortal,
+        }))
+      )
+    : null;
 
 function GuestPages({ parts, query, setAuth, catalog, site }) {
   if (parts[0] === 'khoa-hoc' || parts[0] === 'giao-vien')
@@ -76,7 +79,7 @@ function GuestPages({ parts, query, setAuth, catalog, site }) {
   );
 }
 
-export function App() {
+function Demo() {
   const { route, parts, query, resetLink } = useHashRoute();
   const [toast, setToast] = useState('');
   const adminPage = /^\/admin(?:\/|$)/.test(location.pathname);
@@ -207,4 +210,20 @@ export function App() {
       )}
     </>
   );
+}
+import { Workspace } from './Workspace';
+import '../styles/workspace.css';
+import '../styles/notebook.css';
+import '../styles/skillPages.css';
+import '../styles/workspacesV2.css';
+import '../styles/access.css';
+import '../styles/wordLookup.css';
+import '../styles/lessonNotebook.css';
+import '../styles/guestStudy.css';
+import '../styles/feedback.css';
+import '../styles/inkInput.css';
+import '../styles/typingLesson.css';
+import '../styles/flipCard.css';
+export function App() {
+  return import.meta.env.VITE_API_VERSION === '1' ? <Demo /> : <Workspace />;
 }

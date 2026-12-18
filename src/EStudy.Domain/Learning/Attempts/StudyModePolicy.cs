@@ -32,7 +32,9 @@ public static class StudyModePolicy
                         && Has("Translation"),
                     "Passage" or "News" => mode switch
                     {
-                        "Read" => (Has("Text") || Has("Translation"))
+                        "Read" => (
+                            Has("Text") || Has("Document") || Has("Translation")
+                        )
                             && !blocks.Any(b =>
                                 b.Required
                                 && b.IsScored
@@ -45,7 +47,12 @@ public static class StudyModePolicy
                         || mode == "Standard" && Has("Video"),
                     "Class" => mode == "Standard"
                         && blocks.All(b =>
-                            b.Kind is "Text" or "Video" or "Audio" or "Quiz"
+                            b.Kind
+                                is "Text"
+                                    or "Document"
+                                    or "Video"
+                                    or "Audio"
+                                    or "Quiz"
                         ),
                     _ => false,
                 };

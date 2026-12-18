@@ -159,7 +159,12 @@ internal sealed class InMemoryIdentityAccess
         return Task.FromResult(RoleAssignmentSucceeds);
     }
 
-    public void AddLearner(Guid userId, string? displayName, DateTimeOffset now)
+    public void AddLearner(
+        Guid userId,
+        string? displayName,
+        DateTimeOffset now,
+        string? handle = null
+    )
     {
         Accounts.Add(userId, new("Learner", "Active", now, false));
         DisplayNames.Add(userId, displayName);

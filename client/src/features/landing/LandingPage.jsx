@@ -1,4 +1,7 @@
-import { useRef, useState } from 'react';
+import { InkInput } from '../../shared/ui/InkInput';
+import { FeedbackMark } from '../../shared/ui/FeedbackMark';
+import { trialSteps, trialNotes } from './trialContent';
+import { useRef, useState, useEffect } from 'react';
 import {
   diffAnswerWords,
   normalizeAnswerText,
@@ -10,6 +13,51 @@ import { contentDefault } from '../self-study/data/authoredCatalog.js';
 
 import '../../styles/landing.css';
 
+function WordGuide({ phrase, answer }) {
+  const [selected, choose] = useState(0);
+  const tokens = phrase.split(' ');
+  const spoken = tokens.map(normalizeAnswerText);
+  const typed = normalizeAnswerText(answer).split(' ');
+  return (
+    <div className="trial-guide">
+      <div
+        role="group"
+        aria-label="Khám phá từng từ"
+      >
+        {tokens.map((word, i) => {
+          const [ipa, part] = trialNotes[spoken[i]];
+          const entered = typed[i];
+          const status = !entered
+            ? ''
+            : entered === spoken[i]
+              ? 'match'
+              : i === typed.length - 1 && spoken[i].startsWith(entered)
+                ? 'partial'
+                : 'revise';
+          return (
+            <button
+              key={i}
+              type="button"
+              aria-pressed={selected === i}
+              onClick={() => choose(i)}
+              data-status={status}
+            >
+              <small>/{ipa}/</small>
+              <b>{word}</b>
+              <small>{part}</small>
+              {status === 'match' && <i aria-label="Khớp">✓</i>}
+              {status === 'revise' && <i aria-label="Kiểm tra lại">!</i>}
+            </button>
+          );
+        })}
+      </div>
+      <p>
+        <b>{tokens[selected]}</b> · {trialNotes[spoken[selected]][2]}
+      </p>
+    </div>
+  );
+}
+
 function Trial({ sentences, open }) {
   const [outcomes, setOutcomes] = useState([]);
   const [answer, setAnswer] = useState('');
@@ -20,18 +68,35 @@ function Trial({ sentences, open }) {
   const list = sentences.length ? sentences : [['Hello!', 'Xin chào!']];
   const pair = list[outcomes.length];
   const complete = !pair;
+  const guided = sentences === trialSteps;
+  const player = useRef(null);
+  const [soundError, setSoundError] = useState(false);
+  function listen() {
+    const audio = player.current;
+    if (!audio) return;
+    setSoundError(false);
+    audio.currentTime = 0;
+    audio.play().catch(e => {
+      if (e.name !== 'AbortError') setSoundError(true);
+    });
+    input.current?.focus();
+  }
+  const [sample, show] = useState(guided);
+  const composing = useRef(false);
 
   function advance(outcome) {
+    setSoundError(false);
     setOutcomes([...outcomes, outcome]);
     setAnswer('');
     setFeedback('');
     setHint(false);
+    show(guided);
     requestAnimationFrame(() => (input.current ?? heading.current)?.focus());
   }
 
   function check(event) {
     event.preventDefault();
-    if (event.nativeEvent.isComposing) return;
+    if (composing.current || event.nativeEvent.isComposing) return;
     if (feedback === 'correct') advance('correct');
     else if (answer.trim())
       setFeedback(
@@ -48,17 +113,27 @@ function Trial({ sentences, open }) {
       className="trial-notebook"
       id="try-demo"
     >
-      <span
-        className="notebook-clip"
-        aria-hidden="true"
-      >
-        ♧
-      </span>
+      {guided ? (
+        <SkillArt kind="Train" />
+      ) : (
+        <span
+          className="notebook-clip"
+          aria-hidden="true"
+        >
+          ♧
+        </span>
+      )}
       <div className="trial-heading">
         <span>⌨</span>
         <div>
-          <strong>Bắt đầu thôi.</strong>
-          <small>Gõ câu tiếng Anh tương ứng.</small>
+          <strong>
+            {guided ? 'Học thử · Một chuyến tàu' : 'Bắt đầu thôi.'}
+          </strong>
+          <small>
+            {guided
+              ? 'Nghe mẫu hoặc nhìn nghĩa rồi gõ.'
+              : 'Gõ câu tiếng Anh tương ứng.'}
+          </small>
         </div>
         <span className="trial-count">
           {Math.min(outcomes.length + 1, list.length)}/{list.length}
@@ -68,14 +143,17 @@ function Trial({ sentences, open }) {
         <i
           style={{
             width:
-              (Math.min(outcomes.length + 1, list.length) / list.length) * 100 +
+              ((outcomes.length + Number(feedback === 'correct')) /
+                list.length) *
+                100 +
               '%',
           }}
         />
       </div>
       {complete ? (
         <>
-          <div className="trial-paper">
+          <div className="trial-paper trial-end">
+            <SkillArt kind="Progress" />
             <h2
               ref={heading}
               tabIndex={-1}
@@ -93,6 +171,7 @@ function Trial({ sentences, open }) {
               type="button"
               onClick={() => {
                 setOutcomes([]);
+                show(guided);
                 requestAnimationFrame(() => input.current?.focus());
               }}
             >
@@ -108,14 +187,82 @@ function Trial({ sentences, open }) {
           </div>
         </>
       ) : (
-        <form onSubmit={check}>
+        <form
+          key={outcomes.length}
+          onSubmit={check}
+        >
+          {guided && (
+            <audio
+              ref={player}
+              preload="none"
+              src={'/media/trial/train-' + (outcomes.length + 1) + '.mp3'}
+            />
+          )}
           <div className="trial-paper">
-            <span className="trial-language">VI → EN</span>
+            <span className="trial-language">
+              {pair[2] && pair[2] + ' · '}VI → EN
+            </span>
+            {guided && (
+              <>
+                <button
+                  type="button"
+                  className="trial-toggle"
+                  aria-keyshortcuts="F4"
+                  aria-expanded={sample}
+                  onClick={() => {
+                    show(!sample);
+                    input.current?.focus();
+                  }}
+                >
+                  {sample ? 'Ẩn câu mẫu' : 'Xem câu mẫu'}{' '}
+                  <kbd aria-hidden="true">F4</kbd>
+                </button>
+                {sample && (
+                  <WordGuide
+                    key={outcomes.length}
+                    phrase={pair[0]}
+                    answer={answer}
+                  />
+                )}
+              </>
+            )}
             <h2>{pair[1]}</h2>
-            <input
-              ref={input}
+            <InkInput
+              fieldRef={input}
+              sample={guided && sample ? pair[0] : null}
               aria-label="Nhập câu tiếng Anh"
-              placeholder="Gõ câu trả lời tại đây…"
+              placeholder={
+                guided
+                  ? 'Gõ tiếng Anh rồi nhấn Enter'
+                  : 'Gõ câu trả lời tại đây…'
+              }
+              onKeyDown={e => {
+                if (e.key === 'Enter' && e.repeat) {
+                  e.preventDefault();
+                  return;
+                }
+                if (
+                  !guided ||
+                  e.nativeEvent.isComposing ||
+                  composing.current ||
+                  e.repeat
+                )
+                  return;
+                if (e.key === 'F2') {
+                  e.preventDefault();
+                  listen();
+                }
+                if (e.key === 'F4') {
+                  e.preventDefault();
+                  show(!sample);
+                }
+              }}
+              onCompositionStart={() => {
+                composing.current = true;
+              }}
+              onCompositionEnd={() => {
+                composing.current = false;
+              }}
               value={answer}
               maxLength={400}
               readOnly={feedback === 'correct'}
@@ -124,14 +271,25 @@ function Trial({ sentences, open }) {
                 setFeedback('');
               }}
             />
+            {soundError && (
+              <small role="alert">
+                Không phát được âm mẫu. Bạn vẫn có thể xem câu mẫu.
+              </small>
+            )}
             <div
+              data-feedback={feedback}
               className="trial-feedback"
               aria-live="polite"
             >
               {feedback === 'correct' ? (
-                <strong>✓ Chính xác! {pair[0]}</strong>
+                <strong>
+                  <FeedbackMark /> Chính xác! {pair[0]}
+                </strong>
               ) : feedback === 'retry' ? (
-                <span>Chưa đúng. Sửa câu hoặc chuyển tiếp.</span>
+                <span className="try-again">
+                  <FeedbackMark correct={false} /> Chưa đúng. Sửa lại rồi nhấn
+                  Enter.
+                </span>
               ) : (
                 <span>Học thử không cần tài khoản</span>
               )}
@@ -181,18 +339,31 @@ function Trial({ sentences, open }) {
             </div>
           </div>
           <div className="trial-actions">
+            {guided && (
+              <button
+                type="button"
+                aria-keyshortcuts="F2"
+                onClick={listen}
+              >
+                Nghe mẫu <kbd>F2</kbd>
+              </button>
+            )}
             <button
               type="button"
               aria-pressed={hint}
               disabled={feedback === 'correct'}
-              onClick={() => setHint(!hint)}
+              onClick={() => {
+                setHint(!hint);
+                input.current?.focus();
+              }}
             >
-              💡 Gợi ý
+              Gợi ý
             </button>
             <button
               type="button"
               disabled={feedback === 'correct'}
               onClick={() => advance('skipped')}
+              hidden={feedback === 'retry'}
             >
               Bỏ qua
             </button>
@@ -201,7 +372,7 @@ function Trial({ sentences, open }) {
                 type="button"
                 onClick={() => advance('incorrect')}
               >
-                Chuyển tiếp (câu sai)
+                Câu tiếp
               </button>
             )}
             <button
@@ -349,7 +520,8 @@ function Preview({ id, c }) {
 }
 export default function LandingPage({
   open,
-  catalog = [],
+  discovery = false,
+  catalog = /** @type {{id:string,title:string,level:string,teacherName?:string}[]} */ ([]),
   catalogCount,
   catalogLoading,
   announcement = '',
@@ -357,7 +529,25 @@ export default function LandingPage({
   retryCatalog,
 }) {
   const c = contentDefault,
-    site = { ...c.site, announcement };
+    site = {
+      ...c.site,
+      announcement,
+      ...(discovery
+        ? {
+            footer: '© EStudy',
+            faq: [
+              [
+                'Tôi nên bắt đầu từ đâu?',
+                'Đăng ký và xác thực email. Chọn trình độ hiện tại, mục tiêu và thời gian học mỗi ngày để nhận lịch học.',
+              ],
+              [
+                'EStudy lưu những gì?',
+                'Máy chủ lưu kết quả đã nộp. Phần đang gõ và bản ghi âm luyện nói chỉ ở trên thiết bị của bạn.',
+              ],
+            ],
+          }
+        : {}),
+    };
   const visible = c.modules.filter(m => !m.hidden && m.id !== 'tu-dien');
   const [selected, S] = useState('go-cau');
   const m = visible.find(x => x.id === selected) || visible[0];
@@ -369,6 +559,29 @@ export default function LandingPage({
         : 'smooth',
       block: 'start',
     });
+  const startTrial = () => {
+    scroll('try-demo');
+    document.querySelector('#try-demo input')?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (!discovery) return;
+    function handleEnter(e) {
+      if (
+        !e.repeat &&
+        e.key === 'Enter' &&
+        !e.isComposing &&
+        !e.defaultPrevented &&
+        !document.querySelector('dialog[open]') &&
+        e.target === document.body &&
+        window.scrollY < 200
+      ) {
+        e.preventDefault();
+        startTrial();
+      }
+    }
+    document.addEventListener('keydown', handleEnter);
+    return () => document.removeEventListener('keydown', handleEnter);
+  }, [discovery]);
   return (
     <div className="estudy-landing">
       <header className="landing51-header">
@@ -415,7 +628,11 @@ export default function LandingPage({
                 site.headline
               )}
             </h1>
-            <p>{site.intro}</p>
+            <p>
+              {discovery
+                ? 'Bắt đầu với một từ, ghép thành cụm rồi gõ cả câu. Chọn từng từ trong bài thử để xem cách đọc và cách dùng.'
+                : site.intro}
+            </p>
             <div className="landing-actions">
               <button
                 className="land-dark"
@@ -425,20 +642,22 @@ export default function LandingPage({
               </button>
               <button
                 className="land-outline"
-                onClick={() => {
-                  scroll('try-demo');
-                  document
-                    .querySelector('#try-demo input')
-                    ?.focus({ preventScroll: true });
-                }}
+                onClick={startTrial}
               >
                 ▷ Chơi thử ngay
               </button>
             </div>
             <small>Không cần tài khoản để thử bài gõ câu.</small>
+            {discovery && (
+              <p className="discover">
+                <a href="#/khoa-hoc">Tìm lớp</a> ·{' '}
+                <a href="#/giao-vien">Giảng viên</a> ·{' '}
+                <a href="#/dictionary">Từ điển</a>
+              </p>
+            )}
           </div>
           <Trial
-            sentences={c.sentences.slice(0, 5)}
+            sentences={discovery ? trialSteps : c.sentences.slice(0, 5)}
             open={open}
           />
         </section>
@@ -468,7 +687,7 @@ export default function LandingPage({
           <div className="landing-section-title">
             <div>
               <span className="landing-kicker">● HỌC TẬP</span>
-              <h2>Không chỉ có mỗi gõ câu.</h2>
+              <h2>Hôm nay bạn muốn luyện gì?</h2>
             </div>
             <p>
               Chọn kỹ năng bạn muốn cải thiện, từ ghi nhớ từ mới đến luyện nghe,

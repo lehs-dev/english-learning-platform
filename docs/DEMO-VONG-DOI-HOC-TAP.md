@@ -1,0 +1,61 @@
+# EStudy · Demo vòng đời tự học
+
+Chạy bằng **PlatformV2, SQL Server và giao diện Vite**. Giao diện mock chỉ dùng để thử phần V2. Hai hợp đồng HTTP dùng chung phiên và dữ liệu. Có thể dùng ngay kịch bản tự động bên dưới mà không cần đặt mật khẩu demo, bật Google hoặc cấu hình email ngoài.
+
+## Diễn tập trên database tạm
+
+Cần Docker, .NET theo global.json, Node.js, FFmpeg và Chromium. Từ thư mục gốc chạy các lệnh sau.
+
+```sh
+dotnet build EStudy.slnx -c Release
+npm --prefix client ci
+client/node_modules/.bin/playwright install chromium
+ESTUDY_SHOTS=1 python3 -B tests/sql/check_schema.py --upgrade --platform --http
+```
+
+Kịch bản tự cấp tài khoản, nhận mail qua SMTP loopback, mở Chromium, gọi API và đối chiếu SQL. Vite dùng cổng 5198. Sau khi xong, máy chủ và container tạm dừng. Ảnh nằm trong thư mục tạm của máy chạy.
+
+| Ảnh | Cần thấy |
+|---|---|
+| `/tmp/estudy-real-95xp.png` | Tổng kết tài khoản đầu |
+| `/tmp/estudy-knowledge-1280.png` | Lịch chính đủ 30 phút, xem trước ngày mai |
+| `/tmp/estudy-routines-390.png` | Bài ôn cho lỗi ngôi thứ ba số ít, nút bỏ qua |
+| `/tmp/estudy-history-390.png` | Sau khi bỏ qua vẫn mở được bài liên quan từ lịch sử |
+
+Bộ ảnh kiến thức và gợi ý có các chiều rộng 390, 1280, 1892. Ảnh chụp toàn trang có thể cao hơn khung nhìn.
+
+## Trình diễn bằng tay
+
+1. Tạo **database demo riêng** và chạy API, SMTP thử nghiệm, Vite theo [README](../README.md#chạy-http-v2-trên-platformdbcontext). Tắt `VITE_API_VERSION=1` nếu đã dùng bản cũ.
+2. Trong terminal riêng đặt `PlatformAdmin__Email` và `PlatformAdmin__Password` của Admin demo. Chạy `node client/scripts/daily-routines.mjs` rồi bỏ hai biến khỏi môi trường. Mặc định script chỉ nhận địa chỉ HTTP loopback tại `http://127.0.0.1:5173`. Đổi `ESTUDY_LOCAL_ORIGIN` nếu dùng cổng khác. Script phát hành **4 bài A1, 1 chủ đề, 1 quy tắc, 2 lộ trình** thông qua các quyền Studio và quản trị. Mỗi yêu cầu có giao dịch riêng. Nếu chủ đề đã tồn tại, script dừng để tránh bản sao. Kiểm tra Studio nếu lần trước bị ngắt.
+3. Dùng một Learner mới đã xác nhận email. Chọn **Học tự do, lập lịch sau** để xem kho bài. Vào Cài đặt → Trình độ & mục tiêu → **Bắt đầu từ đầu** → A1 → 30 phút. Chỉ bài đầu được xếp lịch. Các bài còn lại ở lộ trình chủ đề và dùng được cho ôn tập.
+4. Từ **Trang chủ**, ở bài *Buổi sáng của Mai*, bấm **Tự kiểm tra**. Gõ `She go to work by bus.`, chọn **Nộp câu** rồi **Hoàn thành**. Hệ thống chỉ công bố lời giải khi kết thúc bài kiểm tra. Lỗi khớp mẫu đã biên tập. Lỗi chính tả khác như `buus` không đủ căn cứ quy lỗi ngữ pháp.
+5. Mở **Kiến thức của tôi**. Lịch chính chiếm 10 phút, còn 20 phút cho ôn thêm. Thử **Để hôm khác** rồi mở **Xem căn cứ và luyện thêm**. Chọn *Chọn đúng dạng động từ* để làm trắc nghiệm, sau đó *Kể về một ngày của bạn* để dịch. Hai bài luyện tùy chọn này không cộng XP. Có thể mở từ kho bài nếu muốn học chính thức.
+6. Vào **Lịch học** và xác nhận kết thúc. Tổng kết chỉ hiện kết quả kiểm tra của chặng gần nhất. Nếu còn thiếu mẫu, làm thêm bài kiểm tra ở ngữ cảnh khác hoặc ôn duy trì. Trình độ CEFR chỉ đổi khi người học chọn.
+
+### Đối chiếu điểm
+
+| Tình huống độc lập, tài khoản mới | XP |
+|---|---|
+| Chưa điểm danh, vừa hoàn thành bài đầu có lỗi | 20 |
+| Điểm danh và học xong mọi việc trong ngày, bài đầu có lỗi | 15 + 20 + 50 = 85 |
+| Điểm danh, ngày có một bài, hoàn thành đúng hoàn hảo ngay lần đầu | 15 + 20 + 10 + 50 = **95, cấp 1** |
+| Ôn thẻ đến hạn rồi Admin đảo khoản 2 XP | +2 và −2, trở lại tổng trước đó |
+| Luyện bổ trợ, làm lại câu sai, học trong lớp hoặc bỏ qua gợi ý | 0 XP tự học thêm |
+
+Đừng dùng cùng một tài khoản đã nhận thưởng bài để trình diễn lại lần đầu. Gửi lại biên nhận hoặc hoàn thành lại cùng bài không nhân đôi điểm.
+
+## Kiểm tra theo vai trò
+
+- **Learner** mở cùng bài từ kho và lịch, thử tiếp tục lượt cũ hoặc bắt đầu lại. Mỗi bộ từ có lịch độc lập, kể cả khi lưu cùng mục từ. Tra từ và nghe IPA không tạo điểm thành thạo.
+- **Teacher** mở lại danh sách đã loại sau tải trang, khôi phục ghi danh. Giảng viên đã duyệt chọn chuyển không gian ở Cài đặt. Phiên cũ và quyền thiết bị cũ hết hiệu lực. Người đã chủ động chuyển được giữ trong danh sách học và xếp hạng theo tùy chọn. Lớp do họ dạy vẫn mở cho người khác. Chủ lớp không tự ghi danh.
+- **Admin** xem hồ sơ lớp trước duyệt, tìm nháp, biên tập mục tiêu cho từng phần bài và chế độ. Khi lưu lại nội dung nháp phải gắn lại các mục tiêu trước khi phát hành. Lời mời Admin yêu cầu quyền quản lý tài khoản, nhóm và các quyền được cấp. Link dùng một lần, hết hạn sau 30 phút. Không thể chuyển giữa Admin và hai vai trò kia.
+- **Bài bị gỡ** được thay bằng bài khả dụng cùng module, cấp và chủ đề, có thể ngoài lộ trình. Nếu hết lựa chọn thì miễn và loại khỏi mẫu số. Lịch không còn bài bắt buộc vẫn có thể kết thúc.
+
+## Dữ liệu và giới hạn
+
+- **Nâng cấp** áp dụng riêng cho database HTTP PlatformV2 có `app.CommandReceipts`. Sao lưu, dừng ứng dụng, chạy [báo cáo tiền kiểm chỉ đọc](platform-preflight.sql) trên bản sao. Kiểm tra thẻ có chủ bị khóa, nhiều nghĩa trùng một từ trong cùng bộ và nhiệm vụ đã mất bài từ trước. Tạm dừng nâng cấp nếu gặp các ca này để xử lý dữ liệu trước. Chạy `dotnet run --project src/EStudy.Api --launch-profile http -- --upgrade-platform` rồi so lại báo cáo. Script đánh số có checksum và cùng giao dịch. Nếu cần quay lui, phục hồi bản sao trước khi mở ghi trở lại. Không tự gộp hai lịch ôn đã tách.
+- **Nội dung** mới có chủ đề mẫu. Bài chưa gắn mục tiêu vẫn học và tính điểm theo quy tắc cũ. Hồ sơ chỉ dùng dữ liệu đủ điều kiện kể từ khi được gắn mục tiêu. Tự đánh giá thẻ có nghĩa duy nhất là một tín hiệu riêng. Với từ nhiều nghĩa, theo dõi lịch từng thẻ, không suy ra kết quả của từng nghĩa.
+- **Mức độ** theo từng kỹ năng. Thành thạo cần ba lần đúng độc lập liên tiếp trên ít nhất hai ngày và hai bài. Khoảng ôn thử nghiệm là 1, 3, 7, 14 ngày. Tối đa ba gợi ý mỗi ngày dựa trên phần thời lượng ngoài lịch chính. Đây là thời lượng ước tính của bài. Lịch ngày mai có thể đổi theo kết quả mới.
+- **Đánh giá** dùng bài Test đã xuất bản và phiên bản được ghim trong từng lượt. Mỗi câu lấy kết quả mới nhất của chặng. Cần kiểm tra hết mục tiêu, tối thiểu ba câu chấm được trong hai bài để đưa ra tổng hợp. Chưa có đề tổng hợp trộn câu từ nhiều bài hoặc tự động nối nhiều chặng.
+- **Phạm vi kiểm thử** dùng Chromium, SMTP cục bộ, một tiến trình API và SQL Server tạm. Google tắt, không yêu cầu khóa API ngoài. Không có kiểm chứng trên điện thoại vật lý, dữ liệu sản xuất hoặc nhiều máy chủ.

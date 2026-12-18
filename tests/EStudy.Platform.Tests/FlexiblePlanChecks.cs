@@ -30,7 +30,7 @@ internal static class FlexiblePlanChecks
             new(
                 "repeat",
                 "Repeat",
-                "Core",
+                "Level",
                 1,
                 4,
                 [
@@ -47,6 +47,12 @@ internal static class FlexiblePlanChecks
             path.Id,
             path.Stamp,
             ct
+        );
+        var targets = await plans.TargetsAsync(ct);
+        Check(
+            targets.Keys.SequenceEqual(new byte[] { 1, 2, 3 })
+                && targets.Values.All(t => t.Single() == 4),
+            "published level path offers only higher targets"
         );
         var plan = await plans.ChooseAsync(learner, path.Id, null, ct);
         var initial = await plans.ProgressAsync(learner, plan.Id, ct);

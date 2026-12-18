@@ -1,0 +1,229 @@
+/* Keep the sentence and answer on the same baselines across attempts. */
+.desk .study-page .exercise[data-kind='Typing'] {
+  justify-content: flex-start;
+  min-height: clamp(438px, 55dvh, 550px);
+  gap: 22px;
+  padding-block: clamp(24px, 3vw, 46px);
+}
+.desk .exercise[data-kind='Typing'] .lesson-media {
+  max-width: 720px;
+}
+.desk .exercise[data-kind='Typing'] .sample-player {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  background: #eff6fb;
+  border: 1px solid #c6dded;
+  border-radius: 18px;
+  padding: 9px 13px;
+}
+.exercise[data-kind='Typing'] .sample-player [role='alert'] {
+  grid-column: 1/-1;
+}
+.desk .exercise[data-kind='Typing'] .play-tools button {
+  color: var(--accent);
+  background: #fff;
+  border-color: #b1cde2;
+  gap: 8px;
+}
+.desk .exercise[data-kind='Typing'] .play-tools [aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+}
+.study-page .typing .prompt strong {
+  display: inline-flex;
+  align-items: center;
+  justify-self: center;
+  gap: 7px;
+  letter-spacing: 0.02em;
+}
+.typing .prompt svg {
+  width: 21px;
+  height: 21px;
+}
+.desk .study-page .typing .prompt h2 {
+  text-wrap: balance;
+  padding-inline: 6px;
+  background: linear-gradient(#ffeab5, #ffeab5) 0 93% / 100% 0.29em no-repeat;
+  justify-self: center;
+}
+.typing [aria-live]:empty {
+  display: none;
+}
+.desk .study-page .typing .submitted-line {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.desk .typing .submitted-line p {
+  display: block;
+  font-size: clamp(19px, 1.75vw, 26px);
+  padding: 12px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: #fafbfb;
+  line-height: 1.6;
+}
+.desk .typing:has(.answer-good) .submitted-line p {
+  background: #f1fbf5;
+  border-color: #a3d6bc;
+}
+.desk .typing:has(.answer-retry) .submitted-line p {
+  background: #fff9f3;
+  border-color: #ebbf96;
+}
+.desk .study-page .typing .revise-answer {
+  justify-self: center;
+  background: #fff3dc;
+  color: #843f21;
+  border-color: #da9466;
+  padding-inline: 28px;
+}
+.desk .study-page .typing .answer-retry {
+  grid-template-columns: auto 1fr;
+  gap: 5px 20px;
+  align-items: center;
+}
+.desk .typing .answer-retry strong {
+  grid-row: 1/3;
+}
+.desk .typing .answer-retry .correction {
+  grid-column: 2;
+}
+.desk .study-page .typing .answer-tools {
+  gap: 10px;
+}
+.desk .study-page .typing .answer-tools .primary {
+  min-width: 134px;
+  font-size: 15px;
+}
+.desk .study-page .typing .answer-tools .primary:not(:disabled) {
+  box-shadow: 0 3px #113d5b;
+}
+.desk .study-page .typing .answer-tip {
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+}
+.typing-notes {
+  font-variant-numeric: tabular-nums;
+}
+.desk .study-page .typing .input-notes small {
+  font-size: 12px;
+}
+.desk .study-position progress {
+  appearance: none;
+  border: 0;
+  background: #ffffffb3;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.study-position progress::-webkit-progress-bar {
+  background: transparent;
+}
+.study-position progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 20px;
+}
+.study-position progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 20px;
+}
+.study-page .exercise[data-direction='back'] {
+  --travel: -20px;
+}
+@media (max-width: 860px) {
+  .desk .exercise[data-kind='Typing'] .sample-player {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding: 7px;
+  }
+}
+@media (max-width: 760px) {
+  .desk .study-page .exercise[data-kind='Typing'] {
+    min-height: 0;
+    gap: 14px;
+    padding: 12px 14px 16px;
+  }
+  .desk .study-page .typing .answer-tools {
+    gap: 5px;
+  }
+  .desk .study-page .typing .answer-tools .primary {
+    min-width: 0;
+    font-size: 13px;
+  }
+  .desk .study-page .typing .answer-retry {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .desk .typing .answer-retry .correction {
+    grid-column: auto;
+  }
+  .desk .study-page .typing .answer-tip {
+    font-size: 14px;
+    padding: 9px;
+  }
+  .desk .study-page .typing .input-notes small {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .study-position progress::-webkit-progress-value {
+    transition: width 0.36s cubic-bezier(0.2, 0.77, 0.2, 1);
+  }
+  .study-position progress::-moz-progress-bar {
+    transition: width 0.36s ease-out;
+  }
+  .desk .typing .prompt h2 {
+    animation: line-sweep 0.36s 0.06s cubic-bezier(0.22, 0.8, 0.27, 1) backwards;
+  }
+  @keyframes line-sweep {
+    from {
+      background-size: 0 0.29em;
+    }
+  }
+  .desk .typing:has(.answer-retry) .submitted-line p {
+    animation: line-correct 0.32s ease-out;
+  }
+  @keyframes line-correct {
+    20% {
+      transform: translateX(-5px);
+    }
+    45% {
+      transform: translateX(4px);
+    }
+    70% {
+      transform: translateX(-2px);
+    }
+  }
+  .desk .typing:has(.answer-good) .word-token {
+    animation: word-finish 0.34s cubic-bezier(0.18, 0.8, 0.3, 1.25);
+  }
+  .desk .typing .word-token:nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .desk .typing .word-token:nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .desk .typing .word-token:nth-child(4) {
+    animation-delay: 135ms;
+  }
+  .desk .typing .word-token:nth-child(n + 5) {
+    animation-delay: 180ms;
+  }
+  @keyframes word-finish {
+    42% {
+      color: #187a53;
+      transform: translateY(-4px) scale(1.03);
+    }
+  }
+  .study-page .answer-panel form {
+    animation: write-ready 0.28s ease-out;
+  }
+  @keyframes write-ready {
+    from {
+      opacity: 0.55;
+      transform: translateY(5px);
+    }
+  }
+}

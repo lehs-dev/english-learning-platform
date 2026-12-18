@@ -9,7 +9,9 @@ public sealed class CardService(
     IPlatformSession session,
     ICardStore store,
     IStudyAwards awards,
-    TimeProvider clock
+    TimeProvider clock,
+    bool platformV2 = false,
+    EStudy.Application.Learning.Knowledge.LearningRecord? record = null
 )
 {
     public async Task<Deck> CreateDeckAsync(
@@ -104,9 +106,10 @@ public sealed class CardService(
         var deck = await RequireDeckAsync(learnerId, deckId, ct);
         await RequireSenseAsync(senseId, ct);
         var utc = clock.GetUtcNow().UtcDateTime;
-        var card = senseId is long id
-            ? await store.ForSenseAsync(learnerId, id, ct)
-            : null;
+        var card =
+            !platformV2 && senseId is long id
+                ? await store.ForSenseAsync(learnerId, id, ct)
+                : null;
         if (card is null)
         {
             card = create(utc);
@@ -236,13 +239,31 @@ public sealed class CardService(
             );
         var utc = clock.GetUtcNow().UtcDateTime;
         var change = card.Review(rating, utc);
-        var review = CardReview.Record(cardId, requestId, change);
+        var review = CardReview.Record(
+            cardId,
+            requestId,
+            platformV2
+                ? change with
+                {
+                    PolicyVersion = "v2:" + change.PolicyVersion,
+                }
+                : change
+        );
         store.Add(review);
         await session.SaveAsync(ct);
-        var points = change.DueXpEligible
-            ? await awards.AwardReviewAsync(learnerId, review.Id, utc, ct)
-            : 0;
+        var points =
+            platformV2 && change.WasDue || change.DueXpEligible
+                ? await awards.AwardReviewAsync(learnerId, review.Id, utc, ct)
+                : 0;
         await session.SaveAsync(ct);
+        if (platformV2 && record != null)
+            await record.ReviewedAsync(
+                learnerId,
+                review.Id,
+                rating.ToString(),
+                utc,
+                ct
+            );
         await tx.CommitAsync(ct);
         return new CardReviewResult(review, points);
     }

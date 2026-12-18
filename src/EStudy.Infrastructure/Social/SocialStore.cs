@@ -12,9 +12,16 @@ internal sealed class SocialStore(PlatformDbContext db) : ISocialStore
         Guid learnerId,
         CancellationToken ct
     ) =>
-        db.Set<LearnerProfile>()
-            .Where(l => l.UserId == learnerId)
-            .Select(l => (bool?)l.AllowFriendRequests)
+        db.Set<AccountProfile>()
+            .Where(p => p.UserId == learnerId && p.State == "Active")
+            .Select(p =>
+                p.AccountKind == "Teacher"
+                    ? (bool?)true
+                    : db.Set<LearnerProfile>()
+                        .Where(l => l.UserId == p.UserId)
+                        .Select(l => (bool?)l.AllowFriendRequests)
+                        .FirstOrDefault()
+            )
             .SingleOrDefaultAsync(ct);
 
     public Task<Friendship?> FriendshipAsync(
@@ -68,7 +75,7 @@ internal sealed class SocialStore(PlatformDbContext db) : ISocialStore
                 on (f.LowId == actorId ? f.HighId : f.LowId) equals p.UserId
             where
                 (f.LowId == actorId || f.HighId == actorId)
-                && p.AccountKind == "Learner"
+                && p.AccountKind != "Admin"
                 && p.State == "Active"
             orderby f.ChangedAt descending
             select f

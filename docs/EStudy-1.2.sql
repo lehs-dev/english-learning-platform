@@ -117,6 +117,7 @@ CREATE TABLE [app].[Profiles] (
     [AccountKind] varchar(12) COLLATE Latin1_General_100_BIN2 NOT NULL CONSTRAINT [DF_Profiles_Kind] DEFAULT ('Learner'),
     CONSTRAINT [CK_Profiles_Kind] CHECK ([AccountKind] IN ('Learner','Teacher','Admin')),
     [Handle] nvarchar(40) NOT NULL,
+    [PublicCode] varchar(32) NOT NULL,
     [DisplayName] nvarchar(100) NOT NULL,
     [AvatarUrl] nvarchar(600) NULL,
     [State] varchar(12) NOT NULL CONSTRAINT [DF_Profiles_State] DEFAULT ('Active'),
@@ -124,6 +125,7 @@ CREATE TABLE [app].[Profiles] (
     [Stamp] rowversion NOT NULL,
     CONSTRAINT [PK_Profiles] PRIMARY KEY ([UserId]),
     CONSTRAINT [UQ_Profiles_01] UNIQUE ([Handle]),
+    CONSTRAINT [UQ_Profiles_02] UNIQUE ([PublicCode]),
     CONSTRAINT [CK_Profiles_01] CHECK ([State] IN ('Active', 'Suspended', 'Closed')),
     CONSTRAINT [CK_Profiles_02] CHECK (LEN([Handle]) >= 3 AND LEN([DisplayName]) >= 1)
 );
@@ -419,7 +421,7 @@ CREATE TABLE [catalog].[LessonVersions] (
     CONSTRAINT [CK_LessonVersions_01] CHECK ([VersionNo] > 0),
     CONSTRAINT [CK_LessonVersions_02] CHECK ([Cefr] BETWEEN 1 AND 6),
     CONSTRAINT [CK_LessonVersions_03] CHECK ([Minutes] > 0),
-    CONSTRAINT [CK_LessonVersions_04] CHECK ([CompletionRule] IN ('AllRequired', 'Manual')),
+    CONSTRAINT [CK_LessonVersions_04] CHECK ([CompletionRule] IN ('AllRequired', 'Manual','SelfPaced','CardsOrQuiz')),
     CONSTRAINT [CK_LessonVersions_05] CHECK ([State] IN ('Draft', 'Live', 'Retired', 'Blocked')),
     CONSTRAINT [CK_LessonVersions_06] CHECK (([State]='Draft' AND [PublishedAt] IS NULL AND [PublishedBy] IS NULL) OR ([State]<>'Draft' AND [PublishedAt] IS NOT NULL AND [PublishedBy] IS NOT NULL AND [PublishedAt]>=[CreatedAt]))
 );
@@ -457,12 +459,12 @@ CREATE TABLE [catalog].[Blocks] (
     CONSTRAINT [UQ_Blocks_01] UNIQUE ([VersionId], [SortNo]),
     CONSTRAINT [UQ_Blocks_02] UNIQUE ([Id], [VersionId]),
     CONSTRAINT [CK_Blocks_01] CHECK ([SortNo] > 0),
-    CONSTRAINT [CK_Blocks_02] CHECK ([Kind] IN ('Text', 'Video', 'Audio', 'Quiz', 'Typing', 'Card', 'Sound', 'Translation')),
+    CONSTRAINT [CK_Blocks_02] CHECK ([Kind] IN ('Text', 'Document', 'Video', 'Audio', 'Quiz', 'Typing', 'Card', 'Sound', 'Translation')),
     CONSTRAINT [CK_Blocks_03] CHECK ([Unit] IN ('Word', 'Phrase', 'Sentence', 'Paragraph')),
     CONSTRAINT [CK_Blocks_04] CHECK (([Kind]='Card' AND [SenseId] IS NOT NULL) OR [Kind]<>'Card'),
     CONSTRAINT [CK_Blocks_05] CHECK (([Kind]='Sound' AND [SoundId] IS NOT NULL) OR ([Kind]<>'Sound' AND [SoundId] IS NULL)),
     CONSTRAINT [CK_Blocks_06] CHECK ([Kind] NOT IN ('Video','Audio') OR [AssetId] IS NOT NULL),
-    CONSTRAINT [CK_Blocks_07] CHECK ([Kind] NOT IN ('Text','Quiz') OR [TextEn] IS NOT NULL OR [TextVi] IS NOT NULL),
+    CONSTRAINT [CK_Blocks_07] CHECK ([Kind] NOT IN ('Text','Document','Quiz') OR [TextEn] IS NOT NULL OR [TextVi] IS NOT NULL),
     CONSTRAINT [CK_Blocks_08] CHECK ([Kind] NOT IN ('Typing','Translation') OR ([Unit] IS NOT NULL AND [TextEn] IS NOT NULL AND [TextVi] IS NOT NULL)),
     CONSTRAINT [CK_Blocks_09] CHECK (([StartMs] IS NULL AND [EndMs] IS NULL) OR ([StartMs] IS NOT NULL AND [EndMs] IS NOT NULL AND [StartMs]>=0 AND [EndMs]>[StartMs] AND [AssetId] IS NOT NULL)),
     CONSTRAINT [CK_Blocks_10] CHECK ([AcceptedJson] IS NULL OR ISJSON([AcceptedJson])=1)
@@ -797,11 +799,11 @@ CREATE TABLE [study].[XpEvents] (
     CONSTRAINT [CK_XpEvents_01] CHECK (
         ([Kind]='Lesson' AND [Points]=20) OR ([Kind]='Perfect' AND [Points]=10)
         OR ([Kind]='DueReview' AND [Points]=2)
-        OR ([Kind]='Daily' AND [Points]=15) OR ([Kind]='Reversal' AND [Points]<0)
+        OR ([Kind]='CheckIn' AND [Points]=15) OR ([Kind]='DailyPlan' AND [Points]=50) OR ([Kind]='Daily' AND [Points]=15) OR ([Kind]='Reversal' AND [Points]<0)
     ),
     CONSTRAINT [CK_XpEvents_02] CHECK (
         ([Kind] IN ('Lesson','Perfect') AND [LessonId] IS NOT NULL AND [AttemptId] IS NOT NULL)
-        OR ([Kind] IN ('Daily','DueReview','Reversal') AND [LessonId] IS NULL AND [AttemptId] IS NULL)
+        OR ([Kind] IN ('Daily','DailyPlan','CheckIn','DueReview','Reversal') AND [LessonId] IS NULL AND [AttemptId] IS NULL)
     ),
     CONSTRAINT [CK_XpEvents_04] CHECK (
         ([Kind]='DueReview' AND [ReviewId] IS NOT NULL) OR ([Kind]<>'DueReview' AND [ReviewId] IS NULL)
@@ -817,6 +819,8 @@ CREATE TABLE [study].[XpEvents] (
 );
 CREATE UNIQUE INDEX [UX_XpEvents_01_LearnerId] ON [study].[XpEvents] ([LearnerId], [LessonId]) WHERE [Kind]='Lesson';
 CREATE UNIQUE INDEX [UX_XpEvents_02_LearnerId] ON [study].[XpEvents] ([LearnerId], [StudyDate]) WHERE [Kind]='Daily';
+CREATE UNIQUE INDEX UX_XpEvents_CheckIn ON study.XpEvents(LearnerId,StudyDate) WHERE Kind='CheckIn';
+CREATE UNIQUE INDEX UX_XpEvents_DailyPlan ON study.XpEvents(LearnerId,StudyDate) WHERE Kind='DailyPlan';
 CREATE INDEX [IX_XpEvents_03_AwardedAt] ON [study].[XpEvents] ([AwardedAt], [LearnerId]);
 CREATE INDEX [IX_XpEvents_04_AttemptId] ON [study].[XpEvents] ([AttemptId]) WHERE [AttemptId] IS NOT NULL;
 CREATE UNIQUE INDEX [UX_XpEvents_05_Perfect] ON [study].[XpEvents] ([LearnerId], [LessonId]) WHERE [Kind]='Perfect';
@@ -1503,7 +1507,7 @@ END;');
 EXEC(N'CREATE VIEW study.vStudyCompletions AS
 SELECT a.Id,a.LearnerId,a.LessonId,a.StudyTaskId,a.EndedAt,a.ScorePct
 FROM study.Attempts a
-WHERE a.State=''Completed'' AND a.RetryOfId IS NULL AND a.Module<>''Class'' AND a.ClassId IS NULL
+WHERE a.State=''Completed'' AND a.Intent<>''Practice'' AND a.RetryOfId IS NULL AND a.Module<>''Class'' AND a.ClassId IS NULL
   AND (a.Mode<>''Read'' OR NOT EXISTS (
       SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=a.VersionId AND b.Required=1
         AND b.Kind IN (''Translation'',''Typing'',''Quiz'')
@@ -1546,7 +1550,7 @@ BEGIN
             SELECT LearnerId,StudyDate FROM deleted WHERE CancelledAt IS NULL
         ) AS t
         JOIN study.XpEvents AS x WITH (HOLDLOCK) ON x.LearnerId=t.LearnerId AND x.StudyDate=t.StudyDate
-        WHERE x.Kind=''Daily''
+        WHERE x.Kind IN (''Daily'',''DailyPlan'')
     )
         THROW 51024, N''Tasks used for a daily XP award must be preserved.'', 1;
     IF EXISTS (
@@ -1571,6 +1575,11 @@ AFTER INSERT, UPDATE, DELETE
 AS
 BEGIN
     SET NOCOUNT ON;
+    IF EXISTS (
+        SELECT 1 FROM inserted i JOIN study.StudyDays d WITH (HOLDLOCK)
+          ON d.LearnerId=i.LearnerId AND d.StudyDate=i.StudyDate
+        WHERE i.Kind=''CheckIn'' AND (d.CheckedInAt IS NULL OR i.AwardedAt<d.CheckedInAt OR i.AwardedAt>=d.EndUtc)
+    ) THROW 51015, N''Check-in required.'', 1;
     IF EXISTS (SELECT 1 FROM deleted)
         THROW 51025, N''XP events are append-only. Insert a reversal to correct an award.'', 1;
     IF EXISTS (
@@ -1583,7 +1592,7 @@ BEGIN
         SELECT 1
         FROM inserted AS i
         JOIN study.StudyDays AS d WITH (HOLDLOCK) ON d.LearnerId=i.LearnerId AND d.StudyDate=i.StudyDate
-        WHERE i.Kind=''Daily'' AND (d.CheckedInAt IS NULL OR i.AwardedAt<d.CheckedInAt OR i.AwardedAt>=d.EndUtc OR NOT EXISTS (
+        WHERE i.Kind IN (''Daily'',''DailyPlan'') AND (d.CheckedInAt IS NULL OR i.AwardedAt<d.CheckedInAt OR i.AwardedAt>=d.EndUtc OR NOT EXISTS (
             SELECT 1 FROM study.vDailyProgress AS p WITH (HOLDLOCK)
             WHERE p.LearnerId=i.LearnerId AND p.StudyDate=i.StudyDate AND p.TaskCount>0 AND p.AllDone=1 AND p.LastCompletedAt<=i.AwardedAt
         ))
@@ -1610,7 +1619,7 @@ BEGIN
         JOIN study.Reviews AS r WITH (HOLDLOCK) ON r.Id=i.ReviewId
         JOIN study.Cards AS c WITH (HOLDLOCK) ON c.Id=r.CardId
         JOIN study.StudyDays AS d WITH (HOLDLOCK) ON d.LearnerId=i.LearnerId AND d.StudyDate=i.StudyDate
-        WHERE c.LearnerId<>i.LearnerId OR r.Rating=''Again'' OR r.ReviewedAt<r.OldDueAt
+        WHERE c.LearnerId<>i.LearnerId OR (r.Rating=''Again'' AND r.Algorithm NOT LIKE ''v2:%'') OR r.ReviewedAt<r.OldDueAt
            OR r.ReviewedAt<d.StartUtc OR r.ReviewedAt>=d.EndUtc
     )
         THROW 51026, N''DueReview XP requires a successful due review by this learner on that day.'', 1;
@@ -1748,7 +1757,7 @@ END;');
 EXEC(N'CREATE VIEW [catalog].[vPublishIssues] AS
 SELECT v.Id AS VersionId, CAST(''NoRequiredBlock'' AS varchar(32)) AS Issue
 FROM catalog.LessonVersions AS v
-WHERE NOT EXISTS (SELECT 1 FROM catalog.Blocks AS b WHERE b.VersionId=v.Id AND (b.Required=1 OR v.CompletionRule=''Manual''))
+WHERE NOT EXISTS (SELECT 1 FROM catalog.Blocks AS b WHERE b.VersionId=v.Id AND (b.Required=1 OR v.CompletionRule IN (''Manual'',''SelfPaced'') OR (v.CompletionRule=''CardsOrQuiz'' AND b.Kind IN (''Card'',''Quiz''))))
 UNION ALL
 SELECT b.VersionId,''QuizOptions''
 FROM catalog.Blocks AS b LEFT JOIN catalog.Choices AS o ON o.BlockId=b.Id
@@ -1779,10 +1788,14 @@ WHERE a.State<>''Ready'' OR a.Kind<>''Audio''
 UNION ALL
 SELECT v.Id,''InvalidCompletionRule''
 FROM catalog.LessonVersions AS v JOIN catalog.Lessons AS l ON l.Id=v.LessonId
-WHERE v.CompletionRule<>CASE WHEN l.Module=''Class'' THEN ''Manual'' ELSE ''AllRequired'' END
+WHERE (l.Module=''Class'' AND v.CompletionRule<>''Manual'')
+   OR (l.Module<>''Class'' AND v.CompletionRule=''Manual'')
+   OR (v.CompletionRule=''CardsOrQuiz'' AND (l.Module<>''Vocab'' OR NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=v.Id AND b.Kind IN (''Card'',''Quiz''))))
+   OR (v.CompletionRule=''SelfPaced'' AND (l.Module NOT IN (''Video'',''Grammar'',''Passage'',''News'',''Pronounce'')
+        OR EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=v.Id AND b.Required=1 AND b.Kind IN (''Quiz'',''Typing'',''Translation''))))
    OR (l.Module=''Class'' AND EXISTS (
     SELECT 1 FROM catalog.Blocks AS b WHERE b.VersionId=v.Id
-    AND b.Kind NOT IN (''Text'',''Audio'',''Video'',''Quiz'')
+    AND b.Kind NOT IN (''Text'',''Document'',''Audio'',''Video'',''Quiz'')
 ));');
 
 -- Chỉ phát hành từ Draft. Sau khi phát hành, sửa nội dung bằng một phiên bản mới.
@@ -1863,7 +1876,7 @@ LEFT JOIN (
 ) AS e ON e.ClassId=c.Id
 LEFT JOIN (
     SELECT l.ClassId, COUNT(DISTINCT l.LessonId) AS Lessons,
-           SUM(CASE WHEN a.Kind=''Text'' THEN 1 ELSE 0 END) AS Lectures,
+           SUM(CASE WHEN a.Kind IN (''Text'',''Document'') THEN 1 ELSE 0 END) AS Lectures,
            SUM(CASE WHEN a.Kind=''Video'' THEN 1 ELSE 0 END) AS Videos,
            SUM(CASE WHEN a.Kind=''Quiz'' THEN 1 ELSE 0 END) AS Questions
     FROM catalog.vAvailableLessons AS l JOIN catalog.Blocks AS a ON a.VersionId=l.VersionId
@@ -1886,24 +1899,27 @@ EXEC(N'CREATE VIEW [study].[vAttemptReadiness] AS
 SELECT x.AttemptId,x.RequiredCount,x.DoneCount,x.ContentCount,x.ContentDone,x.QuizCount,x.QuizDone,
        CASE WHEN x.CompletionRule=''AllRequired'' AND x.RequiredCount>0 AND x.DoneCount=x.RequiredCount THEN 1
             WHEN x.CompletionRule=''Manual'' AND x.Module=''Class'' THEN 1
+            WHEN x.CompletionRule=''SelfPaced'' AND x.RetryOfId IS NULL THEN 1
+            WHEN (x.CompletionRule=''CardsOrQuiz'' OR x.RetryOfId IS NOT NULL) AND x.RequiredCount>0 AND x.DoneCount=x.RequiredCount THEN 1
             ELSE 0 END AS CanComplete
 FROM (
-    SELECT a.Id AS AttemptId,a.Module,v.CompletionRule,
+    SELECT a.Id AS AttemptId,a.Module,v.CompletionRule,a.RetryOfId,
            SUM(CASE WHEN a.ClassId IS NULL AND b.Id IS NOT NULL THEN 1 ELSE 0 END) AS RequiredCount,
            SUM(CASE WHEN a.ClassId IS NULL AND r.DoneAt IS NOT NULL
                 AND (b.Kind<>''Quiz'' OR r.ChoiceNo IS NOT NULL)
                 AND (b.Kind NOT IN (''Typing'',''Translation'') OR a.Mode=''Read'' OR r.AnswerText IS NOT NULL)
                 THEN 1 ELSE 0 END) AS DoneCount,
-           SUM(CASE WHEN b.Kind IN (''Text'',''Video'',''Audio'') THEN 1 ELSE 0 END) AS ContentCount,
-           SUM(CASE WHEN b.Kind IN (''Text'',''Video'',''Audio'') AND r.DoneAt IS NOT NULL THEN 1 ELSE 0 END) AS ContentDone,
+           SUM(CASE WHEN b.Kind IN (''Text'',''Document'',''Video'',''Audio'') THEN 1 ELSE 0 END) AS ContentCount,
+           SUM(CASE WHEN b.Kind IN (''Text'',''Document'',''Video'',''Audio'') AND r.DoneAt IS NOT NULL THEN 1 ELSE 0 END) AS ContentDone,
            SUM(CASE WHEN b.Kind=''Quiz'' THEN 1 ELSE 0 END) AS QuizCount,
            SUM(CASE WHEN b.Kind=''Quiz'' AND r.DoneAt IS NOT NULL AND r.ChoiceNo IS NOT NULL THEN 1 ELSE 0 END) AS QuizDone
     FROM study.Attempts AS a JOIN catalog.LessonVersions AS v ON v.Id=a.VersionId
     LEFT JOIN study.BlockResults AS missed ON missed.AttemptId=a.RetryOfId AND missed.IsCorrect=0 AND missed.DoneAt IS NOT NULL
     LEFT JOIN catalog.Blocks AS b ON b.VersionId=a.VersionId AND
-        ((a.RetryOfId IS NULL AND (a.ClassId IS NOT NULL OR b.Required=1)) OR b.Id=missed.BlockId)
+        ((a.RetryOfId IS NULL AND ((v.CompletionRule<>''CardsOrQuiz'' AND (a.ClassId IS NOT NULL OR b.Required=1))
+        OR (v.CompletionRule=''CardsOrQuiz'' AND b.Kind=IIF(a.Mode=''Quiz'',''Quiz'',''Card'')))) OR b.Id=missed.BlockId)
     LEFT JOIN study.BlockResults AS r ON r.AttemptId=a.Id AND r.BlockId=b.Id
-    GROUP BY a.Id,a.Module,v.CompletionRule
+    GROUP BY a.Id,a.Module,v.CompletionRule,a.RetryOfId
 ) AS x;');
 
 -- Quyền ở thời điểm đọc hay ghi kết quả. Bản Retired chỉ phục vụ lượt đã mở.
@@ -1987,7 +2003,7 @@ BEGIN
             OR (i.Module=''Pronounce'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind IN (''Sound'',''Audio'')))
             OR (i.Module=''Video'' AND i.Mode=''Standard'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind=''Video''))
             OR (i.Mode IN (''Flashcards'',''Deep'') AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind=''Card''))
-            OR (i.Mode=''Read'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind IN (''Text'',''Translation'')))
+            OR (i.Mode=''Read'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind IN (''Text'',''Document'',''Translation'')))
             OR (i.Mode=''Quiz'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind=''Quiz''))
             OR (i.Mode IN (''ViEn'',''EnVi'') AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind=''Translation''))
             OR (i.Module=''Typing'' AND NOT EXISTS (SELECT 1 FROM catalog.Blocks b WHERE b.VersionId=i.VersionId AND b.Kind=''Typing''))

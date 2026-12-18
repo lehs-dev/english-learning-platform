@@ -9,7 +9,10 @@ internal sealed class SqlRegistrationAccounts(StudyDbContext db)
     public void AddLearner(
         Guid userId,
         string? displayName,
-        DateTimeOffset now
+        DateTimeOffset now,
+        string? handle = null
     ) =>
-        db.AccountStates.Add(AccountState.NewLearner(userId, displayName, now));
+        db.AccountStates.Add(
+            AccountState.NewLearner(userId, displayName, now, handle)
+        );
 }

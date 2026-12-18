@@ -12,4 +12,7 @@ public sealed record AttemptResponse(
     int XpAwarded,
     string? Feedback,
     bool? IsCorrect
-);
+)
+{
+    public string? Solution { get; init; }
+}

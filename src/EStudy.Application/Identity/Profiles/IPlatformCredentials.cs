@@ -6,7 +6,8 @@ public interface IPlatformCredentials
         Guid id,
         string email,
         string password,
-        CancellationToken ct
+        CancellationToken ct,
+        bool bootstrapAdmin = false
     );
     Task<PlatformTicket?> AuthenticateAsync(
         string email,

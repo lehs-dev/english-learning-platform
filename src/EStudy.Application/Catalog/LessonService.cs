@@ -9,7 +9,8 @@ public sealed class LessonService(
     ILessonStore store,
     IClassroomStore classes,
     IPlatformSession session,
-    TimeProvider clock
+    TimeProvider clock,
+    EStudy.Application.Engagement.Planning.TaskRepair? repair = null
 )
 {
     private DateTime UtcNow => clock.GetUtcNow().UtcDateTime;
@@ -102,7 +103,9 @@ public sealed class LessonService(
             input.Title,
             input.Cefr,
             input.Minutes,
-            input.CompletionRule,
+            input.CompletionRule == "Manual" && lesson.Module != "Class"
+                ? "SelfPaced"
+                : input.CompletionRule,
             UtcNow,
             input.SourceName,
             input.SourceUrl,
@@ -142,7 +145,9 @@ public sealed class LessonService(
             input.Title,
             input.Cefr,
             input.Minutes,
-            input.CompletionRule,
+            input.CompletionRule == "Manual" && lesson.Module != "Class"
+                ? "SelfPaced"
+                : input.CompletionRule,
             input.SourceName,
             input.SourceUrl,
             input.SourcePublishedAt
@@ -190,7 +195,8 @@ public sealed class LessonService(
                     assets.GetValueOrDefault(assetId) ?? throw Missing()
                 ).RequireUsable(
                     part.Block,
-                    requireDuration: draft.CompletionRule != "Manual"
+                    requireDuration: draft.CompletionRule
+                        is not ("Manual" or "SelfPaced")
                 );
         }
         if (await store.HasIssuesAsync(versionId, ct))
@@ -255,6 +261,8 @@ public sealed class LessonService(
     )
     {
         await using var tx = await session.BeginAsync(ct);
+        var owners =
+            repair == null ? null : await repair.LockAsync(lessonId, null, ct);
         var lesson = await LoadAsync(lessonId, ct);
         await session.RequireAsync(actor, "lesson.hide", ct);
         RequireCurrent(lesson.Stamp, stamp);
@@ -268,6 +276,8 @@ public sealed class LessonService(
             UtcNow
         );
         await session.SaveAsync(ct);
+        if (repair != null)
+            await repair.RepairAsync(lessonId, null, owners!, ct);
         await tx.CommitAsync(ct);
     }
 
@@ -281,6 +291,8 @@ public sealed class LessonService(
     )
     {
         await using var tx = await session.BeginAsync(ct);
+        var owners =
+            repair == null ? null : await repair.LockAsync(lessonId, null, ct);
         await LoadAsync(lessonId, ct);
         await session.RequireAsync(actor, "lesson.hide", ct);
         var version = await VersionAsync(lessonId, versionId, stamp, ct);
@@ -294,6 +306,8 @@ public sealed class LessonService(
             UtcNow
         );
         await session.SaveAsync(ct);
+        if (repair != null)
+            await repair.RepairAsync(lessonId, null, owners!, ct);
         await tx.CommitAsync(ct);
     }
 
@@ -339,6 +353,30 @@ public sealed class LessonService(
         CancellationToken ct
     )
     {
+        var assetIds = input
+            .Blocks.Where(b => b.AssetId != null)
+            .Select(b => b.AssetId!.Value)
+            .Distinct()
+            .ToArray();
+        if (assetIds.Length > 0)
+        {
+            var assets = await store.AssetsAsync(assetIds, ct);
+            if (
+                assets.Count != assetIds.Length
+                || assets.Any(x =>
+                    x.Location.StartsWith(
+                        "Credential/",
+                        StringComparison.Ordinal
+                    )
+                    || x.Location.StartsWith(
+                        "Lesson/",
+                        StringComparison.Ordinal
+                    )
+                        && x.UploadedBy != version.CreatedBy
+                )
+            )
+                throw Missing();
+        }
         foreach (var topicId in (input.TopicIds ?? []).Distinct())
             store.Add(version.AddTopic(topicId));
         var blocks = input

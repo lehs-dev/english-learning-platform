@@ -32,9 +32,9 @@ BEGIN
         INSERT dbo.AspNetUsers (Id,Email,NormalizedEmail,SecurityStamp,ConcurrencyStamp)
         VALUES (@user,N'candidate@example.test',N'CANDIDATE@EXAMPLE.TEST',@stamp,@stamp);
         INSERT dbo.AspNetUsers (Id) VALUES (@other),(@admin),(@secondAdmin);
-        INSERT app.Profiles (UserId,Handle,DisplayName,AccountKind) VALUES
-            (@user,N'id-candidate',N'Candidate','Learner'),(@other,N'id-other',N'Other','Learner'),
-            (@admin,N'id-admin',N'Admin','Admin'),(@secondAdmin,N'id-admin2',N'Second admin','Admin');
+        INSERT app.Profiles (UserId,Handle,PublicCode,DisplayName,AccountKind) VALUES
+            (@user,N'id-candidate',REPLACE(CONVERT(char(36),@user),'-',''),N'Candidate','Learner'),(@other,N'id-other',REPLACE(CONVERT(char(36),@other),'-',''),N'Other','Learner'),
+            (@admin,N'id-admin',REPLACE(CONVERT(char(36),@admin),'-',''),N'Admin','Admin'),(@secondAdmin,N'id-admin2',REPLACE(CONVERT(char(36),@secondAdmin),'-',''),N'Second admin','Admin');
         INSERT app.Learners (UserId,CurrentLevel,TargetLevel,MinutesPerDay) VALUES (@user,2,3,30);
         INSERT study.StudyDays (LearnerId,StudyDate,TimeZoneId,StartUtc,EndUtc,CheckedInAt)
         VALUES (@user,@day,N'UTC',@day,DATEADD(day,1,@day),@day);

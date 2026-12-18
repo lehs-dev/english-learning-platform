@@ -88,11 +88,12 @@ internal sealed class IdentityAccountCreationStore(
         Guid accountId,
         string displayName,
         string accountKind,
-        DateTimeOffset now
+        DateTimeOffset now,
+        string? handle = null
     ) =>
         db.AccountStates.Add(
             accountKind == "Learner"
-                ? AccountState.NewLearner(accountId, displayName, now)
+                ? AccountState.NewLearner(accountId, displayName, now, handle)
                 : AccountState.NewAcademicStaff(
                     accountId,
                     displayName,

@@ -1,3 +1,4 @@
+using EStudy.Domain.Catalog;
 using EStudy.Domain.Common;
 
 namespace EStudy.Domain.Learning.Attempts;
@@ -50,11 +51,10 @@ public sealed class LearningAttempt
             || material.VersionState != "Live"
             || material.Blocks.Count == 0
             || (
-                material.Module != "Class"
+                material.CompletionRule == "AllRequired"
                 && !material.Blocks.Any(block => block.Required)
             )
-            || material.CompletionRule
-                != (material.Module == "Class" ? "Manual" : "AllRequired")
+            || !LessonVersion.Supports(material.Module, material.CompletionRule)
             || material.Blocks.Any(block =>
                 block.VersionId != material.VersionId
             )
@@ -183,7 +183,7 @@ public sealed class LearningAttempt
         result.Record(
             block,
             kind,
-            !IsSelfStudy,
+            material.CompletionRule is "Manual" or "SelfPaced",
             Intent,
             Mode,
             choiceNo,
@@ -239,8 +239,7 @@ public sealed class LearningAttempt
         if (
             material.Module != Module
             || material.ClassId != ClassId
-            || material.CompletionRule
-                != (IsSelfStudy ? "AllRequired" : "Manual")
+            || !LessonVersion.Supports(material.Module, material.CompletionRule)
             || material.LessonId != LessonId
             || material.VersionId != VersionId
             || material.RetryOfId != RetryOfId

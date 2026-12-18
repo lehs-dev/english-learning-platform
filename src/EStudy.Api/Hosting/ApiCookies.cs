@@ -1,5 +1,8 @@
 using System.Security.Claims;
+using EStudy.Application.Identity.V2;
 using EStudy.Infrastructure.Identity;
+using EStudy.Infrastructure.Identity.V2;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 
 internal static class ApiCookies
@@ -8,7 +11,8 @@ internal static class ApiCookies
 
     internal static void AddApiCookies(
         this IServiceCollection services,
-        IHostEnvironment environment
+        IHostEnvironment environment,
+        bool platformRuntime = false
     )
     {
         var policy = environment.IsDevelopment()
@@ -19,6 +23,50 @@ internal static class ApiCookies
             options.HeaderName = "X-CSRF-TOKEN";
             options.Cookie.SecurePolicy = policy;
         });
+        if (platformRuntime)
+        {
+            services
+                .AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme =
+                        V2AuthenticationSchemes.Platform;
+                    options.DefaultChallengeScheme =
+                        V2AuthenticationSchemes.Platform;
+                    options.DefaultSignInScheme =
+                        V2AuthenticationSchemes.Platform;
+                })
+                .AddCookie(V2AuthenticationSchemes.Platform, options =>
+                {
+                    options.Cookie.Name = "EStudy.Session";
+                    options.Cookie.HttpOnly = true;
+                    options.Cookie.SameSite = SameSiteMode.Lax;
+                    options.Cookie.SecurePolicy = policy;
+                    options.ExpireTimeSpan = SessionLifetime;
+                    options.SlidingExpiration = false;
+                    options.Events.OnValidatePrincipal =
+                        PlatformSessionValidation.ValidateAsync;
+                    options.Events.OnRedirectToLogin = context =>
+                        V2Call
+                            .Problem(
+                                context.HttpContext,
+                                401,
+                                "session.expired",
+                                "Sign in again."
+                            )
+                            .ExecuteAsync(context.HttpContext);
+                    options.Events.OnRedirectToAccessDenied = context =>
+                        V2Call
+                            .Problem(
+                                context.HttpContext,
+                                403,
+                                "platform.forbidden",
+                                "Access denied."
+                            )
+                            .ExecuteAsync(context.HttpContext);
+                });
+            return;
+        }
+
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.HttpOnly = true;

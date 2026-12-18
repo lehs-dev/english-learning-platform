@@ -8,6 +8,8 @@ public sealed class XpAward
 {
     private XpAward() { }
 
+    public static long AccountLevel(long totalXp) => 1 + totalXp / 200;
+
     public long Id { get; private set; }
     public Guid LearnerId { get; private set; }
     public DateOnly StudyDate { get; private set; }
@@ -43,6 +45,26 @@ public sealed class XpAward
             AwardedAt = utc,
         };
     }
+
+    public static XpAward? CheckIn(
+        LearningDay day,
+        bool already,
+        DateTime utc
+    ) =>
+        day.CheckedInAt != null && !already
+            ? Grant(day, "CheckIn", 15, utc)
+            : null;
+
+    public static XpAward? DailyPlan(
+        LearningDay day,
+        int tasks,
+        int completed,
+        bool already,
+        DateTime utc
+    ) =>
+        day.CheckedInAt != null && tasks > 0 && tasks == completed && !already
+            ? Grant(day, "DailyPlan", 50, utc)
+            : null;
 
     public static XpAward? Daily(
         LearningDay day,
@@ -108,7 +130,11 @@ public sealed class XpAward
                 "xp.invalid_review",
                 "Review must be in this study day."
             );
-        if (review.Rating == "Again" || review.ReviewedAt < review.OldDueAt)
+        if (
+            review.Rating == "Again"
+                && !review.Algorithm.StartsWith("v2:", StringComparison.Ordinal)
+            || review.ReviewedAt < review.OldDueAt
+        )
             return null;
         var award = Grant(day, "DueReview", XpPoints.DueReview, utc);
         award.ReviewId = review.Id;

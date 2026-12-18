@@ -8,7 +8,8 @@ namespace EStudy.Application.Catalog;
 public sealed class CatalogService(
     ICatalogStore store,
     IPlatformSession session,
-    TimeProvider clock
+    TimeProvider clock,
+    EStudy.Application.Engagement.Planning.TaskRepair? repair = null
 )
 {
     private DateTime UtcNow => clock.GetUtcNow().UtcDateTime;
@@ -156,6 +157,8 @@ public sealed class CatalogService(
     )
     {
         await using var tx = await session.BeginAsync(ct);
+        var owners =
+            repair == null ? null : await repair.LockAsync(null, id, ct);
         await session.LockAsync($"asset:{id}", ct);
         await session.RequireAsync(
             actor,
@@ -176,6 +179,8 @@ public sealed class CatalogService(
             UtcNow
         );
         await session.SaveAsync(ct);
+        if (repair != null && blockReason != null)
+            await repair.RepairAsync(null, id, owners!, ct);
         await tx.CommitAsync(ct);
         return asset;
     }

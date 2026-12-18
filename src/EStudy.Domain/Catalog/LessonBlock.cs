@@ -54,6 +54,7 @@ public sealed class LessonBlock
             || !(
                 kind switch
                 {
+                    "Document" => en != null,
                     "Text" or "Quiz" => en != null || vi != null,
                     "Video" or "Audio" => assetId.HasValue,
                     "Typing" or "Translation" => en != null

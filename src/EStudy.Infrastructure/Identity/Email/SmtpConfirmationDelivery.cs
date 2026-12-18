@@ -8,8 +8,28 @@ namespace EStudy.Infrastructure.Identity;
 internal sealed class SmtpConfirmationDelivery(
     SmtpSettings settings,
     ILogger<SmtpConfirmationDelivery> logger
-) : IConfirmationDelivery, IPasswordRecoveryDelivery, ITeacherRecoveryDelivery
+)
+    : EStudy.Application.Identity.Profiles.IAdminDelivery,
+        IConfirmationDelivery,
+        IPasswordRecoveryDelivery,
+        ITeacherRecoveryDelivery
 {
+    public Task SendInviteAsync(
+        string email,
+        string token,
+        CancellationToken ct
+    ) =>
+        SendMailAsync(
+            email,
+            "EStudy – lời mời quản trị",
+            "Đặt mật khẩu quản trị trong 30 phút tại liên kết sau.\n"
+                + new Uri(
+                    settings.Origin,
+                    "/reset-password#token=" + Uri.EscapeDataString(token)
+                ).AbsoluteUri,
+            ct
+        );
+
     public Task SendAsync(EmailConfirmation confirmation, CancellationToken ct)
     {
         var link = BuildLink(

@@ -13,6 +13,24 @@ public sealed class LessonVersion
     public byte Cefr { get; private set; }
     public short Minutes { get; private set; }
     public string CompletionRule { get; private set; } = null!;
+
+    // Legacy Manual remains reserved for classroom lessons. SelfPaced has the
+    // same confirmation gesture, but may satisfy a learner's plan and earn XP.
+    public static bool Supports(string module, string rule) =>
+        rule switch
+        {
+            "Manual" => module == "Class",
+            "SelfPaced" => module
+                is "Video"
+                    or "Grammar"
+                    or "Passage"
+                    or "News"
+                    or "Pronounce",
+            "CardsOrQuiz" => module == "Vocab",
+            "AllRequired" => module != "Class",
+            _ => false,
+        };
+
     public string State { get; private set; } = null!;
     public string? SourceName { get; private set; }
     public string? SourceUrl { get; private set; }
@@ -75,8 +93,7 @@ public sealed class LessonVersion
             lesson.Id != LessonId
             || cefr is < 1 or > 6
             || minutes <= 0
-            || completionRule
-                != (lesson.Module == "Class" ? "Manual" : "AllRequired")
+            || !Supports(lesson.Module, completionRule)
         )
             throw new DomainException(
                 "catalog.invalid_version",
@@ -154,7 +171,21 @@ public sealed class LessonVersion
         RequireDraft();
         if (
             parts.Count == 0
-            || (CompletionRule != "Manual" && !parts.Any(x => x.Block.Required))
+            || (
+                CompletionRule == "AllRequired"
+                && !parts.Any(x => x.Block.Required)
+            )
+            || (
+                CompletionRule == "CardsOrQuiz"
+                && !parts.Any(x => x.Block.Kind is "Card" or "Quiz")
+            )
+            || (
+                CompletionRule == "SelfPaced"
+                && parts.Any(x =>
+                    x.Block.Required
+                    && x.Block.Kind is "Typing" or "Translation" or "Quiz"
+                )
+            )
             || parts.Select(x => x.Block.SortNo).Distinct().Count()
                 != parts.Count
         )
@@ -170,7 +201,13 @@ public sealed class LessonVersion
                 || (
                     CompletionRule == "Manual"
                     && block.Kind
-                        is not ("Video" or "Audio" or "Text" or "Quiz")
+                        is not (
+                            "Video"
+                            or "Audio"
+                            or "Text"
+                            or "Document"
+                            or "Quiz"
+                        )
                 )
             )
                 throw new DomainException(

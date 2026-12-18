@@ -5,7 +5,7 @@ namespace EStudy.Infrastructure.Persistence.Platform;
 
 internal static class ProfilesMapping
 {
-    public static void Configure(ModelBuilder model)
+    public static void Configure(ModelBuilder model, bool withLearningSetup)
     {
         model.Entity<AccountProfile>(b =>
         {
@@ -16,6 +16,9 @@ internal static class ProfilesMapping
                 .HasColumnType("varchar(12)")
                 .UseCollation("Latin1_General_100_BIN2");
             b.Property(x => x.Handle).HasColumnType("nvarchar(40)");
+            b.Property(x => x.PublicCode).HasColumnType("varchar(32)");
+            b.HasIndex(x => x.Handle).IsUnique();
+            b.HasIndex(x => x.PublicCode).IsUnique();
             b.Property(x => x.DisplayName).HasColumnType("nvarchar(100)");
             b.Property(x => x.AvatarUrl).HasColumnType("nvarchar(600)");
             b.Property(x => x.State).HasColumnType("varchar(12)");
@@ -27,6 +30,8 @@ internal static class ProfilesMapping
             b.ToTable("Learners", "app", t => t.UseSqlOutputClause(false));
             b.HasKey(x => x.UserId);
             b.Property(x => x.UserId).ValueGeneratedNever();
+            b.Property(x => x.CurrentLevel).IsRequired(!withLearningSetup);
+            b.Property(x => x.TargetLevel).IsRequired(!withLearningSetup);
             b.Property(x => x.Goal).HasColumnType("nvarchar(240)");
             b.Property(x => x.Accent).HasColumnType("varchar(2)");
             b.Property(x => x.TimeZoneId).HasColumnType("nvarchar(80)");

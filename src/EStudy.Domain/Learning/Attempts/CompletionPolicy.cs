@@ -13,8 +13,17 @@ public static class CompletionPolicy
             material.Module == "Class"
             && material.ClassId.HasValue
             && material.CompletionRule == "Manual";
-        if (manual)
+        if (
+            manual
+            || (
+                material.CompletionRule == "SelfPaced"
+                && material.RetryOfId == null
+            )
+        )
             return new(0, 0, material.Blocks.Count > 0, null, false);
+        var alternative = material.CompletionRule == "CardsOrQuiz";
+        var branch =
+            mode == "Quiz" || material.RetryOfId != null ? "Quiz" : "Card";
         int count = 0,
             done = 0;
         int scored = 0,
@@ -22,6 +31,8 @@ public static class CompletionPolicy
             correct = 0;
         foreach (var block in material.Blocks)
         {
+            if (alternative && block.Kind != branch)
+                continue;
             var result = byBlock.GetValueOrDefault(block.BlockId);
             var finished =
                 result?.DoneAt is not null
@@ -29,7 +40,7 @@ public static class CompletionPolicy
             if (
                 mode != "Read"
                 && block.IsScored
-                && (block.Required || finished)
+                && (alternative || block.Required || finished)
             )
             {
                 scored++;
@@ -40,7 +51,7 @@ public static class CompletionPolicy
                         correct++;
                 }
             }
-            if (!block.Required)
+            if (!block.Required && !alternative)
                 continue;
             count++;
             if (finished)
@@ -49,7 +60,11 @@ public static class CompletionPolicy
         var canComplete =
             material.Module != "Class"
             && material.ClassId is null
-            && material.CompletionRule == "AllRequired"
+            && (
+                alternative
+                || material.CompletionRule == "AllRequired"
+                || material.RetryOfId != null
+            )
             && count > 0
             && done == count;
         return new(
@@ -60,7 +75,9 @@ public static class CompletionPolicy
             canComplete
                 && scored > 0
                 && correct == scored
-                && !results.Any(result => result.Revealed)
+                && !results.Any(result =>
+                    result.Revealed || result.TryCount > 1
+                )
         );
     }
 }

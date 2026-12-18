@@ -1,0 +1,840 @@
+/* Shared account control and classroom listings */
+.desk .portrait {
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  width: 40px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #c7e5b2;
+  color: #334635;
+  box-shadow: 0 0 0 1px #57473354;
+  border: 2px solid white;
+  overflow: hidden;
+  font-weight: 800;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+.desk .portrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.student .portrait {
+  width: 32px;
+  font-size: 11px;
+}
+.student small,
+.byline small,
+.staff-desk .option small {
+  display: block;
+}
+.desk .student[aria-current],
+.desk .student:hover {
+  background: #fff9;
+  border-radius: 9px;
+  text-decoration: none;
+}
+.desk .byline,
+.desk .course-banner {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+.desk .byline {
+  flex-wrap: wrap;
+}
+.desk .directory-filter {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.desk .directory-filter form.bar,
+.desk .staff-desk form.bar {
+  flex-direction: row;
+}
+.desk .directory-filter form.bar,
+.staff-desk form[role='search'] {
+  width: auto;
+  flex: 1 1 240px;
+  flex-direction: row;
+  align-self: center;
+}
+.desk .directory-filter select {
+  width: auto;
+}
+.desk .directory-grid > .rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(315px, 100%), 1fr));
+  gap: 15px;
+}
+.desk .directory-grid > .rows > .empty {
+  grid-column: 1/-1;
+}
+.desk .directory-grid .course-paper {
+  padding: 0;
+  gap: 0;
+}
+.desk .course-paper .course-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 13px;
+  background: #fffdf9ed;
+  padding: 16px;
+  border-radius: 0 0 18px 18px;
+}
+.desk .course-banner {
+  padding: 16px;
+  justify-content: space-between;
+}
+.desk .course-banner h2 {
+  margin-top: 10px;
+  font-size: 19px;
+}
+.desk .course-banner .skill-art {
+  width: 25%;
+  height: 78px;
+}
+.desk .course-body p {
+  flex: 1;
+  color: #504e61;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.desk .course-body .byline {
+  justify-content: flex-start;
+  font-size: 14px;
+}
+.desk .class-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid #57473717;
+  border-radius: 12px;
+  background: #ffffff97;
+  padding: 10px 0;
+  text-align: center;
+}
+.class-facts > div + div {
+  border-left: 1px solid #57473720;
+}
+.class-facts b {
+  display: block;
+  font-size: 19px;
+}
+.desk .teacher-card .portrait {
+  width: 62px;
+  font-size: 21px;
+}
+.desk .teacher-card .action {
+  margin-top: auto;
+}
+.desk .enrollment form {
+  width: fit-content;
+}
+.desk .course-lesson > strong {
+  padding: 8px 12px;
+  background: var(--edge);
+  border-radius: 9px;
+}
+.course-lesson > div {
+  flex: 1 1 150px;
+}
+.desk .conversation form {
+  padding: 14px;
+  border-radius: 14px;
+  background: #ffffff85;
+  gap: 10px;
+}
+.desk .conversation form button {
+  align-self: start;
+}
+.desk .conversation .rows {
+  gap: 9px;
+}
+.desk .conversation article p {
+  white-space: pre-wrap;
+  margin-block: 10px;
+}
+.desk .conversation article .bar {
+  justify-content: flex-start;
+}
+.desk .conversation article button {
+  border: 0;
+  box-shadow: none;
+  font-size: 12px;
+  padding: 5px 10px;
+  min-height: 28px;
+}
+/* Teacher and admin workspaces */
+.staff-desk.notebook {
+  grid-template-columns: 206px minmax(0, 1fr);
+  font-size: 14px;
+  gap: 18px;
+  line-height: 1.5;
+}
+.staff-desk .rail-role {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #6b6557;
+  margin: 6px 10px 2px;
+}
+.staff-desk .rail nav a {
+  min-height: 39px;
+  font-size: 13px;
+  gap: 10px;
+}
+.staff-desk .rail nav a[href='#/notifications'] {
+  margin-top: 12px;
+}
+.staff-desk .rail {
+  gap: 7px;
+}
+.staff-desk :is(.sheet, .stack, form, .rows) {
+  gap: 13px;
+}
+.staff-desk .sheet {
+  padding: 20px;
+  border-color: #39302424;
+  background: #faf8f1;
+  box-shadow:
+    0 3px 0 #e0d9c3,
+    0 10px 20px -12px #554b3860;
+}
+.staff-desk main :is(.action, button, input, textarea, select) {
+  min-height: 38px;
+  font-size: 13px;
+  padding: 8px 13px;
+}
+.staff-desk main :is(input[type='checkbox'], input[type='radio']) {
+  min-height: auto;
+  width: 17px;
+  height: 17px;
+}
+.staff-desk main :is(input, textarea, select) {
+  background: #fffeff;
+}
+.staff-desk main label {
+  font-size: 13px;
+  color: #464355;
+}
+.staff-desk .bar > label:not(.option) {
+  flex: 1 1 145px;
+}
+.staff-desk form.bar {
+  flex-direction: row;
+  align-items: end;
+}
+.staff-desk form.bar > :is(input, select) {
+  flex: 1 1 155px;
+}
+.staff-desk main .bar > .bar {
+  flex: 1;
+}
+.staff-desk main .bar > form.bar[role='search'] {
+  flex: 1 1 230px;
+}
+.staff-desk .bar > input:has(+ label.option) {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 140px;
+}
+.staff-desk main .paper .primary,
+.desk .course-lesson a.primary {
+  background: #205c51;
+  border-color: #154b42;
+  color: white;
+}
+.staff-desk .paper.ribbon {
+  padding: 20px 22px;
+}
+.staff-desk .paper.ribbon h1 {
+  font-size: 26px;
+}
+.staff-desk .paper.ribbon .tabs form {
+  max-width: 440px;
+}
+.staff-desk .paper.ribbon select {
+  max-width: min(100%, 350px);
+  width: auto;
+}
+.staff-desk .paper.ribbon details[open] {
+  width: 100%;
+}
+.staff-desk .paper.ribbon details form {
+  margin-top: 12px;
+  max-width: 860px;
+}
+.staff-desk .paper.ribbon .tabs > span {
+  font-size: 12px;
+  padding: 7px 11px;
+}
+.staff-desk .range-title {
+  font-size: 15px;
+  margin-top: 5px;
+}
+.staff-desk .metric-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 15px;
+}
+.staff-desk .paper.metric {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  min-height: 126px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.staff-desk .metric strong {
+  font-size: 36px;
+  letter-spacing: -0.05em;
+  display: block;
+}
+.staff-desk .metric small {
+  font-weight: 700;
+  font-size: 13px;
+  color: #383343;
+}
+.staff-desk .metric .skill-art {
+  width: 36%;
+  max-width: 118px;
+  height: 95px;
+}
+.staff-desk .metric:after {
+  content: '';
+  position: absolute;
+  right: -1%;
+  bottom: -38%;
+  width: 40%;
+  aspect-ratio: 1;
+  background: var(--edge);
+  opacity: 0.45;
+  border-radius: 50%;
+  z-index: -1;
+}
+.staff-desk .office-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(310px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.staff-desk .office-overview .paper {
+  padding: 18px;
+  gap: 11px;
+}
+.staff-desk .office-overview .slip {
+  padding: 15px;
+  background: #fffdf9;
+  border-radius: 12px;
+}
+.staff-desk h3 {
+  font-size: 15px;
+}
+.staff-desk .office-overview .slip small,
+.staff-desk main .byline small {
+  font-size: 12px;
+}
+.staff-desk .class-summary .bar + .bar {
+  margin-top: 10px;
+}
+.staff-desk .class-summary progress {
+  height: 7px;
+  margin: 6px 0 0;
+}
+.staff-desk .state {
+  padding: 5px 9px;
+  border-radius: 16px;
+  background: #eeeaf7;
+  color: #5d3681;
+  font-size: 11px;
+  font-weight: 750;
+}
+.staff-desk .state:is(.Active, .Open) {
+  background: #d9eee2;
+  color: #1d6643;
+}
+.staff-desk .state:is(.Pending, .Returned, .Suspended) {
+  background: #ffe5cb;
+  color: #8d4216;
+}
+.staff-desk .state:is(.Closed, .Hidden, .Archived) {
+  background: #ece8df;
+  color: #58534b;
+}
+.staff-desk .quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 10px;
+}
+.staff-desk .quick-grid .slip,
+.staff-desk .review-link.slip {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.staff-desk :is(.quick-grid .slip, .review-link.slip) > div {
+  flex: 1;
+}
+.staff-desk .quick-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  background: var(--stock);
+  border-radius: 11px;
+}
+.staff-desk .review-link strong {
+  font-size: 26px;
+  color: #775928;
+}
+.staff-desk .review-link.slip .skill-art {
+  width: 55px;
+  height: 50px;
+}
+.desk :is(.slip, .metric, .action):is(a):hover {
+  box-shadow: 0 3px 10px #4b392324;
+  outline: 1px solid var(--accent);
+  text-decoration: none;
+}
+.calm-empty {
+  padding: 10px;
+  text-align: center;
+  color: #585369;
+}
+.desk .calm-empty .skill-art {
+  width: 90px;
+  height: 66px;
+  margin: auto;
+}
+.desk .empty,
+.calm-empty {
+  background: #ffffff87;
+  border: 1px dashed #665b432e;
+  border-radius: 12px;
+  padding: 16px;
+  text-align: center;
+}
+.staff-desk .admin-content > .rows {
+  gap: 9px;
+}
+.staff-desk .admin-content .slip {
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.staff-desk .admin-content details form {
+  margin-top: 12px;
+}
+.staff-desk .admin-content > .rows > .slip > .bar {
+  justify-content: flex-start;
+}
+.staff-desk .admin-content.accounts .byline > div {
+  flex: 1;
+}
+.staff-desk .admin-content.accounts article.slip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.staff-desk .admin-content.accounts details {
+  grid-column: 1/-1;
+}
+.staff-desk .roles .option {
+  background: #fffd;
+  border: 1px solid #3636491a;
+  padding: 9px;
+  border-radius: 10px;
+}
+.staff-desk .roles .option:has(:checked) {
+  border-color: #78ad9b;
+  background: #e4f6ee;
+}
+.staff-desk .roles .split {
+  gap: 8px;
+}
+.staff-desk .sheet :is(h1, h2) {
+  font-size: 19px;
+}
+.staff-desk .admin-content.accounts h2 {
+  font-size: 15px;
+}
+.staff-desk .sheet form:not(.bar) > button {
+  align-self: flex-start;
+}
+.staff-desk .sheet .rows > .bar,
+.staff-desk form fieldset.stack > article {
+  padding: 13px 16px;
+  border: 1px solid #3c35491c;
+  border-radius: 12px;
+  background: #fffdf9;
+}
+.staff-desk form fieldset.stack > article > .bar:first-child {
+  margin-bottom: 14px;
+  border-bottom: 1px dashed #3c35492a;
+  padding-bottom: 10px;
+}
+.staff-desk form fieldset.stack > article h3 {
+  margin-right: auto;
+}
+.staff-desk .document {
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: #eef5f1;
+  margin: 10px 0;
+}
+.staff-desk .document :is(ul, ol) {
+  padding-left: 18px;
+}
+.staff-desk .rows > .bar > progress,
+.staff-desk .rows > .bar progress {
+  width: 100%;
+}
+@media (max-width: 1210px) {
+  .staff-desk.administer .metric-grid {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .staff-desk .office-overview {
+    grid-template-columns: 1fr;
+  }
+  .staff-desk .admin-content.accounts article.slip {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 820px) {
+  .notebook .rail-foot {
+    display: block;
+    padding: 0;
+    background: none;
+    border: none;
+  }
+  .notebook .rail-foot :is(.student span:nth-child(2), .skill-art, .split),
+  .rail-role {
+    display: none;
+  }
+  .notebook .rail-foot .student[aria-current] {
+    box-shadow: 0 0 0 3px #2d8778;
+    border-radius: 50%;
+  }
+  .notebook .rail .rail-exit {
+    flex: none;
+  }
+  .notebook .rail nav select {
+    min-height: 37px;
+    padding: 5px;
+    width: 100%;
+  }
+  .staff-desk .paper.ribbon h1 {
+    font-size: 21px;
+  }
+  .staff-desk .paper.ribbon {
+    padding: 14px;
+  }
+  .staff-desk .metric-grid {
+    gap: 10px;
+  }
+  .staff-desk .paper.metric {
+    min-height: 100px;
+    padding: 11px;
+  }
+  .staff-desk .metric .skill-art {
+    height: 50px;
+  }
+  .staff-desk .metric small {
+    font-size: 11px;
+  }
+  .staff-desk .metric strong {
+    font-size: 26px;
+  }
+  .staff-desk .office-overview .paper {
+    padding: 12px;
+  }
+  .staff-desk .sheet {
+    padding: 13px;
+  }
+  .staff-desk main :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .staff-desk .office-overview .slip {
+    padding: 11px;
+  }
+  .staff-desk .sheet .rows > .bar {
+    padding: 10px;
+  }
+  .staff-desk .rows > .bar > .byline {
+    width: 100%;
+  }
+}
+@media (max-width: 620px) {
+  .staff-desk.teaching .metric-grid {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .staff-desk.teaching .metric {
+    flex-direction: column-reverse;
+    align-items: start;
+  }
+  .staff-desk.teaching .metric .skill-art {
+    width: 54px;
+    height: 40px;
+  }
+  .staff-desk.teaching .metric > div {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .desk .directory-filter select {
+    width: 100%;
+  }
+  .staff-desk .paper.ribbon .tabs form {
+    width: 100%;
+  }
+  .staff-desk main .tabs select {
+    flex: 1 1 120px;
+  }
+  .staff-desk main .tabs .action {
+    flex: 1;
+  }
+  .notebook .rail .estudy-brand {
+    font-size: 16px;
+  }
+}
+
+.staff-desk .studio.sheet {
+  background: transparent;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  gap: 14px;
+}
+.staff-desk .studio > header {
+  display: flex;
+  flex-direction: row;
+  gap: 14px;
+  padding: 16px 20px;
+  justify-content: space-between;
+}
+.staff-desk .studio > header form {
+  flex: 0 1 390px;
+  align-items: center;
+}
+.staff-desk .studio-search {
+  background: #efe6d1;
+  border: 1px solid #44352522;
+  border-radius: 15px;
+  padding: 14px;
+  gap: 10px;
+}
+.staff-desk .studio-search select {
+  max-width: 100%;
+  width: auto;
+  flex: 0 1 162px;
+}
+.staff-desk .studio .catalog-lesson {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.staff-desk .studio .catalog-lesson .byline {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.catalog-lesson small {
+  display: block;
+  margin-top: 3px;
+}
+.staff-desk .studio .catalog-lesson[aria-current] {
+  border-color: #448574;
+  background: #eefbf4;
+}
+.staff-desk .studio-editor {
+  background: #f7f3ed;
+  box-shadow: 0 4px 8px #4d351d19;
+  border-radius: 18px;
+  border: 1px solid #4d351d2c;
+  padding: 18px;
+  scroll-margin-top: 78px;
+}
+.staff-desk .studio-editor h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.studio-editor h3 .skill-art {
+  width: 36px;
+  height: 32px;
+}
+.staff-desk .studio-editor .add-block {
+  justify-content: flex-start;
+  padding: 12px;
+  border-radius: 12px;
+  background: #deeaf6;
+  border: 1px dashed #396a9544;
+}
+.staff-desk .studio-editor .add-block button {
+  background: white;
+  border-color: #9ebed7;
+}
+.staff-desk .studio-editor .quiz-choice {
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid #3d31491c;
+  background: #f5f0e8;
+  gap: 9px;
+}
+.staff-desk .studio-editor .quiz-choice:has(:checked) {
+  background: #e1f3eb;
+  border-color: #74b79c;
+}
+.quiz-choice > span {
+  font-size: 12px;
+  font-weight: 800;
+  border-radius: 50%;
+  background: white;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+}
+.staff-desk .studio-editor .quiz-choice:has(:checked) > span {
+  background: #205c51;
+  color: white;
+}
+@media (max-width: 700px) {
+  .staff-desk .studio .studio-search select {
+    flex: 1 1 125px;
+    min-width: 0;
+  }
+  .staff-desk .studio-editor,
+  .staff-desk .studio form fieldset.stack > article {
+    padding: 11px;
+  }
+  .staff-desk .studio .catalog-lesson .byline {
+    flex-basis: 100%;
+  }
+  .staff-desk .studio-editor .quiz-choice > label {
+    margin-left: auto;
+  }
+}
+
+.staff-desk .studio .skill-art {
+  width: 38px;
+  height: 32px;
+  vertical-align: middle;
+}
+.staff-desk .studio .catalog-lesson {
+  padding: 11px 15px;
+}
+.staff-desk .studio .studio-search h2 {
+  margin: 0 auto 0 0;
+}
+.staff-desk .studio .studio-search h2,
+.staff-desk .studio-editor h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+@media (max-width: 820px) {
+  .staff-desk .studio .catalog-lesson {
+    padding: 12px;
+    gap: 9px;
+  }
+}
+
+.staff-desk .review-head {
+  padding: 4px 0 8px;
+  border-bottom: 1px dashed #5c502630;
+}
+.staff-desk .review-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.staff-desk :is(.review-head, .approvals) .skill-art {
+  width: 40px;
+  height: 38px;
+}
+.staff-desk :is(.approvals, .teachers) .rows .slip > .bar:first-child {
+  justify-content: space-between;
+}
+.staff-desk .admin-content .state.Approved {
+  background: #d8f2df;
+  color: #1a604f;
+}
+.staff-desk .admin-content .state.Rejected {
+  background: #fae5de;
+  color: #853522;
+}
+.staff-desk .admin-content .tabs button[aria-pressed='true'] {
+  background: #594a7f;
+  color: white;
+}
+.staff-desk .teachers .slip > img {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  align-self: flex-start;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.staff-desk .teachers details.paper {
+  padding: 14px;
+}
+.staff-desk .teachers details form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  align-items: end;
+}
+
+.desk .conversation .byline {
+  justify-content: start;
+}
+.desk .conversation article[data-reply='true'] {
+  margin-left: clamp(14px, 3vw, 44px);
+  background: #eef8f2;
+  border-left: 3px solid #8ebfa9;
+}
+.desk .conversation .byline small {
+  font-size: 11px;
+  font-weight: 500;
+}
+.desk .conversation .portrait {
+  width: 34px;
+  height: 34px;
+  font-size: 12px;
+}
+.desk .conversation article p {
+  margin: 6px 0;
+}
+
+@media (max-width: 820px) {
+  .staff-desk .studio > header {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 14px;
+  }
+  .staff-desk .studio > header form.bar {
+    flex: auto;
+    gap: 9px;
+  }
+  .staff-desk .studio-editor article > .bar:first-child h3 {
+    width: 100%;
+    margin: 0;
+  }
+  .staff-desk .studio-editor article > .bar:first-child {
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .staff-desk .studio-editor article > .bar:first-child button {
+    padding: 5px 9px;
+  }
+}

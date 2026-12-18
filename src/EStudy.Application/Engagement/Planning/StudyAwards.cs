@@ -8,7 +8,8 @@ public sealed class StudyAwards(
     IPlatformSession session,
     IPlanningStore plans,
     IXpStore xp,
-    StudyCalendar calendar
+    StudyCalendar calendar,
+    bool platformV2 = false
 ) : IStudyAwards
 {
     internal async Task<int> DailyAsync(
@@ -18,6 +19,32 @@ public sealed class StudyAwards(
     )
     {
         var progress = await xp.ProgressAsync(day.LearnerId, day.StudyDate, ct);
+        if (platformV2)
+        {
+            var history = await xp.HistoryAsync(
+                day.LearnerId,
+                day.StudyDate,
+                ct
+            );
+            var check = XpAward.CheckIn(
+                day,
+                history.Any(x => x.Kind == "CheckIn"),
+                utc
+            );
+            var daily = XpAward.DailyPlan(
+                day,
+                progress?.TaskCount ?? 0,
+                progress?.CompletedCount ?? 0,
+                history.Any(x => x.Kind == "DailyPlan"),
+                utc
+            );
+            if (check != null)
+                xp.Add(check);
+            if (daily != null)
+                xp.Add(daily);
+            await session.SaveAsync(ct);
+            return (check?.Points ?? 0) + (daily?.Points ?? 0);
+        }
         var award = XpAward.Daily(
             day,
             progress?.TaskCount ?? 0,
@@ -55,7 +82,13 @@ public sealed class StudyAwards(
         var grants = await xp.GrantsAsync(learnerId, attempt.LessonId, ct);
         int total = 0;
         foreach (
-            var award in XpAward.Completion(day, attempt, perfect, grants, utc)
+            var award in XpAward.Completion(
+                day,
+                attempt,
+                perfect && (!platformV2 || !grants.Contains("Lesson")),
+                grants,
+                utc
+            )
         )
         {
             total += award.Points;

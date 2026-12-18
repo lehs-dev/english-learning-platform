@@ -6,5 +6,10 @@ public sealed record LessonProgress(
     DateTime? FirstCompletedAt,
     long? OpenAttemptId,
     decimal? BestScore,
-    DateTime LastActivityAt
-);
+    DateTime LastActivityAt,
+    string Module,
+    long LastAttemptId
+)
+{
+    public long? EnrollmentId { get; init; }
+}

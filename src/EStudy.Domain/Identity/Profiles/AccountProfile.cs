@@ -9,6 +9,7 @@ public sealed class AccountProfile
     public Guid UserId { get; private set; }
     public string AccountKind { get; private set; } = null!;
     public string Handle { get; private set; } = null!;
+    public string PublicCode { get; private set; } = null!;
     public string DisplayName { get; private set; } = null!;
     public string? AvatarUrl { get; private set; }
     public string State { get; private set; } = null!;
@@ -51,6 +52,7 @@ public sealed class AccountProfile
         {
             UserId = id,
             Handle = handle.Trim(),
+            PublicCode = PublicCodeFor(id),
             State = "Active",
             AccountKind = kind,
             CreatedAt = utc,
@@ -58,6 +60,11 @@ public sealed class AccountProfile
         profile.Edit(displayName, null);
         return profile;
     }
+
+    private static string PublicCodeFor(Guid userId) =>
+        (
+            (ulong)BitConverter.ToInt64(userId.ToByteArray(), 0) & long.MaxValue
+        ).ToString("D8");
 
     public void Edit(string displayName, string? avatarUrl)
     {

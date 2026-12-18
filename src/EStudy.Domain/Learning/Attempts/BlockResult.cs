@@ -104,7 +104,7 @@ public sealed class BlockResult
                 break;
             case "Progress"
                 when (
-                    block.Kind is "Text" or "Card" or "Sound"
+                    block.Kind is "Text" or "Document" or "Card" or "Sound"
                     || mode == "Read" && block.Kind == "Translation"
                 ) && positionMs is null:
                 DoneAt ??= utc;

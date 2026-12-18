@@ -12,22 +12,32 @@
     "format:check": "prettier --check \"src/**/*.{js,mjs,jsx,ts,tsx,css}\" scripts tests index.html vite.config.ts ../scripts/*.mjs",
     "typecheck": "tsc --noEmit",
     "contracts:v2:generate": "node scripts/generate-contracts-v2.mjs",
-    "contracts:generate": "node scripts/generate-contracts.mjs && npm run contracts:v2:generate",
+    "contracts:generate": "node scripts/generate-contracts.mjs && npm run contracts:v2:generate && node scripts/generate-contracts-v3.mjs",
     "contracts:v2:check": "node scripts/generate-contracts-v2.mjs --check",
-    "contracts:check": "node scripts/generate-contracts.mjs --check && npm run contracts:v2:check",
-    "architecture:check": "node scripts/check-module-graph.mjs"
+    "contracts:check": "node scripts/generate-contracts.mjs --check && npm run contracts:v2:check && node scripts/generate-contracts-v3.mjs --check",
+    "architecture:check": "node scripts/check-module-graph.mjs",
+    "dev:mock": "vite --mode mock",
+    "test:browser": "node tests/browser.mjs",
+    "test:production": "node tests/production.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-markdown": "^10.1.0"
   },
   "devDependencies": {
     "@types/node": "22.10.2",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "fflate": "^0.8.4",
+    "mespeak": "2.0.2",
     "openapi-typescript": "7.12.0",
+    "playwright": "^1.65.2",
     "prettier": "3.6.2",
+    "read-excel-file": "^6.0.3",
     "typescript": "5.7.3",
-    "vite": "^5.4.11"
+    "vite": "^6.4.6"
   }
 }

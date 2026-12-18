@@ -9,6 +9,15 @@ public interface IClassroomQueries
         long classId,
         CancellationToken ct
     );
+    Task<IReadOnlyList<ClassCard>> FindAsync(
+        Guid? teacherId,
+        long? topicId,
+        byte level,
+        string query,
+        long after,
+        int take,
+        CancellationToken ct
+    );
     Task<IReadOnlyList<ClassCard>> OpenClassesAsync(
         Guid? teacherId,
         CancellationToken ct

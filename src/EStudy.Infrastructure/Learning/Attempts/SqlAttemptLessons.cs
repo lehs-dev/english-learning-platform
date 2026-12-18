@@ -2,6 +2,7 @@ using System.Text.Json;
 using EStudy.Application.Learning.Attempts;
 using EStudy.Domain.Catalog;
 using EStudy.Domain.Learning.Attempts;
+using EStudy.Domain.Retention.Lexicon;
 using EStudy.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -66,11 +67,21 @@ internal sealed class SqlAttemptLessons(PlatformDbContext db) : IAttemptLessons
                 on block.AssetId equals asset.Id
                 into assets
             from media in assets.DefaultIfEmpty()
+            join sense in db.Set<WordSense>()
+                on block.SenseId equals sense.Id
+                into senses
+            from definition in senses.DefaultIfEmpty()
+            join entry in db.Set<DictionaryEntry>()
+                on definition.EntryId equals entry.Id
+                into entries
+            from word in entries.DefaultIfEmpty()
             where block.VersionId == versionId
             orderby block.SortNo
             select new
             {
                 Block = block,
+                word.Headword,
+                definition.MeaningVi,
                 EndMs = block.EndMs ?? media.DurationMs,
                 AssetKind = media.Kind,
             }
@@ -97,8 +108,8 @@ internal sealed class SqlAttemptLessons(PlatformDbContext db) : IAttemptLessons
                     b.SortNo,
                     b.Kind,
                     b.Required,
-                    b.TextEn,
-                    b.TextVi,
+                    b.TextEn ?? row.Headword,
+                    b.TextVi ?? row.MeaningVi,
                     b.Hint,
                     b.Explanation,
                     b.AssetId,

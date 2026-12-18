@@ -23,7 +23,18 @@ internal static class PlatformCommands
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         if (command == "--init-platform")
+        {
             await PlatformSchema.InstallAsync(
+                services.GetRequiredService<PlatformDbContext>(),
+                CancellationToken.None
+            );
+            await PlatformSchema.InstallHttpAsync(
+                services.GetRequiredService<PlatformDbContext>(),
+                CancellationToken.None
+            );
+        }
+        if (command is "--init-platform" or "--upgrade-platform")
+            await PlatformSchema.UpgradeAsync(
                 services.GetRequiredService<PlatformDbContext>(),
                 CancellationToken.None
             );
