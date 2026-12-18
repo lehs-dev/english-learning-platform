@@ -61,9 +61,17 @@ Vào `#/login` với một trong ba tài khoản dưới đây. Mật khẩu dù
 | Khách | Chưa đăng nhập | Trang chủ và bài thử cục bộ `#/`, lớp `#/khoa-hoc`, giảng viên `#/giao-vien`, từ điển `#/dictionary`, đăng ký, xác minh email, đăng nhập, Google và khôi phục mật khẩu. |
 | Học viên | `learner@example.test` | Kế hoạch hôm nay, điểm danh, `#/schedule`, `#/xp`, `#/ranking`, `#/goals`, `#/paths`, `#/lessons`, `#/progress`, `#/study/{lessonId}`, `#/attempt/{attemptId}`. |
 | Tự học | Như trên | Gõ câu `#/typing`, từ vựng `#/vocabulary`, Oxford `#/oxford`, bộ từ `#/decks`, ôn cách quãng `#/review`, ngữ pháp `#/grammar`, từ điển, động từ bất quy tắc, phụ tố, phát âm `#/sounds`, đọc, dịch và báo song ngữ `#/reading`, video `#/videos`. |
-| Lớp và cộng đồng | Theo quyền từng người | Tìm, ghi danh, học và rời lớp, `#/enrolled`, hỏi đáp `#/comments/{classId}/{lessonId}`, đăng ký dạy `#/apply`, tiến độ và bạn bè `#/friends`, trò chuyện `#/chat`, thông báo `#/notifications`, hồ sơ và cài đặt `#/profile`. |
-| Giảng viên | `teacher@example.test` | Tổng quan lớp và câu hỏi, quản lý lớp `#/manage`, đăng ký, học viên, tiến độ, chương, biên soạn nhiều phần, xem Markdown, video, trắc nghiệm, bản nháp và xuất bản. |
-| Quản trị | `admin@example.test` | Tổng quan theo quyền, tài khoản, nhóm quyền, duyệt giảng viên và lớp, bài theo lớp `#/classroom`, học liệu `#/editor`, lộ trình `#/publish`, duyệt Oxford `#/imports`, chủ đề và lịch, kiểm duyệt, nhật ký. |
+| Lớp và cộng đồng | Theo quyền từng người | Học với giáo viên `#/khoa-hoc`, danh sách giáo viên `#/giao-vien`, lớp đã ghi danh `#/enrolled`, hỏi đáp `#/comments/{classId}/{lessonId}`, tiến độ và bạn bè `#/friends`, trò chuyện `#/chat`, thông báo `#/notifications`. Mở avatar → Cài đặt `#/profile` → Đăng ký dạy `#/apply`. |
+| Giảng viên | `teacher@example.test` | Tổng quan lớp và câu hỏi, quản lý lớp `#/manage`, tạo lớp `#/manage/new`, lọc học viên và duyệt ghi danh `#/students`, thảo luận `#/questions`, chỉnh chương `#/manage/{classId}/edit`, biên soạn Markdown, video, trắc nghiệm và xuất bản `#/manage/{classId}/studio`. |
+| Quản trị | `admin@example.test` | Tổng quan và lọc ngày theo quyền, tài khoản `#/accounts`, nhóm quyền `#/roles`, giảng viên `#/teachers`, duyệt lớp `#/approvals`, bài theo lớp `#/classroom`, học liệu `#/editor`, lộ trình `#/publish`, duyệt Oxford `#/imports`, chủ đề và lịch, kiểm duyệt, nhật ký. |
+
+### Nội dung và luồng học
+
+- P01–P04 trả các lộ trình và bài đã phát hành. Gõ câu có năm cấp A1–C1 và 20 chủ đề mẫu. Từng lộ trình liên kết bài gõ câu, từ và mảnh câu, ngữ pháp liên quan và bài ứng dụng. Chế độ nghe chép cần âm mẫu cho từng phần. Ngữ pháp có sáu cấp A1–C2 và 51 nội dung dùng chung trong 14 nhóm cốt lõi.
+- Bộ mẫu Oxford 3000 có 20 từ trải từ A1 đến B2. Phần mở rộng Oxford 5000 có 13 từ trải từ B2 đến C1. Đây là dữ liệu minh họa cho giao diện. P03 cho biết số từ của từng cấp và phiên bản. V15 trả mục từ theo cấp và chủ đề, có thể trùng chủ đề. V10 lưu từ vào bộ riêng, V12 trả ngày ôn tiếp theo. Khi lưu từ thẻ đang học, giao diện đối chiếu mã nghĩa với V14 trước khi dùng mã từ.
+- V02–V05 có 235 động từ bất quy tắc, 26 tiền tố, 46 hậu tố và hai bảng luyện phát âm gồm 50 mục Anh–Anh, 46 mục Anh–Mỹ tính cả âm cuối. P04 cho phép lọc video theo trình độ, chủ đề và độ khó. Nút dịch ngẫu nhiên chọn trong các bài dịch câu Việt → Anh phù hợp với bộ lọc. L01 mở từ phần đầu hoặc vị trí được khôi phục của bài đó.
+- Bài trong lớp cho phép chuyển phần tự do. Theo L02–L03, người học bấm **Hoàn thành** ở phần cuối. Màn hình không theo dõi thời lượng lớp. Lịch, chuỗi điểm danh, XP và cấp tài khoản lấy từ API.
+- Sau khi gửi lớp, thông báo duyệt giúp cập nhật trạng thái trên trang tổng quan lớp và danh sách của giảng viên. Lớp được duyệt ở trạng thái đóng đăng ký cho tới khi giảng viên mở. M15 dùng ngày kết thúc loại trừ. Các hồ sơ chờ duyệt không phụ thuộc bộ lọc ngày.
 
 ### Chạy đúng bộ ví dụ firstLesson
 
@@ -101,12 +109,12 @@ Các mã sau chỉ dẫn tới nhóm kiểm thử có liên quan. Nhiều kịch
 
 | Kịch bản | Hành vi được kiểm tra bằng mock | Phần kiểm tra thêm trên Chromium |
 | --- | --- | --- |
-| K01–K07 | Vòng duyệt, quyền lớp, ghi nhận kết quả, mất quyền, phiên bản ghim | Đổi quyền trên hai tab, học bài cuối, rời lớp |
+| K01–K07 | Vòng duyệt, quyền lớp, ghi nhận kết quả, mất quyền, phiên bản ghim | Tạo lớp, gửi duyệt, cập nhật trạng thái sau duyệt, đổi quyền trên hai tab, học bài cuối, rời lớp |
 | K08–K20 | Lịch, XP, gửi lặp, khóa thiết bị, chế độ học, thẻ, bạn bè, đổi ngày, riêng tư, ID dài | Chuyển máy, không mang câu chưa nộp sang máy khác, ID `9007199254740993` |
 | K21–K33 | Xác minh, Google giả lập, lập lịch, điểm danh, chuẩn hóa câu, quyền ghi danh, stamp | Khách dùng thử, firstLesson, xung đột khi soạn trên hai tab |
 | K34–K45 | Định danh, token một lần, khóa tài khoản, lượt đã nộp, điều chỉnh lịch và XP | Đăng xuất, mất phản hồi khi ghi và thử lại cùng khóa |
-| K46–K52 | Nghĩa từ, bản sao thẻ, giao dịch gỡ, số từ theo phiên bản, đọc và video | Nghe, ghi cục bộ, từ chối mic, xác nhận gỡ thẻ cuối, hai cột, hoàn thành video |
-| K53–K63 | Hồ sơ dạy, phân quyền, phiên bản, tiến độ lớp, thảo luận, chat và thông báo | Tải ảnh, soạn Markdown và video, duyệt hồ sơ, rời lớp rồi vào lại, nối lại SSE với Last-Event-ID và sự kiện lặp |
+| K46–K52 | Nghĩa từ, bản sao thẻ, giao dịch gỡ, số từ theo phiên bản, đọc và video | Tra động từ và hậu tố, lọc Oxford theo cấp và chủ đề, lưu từ, nghe, ghi cục bộ, từ chối mic, xác nhận gỡ thẻ cuối, dịch câu theo chủ đề và trình độ, hai cột, lọc và hoàn thành video |
+| K53–K63 | Hồ sơ dạy, phân quyền, phiên bản, tiến độ lớp, thảo luận, chat và thông báo | Tải ảnh, soạn Markdown, video và trắc nghiệm, duyệt hồ sơ, lọc học viên theo lớp, hỏi đáp, rời lớp rồi vào lại, nối lại SSE với Last-Event-ID và sự kiện lặp |
 | K64–K76 | Lệnh đồng thời trong mock, cấp điểm, lịch học trước, ôn thẻ, điểm và điều kiện theo từng chế độ | Xem điểm và câu đã nộp trong firstLesson |
 | K77–K84 | Google, thời hạn thiết bị, bạn sau khi đổi vai trò, Oxford, khôi phục quyền lớp, thống kê | Đổi vai trò, giữ quan hệ bạn bè và loại dữ liệu phiên cũ |
 
@@ -117,5 +125,6 @@ Các mã sau chỉ dẫn tới nhóm kiểm thử có liên quan. Nhiều kịch
 - T09 `listClassLearners` và T20 `listEnrollmentRequests` không cung cấp danh sách người đã bị loại. T10 `decideEnrollment` cho phép mở lại quyền ngay sau khi loại, trong khi màn hình còn thông tin người đó.
 - M03 `listClassReviews` không có hồ sơ lớp đầy đủ. Có thể mở bài qua T19 `listStudioLessons` và T14 `previewDraft` khi có quyền. M05 `setClassVisibility` cần mã lớp và stamp, M14 `reverseXp` cần mã khoản điểm do người quản lý cung cấp.
 - M09 `publishPath` nhận thông tin phiên bản từ M08 ngay khi tạo. Sau khi rời trang phải nhập lại mã, khóa và stamp vì chưa có danh sách bản nháp cho quản trị. Giao diện gán nhóm M22 `setAdminGroups` qua M10 `listAccounts` cần cả `accounts.manage` và `roles.manage`.
+- Việc hiển thị 20 chủ đề mỗi cấp với 15–100 từ mỗi chủ đề hoặc 1.975 từ mở rộng cần nội dung đã biên tập và phát hành. Giao diện không tự suy diễn tư cách thành viên Oxford từ số dòng hoặc cấp độ. Dữ liệu từ điển chỉ hiển thị phiên âm, ví dụ, họ từ và cụm từ khi có dữ liệu tương ứng.
 - M27–M29 kiểm tra tệp XLSX mẫu. Dữ liệu từ vựng và bài tập trong mock phục vụ kiểm thử, không đại diện toàn bộ kho Oxford hoặc thư viện video. Âm thanh mẫu được tổng hợp cục bộ trong middleware phát triển.
 - Chưa chạy tích hợp backend v2 thật, email và Google thật, giao dịch SQL Server, khóa giữa nhiều tiến trình, trình duyệt khác Chromium hoặc micro trên điện thoại thật. Kiểm tra kích thước, nhãn và vai trò trong Chromium chưa bao quát hết việc dùng bàn phím và trình đọc màn hình.
