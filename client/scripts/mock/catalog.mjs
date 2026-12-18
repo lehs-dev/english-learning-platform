@@ -215,10 +215,11 @@ export function catalog(db) {
     accent: null,
     topicId: '4',
     kind: i ? 'Vocabulary' : 'Level',
-    lessonIds: i ? ['44'] : ['42'],
-    vocabularyItems: i
-      ? [{ wordId: '51', level: 'B1', topicIds: ['4'], lessonIds: ['44'] }]
-      : [],
+    lessonIds: i === 1 ? ['44'] : i === 2 ? [] : ['42'],
+    vocabularyItems:
+      i === 1
+        ? [{ wordId: '51', level: 'B1', topicIds: ['4'], lessonIds: ['44'] }]
+        : [],
     state: 'Live',
   }));
   db.paths.push({

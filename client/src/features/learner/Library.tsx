@@ -1,3 +1,4 @@
+import { VocabularyPath } from './VocabularyPath';
 import { PageTitle, useSummaryData } from './Notebook';
 import { PlanProgress } from './Today';
 import { useState } from 'react';
@@ -67,10 +68,16 @@ function Path({ pathId, initial }: { pathId: string; initial: string | null }) {
   const plan = day.value?.plan;
 
   const path = useQuery('getPath', { path: { pathId } });
-  const [level, set] = useState<Schema['Level']>();
   return (
     <Remote data={path}>
       {p => {
+        if (p.vocabulary)
+          return (
+            <VocabularyPath
+              key={pathId}
+              path={p}
+            />
+          );
         const chapter = p.groups.find(g => g.groupId === group) ?? p.groups[0];
         return (
           <div className="book-columns">
@@ -78,12 +85,28 @@ function Path({ pathId, initial }: { pathId: string; initial: string | null }) {
               <section className="paper mint">
                 <div className="bar">
                   <h1>{p.title}</h1>
-                  <a
-                    className="action"
-                    href="#/goals"
-                  >
-                    Đổi mục tiêu
-                  </a>
+                  {p.kind === 'Guided' || p.kind === 'Topic' ? (
+                    <a
+                      href="#/typing"
+                      className="action"
+                    >
+                      ← Gõ câu
+                    </a>
+                  ) : p.kind === 'Core' || p.kind === 'Grammar' ? (
+                    <a
+                      href="#/grammar"
+                      className="action"
+                    >
+                      ← Ngữ pháp
+                    </a>
+                  ) : (
+                    <a
+                      className="action"
+                      href="#/goals"
+                    >
+                      Đổi mục tiêu
+                    </a>
+                  )}
                 </div>
                 {plan?.pathId === pathId && (
                   <>
@@ -93,43 +116,26 @@ function Path({ pathId, initial }: { pathId: string; initial: string | null }) {
                     </a>
                   </>
                 )}
+                {p.groups.length > 1 && (
+                  <select
+                    aria-label="Chọn chương"
+                    className="chapter-select"
+                    value={chapter.groupId}
+                    onChange={e => choose(e.target.value)}
+                  >
+                    {p.groups.map(g => (
+                      <option
+                        value={g.groupId}
+                        key={g.groupId}
+                      >
+                        {g.title}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <p>
                   Phiên bản {p.versionNo} · {p.lessonCount} bài
                 </p>
-                {p.vocabulary && (
-                  <>
-                    <h2>
-                      {p.vocabulary.completedWordCount}/{p.vocabulary.wordCount}{' '}
-                      từ
-                    </h2>
-                    <div className="bar">
-                      <button onClick={() => set(undefined)}>Tất cả</button>
-                      {p.vocabulary.levels.map(s => (
-                        <button
-                          key={s.level}
-                          aria-pressed={level === s.level}
-                          onClick={() => set(s.level)}
-                        >
-                          {s.level} · {s.completedWordCount}/{s.wordCount}
-                        </button>
-                      ))}
-                    </div>
-                    <List
-                      id="getVocabularyProgress"
-                      input={{ path: { pathId }, query: { level } }}
-                      render={w => (
-                        <a
-                          key={w.level + w.word.wordId}
-                          href={'#/dictionary/' + w.word.wordId}
-                        >
-                          {w.completed ? '✓ ' : ''}
-                          {w.word.headword} · {w.level} ·{' '}
-                          {w.word.shortMeaningVi}
-                        </a>
-                      )}
-                    />
-                  </>
-                )}
               </section>
               {chapter ? (
                 <section className="paper taped">
@@ -209,21 +215,23 @@ export function Library({
   if (detail && (id || plan || day.loading || day.error))
     return (
       <>
-        <PageTitle
-          page="paths"
-          action={
-            <a
-              className="action"
-              href="#/paths?all"
-            >
-              Đổi lộ trình
-            </a>
-          }
-        >
-          <a href="#/schedule">Bài học mỗi ngày</a>
-          <a href="#/progress">Lịch sử</a>
-          <a href="#/paths">Lộ trình của tôi</a>
-        </PageTitle>
+        {!id && (
+          <PageTitle
+            page="paths"
+            action={
+              <a
+                className="action"
+                href="#/paths?all"
+              >
+                Đổi lộ trình
+              </a>
+            }
+          >
+            <a href="#/schedule">Bài học mỗi ngày</a>
+            <a href="#/progress">Lịch sử</a>
+            <a href="#/paths">Lộ trình của tôi</a>
+          </PageTitle>
+        )}
         {id ? (
           <Path
             pathId={id}

@@ -1,3 +1,4 @@
+import { SaveWord } from './SaveWord';
 import { PageTitle, useSummaryData } from '../learner/Notebook';
 import { SkillArt } from '../../shared/ui/SkillArt';
 import { Lesson } from '../learner/Library';
@@ -119,10 +120,7 @@ function FeaturedWord() {
 }
 
 function Word({ wordId }: { wordId: string }) {
-  const { user } = useAccount(),
-    data = useQuery('getWord', { path: { wordId } });
-  const decks = useQuery('listDecks', user?.nextStep === 'Learn' ? {} : null),
-    job = useCommand();
+  const data = useQuery('getWord', { path: { wordId } });
   return (
     <Remote data={data}>
       {w => (
@@ -135,44 +133,8 @@ function Word({ wordId }: { wordId: string }) {
                 {w.partsOfSpeech.map(pos => (
                   <small key={pos}>{partLabel(pos)}</small>
                 ))}
-                <Remote data={decks}>
-                  {d =>
-                    d.items.length ? (
-                      <form
-                        className="bar"
-                        onSubmit={e =>
-                          job.run(
-                            'saveCard',
-                            {
-                              path: { deckId: fields(e)('deck') },
-                              body: { wordId },
-                            },
-                            () => job.notify('Đã lưu cả mục từ.')
-                          )
-                        }
-                      >
-                        <select
-                          aria-label="Bộ từ"
-                          name="deck"
-                        >
-                          {d.items.map(x => (
-                            <option
-                              value={x.deckId}
-                              key={x.deckId}
-                            >
-                              {x.title}
-                            </option>
-                          ))}
-                        </select>
-                        <button disabled={job.busy}>Lưu từ</button>
-                      </form>
-                    ) : (
-                      <a href="#/decks">Tạo bộ từ</a>
-                    )
-                  }
-                </Remote>
+                <SaveWord wordId={wordId} />
               </div>
-              <Status job={job} />
               <Pronunciations word={w} />
               {w.affixes.length > 0 && (
                 <div className="tabs">

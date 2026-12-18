@@ -3,6 +3,7 @@ import { request, type Input, type Result } from './v2';
 
 // Use a complete collection only where grouping or cross-page selection requires it.
 type Catalog =
+  | 'listDecks'
   | 'listManagedClasses'
   | 'listTopics'
   | 'listPaths'

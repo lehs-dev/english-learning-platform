@@ -8,6 +8,7 @@ import {
 } from '../../src/features/self-study/catalog.js';
 import { contentDefault } from '../../src/features/self-study/data/authoredCatalog.js';
 import { sample } from './speech.mjs';
+import { typingChapters, vocabularyChapters } from './paths.mjs';
 import { grammarPaths } from './grammar.mjs';
 import { schedule } from './calendar.mjs';
 import { uuid } from './contract.mjs';
@@ -78,6 +79,7 @@ export function materials(db, word) {
     return p;
   }
   const work = topic('Môi trường công việc', 'workplace');
+  const typing = [];
   for (const [i, p] of packs.entries()) {
     const guided = p.id.startsWith('lo-trinh-');
     const id = guided ? '4' : topic(p.title, p.id, i < 18 ? '4' : work);
@@ -95,7 +97,11 @@ export function materials(db, word) {
       ['Typing', 'Dictation', 'Shadowing'],
       blocks.map(b => ({ ...b, assetId: sample(db, b.textEn) }))
     );
-    path(p.title, guided ? 'Guided' : 'Topic', p.level, [l], id);
+    if (!guided || p.level !== 'C2')
+      typing.push([
+        p.id,
+        path(p.title, guided ? 'Guided' : 'Topic', p.level, [l], id),
+      ]);
     if (!guided)
       lesson(
         'Sentence',
@@ -257,6 +263,8 @@ export function materials(db, word) {
     grammarTopic,
     existing: db.lessons.filter(l => grammar.includes(l.lessonId)),
   });
+  typingChapters(db, lesson, typing);
+  vocabularyChapters(db, lesson);
   const endings = [
     ['-ed', 'worked', 'Sau âm /k/ vô thanh, đọc đuôi -ed là /t/.'],
     ['-(e)s', 'cats', 'Sau âm /t/ vô thanh, đọc đuôi số nhiều là /s/.'],

@@ -1,3 +1,4 @@
+import { SaveSense } from './SaveWord';
 import { useState, useEffect } from 'react';
 import { useCommand, useQuery } from '../../shared/api/useQuery';
 import { urlFor, type Schema } from '../../shared/api/v2';
@@ -287,6 +288,16 @@ function Runner({
                   ) : (
                     <h2>{x.textVi}</h2>
                   ))}
+                {!enrollmentId &&
+                  canShow &&
+                  x.kind === 'Card' &&
+                  x.senseId &&
+                  x.textEn && (
+                    <SaveSense
+                      headword={x.textEn}
+                      senseId={x.senseId}
+                    />
+                  )}
                 {['ListenSpeak', 'Shadowing'].includes(mode) && <Recorder />}
                 {active &&
                   ['Quiz', 'Typing', 'Translation'].includes(x.kind) && (

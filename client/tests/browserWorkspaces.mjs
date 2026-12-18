@@ -117,10 +117,20 @@ export async function workspaces({ browser, page, width, origin, stream }) {
           .first()
           .click();
         await visible('set ·');
+        await p.getByRole('button', { name: /^A1 ·/ }).click();
+        await p.getByRole('button', { name: /Du lịch/ }).click();
+        await visible('ticket · A1');
+        await capture('oxford');
+        await p.getByRole('button', { name: '＋ Lưu' }).first().click();
+        await p.getByLabel('Bộ từ', { exact: true }).waitFor();
+
         await fits();
       }
       if (route === 'grammar') {
+        await button('C2');
+        await visible('Câu chẻ với what');
         await button('Ngữ pháp cốt lõi');
+        await visible('51 bài');
         await p.locator('.grammar-list .path-link').first().waitFor();
       }
       if (route === 'paths') {
@@ -143,6 +153,9 @@ export async function workspaces({ browser, page, width, origin, stream }) {
         assert(duration > 0 && Number.isFinite(duration));
       }
       if (route === 'videos') {
+        await p.getByLabel('Độ khó', { exact: true }).selectOption('3');
+        await visible('Cuộc họp đầu tuần');
+        await p.getByLabel('Độ khó', { exact: true }).selectOption('');
         await p.getByRole('searchbox').fill('chào');
         await button('Tìm');
         await visible('Chào hỏi và làm quen');
@@ -223,6 +236,18 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     p.once('dialog', dialog => dialog.accept());
     await button('Gỡ thẻ');
     await visible('Bộ này chưa');
+    await open('paths/25');
+    await visible('ticket · A1');
+    const ticket = p
+      .locator('.word-progress article')
+      .filter({ hasText: 'ticket · A1' })
+      .first();
+    await ticket.getByRole('button', { name: '＋ Lưu' }).click();
+    await ticket.getByLabel('Bộ từ', { exact: true }).selectOption('7');
+    await button('Lưu từ');
+    await visible('Đã lưu vào bộ từ');
+    await open('decks/7');
+    await visible('ticket');
     await open('lessons');
     await visible('Ở quán cà phê');
     await fits();

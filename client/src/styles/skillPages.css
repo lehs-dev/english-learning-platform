@@ -671,3 +671,61 @@
   height: 35px;
   width: 35px;
 }
+
+.notebook .topic-choice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: start;
+  text-align: left;
+  padding: 8px;
+  background: #fffc;
+}
+.notebook .topic-choice[aria-pressed='true'] {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px #946e28;
+}
+.topic-choice small,
+.word-progress small {
+  display: block;
+  margin-top: 3px;
+}
+.word-progress > .rows {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+}
+.notebook .word-progress article.slip {
+  background: #fffc;
+  padding: 12px;
+}
+.notebook .word-progress .bar .bar {
+  gap: 5px;
+}
+.notebook .save-word select {
+  min-width: 0;
+  max-width: 100%;
+  width: auto;
+  flex: 1 1 115px;
+}
+.notebook .save-word {
+  flex-direction: row;
+  align-items: center;
+}
+.notebook .chapter-select {
+  display: none;
+}
+@media (max-width: 850px) {
+  .notebook .chapter-select {
+    display: block;
+  }
+}
+
+.desk.notebook .paper button.topic-choice[aria-pressed='true'] {
+  background: #fff;
+  color: #453725;
+}
+.notebook .release-summary progress {
+  width: 100%;
+  accent-color: #7642ab;
+}

@@ -41,7 +41,12 @@ function PathLink({ p }: { p: Schema['Path'] }) {
   return (
     <a
       className="slip path-link"
-      href={'#/paths/' + p.pathId}
+      href={
+        '#/paths/' +
+        p.pathId +
+        '?from=' +
+        (p.kind === 'Core' ? 'grammar' : 'typing')
+      }
     >
       <span className="bar">
         <strong>
@@ -56,8 +61,9 @@ function PathLink({ p }: { p: Schema['Path'] }) {
   );
 }
 export function Typing() {
-  const topics = useQuery('listTopics', {
-    query: { module: 'Typing', limit: 100 },
+  const topics = useCollection('listTopics', { query: { module: 'Typing' } });
+  const routes = useCollection('listPaths', {
+    query: { kind: 'Topic', module: 'Typing' },
   });
   return (
     <>
@@ -72,7 +78,8 @@ export function Typing() {
           </a>
         }
       >
-        <span>Nghe và gõ theo câu mẫu</span>
+        <span>Từ vựng · Mảnh câu · Câu hoàn chỉnh</span>
+        <span>Nghe và gõ</span>
         <span>Kiểm tra từng câu</span>
         <a href="#/progress">Lịch sử học</a>
       </PageTitle>
@@ -93,53 +100,73 @@ export function Typing() {
           empty="Chưa có lộ trình gõ câu. Bạn có thể chọn bài theo chủ đề bên dưới."
         />
       </section>
-      <Remote data={topics}>
-        {v => {
-          const groups = new Map<string, Schema['Topic'][]>();
-          for (const t of v.items) {
-            if (v.items.some(c => c.parentId === t.topicId)) continue;
-            const name =
-              v.items.find(x => x.topicId === t.parentId)?.title ??
-              'Chủ đề luyện gõ';
-            groups.set(name, [...(groups.get(name) ?? []), t]);
-          }
-          return (
-            <>
-              {[...groups].map(([title, items], i) => (
-                <section
-                  className={'paper ' + (i % 2 ? 'peach taped' : 'sand')}
-                  key={title}
-                >
-                  <div className="bar">
-                    <h2>
-                      <SkillArt kind={i % 2 ? 'Teacher' : 'Home'} />
-                      {title}.
-                    </h2>
-                    <b>{items.length} chủ đề</b>
-                  </div>
-                  <div className="topic-grid">
-                    {items.map(t => (
-                      <a
-                        className="slip"
-                        href={'#/lessons?module=Typing&topic=' + t.topicId}
-                        key={t.topicId}
-                      >
-                        <SkillArt kind={subjectArt(t.title, 'Roadmap')} />
-                        <span>
-                          {t.title}
-                          <small>Chọn bài →</small>
-                        </span>
-                      </a>
-                    ))}
-                  </div>
-                </section>
-              ))}
-              {(!groups.size || v.nextCursor) && (
-                <a href="#/lessons?module=Typing">Tìm bài theo chủ đề →</a>
-              )}
-            </>
-          );
-        }}
+      <Remote data={routes}>
+        {paths => (
+          <Remote data={topics}>
+            {items => {
+              const groups = new Map<string, Schema['Topic'][]>();
+              for (const t of items) {
+                if (items.some(c => c.parentId === t.topicId)) continue;
+                const name =
+                  items.find(x => x.topicId === t.parentId)?.title ??
+                  'Chủ đề luyện gõ';
+                groups.set(name, [...(groups.get(name) ?? []), t]);
+              }
+              return (
+                <>
+                  {[...groups].map(([title, items], i) => (
+                    <section
+                      className={'paper ' + (i % 2 ? 'peach taped' : 'sand')}
+                      key={title}
+                    >
+                      <div className="bar">
+                        <h2>
+                          <SkillArt kind={i % 2 ? 'Teacher' : 'Home'} />
+                          {title}.
+                        </h2>
+                        <b>{items.length} chủ đề</b>
+                      </div>
+                      <div className="topic-grid">
+                        {items.map(t => {
+                          const route = paths.find(
+                            p => p.topicId === t.topicId
+                          );
+                          return (
+                            <a
+                              className="slip"
+                              href={
+                                route
+                                  ? '#/paths/' + route.pathId + '?from=typing'
+                                  : '#/lessons?module=Typing&topic=' + t.topicId
+                              }
+                              key={t.topicId}
+                            >
+                              <SkillArt kind={subjectArt(t.title, 'Roadmap')} />
+                              <span>
+                                {t.title}
+                                <small>
+                                  {route
+                                    ? route.minLevel +
+                                      ' · ' +
+                                      route.lessonCount +
+                                      ' bài'
+                                    : 'Chọn bài →'}
+                                </small>
+                              </span>
+                            </a>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
+                  {!groups.size && (
+                    <a href="#/lessons?module=Typing">Tìm bài theo chủ đề →</a>
+                  )}
+                </>
+              );
+            }}
+          </Remote>
+        )}
       </Remote>
     </>
   );
@@ -177,7 +204,7 @@ export function Vocabulary() {
                 <a
                   key={p.pathId}
                   className="slip word-set"
-                  href={'#/paths/' + p.pathId}
+                  href={'#/paths/' + p.pathId + '?from=vocabulary'}
                 >
                   <div className="bar">
                     <h2>{p.title}</h2>

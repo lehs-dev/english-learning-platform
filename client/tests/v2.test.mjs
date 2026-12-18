@@ -1262,3 +1262,53 @@ test('Grammar • 51 shared topics across fourteen groups and six graded paths',
     assert(blocks.some(b => b.kind === 'Quiz' && b.required));
   }
 });
+
+test('Typing • guided and topic chapters, approved vocabulary by release and level', async () => {
+  const api = client(mockServer());
+  await api.login('learner');
+  for (const kind of ['Guided', 'Topic']) {
+    const { items } = await api.get(
+      'P02',
+      {},
+      { module: 'Typing', kind, limit: 100 }
+    );
+    if (kind === 'Guided')
+      assert.deepEqual(
+        items.map(p => p.minLevel),
+        ['A1', 'A2', 'B1', 'B2', 'C1']
+      );
+    else assert.equal(items.length, 20);
+    for (const p of items) {
+      const { groups } = await api.get('P03', { pathId: p.pathId });
+      assert(
+        groups.some(g => g.items.some(i => i.lesson.module === 'Grammar'))
+      );
+      assert(groups[1].items[0].lesson.availableModes.includes('Dictation'));
+    }
+  }
+  for (const [pathId, levels] of [
+    ['25', ['A1', 'A2', 'B1', 'B2']],
+    ['26', ['B2', 'C1']],
+  ]) {
+    const { groups, vocabulary } = await api.get('P03', { pathId });
+    assert.deepEqual(vocabulary.levels.map(t => t.level).sort(), levels);
+    for (const level of levels) {
+      const { items } = await api.get('V15', { pathId }, { level });
+      assert(
+        items.length &&
+          items.every(
+            i =>
+              i.level === level &&
+              i.topicIds.length &&
+              i.lessonIds.every(id =>
+                groups.some(g =>
+                  g.items.some(
+                    x => x.lesson.lessonId === id && x.lesson.cefr === level
+                  )
+                )
+              )
+          )
+      );
+    }
+  }
+});

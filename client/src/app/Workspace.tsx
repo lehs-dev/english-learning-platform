@@ -300,7 +300,12 @@ function Shell({ token }: { token: string }) {
     return (
       <Notebook
         key={route}
-        page={page}
+        page={
+          page === 'paths' &&
+          ['grammar', 'typing', 'vocabulary'].includes(params.get('from') ?? '')
+            ? params.get('from')!
+            : page
+        }
         exit={exit}
         unread={unread}
       >
