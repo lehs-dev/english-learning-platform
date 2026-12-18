@@ -2386,6 +2386,12 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "issues": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
                           }
                         },
                         "required": [
@@ -2403,7 +2409,8 @@
                           "exampleEn",
                           "exampleVi",
                           "note",
-                          "topicIds"
+                          "topicIds",
+                          "issues"
                         ],
                         "additionalProperties": false
                       }
@@ -2413,6 +2420,18 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "readyRows": {
+                      "type": "integer"
+                    },
+                    "newEntries": {
+                      "type": "integer"
+                    },
+                    "needsReviewRows": {
+                      "type": "integer"
+                    },
+                    "reviewStamp": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -2421,7 +2440,11 @@
                     "rejectedRows",
                     "collection",
                     "items",
-                    "nextCursor"
+                    "nextCursor",
+                    "readyRows",
+                    "newEntries",
+                    "needsReviewRows",
+                    "reviewStamp"
                   ],
                   "additionalProperties": false
                 }
@@ -2515,6 +2538,109 @@
                 },
                 "required": [
                   "expectedStamp"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v3/admin/vocabulary-imports/{importId}/approval": {
+      "post": {
+        "operationId": "approveVocabularyBatch",
+        "x-access": "admin:selfstudy.publish",
+        "parameters": [
+          {
+            "name": "importId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "approvedRows": {
+                      "type": "integer"
+                    },
+                    "createdEntries": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "approvedRows",
+                    "createdEntries"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedStamp": {
+                    "type": "string"
+                  },
+                  "topicId": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$"
+                  },
+                  "q": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "A1",
+                      "A2",
+                      "B1",
+                      "B2",
+                      "C1",
+                      "C2"
+                    ]
+                  }
+                },
+                "required": [
+                  "expectedStamp",
+                  "topicId",
+                  "q",
+                  "level"
                 ],
                 "additionalProperties": false
               }

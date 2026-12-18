@@ -149,6 +149,93 @@ ORDER BY CONVERT(int,j.[key])
             )
             .ToListAsync(ct);
 
+    public Task<Dictionary<long, ImportMatch>> MatchesAsync(
+        long batch,
+        CancellationToken ct
+    ) =>
+        db
+            .Database.SqlQuery<ImportMatch>(
+                $"""
+                SELECT r.Id,r.Copies,COUNT(e.Id) AS Matches,
+                       MAX(CASE WHEN e.State='Live' THEN e.Id END) AS LiveId,
+                       MAX(CONVERT(bigint,e.Stamp)) AS EntryStamp
+                FROM (
+                    SELECT Id,Label,Part,COUNT(*) OVER(PARTITION BY Label,Part) AS Copies
+                    FROM lex.ImportRows WHERE Batch={batch}
+                ) r
+                LEFT JOIN lex.Entries e WITH(HOLDLOCK)
+                    ON e.Headword=r.Label AND e.PartOfSpeech=r.Part
+                GROUP BY r.Id,r.Copies
+                """
+            )
+            .ToDictionaryAsync(x => x.Id, ct);
+
+    public async Task InsertApprovedAsync(
+        Guid actor,
+        long batch,
+        long topic,
+        IReadOnlyList<ImportedWord> items,
+        CancellationToken ct
+    )
+    {
+        // The caller holds catalog:vocabulary through commit. Only server-selected
+        // row identifiers cross this boundary, never content supplied by the browser.
+        var ids = JsonSerializer.Serialize(items.Select(x => x.Id));
+        var topics = JsonSerializer.Serialize(new[] { topic });
+        try
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                DECLARE @new TABLE(Headword nvarchar(140), Part varchar(24), Id bigint, PRIMARY KEY(Headword,Part));
+                DECLARE @senses TABLE(EntryId bigint PRIMARY KEY, Id bigint);
+                DECLARE @chosen TABLE(Id bigint PRIMARY KEY, Label nvarchar(140), Part varchar(24),
+                    Source nvarchar(max), SourceNote nvarchar(400), Cefr tinyint, WordId bigint);
+                INSERT @chosen
+                SELECT r.Id,r.Label,LOWER(r.Part),r.Source,CONCAT(i.Collection,' #',r.Batch,'/',r.Id),
+                       CASE r.Level WHEN 'A1' THEN 1 WHEN 'A2' THEN 2 WHEN 'B1' THEN 3
+                           WHEN 'B2' THEN 4 WHEN 'C1' THEN 5 WHEN 'C2' THEN 6 END,r.WordId
+                FROM OPENJSON({ids}) j JOIN lex.ImportRows r ON r.Id=CONVERT(bigint,j.value)
+                JOIN lex.Imports i ON i.Id=r.Batch
+                WHERE r.Batch={batch} AND r.State='Pending';
+
+                INSERT lex.Entries(Headword,PartOfSpeech,EditedBy,IpaUs,SourceNote)
+                OUTPUT inserted.Headword,inserted.PartOfSpeech,inserted.Id INTO @new
+                SELECT Label,Part,{actor},JSON_VALUE(Source,'$.IpaUs'),SourceNote
+                FROM @chosen WHERE WordId IS NULL;
+
+                INSERT lex.Senses(EntryId,SenseNo,Cefr,MeaningVi)
+                OUTPUT inserted.EntryId,inserted.Id INTO @senses
+                SELECT n.Id,1,c.Cefr,JSON_VALUE(c.Source,'$.MeaningVi')
+                FROM @chosen c JOIN @new n ON n.Headword=c.Label AND n.Part=c.Part;
+
+                INSERT lex.Usages(SenseId,Kind,TextEn,TextVi,SortNo)
+                SELECT s.Id,'Example',JSON_VALUE(c.Source,'$.ExampleEn'),JSON_VALUE(c.Source,'$.ExampleVi'),1
+                FROM @chosen c JOIN @new n ON n.Headword=c.Label AND n.Part=c.Part
+                JOIN @senses s ON s.EntryId=n.Id;
+
+                UPDATE e SET State='Live' FROM lex.Entries e JOIN @senses s ON s.EntryId=e.Id;
+                UPDATE r SET State='Approved', Topics={topics}, WordId=e.Id
+                FROM lex.ImportRows r JOIN @chosen c ON c.Id=r.Id
+                LEFT JOIN @new n ON n.Headword=c.Label AND n.Part=c.Part
+                JOIN lex.Entries e ON e.Id=COALESCE(c.WordId,n.Id) AND e.State='Live'
+                    AND e.Headword=c.Label AND e.PartOfSpeech=c.Part
+                WHERE r.State='Pending';
+                IF @@ROWCOUNT <> {items.Count} THROW 51103,'Stale vocabulary source.',1;
+                """,
+                ct
+            );
+        }
+        catch (Microsoft.Data.SqlClient.SqlException ex)
+            when (ex.Number is 51103 or 2601 or 2627)
+        {
+            throw new UseCaseException(
+                409,
+                "resource.changed",
+                "Refresh import."
+            );
+        }
+    }
+
     public Task<ImportedWord?> RowAsync(
         long batch,
         long row,

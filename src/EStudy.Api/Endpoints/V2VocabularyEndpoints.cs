@@ -107,20 +107,32 @@ internal static class V2VocabularyEndpoints
     {
         V2Call.Map(api, "reviewVocabularySource", async c =>
         {
-            var rows = await Q(c).LoadAsync(c.Id("importId"), c.Ct);
-            var term = c.Query("q")?.Trim() ?? "";
+            var review = await c.Get<VocabularyPublisher>()
+                .ReviewAsync(
+                    c.Id("importId"),
+                    c.Query("q") ?? "",
+                    c.Query("level") ?? "",
+                    c.Ct
+                );
+            var rows = review.Rows;
             var (items, nextCursor) = c.Slice(
-                rows.Where(r =>
-                    (c.Query("state") == null || r.State == c.Query("state"))
-                    && (c.Query("level") == null || r.Level == c.Query("level"))
-                    && r.Label.Contains(
-                        term,
-                        StringComparison.OrdinalIgnoreCase
-                    )
+                review.Filtered.Where(r =>
+                    c.Query("state") switch
+                    {
+                        null => true,
+                        "Ready" => r.State == "Pending"
+                            && !review.Issues.ContainsKey(r.Id),
+                        "NeedsReview" => review.Issues.ContainsKey(r.Id),
+                        var state => r.State == state,
+                    }
                 )
             );
             return new
             {
+                readyRows = review.Ready.Length,
+                newEntries = review.Ready.Count(r => r.WordId == null),
+                needsReviewRows = review.Issues.Count,
+                reviewStamp = Convert.ToBase64String(review.Stamp),
                 totalRows = rows.Count,
                 approvedRows = rows.Count(x => x.State == "Approved"),
                 rejectedRows = rows.Count(x => x.State == "Rejected"),
@@ -141,6 +153,7 @@ internal static class V2VocabularyEndpoints
                         x.Level,
                         x.State,
                         x.Stamp,
+                        issues = review.Issues.GetValueOrDefault(x.Id) ?? [],
                         sourceNumber = source?.SourceNumber,
                         originalPart = source?.OriginalPart,
                         ipaUs = source?.IpaUs,
@@ -156,6 +169,31 @@ internal static class V2VocabularyEndpoints
                 nextCursor,
             };
         });
+        V2Call.Map(
+            api,
+            "approveVocabularyBatch",
+            async c =>
+            {
+                var result = await c.Get<VocabularyPublisher>()
+                    .ApproveReadyAsync(
+                        c.Actor,
+                        c.Id("importId"),
+                        c.Ref("topicId") ?? throw Invalid(),
+                        c.Text("q"),
+                        c.Text("level"),
+                        c.Stamp,
+                        c.Ct
+                    );
+                return new
+                {
+                    approvedRows = result.Approved,
+                    createdEntries = result.Created,
+                };
+            },
+            (c, _) =>
+                c.Get<EStudy.Application.Common.IPlatformSession>()
+                    .RequireAsync(c.Actor, "selfstudy.edit", c.Ct)
+        );
         V2Call.Map(api, "publishVocabularyEntry", async c =>
         {
             var saved = await c.Get<VocabularyPublisher>()

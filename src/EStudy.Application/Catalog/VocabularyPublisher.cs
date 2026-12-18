@@ -9,6 +9,7 @@ public sealed class VocabularyPublisher(
     IPlatformSession session,
     ILexiconStore words,
     ICatalogStore catalog,
+    TimeProvider clock,
     ILearningPathStore paths
 )
 {
@@ -133,6 +134,59 @@ public sealed class VocabularyPublisher(
         await lexicon.PublishAsync(actor, entry.Id, entry.Stamp, ct);
         await rows.MatchAsync(row, entry.Id, stamp, ct);
         return (entry.Id, sense.Id);
+    }
+
+    public async Task<VocabularyReview> ReviewAsync(
+        long batch,
+        string term,
+        string level,
+        CancellationToken ct
+    )
+    {
+        var all = await rows.LoadAsync(batch, ct);
+        if (all.Count == 0)
+            throw new UseCaseException(
+                404,
+                "content.not_found",
+                "Unknown import."
+            );
+        var matches = await rows.MatchesAsync(batch, ct);
+        return new VocabularyReview(all, matches, term.Trim(), level);
+    }
+
+    public async Task<(int Approved, int Created)> ApproveReadyAsync(
+        Guid actor,
+        long batch,
+        long topic,
+        string term,
+        string level,
+        byte[] expectedStamp,
+        CancellationToken ct
+    )
+    {
+        await using var tx = await session.BeginAsync(ct);
+        await session.RequireAsync(actor, "selfstudy.edit", ct);
+        await session.RequireAsync(actor, "selfstudy.publish", ct);
+        await session.LockAsync("catalog:vocabulary", ct);
+        if (await catalog.TopicAsync(topic, ct) == null)
+            throw Invalid();
+        var preview = await ReviewAsync(batch, term, level, ct);
+        PlatformConcurrency.Check(preview.Stamp, expectedStamp);
+        if (preview.Ready.Length == 0)
+            throw Invalid();
+        var created = preview.Ready.Count(x => x.WordId == null);
+        await rows.InsertApprovedAsync(actor, batch, topic, preview.Ready, ct);
+        session.Audit(
+            actor,
+            "vocabulary.approve_batch",
+            "VocabularyImport",
+            batch.ToString(),
+            $"topic={topic}, approved={preview.Ready.Length}, created={created}",
+            clock.GetUtcNow().UtcDateTime
+        );
+        await session.SaveAsync(ct);
+        await tx.CommitAsync(ct);
+        return (preview.Ready.Length, created);
     }
 
     public async Task<ImportedWord> DecideAsync(
