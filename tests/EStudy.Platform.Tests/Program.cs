@@ -27,4 +27,5 @@ await StudyModeChecks.RunAsync(app, users, ct);
 await RetentionChecks.RunAsync(app, users, ct);
 await SocialChecks.RunAsync(app, users, ct);
 await AccessChecks.RunAsync(app, users, classroom, ct);
+await CommandRetryChecks.RunAsync(connection, users.Learner, ct);
 Console.WriteLine("PASS platform integration");
