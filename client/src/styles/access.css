@@ -1,0 +1,140 @@
+.desk:has(.access-card) > header > .bar {
+  display: none;
+}
+.desk:has(.access-card) > header {
+  border: 0;
+  margin: 0 auto;
+  max-width: 480px;
+  justify-content: center;
+}
+.desk .access-card {
+  width: 100%;
+  max-width: 472px;
+  margin: 0 auto;
+  padding: 10px;
+  gap: 4px;
+  font-size: 14px;
+}
+.access-title {
+  padding: 10px 16px;
+}
+.desk .access-title .skill-art {
+  width: 76px;
+  height: 60px;
+}
+.desk .access-title h1 {
+  font-size: 26px;
+  margin-top: 3px;
+}
+.desk .access-card .access-fields {
+  background: #fffdf8;
+  border: 1px solid #614c301c;
+  border-radius: 13px;
+  padding: clamp(14px, 3vw, 24px);
+}
+.desk .access-card :is(form, .access-fields) {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.desk .access-card form {
+  gap: 12px;
+}
+.desk .access-card label {
+  font-size: 13px;
+  gap: 4px;
+}
+.desk .access-card input {
+  width: 100%;
+  font-size: 15px;
+  padding: 10px 12px;
+}
+.desk .access-card input:focus {
+  outline: none;
+  box-shadow: 0 0 0 3px #cce6ff;
+  border-color: #5480a4;
+}
+.desk .access-card input[aria-invalid='true'] {
+  border-color: #b74022;
+  box-shadow: 0 0 0 3px #ffded3;
+}
+.desk .access-card .primary {
+  background: #205c50;
+  color: white;
+  box-shadow: 0 3px #133c32;
+  border-color: #1b5449;
+  margin-top: 3px;
+}
+.access-card .or-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #5c5968;
+  font-size: 12px;
+}
+.access-card .or-line:before,
+.access-card .or-line:after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #dedacf;
+}
+.desk .access-card .oauth {
+  gap: 12px;
+  background: white;
+}
+.access-card .oauth span {
+  font-size: 20px;
+  line-height: 1;
+  color: #2a6bd8;
+  font-weight: 900;
+}
+.desk .access-switch {
+  text-align: center;
+  font-size: 13px;
+}
+.desk .access-card a:not(.oauth) {
+  color: #20584c;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.access-password .bar {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.access-password > div:last-child {
+  position: relative;
+}
+.desk .access-password > div input {
+  padding-right: 64px;
+}
+.desk .access-password button {
+  position: absolute;
+  inset: 4px 4px 4px auto;
+  font-size: 12px;
+  box-shadow: none;
+  border: 0;
+  min-height: 0;
+  background: #eef2ef;
+  color: #235046;
+}
+.access-card #handle-note {
+  margin-top: -6px;
+  font-size: 12px;
+}
+.desk .access-card button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+@media (max-width: 600px) {
+  .desk .access-card input {
+    font-size: 16px;
+  }
+  .desk .access-title .skill-art {
+    width: 46px;
+    height: 44px;
+  }
+  .desk .access-title h1 {
+    font-size: 22px;
+  }
+}
