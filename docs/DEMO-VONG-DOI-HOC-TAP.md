@@ -62,7 +62,7 @@ Bộ ảnh kiến thức và gợi ý có các chiều rộng 390, 1280, 1892. �
 
 ## Nhập Excel từ màn hình quản trị
 
-Sau khi nâng cấp SQL đến 015, vào **Nhập Oxford**, chọn đúng bộ và tệp XLSX. Trang tính thứ nhất có các cột A–I theo [hợp đồng](../contracts/EStudy.Api.v2.md). Ghi lại mã đợt nhập để mở lại. M27 giữ dữ liệu nguồn, chuẩn hóa từ loại để ghép từ điển, không tự duyệt. Đợt cũ không có nghĩa và ví dụ nguồn cần nhập lại nếu muốn xem các cột này.
+Sau khi nâng cấp SQL đến 015, vào **Nhập Oxford**, chọn đúng bộ và tệp XLSX. Trang tính thứ nhất có các cột A–I theo [hợp đồng](../contracts/EStudy.Api.v2.md). Lưu đường dẫn `#/imports/<mã đợt>` hoặc mở lại bằng mã đợt nhập. Tải lại trang vẫn giữ đúng đợt đang duyệt. M27 giữ dữ liệu nguồn, chuẩn hóa từ loại để ghép từ điển, không tự duyệt. Đợt cũ không có nghĩa và ví dụ nguồn cần nhập lại nếu muốn xem các cột này.
 
 1. Tạo chủ đề ở **Chủ đề và lịch**. Mở lại đợt nhập, lọc theo từ, cấp và trạng thái. V3 `reviewVocabularySource` cho phép người biên tập xem IPA Mỹ, nghĩa, ví dụ, bản dịch và ghi chú.
 2. Kiểm tra nội dung. Nếu chưa có từ, người có cả quyền biên tập và xuất bản bấm **Xuất bản mục từ vào từ điển** (V3 `publishVocabularyEntry`). Thao tác này công khai nghĩa và ví dụ nhưng chưa duyệt dòng vào lộ trình. Nếu thiếu nghĩa, ghép mã từ phù hợp đã có hoặc từ chối. Không dùng số thứ tự Excel thay cho mã từ.

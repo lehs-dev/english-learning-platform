@@ -975,6 +975,30 @@ export async function firstLesson({
   assert.equal(imported.partOfSpeech, 'noun');
   assert.equal(imported.exampleVi, 'Một vé.');
   assert.equal(imported.note, 'Check');
+  const reviewPage = await admin.newPage();
+  try {
+    await reviewPage.goto(origin + '/#/imports');
+    await reviewPage.getByLabel('Mã đợt nhập').fill(batch.importId);
+    await reviewPage.getByRole('button', { name: 'Mở đợt nhập' }).click();
+    await reviewPage.waitForURL('**/#/imports/' + batch.importId);
+    await reviewPage.reload();
+    await reviewPage.getByText('Một vé.', { exact: true }).waitFor();
+    await reviewPage.setViewportSize({ width: 390, height: 860 });
+    await reviewPage.getByLabel('Tìm trong Excel').fill('ticket');
+    const reviewResponse = reviewPage.waitForResponse(
+      r => r.url().includes('/source?') && r.url().includes('q=ticket')
+    );
+    await reviewPage.getByRole('button', { name: 'Lọc danh sách' }).click();
+    assert.equal((await reviewResponse).status(), 200);
+    await reviewPage.getByText('Một vé.', { exact: true }).waitFor();
+    assert.equal(
+      await reviewPage.getByLabel('Mã đợt nhập').inputValue(),
+      batch.importId
+    );
+    console.log('PASS Admin reopens an Excel batch and filters on mobile');
+  } finally {
+    await reviewPage.close();
+  }
   const publishEntry = base + '/rows/' + imported.rowId + '/entry';
   const linkedEntry = await extra(admin, publishEntry, {
     expectedStamp: imported.stamp,

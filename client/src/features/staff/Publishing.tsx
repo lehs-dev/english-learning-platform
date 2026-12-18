@@ -1,3 +1,4 @@
+import { go } from '../../shared/navigation/useHashRoute';
 import { SourceReview } from './SourceReview';
 import { useState } from 'react';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
@@ -144,9 +145,8 @@ export function Settings() {
     </>
   );
 }
-export function Imports() {
+export function Imports({ importId = '' }: { importId?: string }) {
   const job = useCommand(),
-    [importId, set] = useState(''),
     [source, selectSource] = useState<Schema['Collection']>('Oxford5000'),
     [rev, change] = useState(0);
   return (
@@ -157,7 +157,7 @@ export function Imports() {
             collection = fields(e)('collection') as Schema['Collection'];
           if (file instanceof File)
             job.run('importVocabulary', { body: { file, collection } }, r =>
-              set(r.importId)
+              go('/imports/' + r.importId)
             );
         }}
       >
@@ -199,19 +199,26 @@ export function Imports() {
       <form
         className="bar"
         onSubmit={e => {
-          set(fields(e)('id'));
-          change(rev + 1);
+          const batch = fields(e)('id');
+          if (batch === importId) change(rev + 1);
+          else go('/imports/' + batch);
         }}
       >
         <input
           required
           name="id"
+          inputMode="numeric"
+          pattern="[1-9][0-9]*"
+          defaultValue={importId}
           aria-label="Mã đợt nhập"
           placeholder="Mã đợt nhập"
         />
-        <button>Mở đợt nhập</button>
+        <button disabled={job.busy}>Mở đợt nhập</button>
       </form>
       <Status job={job} />
+      {importId && (
+        <small>Lưu đường dẫn này để tiếp tục duyệt đợt #{importId}.</small>
+      )}
       {importId && import.meta.env.MODE !== 'mock' && (
         <SourceReview
           key={importId + ':' + rev}

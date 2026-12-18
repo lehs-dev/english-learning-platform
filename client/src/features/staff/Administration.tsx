@@ -131,7 +131,7 @@ export function Administration({ page, id }: { page: string; id?: string }) {
         ) : page === 'settings' ? (
           <Settings />
         ) : page === 'imports' ? (
-          <Imports />
+          <Imports importId={id} />
         ) : (
           <Approvals teachers={page === 'teachers'} />
         )}
