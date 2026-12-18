@@ -53,6 +53,40 @@ public sealed class LessonCommentService(
         return comment;
     }
 
+    public async Task ReviseAsync(
+        Guid actor,
+        long classId,
+        long lessonId,
+        long id,
+        string? body,
+        byte[] stamp,
+        CancellationToken ct
+    )
+    {
+        await using var tx = await session.BeginAsync(ct);
+        await session.LockAsync($"class:{classId}", ct);
+        await session.LockAsync($"lesson:{lessonId}", ct);
+        await session.RequireAsync(actor, "comment.write", ct);
+        var item = await comments.FindAsync(lessonId, id, ct)
+            ?? throw Missing();
+        if (
+            item.AuthorId != actor
+            || item.ClassId != classId
+            || !await comments.AvailableAsync(classId, lessonId, ct)
+        )
+            throw Missing();
+        if (
+            (await classes.FindAsync(classId, ct))?.TeacherId != actor
+            && (await classes.EnrollmentAsync(classId, actor, ct))?.State
+                != "Active"
+        )
+            throw Missing();
+        RequireCurrent(item.Stamp, stamp);
+        item.Revise(actor, body, clock.GetUtcNow().UtcDateTime);
+        await session.SaveAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
     public async Task HideAsync(
         Guid actor,
         long classId,

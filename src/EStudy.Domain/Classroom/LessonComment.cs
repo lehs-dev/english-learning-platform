@@ -64,6 +64,26 @@ public sealed class LessonComment
         };
     }
 
+    public void Revise(Guid actor, string? body, DateTime utc)
+    {
+        if (
+            AuthorId != actor
+            || State != "Visible"
+            || utc < CreatedAt
+            || body != null
+                && (string.IsNullOrWhiteSpace(body) || body.Length > 2000)
+        )
+            throw new DomainException(
+                "comment.invalid_edit",
+                "Comment unavailable."
+            );
+        if (body == null)
+            State = "Removed";
+        else
+            Body = body.Trim();
+        EditedAt = utc;
+    }
+
     public void Hide(Guid moderator, DateTime utc)
     {
         if (

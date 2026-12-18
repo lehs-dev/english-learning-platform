@@ -82,7 +82,13 @@ public sealed class StudyAwards(
         var grants = await xp.GrantsAsync(learnerId, attempt.LessonId, ct);
         int total = 0;
         foreach (
-            var award in XpAward.Completion(day, attempt, perfect, grants, utc)
+            var award in XpAward.Completion(
+                day,
+                attempt,
+                perfect && (!platformV2 || !grants.Contains("Lesson")),
+                grants,
+                utc
+            )
         )
         {
             total += award.Points;

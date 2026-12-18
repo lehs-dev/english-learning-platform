@@ -9,7 +9,8 @@ public sealed class CardService(
     IPlatformSession session,
     ICardStore store,
     IStudyAwards awards,
-    TimeProvider clock
+    TimeProvider clock,
+    bool platformV2 = false
 )
 {
     public async Task<Deck> CreateDeckAsync(
@@ -236,12 +237,22 @@ public sealed class CardService(
             );
         var utc = clock.GetUtcNow().UtcDateTime;
         var change = card.Review(rating, utc);
-        var review = CardReview.Record(cardId, requestId, change);
+        var review = CardReview.Record(
+            cardId,
+            requestId,
+            platformV2
+                ? change with
+                {
+                    PolicyVersion = "v2:" + change.PolicyVersion,
+                }
+                : change
+        );
         store.Add(review);
         await session.SaveAsync(ct);
-        var points = change.DueXpEligible
-            ? await awards.AwardReviewAsync(learnerId, review.Id, utc, ct)
-            : 0;
+        var points =
+            platformV2 && change.WasDue || change.DueXpEligible
+                ? await awards.AwardReviewAsync(learnerId, review.Id, utc, ct)
+                : 0;
         await session.SaveAsync(ct);
         await tx.CommitAsync(ct);
         return new CardReviewResult(review, points);

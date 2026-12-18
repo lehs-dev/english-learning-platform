@@ -8,6 +8,8 @@ public sealed class XpAward
 {
     private XpAward() { }
 
+    public static long AccountLevel(long totalXp) => 1 + totalXp / 200;
+
     public long Id { get; private set; }
     public Guid LearnerId { get; private set; }
     public DateOnly StudyDate { get; private set; }
@@ -113,12 +115,7 @@ public sealed class XpAward
 
         if (!previous.Contains("Lesson"))
             yield return ForAttempt("Lesson", XpPoints.Lesson);
-        if (
-            !previous.Contains("Lesson")
-            && perfect
-            && attempt.ScorePct == 100
-            && !previous.Contains("Perfect")
-        )
+        if (perfect && attempt.ScorePct == 100 && !previous.Contains("Perfect"))
             yield return ForAttempt("Perfect", XpPoints.Perfect);
     }
 
@@ -133,7 +130,11 @@ public sealed class XpAward
                 "xp.invalid_review",
                 "Review must be in this study day."
             );
-        if (review.Rating == "Again" || review.ReviewedAt < review.OldDueAt)
+        if (
+            review.Rating == "Again"
+                && !review.Algorithm.StartsWith("v2:", StringComparison.Ordinal)
+            || review.ReviewedAt < review.OldDueAt
+        )
             return null;
         var award = Grant(day, "DueReview", XpPoints.DueReview, utc);
         award.ReviewId = review.Id;

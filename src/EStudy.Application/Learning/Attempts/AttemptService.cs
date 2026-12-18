@@ -15,7 +15,8 @@ public sealed class AttemptService(
     ICatalogStore catalog,
     IStudyAwards awards,
     IPlanningStore plans,
-    TimeProvider clock
+    TimeProvider clock,
+    EStudy.Application.Classroom.IEnrollmentQueries? admissions = null
 )
 {
     public async Task<IReadOnlyList<LessonProgress>> ProgressAsync(
@@ -26,6 +27,45 @@ public sealed class AttemptService(
         await using var tx = await session.BeginAsync(ct);
         await LockLearnerAsync(learnerId, ct);
         var result = await store.ProgressAsync(learnerId, ct);
+        if (admissions != null && result.Any(x => x.Module == "Class"))
+        {
+            var scoped = result.Where(x => x.Module != "Class").ToList();
+            var available = result
+                .Where(x => x.Module == "Class")
+                .ToDictionary(x => x.LessonId);
+            foreach (
+                var enrollment in (
+                    await admissions.AdmissionsAsync(learnerId, null, ct)
+                ).Where(x => x.State == "Active")
+            )
+            {
+                var activity = await admissions.ActivityAsync(
+                    learnerId,
+                    enrollment.ClassId,
+                    ct
+                );
+                foreach (var group in activity.GroupBy(x => x.LessonId))
+                {
+                    if (!available.TryGetValue(group.Key, out var row))
+                        continue;
+                    var last = group.First();
+                    var first = group.LastOrDefault(x => x.CompletedAt != null);
+                    scoped.Add(
+                        row with
+                        {
+                            EnrollmentId = enrollment.Id,
+                            FirstCompletedAt = first?.CompletedAt,
+                            LastAttemptId = last.Id,
+                            LastActivityAt = last.UpdatedAt,
+                        }
+                    );
+                }
+            }
+            result = scoped
+                .OrderByDescending(x => x.LastActivityAt)
+                .ThenBy(x => x.LessonId)
+                .ToList();
+        }
         await tx.CommitAsync(ct);
         return result;
     }
@@ -220,7 +260,16 @@ public sealed class AttemptService(
             attempt.Intent,
             attempt.RetryOfId,
             material
-                .Blocks.Select(block =>
+                .Blocks.Where(block =>
+                    material.CompletionRule != "CardsOrQuiz"
+                    || block.Kind
+                        == (
+                            attempt.Mode == "Quiz" || attempt.RetryOfId != null
+                                ? "Quiz"
+                                : "Card"
+                        )
+                )
+                .Select(block =>
                     AttemptBlockView.Project(
                         attempt,
                         block,
@@ -292,7 +341,8 @@ public sealed class AttemptService(
             )
         )
             throw InvalidAction();
-        string? feedback = null;
+        string? feedback = null,
+            solution = null;
         bool? correct = null;
         switch (kind)
         {
@@ -350,7 +400,11 @@ public sealed class AttemptService(
                     _ => null,
                 };
                 if (kind == "Answer" && attempt.Intent != "Test")
+                {
                     correct = result.IsCorrect;
+                    if (correct == false && block.Kind == "Typing")
+                        solution = block.Solution(attempt.Mode);
+                }
                 break;
             default:
                 throw InvalidAction();
@@ -374,6 +428,7 @@ public sealed class AttemptService(
         {
             XpAwarded = xp,
             Feedback = feedback,
+            Solution = solution,
             IsCorrect = correct,
         };
         var answer = kind is "Answer" or "Draft"
@@ -454,6 +509,13 @@ public sealed class AttemptService(
         var attempt = await store.FindAsync(learnerId, id, ct)
             ?? throw Missing();
         await LockLessonAsync(attempt.ClassId, attempt.LessonId, ct);
+        if (
+            attempt.ClassId != null
+            && admissions != null
+            && await admissions.AttemptEnrollmentAsync(learnerId, id, ct)
+                == null
+        )
+            throw Missing();
         RequireAccess(
             await lessons.AccessAsync(
                 learnerId,

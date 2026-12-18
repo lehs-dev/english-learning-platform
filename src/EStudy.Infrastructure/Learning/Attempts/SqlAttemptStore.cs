@@ -15,7 +15,7 @@ internal sealed class SqlAttemptStore(PlatformDbContext db) : IAttemptStore
         var rows = await db
             .Database.SqlQuery<LessonProgress>(
                 $"""
-                SELECT p.LessonId,p.ProgressState,p.FirstCompletedAt,p.OpenAttemptId,p.BestScore,p.LastActivityAt,lastAttempt.Module,lastAttempt.Id LastAttemptId
+                SELECT CAST(NULL AS bigint) AS EnrollmentId,p.LessonId,p.ProgressState,p.FirstCompletedAt,p.OpenAttemptId,p.BestScore,p.LastActivityAt,lastAttempt.Module,lastAttempt.Id LastAttemptId
                 FROM study.vLessonProgress p
                 CROSS APPLY (SELECT TOP 1 Id,Module FROM study.Attempts a JOIN study.vAccessibleAttempts x ON x.AttemptId=a.Id WHERE a.LearnerId=p.LearnerId AND a.LessonId=p.LessonId ORDER BY a.UpdatedAt DESC,a.Id DESC) lastAttempt
                 WHERE p.LearnerId={learner}

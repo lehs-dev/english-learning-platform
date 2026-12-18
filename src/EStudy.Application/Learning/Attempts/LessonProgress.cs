@@ -9,4 +9,7 @@ public sealed record LessonProgress(
     DateTime LastActivityAt,
     string Module,
     long LastAttemptId
-);
+)
+{
+    public long? EnrollmentId { get; init; }
+}

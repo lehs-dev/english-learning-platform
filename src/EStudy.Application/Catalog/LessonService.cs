@@ -102,7 +102,9 @@ public sealed class LessonService(
             input.Title,
             input.Cefr,
             input.Minutes,
-            input.CompletionRule,
+            input.CompletionRule == "Manual" && lesson.Module != "Class"
+                ? "SelfPaced"
+                : input.CompletionRule,
             UtcNow,
             input.SourceName,
             input.SourceUrl,
@@ -142,7 +144,9 @@ public sealed class LessonService(
             input.Title,
             input.Cefr,
             input.Minutes,
-            input.CompletionRule,
+            input.CompletionRule == "Manual" && lesson.Module != "Class"
+                ? "SelfPaced"
+                : input.CompletionRule,
             input.SourceName,
             input.SourceUrl,
             input.SourcePublishedAt
@@ -190,7 +194,8 @@ public sealed class LessonService(
                     assets.GetValueOrDefault(assetId) ?? throw Missing()
                 ).RequireUsable(
                     part.Block,
-                    requireDuration: draft.CompletionRule != "Manual"
+                    requireDuration: draft.CompletionRule
+                        is not ("Manual" or "SelfPaced")
                 );
         }
         if (await store.HasIssuesAsync(versionId, ct))
@@ -339,6 +344,30 @@ public sealed class LessonService(
         CancellationToken ct
     )
     {
+        var assetIds = input
+            .Blocks.Where(b => b.AssetId != null)
+            .Select(b => b.AssetId!.Value)
+            .Distinct()
+            .ToArray();
+        if (assetIds.Length > 0)
+        {
+            var assets = await store.AssetsAsync(assetIds, ct);
+            if (
+                assets.Count != assetIds.Length
+                || assets.Any(x =>
+                    x.Location.StartsWith(
+                        "Credential/",
+                        StringComparison.Ordinal
+                    )
+                    || x.Location.StartsWith(
+                        "Lesson/",
+                        StringComparison.Ordinal
+                    )
+                        && x.UploadedBy != version.CreatedBy
+                )
+            )
+                throw Missing();
+        }
         foreach (var topicId in (input.TopicIds ?? []).Distinct())
             store.Add(version.AddTopic(topicId));
         var blocks = input

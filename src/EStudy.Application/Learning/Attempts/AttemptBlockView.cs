@@ -42,7 +42,11 @@ public sealed record AttemptBlockView(
             && block.IsScored
             && (
                 result?.Revealed == true
-                || (completed || !attempt.IsSelfStudy) && answered
+                || (
+                    completed
+                    || !attempt.IsSelfStudy
+                    || block.Kind == "Typing" && result?.IsCorrect == false
+                ) && answered
             );
         return new(
             block.BlockId,
