@@ -54,11 +54,15 @@ Từ thư mục `client/`, dùng `npm ci` rồi chọn một trong hai chế đ�
 
 ### Xem giao diện
 
+Trên trang khách, `#/login`, `#/register` và `#/forgot` mở popup ngay trên nội dung đang xem. Esc hoặc nút đóng trở về trang gốc. Đường dẫn mở trực tiếp dùng trang chủ làm nền. Form đăng nhập bằng email dùng A03.
+
+Nút Google mặc định hiển thị **Sắp có**. Khi dịch vụ ngoài đã được cấu hình, đặt `VITE_GOOGLE_SIGN_IN=true` rồi khởi động lại Vite hoặc build lại để bật liên kết A12. Biến này chỉ điều khiển giao diện. Không đưa thông tin bí mật vào biến Vite. Vẫn giữ các tuyến chuyển hướng Google và kiểm thử hợp đồng của A12, A13, A15 và A16.
+
 Vào `#/login` với một trong ba tài khoản dưới đây. Mật khẩu dùng riêng cho mock là `Example-Only-42!`. Để kiểm tra nhiều người cùng lúc, dùng các hồ sơ trình duyệt riêng vì các tab cùng hồ sơ dùng chung cookie.
 
 | Vai trò | Tài khoản | Màn hình và đường dẫn chính |
 | --- | --- | --- |
-| Khách | Chưa đăng nhập | Trang chủ và bài thử cục bộ `#/`, lớp `#/khoa-hoc`, giảng viên `#/giao-vien`, từ điển `#/dictionary`, đăng ký, xác minh email, đăng nhập, Google và khôi phục mật khẩu. |
+| Khách | Chưa đăng nhập | Trang chủ và bài thử cục bộ `#/`, lớp `#/khoa-hoc`, giảng viên `#/giao-vien`, từ điển `#/dictionary`, đăng ký, xác minh email, đăng nhập, tùy chọn Google chờ cấu hình và khôi phục mật khẩu. |
 | Học viên | `learner@example.test` | Kế hoạch hôm nay, điểm danh, `#/schedule`, `#/xp`, `#/ranking`, `#/goals`, `#/paths`, `#/lessons`, `#/progress`, `#/study/{lessonId}`, `#/attempt/{attemptId}`. |
 | Tự học | Như trên | Gõ câu `#/typing`, từ vựng `#/vocabulary`, Oxford `#/oxford`, bộ từ `#/decks`, ôn cách quãng `#/review`, ngữ pháp `#/grammar`, từ điển, động từ bất quy tắc, phụ tố, phát âm `#/sounds`, đọc, dịch và báo song ngữ `#/reading`, video `#/videos`. |
 | Lớp và cộng đồng | Theo quyền từng người | Học với giáo viên `#/khoa-hoc`, danh sách giáo viên `#/giao-vien`, lớp đã ghi danh `#/enrolled`, hỏi đáp `#/comments/{classId}/{lessonId}`, tiến độ và bạn bè `#/friends`, trò chuyện `#/chat`, thông báo `#/notifications`. Mở avatar → Cài đặt `#/profile` → Đăng ký dạy `#/apply`. |
@@ -90,7 +94,7 @@ Vào `#/login` với một trong ba tài khoản dưới đây. Mật khẩu dù
 
 ## Phạm vi kiểm thử
 
-Bản đồ trên có 123 operationId của OpenAPI 2.0.0. S08, M23 và M24 không có endpoint. Mã giao diện tham chiếu trực tiếp 122 tên. A13 `finishGoogleSignIn` được gọi qua chuyển hướng trình duyệt của A12. Mỗi thao tác có ít nhất một giao dịch thành công qua middleware trong `tests/v2.test.mjs`. Kiểm tra này không bảo đảm mọi nhánh lỗi hoặc mọi quyền đều đã được chạy trong trình duyệt.
+Bản đồ trên có 123 operationId của OpenAPI 2.0.0. S08, M23 và M24 không có endpoint. Mã giao diện tham chiếu trực tiếp 122 tên. Khi tính năng Google được bật, A13 `finishGoogleSignIn` được gọi qua chuyển hướng trình duyệt của A12. Mỗi thao tác có ít nhất một giao dịch thành công qua middleware trong `tests/v2.test.mjs`. Kiểm tra này không bảo đảm mọi nhánh lỗi hoặc mọi quyền đều đã được chạy trong trình duyệt.
 
 Chạy trong `client/`. Cài Chromium bằng `npx playwright install chromium` nếu máy chưa có bản tương thích.
 
@@ -107,7 +111,7 @@ npm run test:browser
 ```
 
 - Các kiểm tra tĩnh đối chiếu schema, cấu trúc module, định dạng và kiểu. `npm test` gồm kiểm thử Node, với yêu cầu và phản hồi v2 qua mock trong bộ nhớ.
-- `tests/browser.mjs` kiểm tra bài thử công khai, các yêu cầu đúng mẫu firstLesson, CSRF, khóa chống gửi lặp và sổ điểm. `tests/browserWorkspaces.mjs` kiểm tra thêm các vai trò, từ điển và âm thanh, xử lý mất phản hồi, quyền trên hai tab, chuyển thiết bị, xung đột bản soạn, gửi tệp, sắp nhóm bài, chat và SSE.
+- `tests/browser.mjs` kiểm tra bài thử công khai, điều hướng trong popup, phục hồi focus, chế độ giảm chuyển động, trạng thái Google mặc định, các yêu cầu đúng mẫu firstLesson, CSRF, khóa chống gửi lặp và sổ điểm. `tests/browserWorkspaces.mjs` kiểm tra thêm các vai trò, từ điển và âm thanh, xử lý mất phản hồi, quyền trên hai tab, chuyển thiết bị, xung đột bản soạn, gửi tệp, sắp nhóm bài, chat và SSE.
 - `tests/browserLessons.mjs` kiểm tra sửa lỗi bằng bàn phím, không gửi nháp, tra từ, nghe chép, lật thẻ, học sâu, trắc nghiệm từ vựng, ngữ pháp, ẩn đáp án kiểm tra, dịch hai chiều, báo song ngữ và video. `tests/browserShots.mjs` dùng cùng một trạng thái ở hai chiều rộng desktop.
 - Chromium chạy ở 1280 × 860 và 390 × 860, thêm 1892 × 944 cho trang khách và các màn học viên. `ESTUDY_SHOTS=1 npm run test:browser` ghi ảnh vào `/tmp/estudy-*.png`. Kiểm thử dùng mic giả và mô phỏng từ chối mic. Dùng cổng 5194 cho Vite thử nghiệm.
 - `tests/production.mjs` đọc JavaScript của bản build và chạy Chromium với Vite preview ở cổng 5195. Thử lại sau 503 vẫn yêu cầu A01, không nạp tài khoản hoặc giao diện mock.
