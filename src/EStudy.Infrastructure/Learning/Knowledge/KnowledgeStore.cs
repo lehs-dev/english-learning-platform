@@ -6,6 +6,26 @@ namespace EStudy.Infrastructure.Learning.Knowledge;
 
 internal sealed class KnowledgeStore(PlatformDbContext db) : IKnowledgeStore
 {
+    public Task<List<KnowledgeSource>> SourcesAsync(
+        string term,
+        string kind,
+        CancellationToken ct
+    ) =>
+        db
+            .Database.SqlQuery<KnowledgeSource>(
+                $"""
+                SELECT s.Id,'Sense' Kind,CONCAT(e.Headword,' (',e.PartOfSpeech,') · ',s.MeaningVi) Label
+                FROM lex.Senses s JOIN lex.Entries e ON s.EntryId=e.Id
+                WHERE {kind}='Sense' AND e.State='Live' AND (CHARINDEX({term},e.Headword)>0 OR CHARINDEX({term},s.MeaningVi)>0)
+                AND NOT EXISTS (SELECT 1 FROM catalog.KnowledgeUnits u WHERE u.SenseId=s.Id)
+                UNION ALL
+                SELECT s.Id,'Sound',CONCAT(s.Symbol,' · ',s.Accent,' · ',s.Category) FROM lex.Sounds s
+                WHERE {kind}='Sound' AND CHARINDEX({term},s.Symbol)>0 AND NOT EXISTS (SELECT 1 FROM catalog.KnowledgeUnits u WHERE u.SoundId=s.Id)
+                ORDER BY Label,Id
+                """
+            )
+            .ToListAsync(ct);
+
     public Task<List<KnowledgeUnit>> UnitsAsync(CancellationToken ct) =>
         db
             .Database.SqlQueryRaw<KnowledgeUnit>(

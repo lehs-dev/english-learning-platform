@@ -2,6 +2,11 @@ namespace EStudy.Application.Learning.Knowledge;
 
 public interface IKnowledgeStore
 {
+    Task<List<KnowledgeSource>> SourcesAsync(
+        string term,
+        string kind,
+        CancellationToken ct
+    );
     Task<List<KnowledgeUnit>> UnitsAsync(CancellationToken ct);
     Task<bool> SourceValidAsync(
         string kind,

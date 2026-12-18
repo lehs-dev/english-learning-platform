@@ -7,6 +7,17 @@ namespace EStudy.Infrastructure.Learning.Knowledge;
 
 internal sealed class EvidenceStore(PlatformDbContext db) : IEvidenceStore
 {
+    public Task<long?> ReviewUnitAsync(long review, CancellationToken ct) =>
+        db
+            .Database.SqlQuery<long?>(
+                $"""
+                SELECT u.Id AS Value FROM study.Reviews r JOIN study.Cards c ON c.Id=r.CardId
+                JOIN catalog.KnowledgeUnits u ON u.SenseId=c.SenseId JOIN lex.Senses s ON s.Id=u.SenseId
+                WHERE r.Id={review} AND NOT EXISTS(SELECT 1 FROM lex.Senses sibling WHERE sibling.EntryId=s.EntryId AND sibling.Id<>s.Id)
+                """
+            )
+            .SingleOrDefaultAsync(ct);
+
     public async Task AppendAsync(
         Guid owner,
         long unit,
@@ -72,9 +83,12 @@ internal sealed class EvidenceStore(PlatformDbContext db) : IEvidenceStore
         db
             .Database.SqlQuery<KnowledgeSummary>(
                 $"""
-                SELECT s.UnitId,k.Label,s.Skill,s.Stage,s.Correct,s.Misses,s.DistinctDays,s.NextReview,s.LastSeen,s.LastOutcome
+                SELECT s.UnitId,k.Label,s.Skill,s.Stage,s.Correct,s.Misses,s.DistinctDays,COALESCE(cards.Due,s.NextReview) AS NextReview,s.LastSeen,s.LastOutcome
                 FROM study.KnowledgeStates s JOIN catalog.KnowledgeUnits k ON k.Id=s.UnitId
-                WHERE s.LearnerId={owner} ORDER BY s.NextReview,s.Misses DESC,k.Label,s.UnitId,s.Skill
+                OUTER APPLY (SELECT MIN(CONVERT(date,DATEADD(hour,7,c.DueAt))) Due
+                FROM study.Cards c JOIN study.DeckCards d ON d.CardId=c.Id
+                WHERE c.LearnerId=s.LearnerId AND c.SenseId=k.SenseId AND c.IsPaused=0 AND s.Skill='Review') cards
+                WHERE s.LearnerId={owner} AND (s.Skill<>'Review' OR cards.Due IS NOT NULL) ORDER BY NextReview,s.Misses DESC,k.Label,s.UnitId,s.Skill
                 """
             )
             .ToListAsync(ct);

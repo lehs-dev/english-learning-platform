@@ -335,9 +335,17 @@ export async function firstLesson({
   await learn('dictionary/audio/123', undefined, 404);
   await learn('sounds?accent=US');
   const deck = await learn('me/decks', { title: 'Travel' }, 201);
+  const source = (
+    await extra(admin, 'editor/sources?kind=Sense&q=station')
+  ).items.find(x => x.sourceId === entry.groups[0].senses[0].senseId);
+  const sense = await extra(admin, 'editor/knowledge', {
+    kind: 'Sense',
+    sourceId: source.sourceId,
+    label: 'Station · nhà ga',
+  });
   const card = await learn(
     'me/decks/' + deck.deckId + '/cards',
-    { english: 'station', vietnamese: 'nhà ga' },
+    { wordId: station.wordId },
     201
   );
   assert.equal((await learn('me/decks')).items[0].cardCount, 1);
@@ -618,6 +626,11 @@ export async function firstLesson({
     expectedStamp: active.stamp,
   });
   assert.equal(reviewCard.xpAwarded, 2);
+  const rating = (await extra(page, 'me/knowledge')).items.find(
+    x => x.unitId === sense.unitId && x.skill === 'Review'
+  );
+  assert.equal(rating.lastOutcome, 'Good');
+  assert.equal(rating.correct, 0);
   const undo = await staff(
     'admin/xp/' + reviewCard.grants[0].eventId + '/reverse',
     { reason: 'Correct duplicate exercise' },

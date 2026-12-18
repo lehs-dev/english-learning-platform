@@ -10,7 +10,8 @@ public sealed class CardService(
     ICardStore store,
     IStudyAwards awards,
     TimeProvider clock,
-    bool platformV2 = false
+    bool platformV2 = false,
+    EStudy.Application.Learning.Knowledge.LearningRecord? record = null
 )
 {
     public async Task<Deck> CreateDeckAsync(
@@ -255,6 +256,14 @@ public sealed class CardService(
                 ? await awards.AwardReviewAsync(learnerId, review.Id, utc, ct)
                 : 0;
         await session.SaveAsync(ct);
+        if (platformV2 && record != null)
+            await record.ReviewedAsync(
+                learnerId,
+                review.Id,
+                rating.ToString(),
+                utc,
+                ct
+            );
         await tx.CommitAsync(ct);
         return new CardReviewResult(review, points);
     }

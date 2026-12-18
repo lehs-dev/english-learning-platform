@@ -50,6 +50,11 @@ export function KnowledgeEditor({
     [kind, choose] = useState<'Grammar' | 'Phrase' | 'Sense' | 'Sound'>(
       'Grammar'
     );
+  const [term, find] = useState('');
+  const sources = useQuery(
+    'listKnowledgeSources',
+    kind === 'Sense' || kind === 'Sound' ? { query: { kind, q: term } } : null
+  );
   const [unit, select] = useState('');
   const loaded = () => {
     links.reload();
@@ -90,6 +95,7 @@ export function KnowledgeEditor({
                       select(x.unitId);
                       form.reset();
                       choose('Grammar');
+                      find('');
                       job.notify(
                         'Đã tạo kiến thức. Chọn phần bài học để liên kết.'
                       );
@@ -109,7 +115,10 @@ export function KnowledgeEditor({
                   Loại
                   <select
                     value={kind}
-                    onChange={e => choose(e.target.value as typeof kind)}
+                    onChange={e => {
+                      choose(e.target.value as typeof kind);
+                      find('');
+                    }}
                   >
                     <option value="Grammar">Ngữ pháp</option>
                     <option value="Phrase">Cụm từ</option>
@@ -119,12 +128,42 @@ export function KnowledgeEditor({
                 </label>
                 {(kind === 'Sense' || kind === 'Sound') && (
                   <label>
-                    {kind === 'Sense' ? 'Mã nghĩa từ' : 'Mã âm'}
+                    {kind === 'Sense'
+                      ? 'Tìm theo từ hoặc nghĩa tiếng Việt'
+                      : 'Tìm ký hiệu IPA'}
                     <input
-                      name="source"
-                      pattern="[1-9][0-9]*"
-                      required
+                      type="search"
+                      value={term}
+                      onChange={e => find(e.target.value)}
                     />
+                    <Remote data={sources}>
+                      {({ items, nextCursor }) => (
+                        <>
+                          <select
+                            name="source"
+                            required
+                            key={term + kind}
+                          >
+                            <option value="">
+                              {items.length
+                                ? 'Chọn nguồn chưa liên kết'
+                                : 'Chưa có nguồn phù hợp'}
+                            </option>
+                            {items.map(x => (
+                              <option
+                                key={x.sourceId}
+                                value={x.sourceId}
+                              >
+                                {x.label}
+                              </option>
+                            ))}
+                          </select>
+                          {nextCursor && (
+                            <small>Nhập cụ thể hơn để thu hẹp kết quả.</small>
+                          )}
+                        </>
+                      )}
+                    </Remote>
                   </label>
                 )}
                 <label>

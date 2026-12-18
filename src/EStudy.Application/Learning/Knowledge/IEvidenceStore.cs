@@ -4,6 +4,7 @@ namespace EStudy.Application.Learning.Knowledge;
 
 public interface IEvidenceStore
 {
+    Task<long?> ReviewUnitAsync(long review, CancellationToken ct);
     Task AppendAsync(
         Guid owner,
         long unit,

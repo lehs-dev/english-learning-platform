@@ -8,6 +8,32 @@ public sealed class LearningRecord(
     IEvidenceStore evidence
 )
 {
+    public async Task ReviewedAsync(
+        Guid owner,
+        long review,
+        string rating,
+        DateTime utc,
+        CancellationToken ct
+    )
+    {
+        if (await evidence.ReviewUnitAsync(review, ct) is not long unit)
+            return;
+        await evidence.AppendAsync(
+            owner,
+            unit,
+            "Review",
+            rating,
+            utc,
+            DateOnly.FromDateTime(utc.AddHours(7)),
+            null,
+            null,
+            null,
+            review,
+            ct
+        );
+        await RebuildAsync(owner, unit, "Review", ct);
+    }
+
     public async Task CompletedAsync(
         LearningAttempt a,
         AttemptMaterial material,
