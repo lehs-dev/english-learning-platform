@@ -1,3 +1,4 @@
+import { InkInput } from '../../shared/ui/InkInput';
 import { FeedbackMark } from '../../shared/ui/FeedbackMark';
 import { trialSteps, trialNotes } from './trialContent';
 import { useRef, useState, useEffect } from 'react';
@@ -226,8 +227,9 @@ function Trial({ sentences, open }) {
               </>
             )}
             <h2>{pair[1]}</h2>
-            <input
-              ref={input}
+            <InkInput
+              fieldRef={input}
+              sample={guided && sample ? pair[0] : null}
               aria-label="Nhập câu tiếng Anh"
               placeholder={
                 guided
@@ -255,9 +257,6 @@ function Trial({ sentences, open }) {
                   show(!sample);
                 }
               }}
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
               onCompositionStart={() => {
                 composing.current = true;
               }}

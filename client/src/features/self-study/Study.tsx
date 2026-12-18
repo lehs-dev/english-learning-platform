@@ -200,7 +200,9 @@ function Runner({
     finished &&
     !enrollmentId &&
     nextTask(summary?.day.value?.tasks.filter(t => t.lessonId !== r.lessonId));
+  const [origin, leave] = useState(position);
   function move(blockId: string) {
+    leave(position);
     if (finished) selectBlock(blockId);
     else if (active && !job.busy) act({ kind: 'Navigate', blockId });
   }
@@ -345,6 +347,7 @@ function Runner({
                   key={x.blockId}
                   className="exercise"
                   data-kind={x.kind}
+                  data-direction={position < origin ? 'back' : 'forward'}
                 >
                   {x.markdown && <Document text={x.markdown} />}
                   {x.kind === 'Video' && <h2>Nghe và xem video</h2>}

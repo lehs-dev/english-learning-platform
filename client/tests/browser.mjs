@@ -71,7 +71,11 @@ try {
       await page.waitForFunction(
         () => document.querySelector('.trial-notebook audio')?.currentTime > 0
       );
-      await trial.fill('trax');
+      await trial.pressSequentially('trax');
+      assert.equal(
+        await page.locator('.ink-line [data-ink=slip]').textContent(),
+        'x'
+      );
       await page.locator('.trial-guide [data-status="revise"]').waitFor();
       await trial.press('Enter');
       await visible('Chưa đúng');
@@ -91,6 +95,7 @@ try {
       await visible('chuyến tàu');
       await click('Ẩn câu mẫu');
       await trial.fill('Local only');
+      assert.equal(await page.locator('.ink-line [data-ink]').count(), 0);
       await trial.press('Enter');
       await page.getByText('Chưa đúng.', { exact: false }).first().waitFor();
       await trial.press('F4');

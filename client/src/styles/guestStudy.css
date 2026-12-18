@@ -264,7 +264,7 @@
   .trial-guide button[data-status='revise'] i {
     animation: trial-revise 0.2s ease-out;
   }
-  .trial-notebook:has([data-feedback='retry']) .trial-paper input {
+  .trial-notebook:has([data-feedback='retry']) .trial-paper .ink-field {
     animation: trial-revise 0.26s ease-out;
   }
   @keyframes trial-revise {

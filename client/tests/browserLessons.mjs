@@ -41,17 +41,56 @@ export async function lessons({ p, open, visible, button, fits }) {
   await field.waitFor();
   assert.equal(await field.inputValue(), '');
   assert(!sent.some(x => x.includes('857') && x.includes('draft')));
-  await field.fill('I am a doctor.');
+  await field.pressSequentially('I am a studx');
+  const ink = main.locator('.ink-line');
+  assert.equal(await ink.textContent(), 'I am a studx');
+  assert.equal(await ink.locator('[data-ink]').count(), 0);
+  assert.equal(await ink.locator('[data-stroke=write]').textContent(), 'x');
+  await capture('typing-live');
+  await key('Backspace');
+  assert.equal(await ink.textContent(), 'I am a stud');
+  await field.dispatchEvent('compositionstart');
+  assert.equal(await ink.count(), 0);
+  await field.dispatchEvent('compositionend');
+  await ink.waitFor();
+  await field.fill('word '.repeat(36));
+  await key('End');
+  await p.waitForFunction(() => {
+    const el = document.querySelector('.ink-field input');
+    const overlay = document.querySelector('.ink-clip');
+    return (
+      el.scrollLeft > 0 && Math.abs(el.scrollLeft - overlay.scrollLeft) < 4
+    );
+  });
+  await key('Home');
+  await p.waitForFunction(
+    () => document.querySelector('.ink-clip').scrollLeft === 0
+  );
+  await field.fill('I am a studxnt.');
   await field.press('Enter');
   await visible('Chưa đúng.');
   await main.locator('.feedback-mark[data-correct=false]').waitFor();
-  await main.locator('del').filter({ hasText: 'doctor' }).waitFor();
+  await main.locator('del').filter({ hasText: 'studxnt' }).waitFor();
   await capture('typing-miss');
   await p.waitForFunction(
     () => document.activeElement?.textContent === 'Sửa câu trả lời'
   );
   await key('Enter');
-  await field.fill('I am a student.');
+  await field.waitFor();
+  assert.deepEqual(
+    await field.evaluate(e => [e.selectionStart, e.selectionEnd]),
+    [11, 12]
+  );
+  assert.equal(await ink.locator('[data-ink=slip]').textContent(), 'x');
+  await capture('typing-edit');
+  await key('Backspace');
+  assert.equal(await field.inputValue(), 'I am a studnt.');
+  await ink.locator('[data-ink=gap]').waitFor();
+  await key('e');
+  assert.equal(await field.inputValue(), 'I am a student.');
+  await main.locator('.ink-field[data-tone=match]').waitFor();
+  assert.equal(await main.locator('.answer-good').count(), 0);
+  await capture('typing-repaired');
   await field.press('Enter');
   await visible('Chính xác!');
   await capture('typing-right');
@@ -60,14 +99,21 @@ export async function lessons({ p, open, visible, button, fits }) {
   );
   await key('Enter');
   await visible('Cô ấy là bạn của tôi.');
+  assert.equal(await field.inputValue(), '');
+  assert.equal(await ink.count(), 0);
+  assert(await field.evaluate(e => e === document.activeElement));
   await button('Gợi ý');
   await main.locator('.answer-tip').waitFor();
+  await field.fill('no match');
+  assert.equal(await ink.locator('[data-ink]').count(), 0);
   await button('← Phần trước');
   await visible('Chính xác!');
   await main.getByLabel('Mục lục bài học').selectOption({ index: 1 });
   await visible('Cô ấy là bạn của tôi.');
   await button('Xem lời giải');
   await visible('Mẫu ·');
+  await field.fill('Shx');
+  assert.equal(await ink.locator('[data-ink=slip]').textContent(), 'x');
   await open(dictation.split('#/')[1]);
   await visible('Nghe rồi gõ lại');
   assert(!/học sinh|I am a student/.test(await main.innerText()));
@@ -78,6 +124,7 @@ export async function lessons({ p, open, visible, button, fits }) {
   await button('Chậm 0,75×');
   assert.equal(await main.locator('audio').evaluate(a => a.playbackRate), 0.75);
   await field.fill('I am a student');
+  assert.equal(await ink.locator('[data-ink]').count(), 0);
   await capture('dictation');
   await button('Nộp câu');
   await visible('Chính xác!');

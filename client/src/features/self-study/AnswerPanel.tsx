@@ -1,3 +1,6 @@
+import { StudyGlyph } from './StudyUI';
+import { InkInput, MarkedAnswer } from '../../shared/ui/InkInput';
+import { spelling } from '../../shared/formatting/spelling';
 import { FeedbackMark } from '../../shared/ui/FeedbackMark';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Schema } from '../../shared/api/v2';
@@ -62,6 +65,7 @@ export function AnswerPanel({
   // Only a new server-confirmed answer replaces the current block.
   const [editing, retry] = useState<Schema['BlockView']>();
   const form = useRef<HTMLFormElement>(null);
+  const input = useRef<HTMLInputElement>(null);
   const revise = useRef<HTMLButtonElement>(null);
   const submitted = b.done && editing !== b;
   const locked = finished || submitted;
@@ -107,6 +111,12 @@ export function AnswerPanel({
       root?.querySelector<HTMLElement>('input,textarea');
     focus?.focus({ preventScroll: true });
   }, [locked, correct, busy]);
+  // Only select on entry to retry. Fetching a hint must not move the caret.
+  useEffect(() => {
+    if (!editing || editing !== b || !input.current || !sample) return;
+    const range = spelling(input.current.value, sample, true)?.range;
+    if (range) input.current.setSelectionRange(...range);
+  }, [editing]);
   function handleKeys(e: KeyboardEvent<HTMLFormElement>) {
     if (e.nativeEvent.isComposing || busy || e.altKey || e.metaKey) return;
     if (e.key === 'Enter' && e.repeat) {
@@ -135,7 +145,10 @@ export function AnswerPanel({
       }
     >
       <div className="prompt">
-        <strong>{instruction}</strong>
+        <strong>
+          {!quiz && !translation && <StudyGlyph kind="Typing" />}
+          {instruction}
+        </strong>
         {prompt && (
           <h2 lang={en || quiz ? 'en' : 'vi'}>
             {en && lookup ? (
@@ -208,11 +221,11 @@ export function AnswerPanel({
                   required
                 />
               ) : (
-                <input
+                <InkInput
+                  fieldRef={input}
                   name="answer"
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
+                  sample={sample}
+                  aria-label="Câu trả lời"
                   value={value}
                   readOnly={busy}
                   onChange={e => edit(e.target.value)}
@@ -231,6 +244,14 @@ export function AnswerPanel({
             </label>
           )}
           <div className="input-notes">
+            {!quiz && !translation && (
+              <span className="typing-notes">
+                {sample
+                  ? 'Đối chiếu với mẫu'
+                  : (value.trim() ? value.trim().split(/\s+/).length : 0) +
+                    ' từ'}
+              </span>
+            )}
             {translation && (
               <span>
                 {value.trim() ? value.trim().split(/\s+/).length : 0} từ ·{' '}
@@ -238,11 +259,15 @@ export function AnswerPanel({
               </span>
             )}
             <small>
-              {quiz
-                ? 'Phím số để chọn · Enter để nộp'
-                : translation
-                  ? 'Enter xuống dòng · Ctrl + Enter để nộp'
-                  : 'Enter để nộp'}
+              {quiz ? (
+                'Phím số để chọn · Enter để nộp'
+              ) : translation ? (
+                'Enter xuống dòng · Ctrl + Enter để nộp'
+              ) : (
+                <>
+                  <kbd>Enter</kbd> để nộp
+                </>
+              )}
             </small>
           </div>
           <div className="bar answer-tools">
@@ -296,6 +321,11 @@ export function AnswerPanel({
                   text={b.answerText}
                   lookup={lookup}
                 />
+              ) : b.kind === 'Typing' && correct === false && sample ? (
+                <MarkedAnswer
+                  text={b.answerText}
+                  sample={sample}
+                />
               ) : (
                 b.answerText
               )}
@@ -342,6 +372,7 @@ export function AnswerPanel({
       </div>
       {submitted && !finished && !test && correct === false && (
         <button
+          className="revise-answer"
           ref={revise}
           disabled={busy}
           onKeyDown={e => {

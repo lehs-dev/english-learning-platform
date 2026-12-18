@@ -221,6 +221,8 @@ import '../styles/wordLookup.css';
 import '../styles/lessonNotebook.css';
 import '../styles/guestStudy.css';
 import '../styles/feedback.css';
+import '../styles/inkInput.css';
+import '../styles/typingLesson.css';
 export function App() {
   return import.meta.env.VITE_API_VERSION === '1' ? <Demo /> : <Workspace />;
 }
