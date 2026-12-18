@@ -82,8 +82,8 @@ Vào `#/login` với một trong ba tài khoản dưới đây. Mật khẩu dù
 [Xem đối chiếu UI/UX, đầu vào, trạng thái và giới hạn theo operationId](UI-UX-REFERENCE.md).
 
 - Trong bài thử cục bộ, dùng Enter để kiểm tra và đi tiếp, F2 nghe mẫu và F4 bật tắt câu mẫu. Học liệu minh họa ở `features/landing/trialContent.js`, âm tổng hợp meSpeak giọng Anh trong `public/media/trial/`.
-- Trong lượt học, Enter nộp câu gõ, phím số chọn đáp án trắc nghiệm, Ctrl+Enter nộp bản dịch nhiều dòng, Space lật thẻ khi có focus. F2 phát lại mẫu. Gõ thử ở Học sâu chỉ dùng để đối chiếu tại chỗ. Dùng nút ghi nhận thẻ hoặc phần luyện âm khi nội dung yêu cầu. V05 tra hướng dẫn theo mã âm, L04 lấy bản mẫu của lượt. Bản thu chỉ phát lại bằng URL blob cục bộ.
-- L02 cung cấp chế độ và nội dung. L03 nhận từng thao tác riêng. Không lưu bản gõ dở. Tra từ và đổi cách đọc không gửi đáp án. Khi kiểm tra, chỉ xem đúng sai sau khi hoàn thành. Chỉ hiện nhiệm vụ tiếp theo theo lịch nếu có bài đang chờ. Trạng thái lớp và quyền hoàn thành tiếp tục theo biên nhận API.
+- Trong lượt học, Enter nộp câu gõ, phím số chọn đáp án trắc nghiệm, Ctrl+Enter nộp bản dịch nhiều dòng, Space lật thẻ khi có focus. F2 phát lại mẫu. Gõ thử ở Học sâu chỉ dùng để đối chiếu tại chỗ. Lật thẻ có thể dùng V01 và V14 để tra đúng mã nghĩa khi được phép. Lật và gõ thử không tự gửi Progress. Dùng nút ghi nhận thẻ hoặc phần luyện âm khi nội dung yêu cầu. V05 tra hướng dẫn theo mã âm, L04 lấy bản mẫu của lượt. Bản thu chỉ phát lại bằng URL blob cục bộ.
+- L02 cung cấp chế độ và nội dung. L03 nhận từng thao tác riêng. Chữ đang gõ chỉ được tô theo mẫu sau khi L02 hoặc L03 trả lời giải được phép xem. Khi sửa, Enter ở nút sửa chọn chỗ khác đầu tiên nếu có thể đối chiếu. Không lưu bản gõ dở. Tra từ và đổi cách đọc không gửi đáp án. Khi kiểm tra, chỉ xem đúng sai sau khi hoàn thành. Chỉ hiện nhiệm vụ tiếp theo theo lịch nếu có bài đang chờ. Trạng thái lớp và quyền hoàn thành tiếp tục theo biên nhận API.
 
 ### Chạy đúng bộ ví dụ firstLesson
 
