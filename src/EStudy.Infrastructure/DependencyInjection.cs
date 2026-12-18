@@ -12,6 +12,7 @@ using EStudy.Application.Identity;
 using EStudy.Application.Identity.Accounts;
 using EStudy.Application.Identity.Administration;
 using EStudy.Application.Identity.TeacherApplications;
+using EStudy.Application.Identity.V2;
 using EStudy.Application.Learning;
 using EStudy.Application.Media;
 using EStudy.Application.Retention;
@@ -35,6 +36,7 @@ using EStudy.Infrastructure.Identity.Administration;
 using EStudy.Infrastructure.Identity.Authorization.Mutations;
 using EStudy.Infrastructure.Identity.Authorization.Queries;
 using EStudy.Infrastructure.Identity.Teachers.Partnership;
+using EStudy.Infrastructure.Identity.V2;
 using EStudy.Infrastructure.Learning;
 using EStudy.Infrastructure.Media;
 using EStudy.Infrastructure.Persistence;
@@ -157,6 +159,8 @@ public static class DependencyInjection
         );
         services.AddScoped<PasswordRecoveryService>();
         services.AddScoped<RegistrationService>();
+        services.AddScoped<IV2IdentityStore, SqlV2IdentityStore>();
+        services.AddScoped<V2IdentityService>();
     }
 
     private static void AddGovernance(IServiceCollection services)

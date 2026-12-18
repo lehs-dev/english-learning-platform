@@ -11,7 +11,7 @@ CREATE TABLE dbo.TestWorkers (
 DECLARE @admin uniqueidentifier=NEWID(), @teacher uniqueidentifier=NEWID(), @learner uniqueidentifier=NEWID(),
         @day date='20260518', @at datetime2(3)='20260518 10:00';
 INSERT dbo.AspNetUsers (Id) VALUES (@admin),(@teacher),(@learner);
-INSERT app.Profiles (UserId,Handle,DisplayName,AccountKind) VALUES
+INSERT app.Profiles (UserId,Handle,PublicCode,DisplayName,AccountKind) VALUES
     (@teacher,N'parallel.teacher',N'Teacher','Learner'),
     (@admin,N'parallel.admin',N'Admin','Admin'),
     (@learner,N'parallel.learner',N'Learner','Learner');
@@ -49,7 +49,7 @@ INSERT study.BlockResults (AttemptId,BlockId,VersionId,DoneAt) VALUES (SCOPE_IDE
 INSERT catalog.Topics (Slug,Name) VALUES ('race-parent',N'Parent'),('race-child',N'Child');
 DECLARE @other uniqueidentifier=NEWID();
 INSERT dbo.AspNetUsers (Id) VALUES (@other);
-INSERT app.Profiles (UserId,Handle,DisplayName) VALUES (@other,N'parallel.other',N'Other');
+INSERT app.Profiles (UserId,Handle,PublicCode,DisplayName) VALUES (@other,CONCAT(N'parallel.other'),CONVERT(varchar(32), @other),N'Other');
 INSERT app.Learners (UserId,CurrentLevel,TargetLevel,MinutesPerDay) VALUES (@other,1,2,15);
 INSERT social.Friendships (LowId,HighId,RequestedBy,ChangedBy,State)
 VALUES (IIF(@learner<@other,@learner,@other),IIF(@learner<@other,@other,@learner),@learner,@other,'Accepted');

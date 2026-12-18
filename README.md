@@ -64,7 +64,18 @@ npm --prefix client run dev
 
 Mở [localhost:5173](http://localhost:5173/). Vite chuyển tiếp API đến [localhost:5080](http://localhost:5080/). Dừng SQL Server bằng `docker compose down`. Dữ liệu được giữ trong volume `estudy-demo_estudy-sql`.
 
-### Cấu hình demo và database mới
+### Chạy HTTP v2 trên PlatformDbContext
+
+Để chạy lát cắt HTTP v2 hiện có trên database 1.2, dùng một database Platform đã được khởi tạo bằng `--init-platform` và đặt cấu hình sau:
+
+```bash
+export Application__Mode=PlatformV2
+export ConnectionStrings__PlatformDb="Server=tcp:127.0.0.1,${MSSQL_PORT:-1433};Database=EStudyPlatform;User Id=sa;Encrypt=True;TrustServerCertificate=True"
+dotnet run --project src/EStudy.Api
+```
+
+`PlatformV2` không đăng ký `StudyDbContext` và không map các route v1. Cookie phiên v2 dùng tên `EStudy.Session`; các endpoint v2 state-changing vẫn yêu cầu `X-CSRF-TOKEN`. Cấu hình này hiện bao phủ lát cắt Identity đang triển khai; các operation v2 còn lại chưa được coi là hoàn tất cho đến khi có endpoint, projection và kiểm thử tương ứng.
+
 
 Cấu hình trên chọn `Application__Mode=LocalDemo` và database `EStudyDemo`. Profile `http` của API chọn môi trường `Development`. Các biến tài khoản có tiền tố `LocalDemo__`, ví dụ `LocalDemo__StudentEmail`.
 

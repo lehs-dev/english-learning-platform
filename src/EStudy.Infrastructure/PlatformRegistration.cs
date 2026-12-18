@@ -1,23 +1,30 @@
 using EStudy.Application.Common;
 using EStudy.Application.Engagement;
 using EStudy.Application.Engagement.Planning;
+using EStudy.Application.Identity;
 using EStudy.Application.Identity.Profiles;
+using EStudy.Application.Identity.V2;
 using EStudy.Application.Retention.Cards;
 using EStudy.Application.Retention.Lexicon;
 using EStudy.Application.Social;
 using EStudy.Infrastructure.Classroom;
 using EStudy.Infrastructure.Engagement.Planning;
+using EStudy.Infrastructure.Identity;
 using EStudy.Infrastructure.Identity.Profiles;
+using EStudy.Infrastructure.Identity.V2;
 using EStudy.Infrastructure.Learning.Attempts;
 using EStudy.Infrastructure.Persistence;
 using EStudy.Infrastructure.Persistence.Platform;
 using EStudy.Infrastructure.Retention.Cards;
 using EStudy.Infrastructure.Retention.Lexicon;
 using EStudy.Infrastructure.Social;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace EStudy.Infrastructure;
 
@@ -30,6 +37,7 @@ public static class PlatformRegistration
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connection);
         services.AddLogging();
+        services.AddHttpContextAccessor();
         services.TryAddSingleton<TimeProvider>(new PlatformClock());
         services.AddDbContext<PlatformDbContext>(options =>
             options.UseSqlServer(connection)
@@ -46,6 +54,8 @@ public static class PlatformRegistration
         services.AddScoped<IProfileStore, ProfileStore>();
         services.AddScoped<IPlatformCredentials, PlatformCredentials>();
         services.AddScoped<AccountService>();
+        services.AddSingleton<IIdentityTokenCodec, IdentityTokenCodec>();
+        services.AddScoped<IV2IdentityStore, SqlV2IdentityStore>();
         services.AddScoped<IPlanningStore, PlanningStore>();
         services.AddScoped<IXpStore, XpStore>();
         services.AddScoped<StudyCalendar>();
@@ -62,5 +72,25 @@ public static class PlatformRegistration
         services.AddScoped<LexiconService>();
         services.AddScoped<SocialService>();
         return services.AddClassroomAndCatalog().AddLearningAttempts();
+    }
+
+    public static IServiceCollection AddPlatform(
+        this IServiceCollection services,
+        string connection,
+        IConfiguration config,
+        IHostEnvironment environment
+    )
+    {
+        services.AddPlatform(connection);
+        services.AddHttpContextAccessor();
+        services.AddDataProtection().SetApplicationName("EStudy.V2");
+        services.AddSingleton(SmtpSettings.Read(config, environment));
+        services.AddScoped<SmtpConfirmationDelivery>();
+        services.AddScoped<IConfirmationDelivery>(provider =>
+            provider.GetRequiredService<SmtpConfirmationDelivery>()
+        );
+        services.AddSingleton<IIdentityTokenCodec, IdentityTokenCodec>();
+        services.AddScoped<V2IdentityService>();
+        return services;
     }
 }

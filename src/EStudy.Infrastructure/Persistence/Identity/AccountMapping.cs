@@ -75,6 +75,12 @@ internal static class AccountMapping
             b.Property(s => s.AccountKind).HasMaxLength(16).IsRequired();
             b.Property(s => s.ActivationState).HasMaxLength(24).IsRequired();
             b.Property(s => s.DisplayName).HasMaxLength(40);
+            b.Property(s => s.Handle).HasMaxLength(40);
+            b.Property(s => s.PublicCode).HasMaxLength(32).IsRequired();
+            b.HasIndex(s => s.Handle)
+                .IsUnique()
+                .HasFilter("[Handle] IS NOT NULL");
+            b.HasIndex(s => s.PublicCode).IsUnique();
             b.Property(s => s.Reason).HasMaxLength(1000);
             b.Property(s => s.Rev).IsConcurrencyToken();
             b.HasOne<IdentityUser<Guid>>()

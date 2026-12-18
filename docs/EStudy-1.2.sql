@@ -117,6 +117,7 @@ CREATE TABLE [app].[Profiles] (
     [AccountKind] varchar(12) COLLATE Latin1_General_100_BIN2 NOT NULL CONSTRAINT [DF_Profiles_Kind] DEFAULT ('Learner'),
     CONSTRAINT [CK_Profiles_Kind] CHECK ([AccountKind] IN ('Learner','Teacher','Admin')),
     [Handle] nvarchar(40) NOT NULL,
+    [PublicCode] varchar(32) NOT NULL,
     [DisplayName] nvarchar(100) NOT NULL,
     [AvatarUrl] nvarchar(600) NULL,
     [State] varchar(12) NOT NULL CONSTRAINT [DF_Profiles_State] DEFAULT ('Active'),
@@ -124,6 +125,7 @@ CREATE TABLE [app].[Profiles] (
     [Stamp] rowversion NOT NULL,
     CONSTRAINT [PK_Profiles] PRIMARY KEY ([UserId]),
     CONSTRAINT [UQ_Profiles_01] UNIQUE ([Handle]),
+    CONSTRAINT [UQ_Profiles_02] UNIQUE ([PublicCode]),
     CONSTRAINT [CK_Profiles_01] CHECK ([State] IN ('Active', 'Suspended', 'Closed')),
     CONSTRAINT [CK_Profiles_02] CHECK (LEN([Handle]) >= 3 AND LEN([DisplayName]) >= 1)
 );

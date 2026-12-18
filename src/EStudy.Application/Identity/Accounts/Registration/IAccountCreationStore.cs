@@ -16,7 +16,8 @@ public interface IAccountCreationStore
         Guid accountId,
         string displayName,
         string accountKind,
-        DateTimeOffset now
+        DateTimeOffset now,
+        string? handle = null
     );
     void AddLearnerProfile(Guid accountId, string displayName);
     void AddTeacherLink(Guid learnerId, Guid teacherId, DateTimeOffset now);

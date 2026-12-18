@@ -32,9 +32,9 @@ BEGIN
         INSERT dbo.AspNetUsers (Id,Email,NormalizedEmail,SecurityStamp,ConcurrencyStamp)
         VALUES (@user,N'candidate@example.test',N'CANDIDATE@EXAMPLE.TEST',@stamp,@stamp);
         INSERT dbo.AspNetUsers (Id) VALUES (@other),(@admin),(@secondAdmin);
-        INSERT app.Profiles (UserId,Handle,DisplayName,AccountKind) VALUES
-            (@user,N'id-candidate',N'Candidate','Learner'),(@other,N'id-other',N'Other','Learner'),
-            (@admin,N'id-admin',N'Admin','Admin'),(@secondAdmin,N'id-admin2',N'Second admin','Admin');
+        INSERT app.Profiles (UserId,Handle,PublicCode,DisplayName,AccountKind) VALUES
+            (@user,N'id-candidate',CONVERT(varchar(32),@user),N'Candidate','Learner'),(@other,N'id-other',CONVERT(varchar(32),@other),N'Other','Learner'),
+            (@admin,N'id-admin',CONVERT(varchar(32),@admin),N'Admin','Admin'),(@secondAdmin,N'id-admin2',CONVERT(varchar(32),@secondAdmin),N'Second admin','Admin');
         INSERT app.Learners (UserId,CurrentLevel,TargetLevel,MinutesPerDay) VALUES (@user,2,3,30);
         INSERT study.StudyDays (LearnerId,StudyDate,TimeZoneId,StartUtc,EndUtc,CheckedInAt)
         VALUES (@user,@day,N'UTC',@day,DATEADD(day,1,@day),@day);

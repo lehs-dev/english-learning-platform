@@ -43,9 +43,9 @@ BEGIN
                 @day date='20260314', @at datetime2(3)='2026-03-14T11:00:00',
                 @class bigint=NULL, @module varchar(12)='Grammar';
         INSERT dbo.AspNetUsers (Id) VALUES (@learner),(@other),(@admin),(@teacher);
-        INSERT app.Profiles (UserId,Handle,DisplayName,AccountKind) VALUES
-            (@learner,N'xptest1',N'One','Learner'),(@other,N'xptest2',N'Two','Learner'),
-            (@admin,N'xptest3',N'Admin','Admin'),(@teacher,N'xptest4',N'Teacher','Learner');
+        INSERT app.Profiles (UserId,Handle,PublicCode,DisplayName,AccountKind) VALUES
+            (@learner,N'xptest1',CONVERT(varchar(32),@learner),N'One','Learner'),(@other,N'xptest2',CONVERT(varchar(32),@other),N'Two','Learner'),
+            (@admin,N'xptest3',CONVERT(varchar(32),@admin),N'Admin','Admin'),(@teacher,N'xptest4',CONVERT(varchar(32),@teacher),N'Teacher','Learner');
         INSERT app.Learners (UserId,CurrentLevel,TargetLevel,MinutesPerDay)
         VALUES (@learner,1,2,30),(@other,1,2,30);
         INSERT study.StudyDays (LearnerId,StudyDate,TimeZoneId,StartUtc,EndUtc)

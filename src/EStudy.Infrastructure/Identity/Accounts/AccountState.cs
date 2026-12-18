@@ -10,18 +10,26 @@ public sealed class AccountState
     internal static AccountState NewLearner(
         Guid userId,
         string? displayName,
-        DateTimeOffset now
+        DateTimeOffset now,
+        string? handle = null
     ) =>
         new()
         {
             UserId = userId,
             DisplayName = displayName,
+            Handle = handle,
+            PublicCode = PublicCodeFor(userId),
             AccountKind = "Learner",
             ActivationState = "Active",
             ActivatedAt = now,
             UpdatedAt = now,
             Rev = Guid.NewGuid(),
         };
+
+    private static string PublicCodeFor(Guid userId) =>
+        (
+            (ulong)BitConverter.ToInt64(userId.ToByteArray(), 0) & long.MaxValue
+        ).ToString("D8");
 
     internal static AccountState NewAcademicStaff(
         Guid userId,
@@ -41,6 +49,7 @@ public sealed class AccountState
         new()
         {
             UserId = userId,
+            PublicCode = PublicCodeFor(userId),
             AccountKind = "Teacher",
             ActivationState = "PendingActivation",
             UpdatedAt = now,
@@ -122,6 +131,8 @@ public sealed class AccountState
 
     public Guid UserId { get; private set; }
     public string? DisplayName { get; private set; }
+    public string? Handle { get; private set; }
+    public string PublicCode { get; private set; } = null!;
     public string AccountKind { get; private set; } = null!;
     public string ActivationState { get; private set; } = null!;
     public DateTimeOffset? ActivatedAt { get; private set; }

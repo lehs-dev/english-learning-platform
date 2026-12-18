@@ -29,11 +29,11 @@ BEGIN
                 @linh uniqueidentifier=NEWID(), @minh uniqueidentifier=NEWID(),
                 @class bigint=NULL, @self bit=IIF(@scenario LIKE 'self %',1,0);
         INSERT dbo.AspNetUsers (Id) VALUES (@admin),(@teacher),(@linh),(@minh);
-        INSERT app.Profiles (UserId,Handle,DisplayName,AccountKind) VALUES
-            (@admin,CONVERT(nvarchar(36),@admin),N'Approver','Admin'),
-            (@teacher,CONVERT(nvarchar(36),@teacher),N'Owner','Learner'),
-            (@linh,CONVERT(nvarchar(36),@linh),N'Linh','Learner'),
-            (@minh,CONVERT(nvarchar(36),@minh),N'Minh','Learner');
+        INSERT app.Profiles (UserId,Handle,PublicCode,DisplayName,AccountKind) VALUES
+            (@admin,CONVERT(nvarchar(36),@admin),CONVERT(varchar(32),@admin),N'Approver','Admin'),
+            (@teacher,CONVERT(nvarchar(36),@teacher),CONVERT(varchar(32),@teacher),N'Owner','Learner'),
+            (@linh,CONVERT(nvarchar(36),@linh),CONVERT(varchar(32),@linh),N'Linh','Learner'),
+            (@minh,CONVERT(nvarchar(36),@minh),CONVERT(varchar(32),@minh),N'Minh','Learner');
         INSERT app.Learners (UserId,CurrentLevel,TargetLevel,MinutesPerDay)
         VALUES (@linh,1,2,20),(@minh,1,2,20);
 

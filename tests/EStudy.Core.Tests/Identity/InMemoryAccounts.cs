@@ -138,7 +138,8 @@ internal sealed class InMemoryAccounts
         Guid accountId,
         string displayName,
         string accountKind,
-        DateTimeOffset now
+        DateTimeOffset now,
+        string? handle = null
     )
     {
         States.Add(
