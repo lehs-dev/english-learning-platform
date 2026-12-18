@@ -187,6 +187,13 @@ export async function studio(ctx) {
       const defaultMode = modes[l.module] ?? 'Standard';
       const hasQuiz = v.draft.blocks.some(b => b.kind === 'Quiz');
       const availableModes = [defaultMode];
+      const typing = v.draft.blocks.filter(b => b.kind === 'Typing');
+      if (
+        l.module === 'Typing' &&
+        typing.length &&
+        typing.every(b => b.assetId)
+      )
+        availableModes.push('Dictation', 'Shadowing');
       if (!l.classId && hasQuiz) availableModes.push('Quiz');
       if (v.draft.blocks.some(b => b.kind === 'Translation') && !l.classId)
         availableModes.push('ViEn', 'EnVi');

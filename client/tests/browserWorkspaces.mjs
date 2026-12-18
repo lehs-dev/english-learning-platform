@@ -323,6 +323,12 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await teacher.fill('Tiếng Anh', 'Choose the correct answer');
     await teacher.fill('Lựa chọn 1', 'Yes');
     await teacher.fill('Lựa chọn 2', 'No');
+    await teacher.button('Thêm lựa chọn');
+    await teacher.button('Xóa lựa chọn 3');
+    await teacher.p
+      .locator('.studio-editor article')
+      .last()
+      .evaluate(el => el.scrollIntoView({ block: 'center' }));
     await teacher.shot('studio');
     await teacher.button('Lưu bản nháp');
     await teacher.visible('Xuất bản');
@@ -359,6 +365,14 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     const admin = await actor('admin');
     await admin.visible('Hoạt động từ');
     await admin.shot('admin');
+    await admin.open('editor');
+    await admin.p.getByLabel('Lọc theo kỹ năng').selectOption('Grammar');
+    await admin.visible('Động từ to be');
+    await admin.shot('editor');
+    await admin.fill('Tìm theo tên bài', 'Mạo từ');
+    await admin.button('Tìm');
+    await admin.visible('Mạo từ (a, an, the)');
+    await admin.fits();
     await admin.open('classroom');
     await admin.fill('Mã lớp', '12');
     await admin.button('Mở lớp');

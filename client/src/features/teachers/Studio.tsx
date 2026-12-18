@@ -1,5 +1,7 @@
+import { SkillArt } from '../../shared/ui/SkillArt';
+import { artFor } from '../learner/lessonLabels';
 import { useRef, useState, useEffect } from 'react';
-import { List, Remote, Status, fields } from '../../shared/ui/Remote';
+import { List, Remote, Status, fields, Search } from '../../shared/ui/Remote';
 import { Document } from '../../shared/ui/Document';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { useAccount } from '../../shared/api/session';
@@ -89,6 +91,10 @@ export function Studio({
   const { can } = useAccount(),
     job = useCommand(),
     [selected, set] = useState<Lesson>(),
+    [q, search] = useState(''),
+    [module, filter] = useState<Schema['Module']>(),
+    [visibility, display] = useState<Schema['Visibility']>(),
+    editor = useRef<HTMLDivElement>(null),
     [rev, refresh] = useState(0);
   const edit = can(
       course
@@ -104,113 +110,199 @@ export function Studio({
           ? 'lesson.publish.all'
           : 'selfstudy.publish'
     );
+  useEffect(() => {
+    if (selected) editor.current?.scrollIntoView({ block: 'start' });
+  }, [selected?.lessonId]);
   function open(l: Lesson) {
     set(l);
     refresh(v => v + 1);
   }
   return (
-    <section className="sheet">
-      <h1>
-        {classId ? 'Bài học trong lớp #' + classId : 'Biên soạn học liệu'}
-      </h1>
-      {edit && (
-        <form
-          className="bar"
-          onSubmit={e => {
-            const get = fields(e);
-            job.run(
-              'createLesson',
-              {
-                body: classId
-                  ? {
-                      module: 'Class',
-                      classId,
-                      sectionKey: get('section') || undefined,
-                      sortNo: course
-                        ? course.lessons + 1
-                        : Number(get('order')),
-                    }
-                  : { module: get('module') as Schema['Module'] },
-              },
-              open
-            );
-          }}
-        >
-          {course ? (
-            <select
-              aria-label="Chương"
-              name="section"
-            >
-              <option value="">Không chia chương</option>
-              {course.sections.map(s => (
-                <option
-                  key={s.sectionKey}
-                  value={s.sectionKey}
-                >
-                  {s.title}
-                </option>
-              ))}
-            </select>
-          ) : classId ? (
-            <label>
-              Thứ tự bài
-              <input
-                type="number"
-                name="order"
-                required
-                min="1"
-              />
-            </label>
-          ) : (
-            <select
-              aria-label="Kỹ năng"
-              name="module"
-            >
-              {Object.entries(modules)
-                .filter(([k]) => k !== 'Class')
-                .map(([k, v]) => (
+    <section className="sheet studio">
+      <header className="paper mint graph bar">
+        <h2>
+          <SkillArt kind={classId ? 'Teacher' : 'Vocabulary'} />
+          {classId ? 'Bài học trong lớp #' + classId : 'Biên soạn học liệu'}
+        </h2>
+        {edit && (
+          <form
+            className="bar"
+            onSubmit={e => {
+              const get = fields(e);
+              job.run(
+                'createLesson',
+                {
+                  body: classId
+                    ? {
+                        module: 'Class',
+                        classId,
+                        sectionKey: get('section') || undefined,
+                        sortNo: course
+                          ? course.lessons + 1
+                          : Number(get('order')),
+                      }
+                    : { module: get('module') as Schema['Module'] },
+                },
+                open
+              );
+            }}
+          >
+            {course ? (
+              <select
+                aria-label="Chương"
+                name="section"
+              >
+                <option value="">Không chia chương</option>
+                {course.sections.map(s => (
                   <option
-                    key={k}
-                    value={k}
+                    key={s.sectionKey}
+                    value={s.sectionKey}
                   >
-                    {v}
+                    {s.title}
                   </option>
                 ))}
-            </select>
-          )}
-          <button disabled={job.busy}>Tạo bài học</button>
-        </form>
-      )}
+              </select>
+            ) : classId ? (
+              <label>
+                Thứ tự bài
+                <input
+                  type="number"
+                  name="order"
+                  required
+                  min="1"
+                />
+              </label>
+            ) : (
+              <select
+                aria-label="Kỹ năng"
+                name="module"
+              >
+                {Object.entries(modules)
+                  .filter(([k]) => k !== 'Class')
+                  .map(([k, v]) => (
+                    <option
+                      key={k}
+                      value={k}
+                    >
+                      {v}
+                    </option>
+                  ))}
+              </select>
+            )}
+            <button
+              className="primary"
+              disabled={job.busy}
+            >
+              Tạo bài học
+            </button>
+          </form>
+        )}
+      </header>
       <Status job={job} />
       {selected && (
-        <Editor
-          key={selected.lessonId + rev}
-          lesson={selected}
-          edit={edit}
-          publish={
-            publish &&
-            (!course || ['Open', 'Closed'].includes(course.effectiveState))
-          }
-          saved={open}
-        />
+        <div
+          className="studio-editor"
+          ref={editor}
+        >
+          <Editor
+            key={selected.lessonId + rev}
+            lesson={selected}
+            edit={edit}
+            publish={
+              publish &&
+              (!course || ['Open', 'Closed'].includes(course.effectiveState))
+            }
+            saved={open}
+          />
+        </div>
       )}
+      <div className="bar studio-search">
+        <h2>
+          <SkillArt kind="Reading" />
+          Danh sách bài học.
+        </h2>
+        <Search
+          label="Tìm theo tên bài"
+          onSearch={search}
+        />
+        {!classId && (
+          <select
+            aria-label="Lọc theo kỹ năng"
+            value={module ?? ''}
+            onChange={e =>
+              filter((e.target.value as Schema['Module']) || undefined)
+            }
+          >
+            <option value="">Tất cả kỹ năng</option>
+            {Object.entries(modules)
+              .filter(([m]) => m !== 'Class')
+              .map(([m, label]) => (
+                <option
+                  key={m}
+                  value={m}
+                >
+                  {label}
+                </option>
+              ))}
+          </select>
+        )}
+        <select
+          aria-label="Lọc hiển thị"
+          value={visibility ?? ''}
+          onChange={e =>
+            display((e.target.value as Schema['Visibility']) || undefined)
+          }
+        >
+          <option value="">Mọi trạng thái</option>
+          <option value="Active">Đang hiện</option>
+          <option value="Hidden">Đã ẩn</option>
+          <option value="Archived">Lưu trữ</option>
+        </select>
+      </div>
       <List
         key={rev}
         id="listStudioLessons"
-        input={{ query: { classId } }}
+        input={{ query: { classId, q: q || undefined, module, visibility } }}
+        empty="Không có bài học phù hợp."
         render={l => (
           <div
-            className="bar"
+            className="bar catalog-lesson"
             key={l.lessonId}
+            aria-current={
+              selected?.lessonId === l.lessonId ? 'true' : undefined
+            }
           >
-            <b>
-              {l.title ?? modules[l.module]} · #{l.lessonId}
-            </b>
-            {l.draftVersionId
-              ? 'Bản nháp'
-              : l.liveVersionId
-                ? 'Đã phát hành'
-                : 'Chưa soạn'}
+            <div className="byline">
+              <SkillArt kind={artFor(l.module)} />
+              <div>
+                <b>{l.title ?? 'Chưa đặt tên'}</b>
+                <small>
+                  {modules[l.module]} · #{l.lessonId}
+                </small>
+              </div>
+            </div>
+            <span
+              className={
+                'state ' +
+                (l.visibility !== 'Active'
+                  ? 'Hidden'
+                  : l.draftVersionId
+                    ? 'Pending'
+                    : l.liveVersionId
+                      ? 'Open'
+                      : 'Draft')
+              }
+            >
+              {l.visibility === 'Archived'
+                ? 'Lưu trữ'
+                : l.visibility === 'Hidden'
+                  ? 'Đã ẩn'
+                  : l.draftVersionId
+                    ? 'Bản nháp'
+                    : l.liveVersionId
+                      ? 'Đã phát hành'
+                      : 'Chưa soạn'}
+            </span>
             {(edit || l.draftVersionId || l.liveVersionId) && (
               <button onClick={() => set(l)}>Mở bài</button>
             )}
@@ -311,12 +403,21 @@ function Editor({
       onSubmit={e => {
         e.preventDefault();
         if (!edit || conflict) return;
+        const body = {
+          ...base,
+          blocks: blocks.map(block => {
+            const copy = { ...block };
+            if ('textEn' in copy && !copy.textEn?.trim()) delete copy.textEn;
+            if ('textVi' in copy && !copy.textVi?.trim()) delete copy.textVi;
+            return copy;
+          }),
+        };
         if (lesson.draftVersionId && expectedStamp)
           job.run(
             'replaceDraft',
             {
               path: { lessonId, versionId: lesson.draftVersionId },
-              body: { ...base, expectedStamp },
+              body: { ...body, expectedStamp },
             },
             save,
             e => {
@@ -324,13 +425,19 @@ function Editor({
               return false;
             }
           );
-        else job.run('createDraft', { path, body: base }, save);
+        else job.run('createDraft', { path, body }, save);
       }}
     >
-      <h2>
-        Bài #{lessonId}{' '}
-        {data.value && ' · Phiên bản ' + data.value.version.versionNo}
-      </h2>
+      <div className="bar">
+        <h2>
+          <SkillArt kind={artFor(lesson.module)} />
+          {base.title || 'Bài học mới'}
+        </h2>
+        <small>
+          Bài #{lessonId} · {blocks.length} phần{' '}
+          {data.value && ' · Phiên bản ' + data.value.version.versionNo}
+        </small>
+      </div>
       <fieldset
         className="stack"
         disabled={!edit || job.busy}
@@ -403,6 +510,17 @@ function Editor({
           <article key={i + b.kind}>
             <div className="bar">
               <h3>
+                <SkillArt
+                  kind={
+                    b.kind === 'Quiz'
+                      ? 'Grammar'
+                      : b.kind === 'Video'
+                        ? 'Video'
+                        : b.kind === 'Document'
+                          ? 'Reading'
+                          : artFor(lesson.module)
+                  }
+                />
                 Phần {i + 1} · {types[b.kind]}
               </h3>
               {edit && (
@@ -450,7 +568,7 @@ function Editor({
           </article>
         ))}
         {edit && (
-          <div className="bar">
+          <div className="bar add-block">
             {(Object.keys(types) as Block['kind'][])
               .filter(
                 k =>
@@ -680,10 +798,42 @@ function BlockEditor({
         disabled={!edit}
         className="stack"
       >
+        {(b.kind === 'Typing' || b.kind === 'Translation') && (
+          <label>
+            Đơn vị luyện tập
+            <select
+              value={b.unit}
+              onChange={e =>
+                change({ ...b, unit: e.target.value as Schema['Unit'] })
+              }
+            >
+              <option value="Word">Từ</option>
+              <option value="Phrase">Mảnh câu</option>
+              <option value="Sentence">Câu</option>
+              <option value="Paragraph">Đoạn văn</option>
+            </select>
+          </label>
+        )}
+        {b.kind === 'Typing' && edit && (
+          <details>
+            <summary>
+              Âm mẫu nghe chép {b.assetId ? '· #' + b.assetId : ''}
+            </summary>
+            <Upload
+              purpose="Lesson"
+              kind="Audio"
+              done={assetId => change({ ...b, assetId })}
+            />
+          </details>
+        )}
         <label>
           Tiếng Anh
           <input
-            required={!b.textVi}
+            required={
+              b.kind === 'Typing' ||
+              b.kind === 'Translation' ||
+              (b.kind !== 'Card' && b.kind !== 'Sound' && !b.textVi)
+            }
             value={'textEn' in b ? (b.textEn ?? '') : ''}
             onChange={e => change({ ...b, textEn: e.target.value })}
           />
@@ -701,8 +851,11 @@ function BlockEditor({
             {b.choices.map((c, i) => (
               <div
                 key={i}
-                className="bar"
+                className="bar quiz-choice"
               >
+                <span aria-hidden="true">
+                  {i < 26 ? String.fromCharCode(65 + i) : i + 1}
+                </span>
                 <input
                   aria-label={'Lựa chọn ' + (i + 1)}
                   required
@@ -732,6 +885,20 @@ function BlockEditor({
                   />
                   Đáp án đúng
                 </label>
+                {edit && b.choices.length > 2 && (
+                  <button
+                    type="button"
+                    aria-label={'Xóa lựa chọn ' + (i + 1)}
+                    onClick={() => {
+                      const choices = b.choices.filter((_, n) => n !== i);
+                      if (c.isCorrect)
+                        choices[0] = { ...choices[0], isCorrect: true };
+                      change({ ...b, choices });
+                    }}
+                  >
+                    ×
+                  </button>
+                )}
               </div>
             ))}
             {edit && (

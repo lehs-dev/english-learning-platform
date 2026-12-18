@@ -113,6 +113,7 @@ function act(ctx, a) {
   else if (b.kind === 'Complete') {
     r.state = 'Completed';
     a.view.endedAt = now();
+    a.completedOn = today;
     if (a.view.intent === 'Test')
       for (const x of a.view.blocks) x.isCorrect = a.scores[x.blockId] ?? null;
     if (a.view.countsForStudy && !a.view.enrollmentId) {
@@ -271,7 +272,7 @@ function start({ membership, user, db, body: b, reply }) {
     canComplete: mode === 'Read' || lesson.rule === 'Manual',
     stamp: first ? view.attempt.stamp : uuid(),
   });
-  view.blocks = content.map(({ key, ...block }, index) => {
+  view.blocks = content.map(({ key, unit, ...block }, index) => {
     const v = {
       ...view.blocks[0],
       textVi: null,
@@ -292,6 +293,7 @@ function start({ membership, user, db, body: b, reply }) {
     return v;
   });
   user.attempts.unshift({
+    startedOn: db.today(),
     view,
     keys,
     scores: {},

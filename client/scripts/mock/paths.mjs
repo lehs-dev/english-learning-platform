@@ -194,8 +194,9 @@ export function typingChapters(db, lesson, paths) {
       [
         [word, meaning],
         [chunk, vi],
-      ].map(([textEn, textVi]) => ({
+      ].map(([textEn, textVi], i) => ({
         kind: 'Typing',
+        unit: i ? 'Phrase' : 'Word',
         textEn,
         textVi,
         required: true,

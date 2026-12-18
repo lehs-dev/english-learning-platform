@@ -5,6 +5,7 @@ import {
   uuid,
   now,
   date,
+  nextDay,
   example,
   fail,
   deny,
@@ -283,12 +284,26 @@ export async function admin(ctx) {
       return reply(entry);
     }
     case 'M15': {
+      const today = db.today();
+      const from = q.from ?? today.slice(0, 8) + '01',
+        to = q.to ?? nextDay(today);
+      const inside = d => d >= from && d < to;
       const learners = db.users.filter(
-          x => x.session.nextStep === 'Learn' && x.state === 'Active'
-        ),
-        done = learners
-          .flatMap(x => x.attempts)
-          .filter(a => a.view.attempt.state === 'Completed');
+        u => u.session.nextStep === 'Learn' && u.state === 'Active'
+      );
+      const done = learners
+        .flatMap(u => u.attempts)
+        .filter(
+          a => a.view.attempt.state === 'Completed' && inside(a.completedOn)
+        );
+      const active = learners.filter(
+        u =>
+          u.entries.some(e => inside(e.studyDate)) ||
+          u.attempts.some(a => inside(a.startedOn) || inside(a.completedOn))
+      );
+      const checkIns = learners
+        .flatMap(u => u.entries)
+        .filter(e => e.kind === 'CheckIn' && inside(e.studyDate)).length;
       return reply({
         pendingTeacherApplications: can('teacher.manage')
           ? db.applications.filter(a => a.state === 'Pending').length
@@ -296,14 +311,14 @@ export async function admin(ctx) {
         pendingClassReviews: can('class.approve') ? pending.length : null,
         learning: can('analytics.read')
           ? {
-              from: q.from ?? '2026-12-01',
-              to: q.to ?? '2026-12-19',
-              activeLearners: learners.length,
-              completedSelfStudyLessons: done.filter(a => !a.view.enrollmentId)
+              from,
+              to,
+              activeLearners: active.length,
+              checkIns,
+              completedSelfStudyLessons: done.filter(a => a.view.countsForStudy)
                 .length,
               completedClassLessons: done.filter(a => a.view.enrollmentId)
                 .length,
-              checkIns: learners.filter(x => x.day?.checkInAwarded).length,
             }
           : null,
       });

@@ -152,6 +152,7 @@ const descriptions: Record<string, string> = {
 function Dashboard() {
   const { can, user } = useAccount();
   const pages = adminPages(can);
+  const [invalidRange, mark] = useState(false);
   const [range, change] = useState<{ from: string; to: string }>();
   const data = useQuery('getAdminDashboard', { query: range });
   const review = can('teacher.manage') || can('class.approve');
@@ -176,7 +177,9 @@ function Dashboard() {
               className="bar"
               onSubmit={e => {
                 const get = fields(e);
-                change({ from: get('from'), to: get('to') });
+                const invalid = get('from') >= get('to');
+                mark(invalid);
+                if (!invalid) change({ from: get('from'), to: get('to') });
               }}
             >
               <label>
@@ -202,12 +205,16 @@ function Dashboard() {
                 type="button"
                 onClick={e => {
                   e.currentTarget.form?.reset();
+                  mark(false);
                   change(undefined);
                 }}
               >
                 Tháng này
               </button>
             </form>
+            {invalidRange && (
+              <p role="alert">Ngày bắt đầu phải trước ngày kết thúc.</p>
+            )}
           </details>
         )}
       </Heading>

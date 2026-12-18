@@ -352,6 +352,8 @@ function Questions({
   );
 }
 function LessonDiscussions({ classId }: { classId: string }) {
+  const { can } = useAccount();
+  if (!can('lesson.edit.own') && !can('lesson.publish.own')) return null;
   return (
     <section className="paper sand">
       <h2>Thảo luận theo bài</h2>

@@ -60,7 +60,7 @@ export function setupClasses(db) {
         ])
           if (b[k]) x[k] = b[k];
         if (b.kind === 'Typing' || b.kind === 'Translation') {
-          x.unit = 'Sentence';
+          x.unit = b.unit ?? 'Sentence';
           x.textEn ??= b.key;
         }
         if (b.kind === 'Quiz')

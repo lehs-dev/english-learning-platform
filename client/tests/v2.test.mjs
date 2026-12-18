@@ -439,6 +439,13 @@ test('K02 K33 K53–55 K60 K61 K84 • teacher and administration', async () => 
     const r = await t('T06', { expectedStamp: cls.stamp }, path);
     first ??= r;
     assert.equal((await a('M15')).pendingClassReviews, 1);
+    const history = await a.get(
+      'M15',
+      {},
+      { from: '2026-10-01', to: '2026-11-01' }
+    );
+    assert.equal(history.pendingClassReviews, 1);
+    assert.equal(history.learning.activeLearners, 0);
     await a(
       'M04',
       { decision, reason: 'Kiểm tra', expectedStamp: r.stamp },
@@ -1353,4 +1360,24 @@ test('Dictionary • entries and filters link irregular forms and affix examples
       assert(word.affixes.some(x => x.affixId === a.affixId));
     }
   }
+});
+
+test('Admin activity uses the study date and an exclusive end date', async () => {
+  const server = mockServer(),
+    admin = client(server),
+    learner = client(server);
+  await admin.login('admin');
+  await learner.login('learner');
+  const { studyDate } = await learner('P05');
+  await learner('P06', { expectedDate: studyDate });
+  const current = await admin('M15');
+  assert.equal(current.learning.checkIns, 1);
+  assert.equal(current.learning.activeLearners, 1);
+  const earlier = await admin.get(
+    'M15',
+    {},
+    { from: '2026-12-01', to: studyDate }
+  );
+  assert.equal(earlier.learning.checkIns, 0);
+  assert.equal(earlier.learning.activeLearners, 0);
 });
