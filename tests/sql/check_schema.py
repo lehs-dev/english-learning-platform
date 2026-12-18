@@ -36,7 +36,8 @@ def workbook():
         book.writestr('xl/_rels/workbook.xml.rels', rel.format('worksheet', 'worksheets/sheet1.xml'))
         book.writestr('xl/workbook.xml', '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Words" sheetId="1" r:id="rId1"/></sheets></workbook>')
         cells = ''.join(f'<c r="{col}1" t="inlineStr"><is><t>{val}</t></is></c>' for col, val in zip('ABCDEF', ('1','station','ˈsteɪʃən','noun','B1','nhà ga')))
-        book.writestr('xl/worksheets/sheet1.xml', f'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">{cells}</row></sheetData></worksheet>')
+        second = ''.join(f'<c r="{col}2" t="inlineStr"><is><t>{val}</t></is></c>' for col, val in zip('ABCDEFGHI', ('2','ticket','ˈtɪkɪt','n.','A1','vé','One ticket.','Một vé.','Check')))
+        book.writestr('xl/worksheets/sheet1.xml', f'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">{cells}</row><row r="2">{second}</row></sheetData></worksheet>')
     return base64.b64encode(stream.getvalue()).decode()
 
 

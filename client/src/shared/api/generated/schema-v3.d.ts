@@ -80,6 +80,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v3/admin/vocabulary-imports/{importId}/rows/{rowId}/entry': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['publishVocabularyEntry'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v3/admin/vocabulary-imports/{importId}/source': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['reviewVocabularySource'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v3/editor/knowledge': {
     parameters: {
       query?: never;
@@ -531,6 +563,106 @@ export interface operations {
               }[];
             }[];
             nextCursor: string | null;
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  publishVocabularyEntry: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+        'X-CSRF-TOKEN': string;
+      };
+      path: {
+        importId: string;
+        rowId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          expectedStamp: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            senseId: string;
+            wordId: string;
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  reviewVocabularySource: {
+    parameters: {
+      query?: {
+        cursor?: string;
+        level?: string;
+        limit?: number;
+        q?: string;
+        state?: string;
+      };
+      header?: never;
+      path: {
+        importId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            approvedRows: number;
+            collection: string;
+            items: {
+              exampleEn: string | null;
+              exampleVi: string | null;
+              ipaUs: string | null;
+              level: string;
+              meaningVi: string | null;
+              note: string | null;
+              originalPart: string | null;
+              partOfSpeech: string;
+              rowId: string;
+              sourceLabel: string;
+              sourceNumber: string | null;
+              stamp: string;
+              state: string;
+              topicIds: string[];
+              wordId: string | null;
+            }[];
+            nextCursor: string | null;
+            rejectedRows: number;
+            totalRows: number;
           };
         };
       };

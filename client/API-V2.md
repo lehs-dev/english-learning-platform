@@ -6,7 +6,7 @@ Tại 12d79ddf, main.jsx khởi động App.jsx. useSession, useRemote, CourseHu
 
 ## Mở rộng trên host PlatformV2
 
-[Hợp đồng V3](../contracts/EStudy.Api.v3.json) có 24 thao tác bổ sung. `npm run contracts:check` kiểm tra cả khai báo sinh từ V3. Mock vẫn dành cho V2. Xem [kịch bản demo](../docs/DEMO-VONG-DOI-HOC-TAP.md) và `tests/platform-learning.mjs` để chạy trên SQL Server.
+[Hợp đồng V3](../contracts/EStudy.Api.v3.json) có 26 thao tác bổ sung. `npm run contracts:check` kiểm tra cả khai báo sinh từ V3. Mock vẫn dành cho V2. Xem [kịch bản demo](../docs/DEMO-VONG-DOI-HOC-TAP.md) và `tests/platform-learning.mjs` để chạy trên SQL Server.
 
 - Thiết lập học từ đầu và học tự do dùng `getLearningSetup`, `completeLearningSetup`, `getStudySettings`, `saveStudySettings`. Khi chưa có cấp, A10 trả preferences rỗng và A11 từ chối cập nhật với HTTP 409. Giao diện HTTP dùng V3 để sửa tùy chọn.
 - Kiến thức và đánh giá dùng `getMyKnowledge`, `getMyKnowledgeDetail`, `listStudyRecommendations`, `dismissStudyRecommendation`, `getPlanAssessment`. Các liên kết luyện thêm và kiểm tra vẫn mở L01 rồi đọc L02 và gửi L03.

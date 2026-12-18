@@ -963,6 +963,13 @@ function BlockEditor({
             )}
           </>
         )}
+        {b.kind === 'Card' && edit && (
+          <SensePicker
+            pick={(senseId, textEn, textVi) =>
+              change({ ...b, senseId, textEn, textVi })
+            }
+          />
+        )}
         {b.kind === 'Card' && (
           <label>
             Mã nghĩa
@@ -992,5 +999,87 @@ function BlockEditor({
         )}
       </fieldset>
     </div>
+  );
+}
+
+function SensePicker({
+  pick,
+}: {
+  pick: (senseId: string, headword: string, meaning: string) => void;
+}) {
+  const [term, type] = useState(''),
+    [q, find] = useState(''),
+    [id, select] = useState('');
+  const matches = useQuery(
+    'searchDictionary',
+    q ? { query: { q, direction: 'EnVi', limit: 8 } } : null
+  );
+  const word = useQuery('getWord', id ? { path: { wordId: id } } : null);
+  return (
+    <details>
+      <summary>Chọn nghĩa từ từ điển</summary>
+      <div className="bar">
+        <input
+          placeholder="Tìm từ tiếng Anh"
+          aria-label="Tìm từ tiếng Anh"
+          value={term}
+          onChange={e => type(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              select('');
+              find(term.trim());
+            }
+          }}
+        />
+        <button
+          type="button"
+          disabled={!term.trim()}
+          onClick={() => {
+            select('');
+            find(term.trim());
+          }}
+        >
+          Tra từ
+        </button>
+      </div>
+      {q && (
+        <Remote data={matches}>
+          {r => (
+            <div className="bar">
+              {!r.items.length && 'Không có từ đã xuất bản.'}
+              {r.items.map(w => (
+                <button
+                  type="button"
+                  key={w.wordId}
+                  onClick={() => select(w.wordId)}
+                >
+                  {w.headword} · #{w.wordId}
+                </button>
+              ))}
+            </div>
+          )}
+        </Remote>
+      )}
+      {id && (
+        <Remote data={word}>
+          {w => (
+            <div className="stack">
+              {w.groups.flatMap(g =>
+                g.senses.map(s => (
+                  <button
+                    type="button"
+                    key={s.senseId}
+                    onClick={() => pick(s.senseId, w.headword, s.meaningVi)}
+                  >
+                    {g.partOfSpeech} · {s.meaningVi} · #{s.senseId}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </Remote>
+      )}
+    </details>
   );
 }

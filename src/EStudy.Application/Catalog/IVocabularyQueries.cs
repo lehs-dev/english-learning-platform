@@ -9,6 +9,8 @@ public interface IVocabularyQueries
         CancellationToken ct
     );
     Task<List<ImportedWord>> LoadAsync(long? batch, CancellationToken ct);
+    Task<ImportedWord?> RowAsync(long batch, long row, CancellationToken ct);
+    Task MatchAsync(long row, long word, byte[] stamp, CancellationToken ct);
     Task DecideAsync(
         long row,
         long? word,

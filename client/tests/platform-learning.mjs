@@ -938,6 +938,21 @@ export async function firstLesson({
   );
   seen.add('M27');
   const base = 'admin/vocabulary-imports/' + batch.importId;
+  assert.equal(batch.totalRows, 2);
+  const oxfordSource = base + '/source?q=ticket&level=A1';
+  await extra(page, oxfordSource, undefined, 403);
+  const imported = (await extra(admin, oxfordSource)).items[0];
+  assert.equal(imported.partOfSpeech, 'noun');
+  assert.equal(imported.exampleVi, 'Một vé.');
+  assert.equal(imported.note, 'Check');
+  const publishEntry = base + '/rows/' + imported.rowId + '/entry';
+  const linkedEntry = await extra(admin, publishEntry, {
+    expectedStamp: imported.stamp,
+  });
+  const afterEntry = (await extra(admin, oxfordSource)).items[0];
+  assert.equal(afterEntry.wordId, linkedEntry.wordId);
+  assert.equal(afterEntry.state, 'Pending');
+  await extra(admin, publishEntry, { expectedStamp: imported.stamp }, 409);
   const line = (await staff(base)).items[0];
   assert.equal(line.wordId, station.wordId);
   const mapping = {

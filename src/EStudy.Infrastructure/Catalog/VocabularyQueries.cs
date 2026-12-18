@@ -56,8 +56,9 @@ internal sealed class VocabularyQueries(PlatformDbContext db)
                 {
                     var cell = row.Elements(ns + "c")
                         .FirstOrDefault(c =>
-                            ((string?)c.Attribute("r"))?.StartsWith(column)
-                            == true
+                            (string?)c.Attribute("r") is { Length: > 1 } address
+                            && address[0] == column
+                            && char.IsAsciiDigit(address[1])
                         );
                     if (cell == null)
                         return "";
@@ -79,7 +80,18 @@ internal sealed class VocabularyQueries(PlatformDbContext db)
                 )
                     continue;
                 lines.Add(
-                    new(Value('B'), Value('D'), Value('E').ToUpperInvariant())
+                    new(
+                        Value('B'),
+                        Value('D'),
+                        Value('E').ToUpperInvariant(),
+                        Value('A'),
+                        Value('C'),
+                        Value('F'),
+                        Value('G'),
+                        Value('H'),
+                        Value('I'),
+                        Value('D')
+                    )
                 );
             }
             return lines;
@@ -116,8 +128,8 @@ internal sealed class VocabularyQueries(PlatformDbContext db)
         var json = JsonSerializer.Serialize(lines);
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
-INSERT lex.ImportRows(Batch,Label,Part,Level,WordId)
-SELECT {id},l.Label,l.Part,l.Level,w.Id FROM OPENJSON({json}) j
+INSERT lex.ImportRows(Batch,Label,Part,Level,WordId,Source)
+SELECT {id},l.Label,l.Part,l.Level,w.Id,j.value FROM OPENJSON({json}) j
 CROSS APPLY OPENJSON(j.value) WITH(Label nvarchar(300),Part nvarchar(80),Level varchar(2)) l
 OUTER APPLY(SELECT TOP 1 Id FROM lex.Entries WHERE State='Live' AND Headword=l.Label AND PartOfSpeech=l.Part ORDER BY Id) w
 ORDER BY CONVERT(int,j.[key])
@@ -133,9 +145,40 @@ ORDER BY CONVERT(int,j.[key])
     ) =>
         db
             .Database.SqlQuery<ImportedWord>(
-                $"SELECT r.Batch,i.Collection,r.Id,r.Label,r.Part,r.Level,r.WordId,r.State,r.Topics,r.Stamp FROM lex.ImportRows r JOIN lex.Imports i ON i.Id=r.Batch WHERE ({batch} IS NULL AND r.State='Approved') OR r.Batch={batch} ORDER BY r.Id"
+                $"SELECT r.Batch,i.Collection,r.Id,r.Label,r.Part,r.Level,r.WordId,r.State,r.Topics,r.Source,r.Stamp FROM lex.ImportRows r JOIN lex.Imports i ON i.Id=r.Batch WHERE ({batch} IS NULL AND r.State='Approved') OR r.Batch={batch} ORDER BY r.Id"
             )
             .ToListAsync(ct);
+
+    public Task<ImportedWord?> RowAsync(
+        long batch,
+        long row,
+        CancellationToken ct
+    ) =>
+        db
+            .Database.SqlQuery<ImportedWord>(
+                $"SELECT r.Batch,i.Collection,r.Id,r.Label,r.Part,r.Level,r.WordId,r.State,r.Topics,r.Source,r.Stamp FROM lex.ImportRows r JOIN lex.Imports i ON i.Id=r.Batch WHERE r.Batch={batch} AND r.Id={row}"
+            )
+            .SingleOrDefaultAsync(ct);
+
+    public async Task MatchAsync(
+        long row,
+        long word,
+        byte[] stamp,
+        CancellationToken ct
+    )
+    {
+        if (
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE lex.ImportRows SET WordId={word} WHERE Id={row} AND Stamp={stamp} AND State='Pending' AND WordId IS NULL",
+                ct
+            ) != 1
+        )
+            throw new UseCaseException(
+                409,
+                "resource.changed",
+                "Refresh import."
+            );
+    }
 
     public async Task DecideAsync(
         long row,

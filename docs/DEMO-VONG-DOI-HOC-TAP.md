@@ -59,3 +59,12 @@ Bộ ảnh kiến thức và gợi ý có các chiều rộng 390, 1280, 1892. �
 - **Mức độ** theo từng kỹ năng. Thành thạo cần ba lần đúng độc lập liên tiếp trên ít nhất hai ngày và hai bài. Khoảng ôn thử nghiệm là 1, 3, 7, 14 ngày. Tối đa ba gợi ý mỗi ngày dựa trên phần thời lượng ngoài lịch chính. Đây là thời lượng ước tính của bài. Lịch ngày mai có thể đổi theo kết quả mới.
 - **Đánh giá** dùng bài Test đã xuất bản và phiên bản được ghim trong từng lượt. Mỗi câu lấy kết quả mới nhất của chặng. Cần kiểm tra hết mục tiêu, tối thiểu ba câu chấm được trong hai bài để đưa ra tổng hợp. Chưa có đề tổng hợp trộn câu từ nhiều bài hoặc tự động nối nhiều chặng.
 - **Phạm vi kiểm thử** dùng Chromium, SMTP cục bộ, một tiến trình API và SQL Server tạm. Google tắt, không yêu cầu khóa API ngoài. Không có kiểm chứng trên điện thoại vật lý, dữ liệu sản xuất hoặc nhiều máy chủ.
+
+## Nhập Excel từ màn hình quản trị
+
+Sau khi nâng cấp SQL đến 015, vào **Nhập Oxford**, chọn đúng bộ và tệp XLSX. Trang tính thứ nhất có các cột A–I theo [hợp đồng](../contracts/EStudy.Api.v2.md). Ghi lại mã đợt nhập để mở lại. M27 giữ dữ liệu nguồn, chuẩn hóa từ loại để ghép từ điển, không tự duyệt. Đợt cũ không có nghĩa và ví dụ nguồn cần nhập lại nếu muốn xem các cột này.
+
+1. Tạo chủ đề ở **Chủ đề và lịch**. Mở lại đợt nhập, lọc theo từ, cấp và trạng thái. V3 `reviewVocabularySource` cho phép người biên tập xem IPA Mỹ, nghĩa, ví dụ, bản dịch và ghi chú.
+2. Kiểm tra nội dung. Nếu chưa có từ, người có cả quyền biên tập và xuất bản bấm **Xuất bản mục từ vào từ điển** (V3 `publishVocabularyEntry`). Thao tác này công khai nghĩa và ví dụ nhưng chưa duyệt dòng vào lộ trình. Nếu thiếu nghĩa, ghép mã từ phù hợp đã có hoặc từ chối. Không dùng số thứ tự Excel thay cho mã từ.
+3. Chọn chủ đề, kiểm tra mã từ và bấm **Duyệt mục**. Trong **Học liệu**, tạo bài Từ vựng, thêm thẻ rồi chọn nghĩa từ từ điển. Lưu, xuất bản và ghi mã bài.
+4. Tại **Lộ trình**, chọn Từ vựng. Thêm bài vào nhóm và điền từng dòng theo mẫu `mã từ|cấp|mã chủ đề|mã bài`. Tạo phiên bản, xem lại rồi xác nhận xuất bản. Học viên xem bộ từ qua Kho bài học → Oxford 3000 / 5000. Số từ của lộ trình chỉ phản ánh những mục đã duyệt và gắn với bài.

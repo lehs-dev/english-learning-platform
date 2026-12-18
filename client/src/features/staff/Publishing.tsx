@@ -1,3 +1,4 @@
+import { SourceReview } from './SourceReview';
 import { useState } from 'react';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { fields, Remote, Status, List } from '../../shared/ui/Remote';
@@ -146,6 +147,7 @@ export function Settings() {
 export function Imports() {
   const job = useCommand(),
     [importId, set] = useState(''),
+    [source, selectSource] = useState<Schema['Collection']>('Oxford5000'),
     [rev, change] = useState(0);
   return (
     <>
@@ -161,7 +163,11 @@ export function Imports() {
       >
         <label>
           Danh sách nguồn
-          <select name="collection">
+          <select
+            name="collection"
+            value={source}
+            onChange={e => selectSource(e.target.value as Schema['Collection'])}
+          >
             <option>Oxford3000</option>
             <option>Oxford5000</option>
           </select>
@@ -171,11 +177,24 @@ export function Imports() {
           <input
             type="file"
             name="file"
+            onChange={e => {
+              const name = e.target.files?.[0]?.name ?? '';
+              if (/oxford[ _-]*5000/i.test(name)) selectSource('Oxford5000');
+              else if (/oxford[ _-]*3000/i.test(name))
+                selectSource('Oxford3000');
+            }}
             required
             accept=".xlsx"
           />
         </label>
-        <button disabled={job.busy}>Nhập danh sách</button>
+        <p>
+          Trang tính đầu tiên · A–I gồm STT, từ, IPA Mỹ, loại từ, CEFR, nghĩa
+          Việt, ví dụ, bản dịch và ghi chú. Nhập riêng từng bộ. Học viên chỉ
+          thấy nội dung đã phát hành.
+        </p>
+        <button disabled={job.busy}>
+          {job.busy ? 'Đang nhập…' : 'Nhập danh sách'}
+        </button>
       </form>
       <form
         className="bar"
@@ -193,7 +212,13 @@ export function Imports() {
         <button>Mở đợt nhập</button>
       </form>
       <Status job={job} />
-      {importId && (
+      {importId && import.meta.env.MODE !== 'mock' && (
+        <SourceReview
+          key={importId + ':' + rev}
+          importId={importId}
+        />
+      )}
+      {importId && import.meta.env.MODE === 'mock' && (
         <List
           key={rev}
           id="getVocabularyImport"
