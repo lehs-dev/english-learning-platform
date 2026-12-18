@@ -1,3 +1,5 @@
+import { lessons } from './browserLessons.mjs';
+import { compareLayouts } from './browserShots.mjs';
 import assert from 'node:assert/strict';
 import { example } from '../scripts/mock/contract.mjs';
 
@@ -195,7 +197,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await p.locator('.level-list .path-link').first().click();
     await p.getByRole('link', { name: 'Nói nhại' }).first().click();
     await visible('Đã luyện âm');
-    await learner.shot('shadowing');
+    await compareLayouts(p, 'shadowing', fits);
     await button('Đã luyện âm');
     await button('Phần tiếp theo →');
     await visible('She is my friend.');
@@ -219,7 +221,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     );
     await recording.evaluate(a => a.pause());
     p.off('request', recordRequest);
-    await learner.shot('recorded');
+    await compareLayouts(p, 'recorded', fits);
     assert.deepEqual(sent, []);
     await p.context().clearPermissions();
     await p.evaluate(() => {
@@ -593,6 +595,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await learner.shot('review');
     await flip.press('3');
     await visible('Đã ôn · +2 XP');
+    await lessons(learner);
     await open('study/43');
     await fill('Câu trả lời', 'Bản đang gõ');
     const second = await actor('learner');

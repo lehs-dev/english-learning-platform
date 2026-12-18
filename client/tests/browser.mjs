@@ -1,3 +1,4 @@
+import { compareLayouts } from './browserShots.mjs';
 import { workspaces } from './browserWorkspaces.mjs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -62,22 +63,7 @@ try {
       await page.goto(origin);
       await visible('Không cần tài khoản');
       const trial = page.getByLabel('Nhập câu tiếng Anh');
-      const shot = async name => {
-        await fits();
-        if (process.env.ESTUDY_SHOTS)
-          await page.evaluate(() =>
-            Promise.all(
-              document
-                .getAnimations()
-                .filter(a => a.effect.getTiming().iterations !== Infinity)
-                .map(a => a.finished.catch(() => {}))
-            )
-          );
-        if (process.env.ESTUDY_SHOTS)
-          await page.screenshot({
-            path: '/tmp/estudy-' + name + '-' + width + '.png',
-          });
-      };
+      const shot = name => compareLayouts(page, name, fits);
       await shot('guest');
       await page.keyboard.press('Enter');
       assert(await trial.evaluate(el => el === document.activeElement));
@@ -172,6 +158,7 @@ try {
       await fill('Mật khẩu', u.password);
       await click('Đăng nhập');
       await visible('Trình độ hiện tại');
+      await shot('goals');
       assert.equal(await page.locator('select').count(), 3);
       await fits();
       await click('Bắt đầu học');

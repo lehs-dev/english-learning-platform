@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import { compareLayouts } from './browserShots.mjs';
+
+export async function lessons({ p, open, visible, button, fits }) {
+  const main = p.locator('main');
+  const capture = async name => {
+    await p.locator('.study-page[aria-busy=false]').waitFor();
+    await compareLayouts(p, name, fits);
+  };
+  const key = k => p.keyboard.press(k);
+  const field = p.getByLabel('Câu trả lời', { exact: true });
+  const sent = [];
+  const track = r => {
+    if (r.url().includes('/api/'))
+      sent.push(r.url() + ' ' + (r.postData() || ''));
+  };
+  p.on('request', track);
+  await open('typing');
+  await p.locator('.level-list .path-link').first().click();
+  const link = name => main.getByRole('link', { name, exact: true }).first();
+  const dictation = await link('Nghe chép').getAttribute('href');
+  await link('Gõ câu').click();
+  await visible('Tôi là học sinh.');
+  assert(!(await main.innerText()).includes('I am a student'));
+  await field.fill('local draft 857');
+  await button('Tra từ');
+  const dialog = p.getByRole('dialog');
+  await dialog.getByRole('searchbox').fill('set');
+  await dialog
+    .getByRole('option', { name: /^set\b/ })
+    .first()
+    .click();
+  await dialog.getByText('He set his bag', { exact: false }).first().waitFor();
+  await capture('lookup');
+  await key('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await field.inputValue(), 'local draft 857');
+  await button('Tạm dừng');
+  await capture('paused');
+  await button('Tiếp tục học');
+  await field.waitFor();
+  assert.equal(await field.inputValue(), '');
+  assert(!sent.some(x => x.includes('857') && x.includes('draft')));
+  await field.fill('I am a doctor.');
+  await field.press('Enter');
+  await visible('Chưa đúng.');
+  await main.locator('del').filter({ hasText: 'doctor' }).waitFor();
+  await capture('typing-miss');
+  await p.waitForFunction(
+    () => document.activeElement?.textContent === 'Sửa câu trả lời'
+  );
+  await key('Enter');
+  await field.fill('I am a student.');
+  await field.press('Enter');
+  await visible('Chính xác!');
+  await capture('typing-right');
+  await p.waitForFunction(
+    () => document.activeElement?.textContent === 'Phần tiếp theo →'
+  );
+  await key('Enter');
+  await visible('Cô ấy là bạn của tôi.');
+  await button('Gợi ý');
+  await main.locator('.answer-tip').waitFor();
+  await button('← Phần trước');
+  await visible('Chính xác!');
+  await main.getByLabel('Mục lục bài học').selectOption({ index: 1 });
+  await visible('Cô ấy là bạn của tôi.');
+  await button('Xem lời giải');
+  await visible('Mẫu ·');
+  await open(dictation.split('#/')[1]);
+  await visible('Nghe rồi gõ lại');
+  assert(!/học sinh|I am a student/.test(await main.innerText()));
+  await key('F2');
+  await p.waitForFunction(
+    () => document.querySelector('main audio')?.currentTime > 0
+  );
+  await button('Chậm 0,75×');
+  assert.equal(await main.locator('audio').evaluate(a => a.playbackRate), 0.75);
+  await field.fill('I am a student');
+  await capture('dictation');
+  await button('Nộp câu');
+  await visible('Chính xác!');
+  for (const mode of ['Flashcards', 'Deep']) {
+    await open('study/44?mode=' + mode);
+    const face = main.locator('.card-face');
+    await face.waitFor();
+    assert.equal(await face.getAttribute('aria-expanded'), 'false');
+    if (mode === 'Deep') {
+      const local = main.getByPlaceholder('Gõ thử, không chấm điểm');
+      await local.fill('set');
+      assert.equal(await face.locator('strong').innerText(), '•••');
+      await local.press('Enter');
+      assert.equal(await face.locator('strong').innerText(), 'set');
+    }
+    await face.press('Space');
+    await face.getByText('đặt', { exact: true }).waitFor();
+    if (mode === 'Deep') await main.locator('.sense-detail').waitFor();
+    await capture(mode.toLowerCase());
+    await button('Đã xem thẻ');
+    await visible('Đã ghi nhận');
+    assert(await main.getByRole('button', { name: 'Hoàn thành' }).isEnabled());
+  }
+  await open('grammar');
+  await button('Ngữ pháp cốt lõi');
+  await p.locator('.grammar-list .path-link').first().click();
+  await link('Tiêu chuẩn').click();
+  await main.locator('.document p').first().waitFor();
+  await capture('theory');
+  await button('Phần tiếp theo →');
+  await main.getByRole('radio').first().waitFor();
+  await key('1');
+  await key('Enter');
+  await main.locator('.answer-good,.answer-retry').waitFor();
+  await capture('grammar-check');
+  await open('study/45?mode=Quiz&intent=Test');
+  await main.getByRole('radio').first().waitFor();
+  assert.equal(await main.getByText('Xem lời giải').count(), 0);
+  assert.equal(await main.getByText('Tra từ').count(), 0);
+  await key('2');
+  assert(await main.getByRole('radio').nth(1).isChecked());
+  await key('Enter');
+  await visible('Đã nộp câu');
+  assert(!/Chính xác|Chưa đúng|Điểm [0-9]/.test(await main.innerText()));
+  await capture('test-blind');
+  await button('Hoàn thành');
+  await visible('Chính xác!');
+  await capture('result');
+  for (const [id, mode, source, target] of [
+    ['47', 'EnVi', 'The library opens today.', 'Thư viện mở cửa hôm nay.'],
+    ['48', 'ViEn', 'Thư viện mở cửa hôm nay.', 'The library opens today.'],
+    ['49', 'EnVi', 'The library opens today.', 'Thư viện mở cửa hôm nay.'],
+  ]) {
+    await open('study/' + id + '?mode=' + mode);
+    const draft = main.locator('textarea[name=answer]');
+    await draft.waitFor();
+    assert.equal(await main.locator('.prompt h2').textContent(), source);
+    assert(!(await main.innerText()).includes(target));
+    await draft.fill('abc');
+    await draft.press('Enter');
+    assert.equal(await draft.inputValue(), 'abc\n');
+    await draft.fill(target);
+    await capture('translate-' + id);
+    await draft.press('Control+Enter');
+    await visible('Chính xác!');
+  }
+  await open('study/49?mode=Read');
+  await main.locator('.read-row summary').first().click();
+  await visible('Thư viện mở cửa');
+  const baseline = sent.length;
+  await button('Chữ lớn');
+  await button('Chỉ tiếng Anh');
+  assert(!(await main.innerText()).includes('Thư viện mở cửa'));
+  await button('Xem hai cột');
+  await visible('Vào cửa miễn phí.');
+  await capture('parallel');
+  assert(!sent.slice(baseline).some(s => s.includes('attempts')));
+  await open('study/9007199254740993?mode=Quiz');
+  const video = main.locator('video');
+  await video.waitFor();
+  await video.evaluate(async v => {
+    await v.play();
+    v.pause();
+    v.currentTime = 0.5;
+  });
+  await button('Phần tiếp theo →');
+  await visible('What does the customer order?');
+  assert((await video.evaluate(v => v.currentTime)) > 0);
+  await key('2');
+  await capture('video-quiz');
+  await button('Nộp câu');
+  await visible('Chính xác!');
+  await button('Hoàn thành');
+  await visible('Đã hoàn thành');
+  p.off('request', track);
+  console.log(
+    p.viewportSize().width,
+    'typing, dictation, flashcards, deep, theory, quiz, translations, reading, video OK'
+  );
+}
