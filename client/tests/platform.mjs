@@ -117,7 +117,7 @@ try {
     password = randomBytes(22).toString('hex') + 'Az9!';
   await page.goto(origin + '/#/register');
   await field('name').fill('Linh');
-  await field('handle').fill('linh');
+  assert.equal(await field('handle').count(), 0);
   await field('email').fill(email);
   await field('password').fill(password);
   await submit();

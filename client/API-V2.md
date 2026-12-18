@@ -109,7 +109,7 @@ Vào `#/login` với một trong ba tài khoản dưới đây. Mật khẩu dù
 
 ### Chạy đúng bộ ví dụ firstLesson
 
-1. Bắt đầu trên mock mới. Vào `#/register`, nhập tên `Linh`, tên tìm bạn `linh`, email `linh@example.test` và mật khẩu mẫu ở trên.
+1. Bắt đầu trên mock mới. Vào `#/register`, nhập tên `Linh`, email `linh@example.test` và mật khẩu mẫu ở trên. Khi đăng ký bằng email hoặc Google, EStudy tạo mã kết bạn từ phần cuối tên hiển thị và tám ký tự ngẫu nhiên. Xem mã trong Bạn bè.
 2. Chọn **Mở hộp thư thử nghiệm**, **Mở liên kết EStudy**, **Xác nhận email** rồi đăng nhập. Hộp thư này chỉ có ở chế độ mock.
 3. Chọn A2, B1 và 30 phút mỗi ngày. Bấm **Bắt đầu học**, **Điểm danh** và **Học ngay**.
 4. Nhập `Where is the station?`, chọn **Nộp câu** rồi **Hoàn thành**. Sổ điểm P10 trả **95 XP, cấp 1**, gồm 15 điểm danh, 20 bài học, 10 hoàn hảo và 50 hoàn tất lịch. Trình duyệt lấy điểm và trạng thái từ phản hồi.
@@ -162,4 +162,4 @@ Các mã sau chỉ dẫn tới nhóm kiểm thử có liên quan. Nhiều kịch
 - V3 `listPathDrafts` và `listEditorialTopics` cho phép quản trị tìm, sửa và xuất bản lại từ bản nháp. M22 vẫn cần cả `accounts.manage` và `roles.manage`.
 - Việc hiển thị 20 chủ đề mỗi cấp với 15–100 từ mỗi chủ đề hoặc 1.975 từ mở rộng cần nội dung đã biên tập và phát hành. Giao diện không tự suy diễn tư cách thành viên Oxford từ số dòng hoặc cấp độ. Dữ liệu từ điển chỉ hiển thị phiên âm, ví dụ, họ từ và cụm từ khi có dữ liệu tương ứng.
 - M27–M29 kiểm tra tệp XLSX mẫu. Dữ liệu từ vựng và bài tập trong mock phục vụ kiểm thử, không đại diện toàn bộ kho Oxford hoặc thư viện video. Âm thanh mẫu được tổng hợp cục bộ trong middleware phát triển.
-- Bộ HTTP chạy trên một tiến trình API và một SQL Server tạm. Chưa kiểm tra nhà cung cấp SMTP bên ngoài, đăng nhập thực với Google, nhiều tiến trình API, trình duyệt khác Chromium hoặc micro trên điện thoại thật. Kiểm tra kích thước, nhãn và vai trò trong Chromium chưa bao quát hết việc dùng bàn phím và trình đọc màn hình.
+- Bộ HTTP chạy trên một tiến trình API và một SQL Server tạm. Bộ tự động không đăng nhập Google thật. Chưa kiểm tra nhà cung cấp SMTP bên ngoài, nhiều tiến trình API, trình duyệt khác Chromium hoặc micro trên điện thoại thật. Kiểm tra kích thước, nhãn và vai trò trong Chromium chưa bao quát hết việc dùng bàn phím và trình đọc màn hình.

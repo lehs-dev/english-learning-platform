@@ -48,6 +48,17 @@ type Props = {
   rememberEmail?: (value: string) => void;
   onDismiss?: () => void;
 };
+function friendHandle(displayName: string, suffix: string) {
+  const firstName = displayName.trim().split(/\s+/).at(-1) ?? '';
+  const slug = firstName
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 20);
+  return (slug || 'ban') + '_' + suffix;
+}
+
 export function Access({
   mode,
   token,
@@ -63,6 +74,14 @@ export function Access({
   const signin = mode === 'login' || mode === 'link';
   const mail = mode === 'verify' || mode === 'forgot';
   const entry = mode === 'login' || mode === 'register';
+  // Keep the same handle on retries so that the idempotency key stays valid.
+  const [suffix, resetSuffix] = useState(() => crypto.randomUUID().slice(0, 8));
+  function recoverHandle(error: { code: string }) {
+    if (error.code !== 'auth.handle_taken') return false;
+    resetSuffix(crypto.randomUUID().slice(0, 8));
+    job.notify('Mã kết bạn bị trùng. Bấm đăng ký lại để dùng mã mới.');
+    return true;
+  }
   const [visible, toggle] = useState(false);
   const [issue, warn] = useState<{ name: string; message: string }>();
   function finish() {
@@ -152,9 +171,7 @@ export function Access({
                 ? 'Bạn hãy điền đủ thông tin.'
                 : invalid.name === 'email'
                   ? 'Kiểm tra địa chỉ email, ví dụ ban@example.com.'
-                  : invalid.name === 'handle'
-                    ? 'Tên tìm bạn cần 3–40 ký tự, không có khoảng trắng hoặc @ ở giữa.'
-                    : 'Nhập tên hiển thị của bạn.';
+                  : 'Nhập tên hiển thị của bạn.';
               warn({ name: invalid.name, message });
               invalid.focus();
               return;
@@ -165,11 +182,14 @@ export function Access({
             const get = fields(e),
               name = {
                 displayName: get('name'),
-                handle: get('handle').replace(/^@/, ''),
+                handle: friendHandle(get('name'), suffix),
               };
             if (mode === 'register')
-              job.run('register', { body: { ...name, email, password } }, () =>
-                switchTo('verify')
+              job.run(
+                'register',
+                { body: { ...name, email, password } },
+                () => switchTo('verify'),
+                recoverHandle
               );
             if (signin)
               job.run('login', { body: { email, password } }, async () => {
@@ -205,62 +225,38 @@ export function Access({
                 }
               );
             if (mode === 'google')
-              job.run('registerGoogle', { body: name }, r => {
-                if (r.nextStep === 'VerifyEmail') switchTo('verify');
-                else finish();
-              });
+              job.run(
+                'registerGoogle',
+                { body: name },
+                r => {
+                  if (r.nextStep === 'VerifyEmail') switchTo('verify');
+                  else finish();
+                },
+                recoverHandle
+              );
           }}
         >
           {created && (
-            <>
-              <div>
-                <label htmlFor="entry-name">Tên hiển thị</label>
-                <div className="access-input">
-                  <AccessIcon kind="name" />
-                  <input
-                    id="entry-name"
-                    name="name"
-                    aria-invalid={issue?.name === 'name'}
-                    aria-describedby={
-                      issue?.name === 'name' ? 'entry-error' : undefined
-                    }
-                    maxLength={100}
-                    pattern=".*\S.*"
-                    placeholder="Tên của bạn"
-                    required
-                    autoComplete="name"
-                  />
-                </div>
-                {errorFor('name')}
+            <div>
+              <label htmlFor="entry-name">Tên hiển thị</label>
+              <div className="access-input">
+                <AccessIcon kind="name" />
+                <input
+                  id="entry-name"
+                  name="name"
+                  aria-invalid={issue?.name === 'name'}
+                  aria-describedby={
+                    issue?.name === 'name' ? 'entry-error' : undefined
+                  }
+                  maxLength={100}
+                  pattern=".*\S.*"
+                  placeholder="Tên của bạn"
+                  required
+                  autoComplete="name"
+                />
               </div>
-              <div>
-                <label htmlFor="entry-handle">Tên tìm bạn cố định</label>
-                <div className="access-input">
-                  <AccessIcon kind="handle" />
-                  <input
-                    id="entry-handle"
-                    name="handle"
-                    aria-invalid={issue?.name === 'handle'}
-                    aria-describedby={
-                      issue?.name === 'handle'
-                        ? 'handle-note entry-error'
-                        : 'handle-note'
-                    }
-                    autoCapitalize="none"
-                    autoComplete="off"
-                    required
-                    minLength={3}
-                    maxLength={41}
-                    pattern="@?[^@\s]{3,40}"
-                    placeholder="linh"
-                  />
-                </div>
-                {errorFor('handle')}
-                <small id="handle-note">
-                  Dùng 3–40 ký tự liền nhau. Tên này không thể đổi.
-                </small>
-              </div>
-            </>
+              {errorFor('name')}
+            </div>
           )}
           {(signin || mail || mode === 'register') && (
             <div>

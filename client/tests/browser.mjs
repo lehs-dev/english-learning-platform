@@ -200,11 +200,8 @@ try {
       const u = example('A02', 'firstLesson', 0);
       await shot('register');
       await fill('Tên hiển thị', u.displayName);
-      await fill('Tên tìm bạn cố định', 'ab');
-      await click('Tạo tài khoản');
-      await visible('Tên tìm bạn cần');
+      assert.equal(await dialog.locator('input[name=handle]').count(), 0);
       assert(!calls.some(r => r.method() !== 'GET'));
-      await fill('Tên tìm bạn cố định', u.handle);
       await fill('Email', 'invalid');
       await click('Tạo tài khoản');
       await visible('Kiểm tra địa chỉ email');
@@ -268,6 +265,8 @@ try {
           fullPage: true,
         });
       const writes = calls.filter(r => r.method() === 'POST');
+      const handle = writes[0].postDataJSON().handle;
+      assert.match(handle, /^[a-z0-9]{1,20}_[a-f0-9]{8}$/);
       assert.deepEqual(
         writes.map(r => r.postDataJSON()),
         [
@@ -280,7 +279,9 @@ try {
           ['L01'],
           ['L03', 'answer'],
           ['L03'],
-        ].map(([id, k]) => example(id, k, 0))
+        ].map(([id, k]) =>
+          id === 'A02' ? { ...example(id, k, 0), handle } : example(id, k, 0)
+        )
       );
       assert(writes.every(r => r.headers()['x-csrf-token']));
       assert.equal(
@@ -295,6 +296,31 @@ try {
       assert.deepEqual(errors, []);
       console.log(width, 'firstLesson OK');
       await workspaces({ browser, page, width, origin, stream });
+      const google = await browser.newPage({
+        viewport: { width, height: 860 },
+      });
+      try {
+        google.setDefaultTimeout(5000);
+        await google.goto(origin + '/api/v2/auth/google/start');
+        const form = google.getByRole('dialog');
+        await form.getByLabel('Tên hiển thị').fill('Đặng Sơn');
+        assert.equal(await form.locator('input').count(), 1);
+        const registration = google.waitForRequest(
+          r =>
+            r.url().endsWith('/auth/google/register') && r.method() === 'POST'
+        );
+        await form.getByRole('button', { name: 'Đăng ký với Google' }).click();
+        const profile = (await registration).postDataJSON();
+        assert.equal(profile.displayName, 'Đặng Sơn');
+        assert.match(profile.handle, /^son_[a-f0-9]{8}$/);
+        await google
+          .getByText('Trình độ hiện tại', { exact: false })
+          .first()
+          .waitFor();
+        console.log(width, 'Google mock registration OK');
+      } finally {
+        await google.close();
+      }
     } catch (e) {
       console.error(
         errors,
