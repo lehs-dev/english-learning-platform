@@ -214,7 +214,20 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await p.waitForFunction(
       () => document.querySelector('.dictionary-entry audio')?.duration > 0
     );
-    await p.getByRole('searchbox').fill('set');
+    const search = p.getByRole('searchbox');
+    await search.fill('tick');
+    await p
+      .getByRole('option', { name: /ticket/ })
+      .first()
+      .waitFor();
+    await learner.shot('autocomplete');
+    await search.press('ArrowDown');
+    await search.press('Enter');
+    await p
+      .locator('.dictionary-entry h1')
+      .filter({ hasText: 'ticket' })
+      .waitFor();
+    await search.fill('set');
     await button('Tìm');
     await p.getByRole('link', { name: /set ·/ }).first().click();
     await visible('He set his bag');
@@ -550,6 +563,13 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await p.waitForURL('**/#/chat');
     await visible('Chưa có dữ liệu');
     assert.equal(await p.getByText('Chào bạn 👋').count(), 0);
+    await open('review');
+    const flip = p.locator('.due-card summary').first();
+    await flip.press('Space');
+    await p.locator('.due-card details[open]').waitFor();
+    await learner.shot('review');
+    await flip.press('3');
+    await visible('Đã ôn · +2 XP');
     await open('study/43');
     await fill('Câu trả lời', 'Bản đang gõ');
     const second = await actor('learner');

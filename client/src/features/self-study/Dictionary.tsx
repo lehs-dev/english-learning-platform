@@ -1,9 +1,11 @@
+import { WordSearch } from './WordSearch';
+import { Pronunciations } from './Pronunciations';
 import { useCollection } from '../../shared/api/useCollection';
 import { SaveWord } from './SaveWord';
 import { PageTitle, useSummaryData } from '../learner/Notebook';
 import { SkillArt } from '../../shared/ui/SkillArt';
 import { Lesson } from '../learner/Library';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { List, Remote, Status, Search, fields } from '../../shared/ui/Remote';
 import { useAccount } from '../../shared/api/session';
@@ -36,65 +38,6 @@ const grammarLabels = new Map(
 );
 const partLabel = (name: string) =>
   grammarLabels.get(name.toLowerCase()) ?? name;
-
-function Pronunciations({ word }: { word: Schema['Word'] }) {
-  const player = useRef<HTMLAudioElement>(null);
-  const [error, fail] = useState(false);
-  async function play(id: string) {
-    const audio = player.current;
-    if (!audio) return;
-    fail(false);
-    audio.src = urlFor('getDictionaryAudio', { assetId: id });
-    try {
-      await audio.play();
-    } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) fail(true);
-    }
-  }
-  return (
-    <>
-      <audio ref={player} />
-      <div className="split pronunciation-row">
-        {(
-          [
-            ['US', word.ipaUs, word.audioUsId],
-            ['UK', word.ipaUk, word.audioUkId],
-          ] as const
-        ).map(([accent, ipa, audioId]) => (
-          <div key={accent}>
-            <b>{accent}</b> {ipa}
-            {audioId ? (
-              <button
-                type="button"
-                onClick={() => play(audioId)}
-                aria-label={'Nghe ' + word.headword + ' giọng ' + accent}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  width="17"
-                  height="17"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path d="M3 9h4l5-5v16l-5-5H3zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" />
-                </svg>
-              </button>
-            ) : (
-              <small>Chưa có âm mẫu</small>
-            )}
-          </div>
-        ))}
-      </div>
-      {error && (
-        <p role="alert">Không phát được âm mẫu. Nhấn loa để thử lại.</p>
-      )}
-    </>
-  );
-}
 
 function FeaturedWord() {
   const verbs = useQuery('listIrregularVerbs', { query: { limit: 1 } });
@@ -542,13 +485,18 @@ export function Dictionary({ id, page }: { id?: string; page: string }) {
       <PageTitle
         page="dictionary"
         action={
-          <Search
-            onSearch={set}
-            label={
-              page === 'dictionary' ? 'Nhập từ cần tra' : 'Tìm trong danh sách'
-            }
-            required={page === 'dictionary'}
-          />
+          page === 'dictionary' ? (
+            <WordSearch
+              key={direction}
+              direction={direction}
+              onSearch={set}
+            />
+          ) : (
+            <Search
+              onSearch={set}
+              label="Tìm trong danh sách"
+            />
+          )
         }
       >
         {page === 'dictionary' ? (
@@ -675,11 +623,34 @@ function Cards({ deckId, review }: { deckId?: string; review: boolean }) {
           const path = { cardId: c.cardId },
             expectedStamp = c.stamp;
           return (
-            <article key={c.cardId}>
+            <article
+              key={c.cardId}
+              className={review ? 'due-card' : ''}
+            >
+              {review && <small>Ôn đến hạn · Bậc {c.stage}</small>}
               <h2>{c.english}</h2>
               <small>{c.dueAt && new Date(c.dueAt).toLocaleString('vi')}</small>
-              <details open={!review}>
-                <summary>Xem nghĩa</summary>
+              <details
+                open={!review}
+                onKeyDown={e => {
+                  if (
+                    !review ||
+                    !e.currentTarget.open ||
+                    e.repeat ||
+                    e.altKey ||
+                    e.ctrlKey ||
+                    e.metaKey
+                  )
+                    return;
+                  if (/^[1-4]$/.test(e.key)) {
+                    e.preventDefault();
+                    e.currentTarget
+                      .querySelectorAll<HTMLButtonElement>('button')
+                      [Number(e.key) - 1]?.click();
+                  }
+                }}
+              >
+                <summary>{review ? 'Lật thẻ · Space' : 'Xem nghĩa'}</summary>
                 <p>{c.vietnamese}</p>
                 {c.wordId && (
                   <a href={'#/dictionary/' + c.wordId}>Xem tất cả nghĩa</a>
@@ -703,7 +674,7 @@ function Cards({ deckId, review }: { deckId?: string; review: boolean }) {
                             )
                           }
                         >
-                          {['Quên', 'Khó', 'Nhớ', 'Dễ'][i]}
+                          <kbd>{i + 1}</kbd> {['Quên', 'Khó', 'Nhớ', 'Dễ'][i]}
                         </button>
                       )
                     )}
