@@ -65,16 +65,37 @@ const timing = {
   Cancelled: 'Đã thay',
   Exempt: 'Được miễn',
 };
+export function nextTask(tasks: Schema['Task'][] = []) {
+  return tasks
+    .filter(
+      t => !t.completedAttemptId && !['Cancelled', 'Exempt'].includes(t.timing)
+    )
+    .sort((a, b) => a.sortNo - b.sortNo)[0];
+}
+export function taskLink(t: Schema['Task'], lesson?: Schema['LessonCard']) {
+  return (
+    '#/study/' +
+    t.lessonId +
+    '?task=' +
+    t.studyTaskId +
+    (lesson ? '&mode=' + lesson.defaultMode : '')
+  );
+}
 export function Task({
   task: t,
+  next = false,
   lesson,
 }: {
   task: Schema['Task'];
+  next?: boolean;
   lesson?: Schema['LessonCard'];
 }) {
   const { can } = useAccount();
   return (
-    <article className="task-line slip">
+    <article
+      className="task-line slip"
+      data-next={next}
+    >
       <SkillArt
         kind={
           t.completedAttemptId
@@ -86,6 +107,7 @@ export function Task({
       />
       <div>
         <small>
+          {next && <strong>Tiếp theo · </strong>}
           {lesson
             ? modules[lesson.module]
             : t.studyDate + ' · ' + timing[t.timing]}{' '}
@@ -101,13 +123,7 @@ export function Task({
         !['Cancelled', 'Exempt'].includes(t.timing) && (
           <a
             className="action primary"
-            href={
-              '#/study/' +
-              t.lessonId +
-              '?task=' +
-              t.studyTaskId +
-              (lesson ? '&mode=' + lesson.defaultMode : '')
-            }
+            href={taskLink(t, lesson)}
           >
             Học ngay →
           </a>

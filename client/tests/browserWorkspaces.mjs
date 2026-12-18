@@ -77,6 +77,12 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await visible('Kế hoạch hôm nay');
     await visible('chặng đường đến');
     await capture('home');
+    assert.equal(await p.locator('.skill-grid a[href="#/sounds"]').count(), 1);
+    const nextLink = await p
+      .locator('.task-line[data-next=true] a')
+      .first()
+      .getAttribute('href');
+    assert(nextLink.includes('?task='));
     assert(
       await p
         .locator('.book-streak')
@@ -134,6 +140,12 @@ export async function workspaces({ browser, page, width, origin, stream }) {
         await p.locator('.grammar-list .path-link').first().waitFor();
       }
       if (route === 'paths') {
+        assert.equal(
+          await p
+            .getByRole('link', { name: /^Tiếp theo ·/ })
+            .getAttribute('href'),
+          nextLink
+        );
         await p.locator('.chapters button').nth(1).click();
         await visible('Chương 2/');
       }

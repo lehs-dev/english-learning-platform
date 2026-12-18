@@ -1,3 +1,4 @@
+import { nextTask, taskLink } from './Plan';
 import { VocabularyPath } from './VocabularyPath';
 import { PageTitle, useSummaryData } from './Notebook';
 import { PlanProgress } from './Today';
@@ -64,6 +65,7 @@ export function Lesson({ item: l }: { item: Schema['LessonCard'] }) {
 }
 function Path({ pathId, initial }: { pathId: string; initial: string | null }) {
   const [group, choose] = useState(initial);
+  const { can } = useAccount();
   const { day } = useSummaryData()!;
   const plan = day.value?.plan;
 
@@ -78,7 +80,17 @@ function Path({ pathId, initial }: { pathId: string; initial: string | null }) {
               path={p}
             />
           );
-        const chapter = p.groups.find(g => g.groupId === group) ?? p.groups[0];
+        const next =
+          plan?.pathId === pathId && can('study.learn')
+            ? nextTask(day.value?.tasks)
+            : undefined;
+        const current =
+          next &&
+          p.groups.find(g =>
+            g.items.some(i => i.lesson.lessonId === next.lessonId)
+          );
+        const chapter =
+          p.groups.find(g => g.groupId === group) ?? current ?? p.groups[0];
         return (
           <div className="book-columns">
             <div className="stack">
@@ -111,6 +123,19 @@ function Path({ pathId, initial }: { pathId: string; initial: string | null }) {
                 {plan?.pathId === pathId && (
                   <>
                     <PlanProgress plan={plan} />
+                    {next && (
+                      <a
+                        className="action primary"
+                        href={taskLink(
+                          next,
+                          current?.items.find(
+                            i => i.lesson.lessonId === next.lessonId
+                          )?.lesson
+                        )}
+                      >
+                        Tiếp theo · {next.title} →
+                      </a>
+                    )}
                     <a href="#/schedule">
                       {plan.dailyMinutes} phút mỗi ngày · Xem lịch →
                     </a>

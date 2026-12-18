@@ -3,7 +3,7 @@ import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { Remote, Status } from '../../shared/ui/Remote';
 import { SkillArt } from '../../shared/ui/SkillArt';
 import { skills, useSummaryData, type Skill } from './Notebook';
-import { Task } from './Plan';
+import { Task, nextTask } from './Plan';
 import type { Schema } from '../../shared/api/v2';
 
 const tiles: Skill[] = [
@@ -11,6 +11,7 @@ const tiles: Skill[] = [
   'vocabulary',
   'grammar',
   'dictionary',
+  'sounds',
   'reading',
   'videos',
   'paths',
@@ -102,7 +103,7 @@ function Tiles() {
     <section>
       <div className="section-title">
         <h2>Hôm nay học gì?</h2>
-        <span>Mỗi ngày một chút, đều đặn là được.</span>
+        <span>Chọn một kỹ năng hoặc tiếp tục theo lịch.</span>
       </div>
       <div className="skill-grid">
         {tiles.map(k => {
@@ -170,6 +171,8 @@ export function PlanPanels() {
         const active = d.tasks.filter(
           t => !['Cancelled', 'Exempt'].includes(t.timing)
         );
+        const next = nextTask(active);
+        const completed = active.filter(t => t.completedAttemptId).length;
         return (
           <div className="book-columns">
             <section className="paper sand taped daily">
@@ -179,8 +182,7 @@ export function PlanPanels() {
                   Kế hoạch hôm nay.
                 </h2>
                 <b className="tally">
-                  {active.filter(t => t.completedAttemptId).length}/
-                  {active.length}
+                  {completed}/{active.length}
                   <small>bài</small>
                 </b>
               </div>
@@ -190,11 +192,19 @@ export function PlanPanels() {
                   {d.studyDate} · UTC{d.utcOffset}
                 </small>
               </div>
+              {active.length > 0 && (
+                <progress
+                  aria-label="Số bài đã xong hôm nay"
+                  value={completed}
+                  max={active.length}
+                />
+              )}
               {d.tasks.length ? (
                 d.tasks.map(t => (
                   <Task
                     key={t.studyTaskId}
                     lesson={lessons.get(t.lessonId)}
+                    next={t === next}
                     task={t}
                   />
                 ))

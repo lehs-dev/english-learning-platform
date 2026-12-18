@@ -7,7 +7,7 @@ export const modules = {
   Passage: 'Đọc và dịch',
   News: 'Báo song ngữ',
   Video: 'Video',
-  Class: 'Lớp học',
+  Class: 'Học với giáo viên',
 };
 
 export function artFor(module: keyof typeof modules) {
