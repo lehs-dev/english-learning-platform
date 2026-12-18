@@ -46,15 +46,23 @@ internal static class ApiCookies
                     options.Events.OnValidatePrincipal =
                         PlatformSessionValidation.ValidateAsync;
                     options.Events.OnRedirectToLogin = context =>
-                        SetStatus(
-                            context.Response,
-                            StatusCodes.Status401Unauthorized
-                        );
+                        V2Call
+                            .Problem(
+                                context.HttpContext,
+                                401,
+                                "session.expired",
+                                "Sign in again."
+                            )
+                            .ExecuteAsync(context.HttpContext);
                     options.Events.OnRedirectToAccessDenied = context =>
-                        SetStatus(
-                            context.Response,
-                            StatusCodes.Status403Forbidden
-                        );
+                        V2Call
+                            .Problem(
+                                context.HttpContext,
+                                403,
+                                "platform.forbidden",
+                                "Access denied."
+                            )
+                            .ExecuteAsync(context.HttpContext);
                 });
             return;
         }

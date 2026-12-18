@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using EStudy.Application.Identity.Profiles;
 using EStudy.Application.Identity.V2;
+using EStudy.Domain.Identity.Profiles;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 
@@ -114,6 +116,80 @@ internal static class V2IdentityEndpoints
             .WithName("logout")
             .RequireAuthorization();
 
+        api.MapPost(
+                "/auth/forgot-password",
+                async (
+                    V2EmailInput input,
+                    V2IdentityService identity,
+                    CancellationToken ct
+                ) =>
+                {
+                    await identity.ForgotAsync(input.Email, ct);
+                    return Results.StatusCode(202);
+                }
+            )
+            .WithName("forgotPassword")
+            .RequireRateLimiting("credentials");
+        api.MapPost(
+                "/auth/reset-password",
+                async (
+                    ResetInput input,
+                    V2IdentityService identity,
+                    CancellationToken ct
+                ) =>
+                {
+                    await identity.ResetAsync(input.Token, input.Password, ct);
+                    return Results.NoContent();
+                }
+            )
+            .WithName("resetPassword")
+            .RequireRateLimiting("credentials");
+        V2Call.Map(api, "patchProfile", async c =>
+        {
+            var old = c.Command.User;
+            await c.Get<AccountService>()
+                .EditAsync(
+                    c.Actor,
+                    c.Optional("displayName") ?? old.DisplayName,
+                    c.Body.TryGetProperty("avatarUrl", out var v)
+                        ? v.GetString()
+                        : old.AvatarUrl,
+                    c.Stamp,
+                    c.Ct
+                );
+            return Session(
+                await c.Get<V2IdentityService>().RequireAsync(c.Actor, c.Ct)
+            );
+        });
+        V2Call.Map(api, "getPreferences", async c => new
+        {
+            preferences = Preferences(
+                await c.Get<AccountService>().PreferencesAsync(c.Actor, c.Ct)
+            ),
+        });
+        V2Call.Map(api, "patchPreferences", async c =>
+        {
+            var service = c.Get<AccountService>();
+            var p = await service.PreferencesAsync(c.Actor, c.Ct)
+                ?? throw V2Call.Missing();
+            return Preferences(
+                await service.SetPreferencesAsync(
+                    c.Actor,
+                    new(
+                        p.CurrentLevel,
+                        p.TargetLevel,
+                        p.MinutesPerDay,
+                        "Asia/Ho_Chi_Minh",
+                        c.Optional("accent") ?? p.Accent,
+                        p.Goal,
+                        c.Flag("inRanking") ?? p.InRanking,
+                        c.Flag("allowFriendRequests") ?? p.AllowFriendRequests
+                    ),
+                    c.Stamp,
+                    c.Ct
+                )
+            );
+        });
         api.MapGet(
                 "/me",
                 async (
@@ -144,7 +220,7 @@ internal static class V2IdentityEndpoints
                 "Sign in again."
             );
 
-    private static V2SessionResponse Session(V2IdentitySnapshot snapshot) =>
+    internal static V2SessionResponse Session(V2IdentitySnapshot snapshot) =>
         new(
             snapshot.UserId,
             snapshot.Handle,
@@ -167,6 +243,24 @@ internal static class V2IdentityEndpoints
                 : "VerifyEmail",
             snapshot.Stamp
         );
+
+    private sealed record ResetInput(string Token, string Password);
+
+    private static object? Preferences(LearnerProfile? p) =>
+        p == null
+            ? null
+            : new
+            {
+                currentLevel = V2Call.Level(p.CurrentLevel),
+                targetLevel = V2Call.Level(p.TargetLevel),
+                p.MinutesPerDay,
+                p.Accent,
+                utcOffset = "+07:00",
+                p.InRanking,
+                p.AllowFriendRequests,
+                p.Stamp,
+                onboardedAt = V2Call.Utc(p.OnboardedAt),
+            };
 
     private sealed record V2TokenResponse(string Token);
 
@@ -191,7 +285,7 @@ internal static class V2IdentityEndpoints
 
     private sealed record V2RegistrationResponse(Guid UserId, string NextStep);
 
-    private sealed record V2SessionResponse(
+    internal sealed record V2SessionResponse(
         Guid UserId,
         string Handle,
         string PublicCode,

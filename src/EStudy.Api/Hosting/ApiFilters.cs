@@ -33,13 +33,11 @@ internal static class ApiFilters
             catch (AntiforgeryValidationException)
             {
                 if (http.Request.Path.StartsWithSegments("/api/v2"))
-                    return Results.Problem(
-                        statusCode: StatusCodes.Status403Forbidden,
-                        title: "Invalid CSRF token.",
-                        extensions: new Dictionary<string, object?>
-                        {
-                            ["code"] = "csrf.invalid",
-                        }
+                    return V2Call.Problem(
+                        http,
+                        403,
+                        "csrf.invalid",
+                        "Invalid CSRF token."
                     );
                 return Results.Problem(
                     statusCode: StatusCodes.Status400BadRequest,

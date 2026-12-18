@@ -10,7 +10,13 @@ using Microsoft.AspNetCore.DataProtection;
 internal sealed class V2Call(HttpContext context, PlatformCommand command)
 {
     internal PlatformCommand Command => command;
-    internal Guid Actor => command.User.UserId;
+    internal Guid Actor =>
+        Guid.TryParse(
+            context.User.FindFirstValue(ClaimTypes.NameIdentifier),
+            out var actor
+        )
+            ? actor
+            : Guid.Empty;
     internal Guid Key { get; private set; }
     internal int Status { get; set; } = 200;
     internal CancellationToken Ct => context.RequestAborted;
@@ -18,6 +24,25 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
 
     internal T Get<T>()
         where T : notnull => context.RequestServices.GetRequiredService<T>();
+
+    internal Task<IFormCollection> FormAsync() =>
+        context.Request.ReadFormAsync(Ct);
+
+    internal string? IfMatch =>
+        context.Request.Headers.IfMatch.FirstOrDefault();
+
+    internal void RequireMatch(byte[] stamp)
+    {
+        if (
+            context.Request.Headers.IfMatch.ToString()
+            != "\"" + Convert.ToBase64String(stamp) + "\""
+        )
+            throw new UseCaseException(
+                412,
+                "resource.changed",
+                "Refresh the resource."
+            );
+    }
 
     internal string? Query(string name) =>
         context.Request.Query[name].FirstOrDefault();
@@ -168,7 +193,11 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
                 out var browser
             );
             string? json = null;
-            if (request.Method != "GET")
+            if (
+                request.Method != "GET"
+                && spec.GetProperty("operationId").GetString()
+                    is not ("uploadAsset" or "importVocabulary")
+            )
             {
                 if (
                     !Guid.TryParseExact(
@@ -214,6 +243,7 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
                     }
                 )
             );
+            EStudy.Application.Catalog.AssetContent? file = null;
             var result = await command.ExecuteAsync(
                 actor,
                 browser,
@@ -224,6 +254,13 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
                 async () =>
                 {
                     var payload = await handler(this);
+                    if (
+                        payload is EStudy.Application.Catalog.AssetContent bytes
+                    )
+                    {
+                        file = bytes;
+                        return new CommandReceipt(hash, 200, "");
+                    }
                     return new CommandReceipt(
                         hash,
                         Status,
@@ -238,6 +275,15 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
                 replay == null ? null : receipt => replay(this, receipt),
                 Ct
             );
+            if (file != null)
+            {
+                context.Response.Headers.XContentTypeOptions = "nosniff";
+                return Results.File(
+                    file.Bytes,
+                    file.Mime,
+                    enableRangeProcessing: true
+                );
+            }
             return result.StatusCode == 204
                 ? Results.NoContent()
                 : Results.Content(
@@ -249,11 +295,11 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
         }
         catch (DomainException ex)
         {
-            return Problem(422, ex.Code, ex.Message);
+            return Problem(context, 422, ex.Code, ex.Message);
         }
         catch (UseCaseException ex)
         {
-            return Problem(ex.Status, ex.Code, ex.Message, ex.Details);
+            return Problem(context, ex.Status, ex.Code, ex.Message, ex.Details);
         }
         catch (Exception ex)
             when (ex
@@ -264,18 +310,24 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
                         or RegexMatchTimeoutException
             )
         {
-            return Problem(400, "request.invalid", "Invalid request.");
+            return Problem(context, 400, "request.invalid", "Invalid request.");
         }
     }
 
-    private IResult Problem(
+    internal static IResult Problem(
+        HttpContext context,
         int status,
         string code,
         string title,
         IReadOnlyDictionary<string, object?>? details = null
     )
     {
-        if (code is "platform.stale" or "learning.session_concurrent_update")
+        if (
+            code
+            is "platform.stale_revision"
+                or "platform.stale"
+                or "learning.session_concurrent_update"
+        )
             code = "resource.changed";
         if (code == "learning.session_mode_conflict")
             code = "learning.active_attempt";
@@ -287,6 +339,18 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
         code = status switch
         {
             400 => "request.invalid",
+            401 when code != "auth.invalid_credentials" => "session.expired",
+            403
+                when code
+                    is not (
+                        "csrf.invalid"
+                        or "account.email_unverified"
+                        or "learner.onboarding_required"
+                        or "account.suspended"
+                    ) => "platform.forbidden",
+            422 when code == "learning.required_activity_incomplete" =>
+                "learning.incomplete",
+            503 => "server.unavailable",
             404 => "content.not_found",
             409
                 when code
@@ -298,13 +362,18 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
                         or "learning.device_in_use"
                         or "learning.transfer_expired"
                         or "account.already_exists"
+                        or "auth.link_expired"
+                        or "auth.handle_taken"
+                        or "planning.task_replaced"
                         or "deck.last_card_confirmation_required"
                         or "class.enrollment_changed"
                     ) => "resource.invalid_state",
             422
                 when code
                     is not (
-                        "learning.invalid_mode"
+                        "studio.invalid_asset"
+                        or "class.invalid_join_code"
+                        or "learning.invalid_mode"
                         or "planning.invalid_task"
                         or "planning.no_matching_path"
                         or "planning.invalid_minutes"

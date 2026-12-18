@@ -32,6 +32,35 @@ internal static class V2Contract
         )
         .ToDictionary(r => r.Value.GetProperty("operationId").GetString()!);
 
+    internal static void Verify(IEndpointRouteBuilder app)
+    {
+        var routes = app
+            .DataSources.SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Where(x =>
+                x.RoutePattern.RawText?.StartsWith(
+                    "/api/v2/",
+                    StringComparison.Ordinal
+                ) == true
+            )
+            .ToDictionary(x =>
+                x
+                    .Metadata.GetRequiredMetadata<IEndpointNameMetadata>()
+                    .EndpointName!
+            );
+        foreach (var (name, (method, path, _)) in Routes)
+            if (
+                !routes.TryGetValue(name, out var endpoint)
+                || endpoint.RoutePattern.RawText != "/api/v2" + path
+                || endpoint
+                    .Metadata.GetRequiredMetadata<IHttpMethodMetadata>()
+                    .HttpMethods.Single() != method
+            )
+                throw new InvalidOperationException(
+                    $"Missing or mismatched API operation {name}."
+                );
+    }
+
     internal static bool Valid(JsonElement value, JsonElement schema)
     {
         if (schema.TryGetProperty("$ref", out var reference))

@@ -10,6 +10,8 @@
     <EmbeddedResource Include="../../contracts/EStudy.Api.v2.json" LogicalName="EStudy.Http.json" />
     <ProjectReference Include="../EStudy.Application/EStudy.Application.csproj" />
     <ProjectReference Include="../EStudy.Infrastructure/EStudy.Infrastructure.csproj" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
