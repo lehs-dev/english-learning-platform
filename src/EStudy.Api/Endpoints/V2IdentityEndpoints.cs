@@ -156,7 +156,7 @@ internal static class V2IdentityEndpoints
             snapshot.EmailVerified,
             snapshot.AccountKind == "Learner" && !snapshot.Onboarded,
             snapshot.EmailVerified
-                ? snapshot.Onboarded
+                ? snapshot.Onboarded || snapshot.AccountKind != "Learner"
                     ? snapshot.AccountKind switch
                     {
                         "Teacher" => "Teach",

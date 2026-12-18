@@ -82,14 +82,15 @@ public static class PlatformRegistration
     )
     {
         services.AddPlatform(connection);
-        services.AddHttpContextAccessor();
+        services
+            .AddIdentityCore<IdentityUser<Guid>>()
+            .AddDefaultTokenProviders();
         services.AddDataProtection().SetApplicationName("EStudy.V2");
         services.AddSingleton(SmtpSettings.Read(config, environment));
         services.AddScoped<SmtpConfirmationDelivery>();
         services.AddScoped<IConfirmationDelivery>(provider =>
             provider.GetRequiredService<SmtpConfirmationDelivery>()
         );
-        services.AddSingleton<IIdentityTokenCodec, IdentityTokenCodec>();
         services.AddScoped<V2IdentityService>();
         return services;
     }

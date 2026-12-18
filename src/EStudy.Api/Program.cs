@@ -40,7 +40,8 @@ else
         builder.Environment
     );
 builder.Services.AddSingleton(new CourseTuitionPolicy(Enabled: !localDemo));
-builder.Services.AddScoped<CurrentAccount>();
+if (!platformRuntime)
+    builder.Services.AddScoped<CurrentAccount>();
 builder.Services.AddAuthorization();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi(OpenApiGeneration.Configure);
@@ -71,7 +72,10 @@ if (localDemo)
     app.Use(LocalDemoHost.RequireLoopback);
 
 app.Services.ValidateIdentityStartup();
-if (app.Configuration.GetValue<bool>("LocalDemo:SeedOnStartup"))
+if (
+    !platformRuntime
+    && app.Configuration.GetValue<bool>("LocalDemo:SeedOnStartup")
+)
     await DemoBootstrap.RunAsync(app.Services, reset: false);
 
 app.UseExceptionHandler(errors => errors.Run(ApiErrors.HandleAsync));
