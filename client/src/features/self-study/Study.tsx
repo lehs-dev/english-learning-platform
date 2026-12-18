@@ -1,16 +1,20 @@
-import { SaveSense } from './SaveWord';
-import { useState, useEffect } from 'react';
+import { StudyCard } from './StudyCard';
+import { LessonLookup, WordTokens } from './WordSearch';
+import { AnswerPanel, type StudyAction } from './AnswerPanel';
+import { Reading } from './Reading';
+import { LessonMedia } from './LessonMedia';
+import { SkillArt } from '../../shared/ui/SkillArt';
+import { useRef, useState, useEffect } from 'react';
 import { useCommand, useQuery } from '../../shared/api/useQuery';
-import { urlFor, type Schema } from '../../shared/api/v2';
+import { type Schema } from '../../shared/api/v2';
 import { go } from '../../shared/navigation/useHashRoute';
-import { Remote, Status, fields } from '../../shared/ui/Remote';
+import { Remote, Status } from '../../shared/ui/Remote';
 import { Document } from '../../shared/ui/Document';
-import { Recorder } from '../../shared/media/Recorder';
 import { Device } from './Device';
 import { Comments } from '../courses/Classroom';
 import { modes } from '../learner/Library';
 import { useSummaryData } from '../learner/Notebook';
-import { Xp } from '../learner/Plan';
+import { Xp, nextTask, taskLink } from '../learner/Plan';
 type Props = { id: string; resume: boolean; params: URLSearchParams };
 export function Study(props: Props) {
   return (
@@ -77,7 +81,6 @@ function Attempt({
     </Remote>
   );
 }
-type Action<T> = T extends unknown ? Omit<T, 'expectedStamp'> : never;
 function Runner({
   initial,
   reload,
@@ -89,7 +92,7 @@ function Runner({
 }) {
   const summary = useSummaryData();
   const [r, set] = useState(initial.attempt),
-    [parallel, toggle] = useState(false);
+    [term, lookup] = useState<string>();
   const [result, mark] = useState<Record<string, Schema['AttemptReceipt']>>({});
   const job = useCommand(),
     { mode, enrollmentId, intent } = initial;
@@ -103,7 +106,7 @@ function Runner({
     blocks.find(b => b.sortNo === r.cursorNo) ??
     blocks[0];
   const back = classId ? '#/khoa-hoc/' + classId : '#/';
-  function act(action: Action<Schema['ActionInput']>) {
+  function act(action: StudyAction) {
     job.run(
       'actOnAttempt',
       {
@@ -151,297 +154,291 @@ function Runner({
       }
     );
   }
-  const media = (b: Schema['BlockView']) =>
-    b.assetId
-      ? urlFor('getAttemptAsset', {
-          attemptId: r.attemptId,
-          assetId: b.assetId,
-        })
-      : undefined;
-  const feedback = x && result[x.blockId];
-  const canShow = !test || finished;
-  const correct = feedback?.isCorrect ?? x?.isCorrect;
+  const position = blocks.indexOf(x);
+  const canLookup = (!test || finished) && !enrollmentId;
+  const find = canLookup ? lookup : undefined;
+  const isRead = mode === 'Read';
+  const question = x && ['Quiz', 'Typing', 'Translation'].includes(x.kind);
+  const speaking = mode === 'Shadowing' || mode === 'ListenSpeak';
+  // Keep a self-study video mounted when its associated questions enter the workspace.
+  const movie =
+    !enrollmentId && x?.kind === 'Quiz'
+      ? blocks
+          .slice(0, position)
+          .reverse()
+          .find(b => b.kind === 'Video')
+      : x?.kind === 'Video'
+        ? x
+        : undefined;
+  const theme = movie
+    ? ['Video', 'pink']
+    : speaking
+      ? ['Pronunciation', 'aqua']
+      : isRead || x?.kind === 'Translation'
+        ? ['Reading', 'mint']
+        : x?.kind === 'Typing'
+          ? ['Typing', 'sky']
+          : x?.kind === 'Card'
+            ? ['Vocabulary', 'lilac']
+            : ['Grammar', 'peach'];
+  const next = blocks[position + 1];
+  const nextButton = useRef<HTMLButtonElement>(null);
+  const receipt = x && result[x.blockId];
+  useEffect(() => {
+    if (
+      active &&
+      x?.done &&
+      next &&
+      !job.busy &&
+      receipt?.stamp === r.stamp &&
+      (test || x.isCorrect !== false)
+    )
+      nextButton.current?.focus({ preventScroll: true });
+  }, [active, x, next, job.busy, receipt, r.stamp, test]);
+  const task =
+    finished &&
+    !enrollmentId &&
+    nextTask(summary?.day.value?.tasks.filter(t => t.lessonId !== r.lessonId));
+  function move(blockId: string) {
+    if (finished) selectBlock(blockId);
+    else if (active && !job.busy) act({ kind: 'Navigate', blockId });
+  }
+  const done = blocks.filter(b => b.done).length;
+  const outcome = (b: Schema['BlockView']) =>
+    !b.done
+      ? ''
+      : (!test || finished) && b.isCorrect === false
+        ? ' · Sai'
+        : ' ✓';
   return (
     <>
-      <section className="paper study-page">
-        <div className="bar">
+      <section
+        className={'paper study-page ' + theme[1]}
+        aria-busy={job.busy}
+      >
+        <header className="lesson-header">
           <a href={back}>← Quay lại</a>
-          <small>
+          <strong>
             {enrollmentId
               ? 'Bài học trên lớp'
-              : initial.countsForStudy
-                ? 'Tự học'
-                : 'Luyện tập'}{' '}
+              : test
+                ? 'Kiểm tra'
+                : initial.countsForStudy
+                  ? 'Tự học'
+                  : 'Luyện tập'}{' '}
             · {modes[mode]}
-          </small>
-        </div>
-        <div className="bar">
-          <h1>{initial.title}</h1>
-          {r.scorePct != null && !enrollmentId && canShow && (
+          </strong>
+          {canLookup && <button onClick={() => lookup('')}>Tra từ</button>}
+        </header>
+        <div className="bar lesson-title">
+          <h1>
+            <SkillArt kind={theme[0]} />
+            {initial.title}
+          </h1>
+          {!enrollmentId && (!test || finished) && r.scorePct != null && (
             <strong>Điểm {r.scorePct}%</strong>
           )}
         </div>
-        {x && blocks.length > 1 && mode !== 'Read' && (
-          <div className="bar study-position">
-            <small>
-              Phần {blocks.indexOf(x) + 1} / {blocks.length}
-            </small>
-            <progress
-              aria-label="Vị trí trong bài"
-              value={blocks.indexOf(x) + 1}
-              max={blocks.length}
-            />
+        {finished && (
+          <div
+            className="lesson-summary"
+            role="status"
+          >
+            <div>
+              <strong>✓ Đã hoàn thành</strong>
+              {!!done && <span>{done} phần đã ghi nhận</span>}
+            </div>
+            {!enrollmentId && <b>+{r.xpAwarded} XP</b>}
+            {task && (
+              <a
+                className="action"
+                href={taskLink(task)}
+              >
+                Tiếp theo · {task.title} →
+              </a>
+            )}
           </div>
         )}
-        {finished && (
-          <p role="status">
-            ✓ Đã hoàn thành{' '}
-            {enrollmentId
-              ? ''
-              : r.xpAwarded > 0
-                ? '· +' + r.xpAwarded + ' XP'
-                : ''}
-          </p>
-        )}
-        {r.state === 'Paused' && (
-          <button onClick={() => act({ kind: 'Resume' })}>Tiếp tục học</button>
-        )}
-        {mode === 'Read' ? (
-          <>
-            <button onClick={() => toggle(!parallel)}>
-              {parallel ? 'Xem từng câu' : 'Xem hai cột'}
+        {!x && <p>Chưa có nội dung để hiển thị.</p>}
+        {r.state === 'Paused' ? (
+          <div className="exercise">
+            <h2>Đã tạm dừng</h2>
+            <p>Chỉ phần đã nộp được giữ lại.</p>
+            <button
+              className="primary"
+              disabled={job.busy}
+              onClick={() => act({ kind: 'Resume' })}
+            >
+              Tiếp tục học
             </button>
-            {blocks.map(b => (
-              <article key={b.blockId}>
-                {b.markdown ? (
-                  <Document text={b.markdown} />
-                ) : parallel ? (
-                  <div className="split">
-                    <p>{b.textEn}</p>
-                    <p>{b.textVi}</p>
-                  </div>
-                ) : (
-                  <details>
-                    <summary>{b.textEn}</summary>
-                    <p>{b.textVi}</p>
-                  </details>
-                )}
-              </article>
-            ))}
-          </>
+          </div>
+        ) : isRead ? (
+          <Reading
+            blocks={blocks}
+            lookup={find}
+          />
         ) : (
           x && (
             <>
-              <div className="bar parts">
-                {blocks.map((b, i) => (
-                  <button
-                    key={b.blockId}
-                    disabled={job.busy || (!active && !finished)}
-                    aria-pressed={b === x}
-                    onClick={() =>
-                      finished
-                        ? selectBlock(b.blockId)
-                        : act({ kind: 'Navigate', blockId: b.blockId })
-                    }
-                  >
-                    Phần {i + 1}
-                    {b.done || result[b.blockId]?.isCorrect != null ? ' ✓' : ''}
-                  </button>
-                ))}
-              </div>
-              <article
-                key={x.blockId}
-                className="exercise"
-              >
-                {x.kind === 'Typing' && (
-                  <small>
-                    {mode === 'Dictation'
-                      ? 'Nghe rồi gõ lại bằng tiếng Anh.'
-                      : 'Gõ từ, cụm từ hoặc câu tương ứng bằng tiếng Anh.'}
-                  </small>
-                )}
-                {x.markdown && <Document text={x.markdown} />}
-                {x.assetId &&
-                  (x.kind === 'Video' ? (
-                    <video
-                      controls
-                      src={media(x)}
-                    />
-                  ) : (
-                    <audio
-                      controls
-                      src={media(x)}
-                    />
-                  ))}
-                {x.textEn &&
-                  (canShow ||
-                    !['Translation', 'Typing'].includes(x.kind) ||
-                    mode === 'EnVi') && <h2>{x.textEn}</h2>}
-                {mode !== 'Dictation' &&
-                  x.textVi &&
-                  (canShow || x.kind !== 'Translation' || mode !== 'EnVi') &&
-                  (x.kind === 'Card' ? (
-                    <details>
-                      <summary>Xem nghĩa</summary>
-                      {x.textVi}
-                    </details>
-                  ) : (
-                    <h2>{x.textVi}</h2>
-                  ))}
-                {!enrollmentId &&
-                  canShow &&
-                  x.kind === 'Card' &&
-                  x.senseId &&
-                  x.textEn && (
-                    <SaveSense
-                      headword={x.textEn}
-                      senseId={x.senseId}
-                    />
-                  )}
-                {['ListenSpeak', 'Shadowing'].includes(mode) && <Recorder />}
-                {active &&
-                  ['Quiz', 'Typing', 'Translation'].includes(x.kind) && (
-                    <form
-                      autoComplete="off"
-                      onSubmit={e => {
-                        const get = fields(e);
-                        if (x.choices.length)
-                          act({
-                            kind: 'Answer',
-                            blockId: x.blockId,
-                            choiceNo: Number(get('choice')),
-                          });
-                        else if (get('answer'))
-                          act({
-                            kind: 'Answer',
-                            blockId: x.blockId,
-                            answerText: get('answer'),
-                          });
-                      }}
-                    >
-                      {x.choices.length ? (
-                        x.choices.map(c => (
-                          <label
-                            key={c.choiceNo}
-                            className="option"
-                          >
-                            <input
-                              type="radio"
-                              value={c.choiceNo}
-                              name="choice"
-                              required
-                            />
-                            {c.label}
-                          </label>
-                        ))
-                      ) : (
-                        <label>
-                          Câu trả lời
-                          <input
-                            name="answer"
-                            autoComplete="off"
-                            required
-                            placeholder="Nhập câu trả lời…"
-                          />
-                        </label>
-                      )}
-                      <div className="bar">
-                        <button
-                          className="primary"
-                          disabled={job.busy}
-                        >
-                          Nộp câu
-                        </button>
-                        {!test && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={job.busy}
-                              onClick={() =>
-                                act({ kind: 'Hint', blockId: x.blockId })
-                              }
-                            >
-                              Gợi ý
-                            </button>
-                            <button
-                              type="button"
-                              disabled={job.busy}
-                              onClick={() =>
-                                act({ kind: 'Reveal', blockId: x.blockId })
-                              }
-                            >
-                              Xem lời giải
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </form>
-                  )}
-                {active &&
-                  (x.kind === 'Card' || (x.kind === 'Sound' && x.required)) && (
-                    <button
-                      disabled={job.busy}
-                      onClick={() =>
-                        act({ kind: 'Progress', blockId: x.blockId })
-                      }
-                    >
-                      {x.kind === 'Card' ? 'Đã xem thẻ' : 'Đã luyện âm'}
-                    </button>
-                  )}
-                {finished &&
-                  x.choices.map(c => (
-                    <p key={c.choiceNo}>
-                      {x.choiceNo === c.choiceNo ? '✓ ' : ''}
-                      {c.label}
-                    </p>
-                  ))}
-                {x.answerText && <p>Đã nộp · {x.answerText}</p>}
-                {canShow ? (
-                  <div
-                    className={
-                      correct == null
-                        ? ''
-                        : correct
-                          ? 'answer-good'
-                          : 'answer-retry'
-                    }
-                    aria-live="polite"
-                  >
+              {blocks.length > 1 && (
+                <div className="part-index">
+                  <div className="bar study-position">
                     <b>
-                      {correct == null
-                        ? ''
-                        : correct
-                          ? 'Chính xác!'
-                          : 'Chưa đúng.'}
-                    </b>{' '}
-                    {feedback?.feedback} {feedback?.solution ?? x.solution}{' '}
-                    {x.explanation}
+                      Phần {position + 1} / {blocks.length}
+                    </b>
+                    <progress
+                      aria-label="Vị trí trong bài"
+                      value={position + 1}
+                      max={blocks.length}
+                    />
+                    {blocks.length > 6 && (
+                      <select
+                        aria-label="Mục lục bài học"
+                        value={x.blockId}
+                        disabled={job.busy || (!active && !finished)}
+                        onChange={e => move(e.target.value)}
+                      >
+                        {blocks.map((b, i) => (
+                          <option
+                            key={b.blockId}
+                            value={b.blockId}
+                          >
+                            Phần {i + 1}
+                            {outcome(b)}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
-                ) : (
-                  feedback && <p role="status">Đã nộp câu</p>
+                  {blocks.length <= 6 && (
+                    <div className="bar parts">
+                      {blocks.map((b, i) => (
+                        <button
+                          key={b.blockId}
+                          disabled={job.busy || (!active && !finished)}
+                          aria-pressed={b === x}
+                          onClick={() => move(b.blockId)}
+                        >
+                          Phần {i + 1}
+                          {outcome(b)}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className={'lesson-space' + (movie ? ' with-movie' : '')}>
+                {movie && (
+                  <LessonMedia
+                    key={movie.blockId}
+                    block={movie}
+                    attemptId={r.attemptId}
+                    shortcut={x === movie || !x.assetId}
+                  />
                 )}
-              </article>
+                <article
+                  key={x.blockId}
+                  className="exercise"
+                  data-kind={x.kind}
+                >
+                  {x.markdown && <Document text={x.markdown} />}
+                  {x.kind === 'Video' && <h2>Nghe và xem video</h2>}
+                  {(x.kind === 'Sound' ||
+                    (x.kind !== 'Video' && x.assetId)) && (
+                    <LessonMedia
+                      block={x}
+                      attemptId={r.attemptId}
+                      speaking={speaking}
+                    />
+                  )}
+                  {x.kind === 'Card' ? (
+                    <StudyCard
+                      block={x}
+                      deep={mode === 'Deep'}
+                      allowLookup={canLookup}
+                      finished={finished}
+                    />
+                  ) : question ? (
+                    <AnswerPanel
+                      block={x}
+                      busy={job.busy}
+                      test={test}
+                      finished={finished}
+                      act={act}
+                      feedback={receipt}
+                      mode={mode}
+                      lookup={find}
+                    />
+                  ) : (
+                    <>
+                      {x.textEn && (
+                        <h2 lang="en">
+                          {find ? (
+                            <WordTokens
+                              text={x.textEn}
+                              lookup={find}
+                            />
+                          ) : (
+                            x.textEn
+                          )}
+                        </h2>
+                      )}
+                      {x.textVi && <p>{x.textVi}</p>}
+                    </>
+                  )}
+                  {x.kind === 'Video' && next?.kind === 'Quiz' && (
+                    <p>
+                      Chuyển sang phần tiếp theo để trả lời câu hỏi về video.
+                    </p>
+                  )}
+                  {active &&
+                    (x.kind === 'Card' ||
+                      (x.kind === 'Sound' && x.required)) && (
+                      <button
+                        className="primary"
+                        disabled={job.busy || x.done}
+                        onClick={() =>
+                          act({ kind: 'Progress', blockId: x.blockId })
+                        }
+                      >
+                        {x.done
+                          ? '✓ Đã ghi nhận'
+                          : x.kind === 'Card'
+                            ? 'Đã xem thẻ'
+                            : 'Đã luyện âm'}
+                      </button>
+                    )}
+                </article>
+              </div>
             </>
           )
         )}
         <Status job={job} />
         {active && (
-          <div className="bar">
+          <footer className="bar lesson-footer">
             <button
               disabled={job.busy}
               onClick={() => act({ kind: 'Pause' })}
             >
               Tạm dừng
             </button>
-            {x && blocks.indexOf(x) + 1 < blocks.length && mode !== 'Read' && (
+            {position > 0 && !isRead && (
               <button
                 disabled={job.busy}
-                onClick={() =>
-                  act({
-                    kind: 'Navigate',
-                    blockId: blocks[blocks.indexOf(x) + 1].blockId,
-                  })
-                }
+                onClick={() => move(blocks[position - 1].blockId)}
+              >
+                ← Phần trước
+              </button>
+            )}
+            {next && !isRead && (
+              <button
+                ref={nextButton}
+                className={r.canComplete ? '' : 'primary'}
+                disabled={job.busy}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && e.repeat) e.preventDefault();
+                }}
+                onClick={() => move(next.blockId)}
               >
                 Phần tiếp theo →
               </button>
@@ -455,7 +452,13 @@ function Runner({
                 Hoàn thành
               </button>
             )}
-          </div>
+          </footer>
+        )}
+        {term !== undefined && canLookup && (
+          <LessonLookup
+            term={term}
+            close={() => lookup(undefined)}
+          />
         )}
         {finished && (
           <div className="bar">

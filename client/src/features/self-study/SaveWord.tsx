@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import type { Schema } from '../../shared/api/v2';
 import { useAccount } from '../../shared/api/session';
 import { useCollection } from '../../shared/api/useCollection';
 import { useCommand, useQuery } from '../../shared/api/useQuery';
@@ -55,11 +56,13 @@ export function SaveWord({ wordId }: { wordId: string }) {
 export function SaveSense({
   headword,
   senseId,
+  details,
 }: {
   headword: string;
   senseId: string;
+  details?: (word: Schema['Word'], sense: Schema['Sense']) => ReactNode;
 }) {
-  const [open, show] = useState(false);
+  const [open, show] = useState(!!details);
   const words = useQuery(
     'searchDictionary',
     open ? { query: { q: headword, direction: 'EnVi' } } : null
@@ -79,15 +82,18 @@ export function SaveSense({
       {() =>
         match ? (
           <Remote data={word}>
-            {entry =>
-              entry.groups.some(g =>
-                g.senses.some(s => s.senseId === senseId)
-              ) ? (
-                <SaveWord wordId={entry.wordId} />
-              ) : (
-                fallback
-              )
-            }
+            {entry => {
+              const sense = entry.groups
+                .flatMap(g => g.senses)
+                .find(s => s.senseId === senseId);
+              if (!sense) return fallback;
+              return (
+                <>
+                  {details?.(entry, sense)}
+                  <SaveWord wordId={entry.wordId} />
+                </>
+              );
+            }}
           </Remote>
         ) : (
           fallback
