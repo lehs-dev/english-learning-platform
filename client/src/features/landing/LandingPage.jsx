@@ -1,3 +1,4 @@
+import { FeedbackMark } from '../../shared/ui/FeedbackMark';
 import { trialSteps, trialNotes } from './trialContent';
 import { useRef, useState, useEffect } from 'react';
 import {
@@ -150,7 +151,8 @@ function Trial({ sentences, open }) {
       </div>
       {complete ? (
         <>
-          <div className="trial-paper">
+          <div className="trial-paper trial-end">
+            <SkillArt kind="Progress" />
             <h2
               ref={heading}
               tabIndex={-1}
@@ -233,6 +235,10 @@ function Trial({ sentences, open }) {
                   : 'Gõ câu trả lời tại đây…'
               }
               onKeyDown={e => {
+                if (e.key === 'Enter' && e.repeat) {
+                  e.preventDefault();
+                  return;
+                }
                 if (
                   !guided ||
                   e.nativeEvent.isComposing ||
@@ -277,10 +283,13 @@ function Trial({ sentences, open }) {
               aria-live="polite"
             >
               {feedback === 'correct' ? (
-                <strong>✓ Chính xác! {pair[0]}</strong>
+                <strong>
+                  <FeedbackMark /> Chính xác! {pair[0]}
+                </strong>
               ) : feedback === 'retry' ? (
-                <span>
-                  Chưa đúng. Sửa lại rồi nhấn Enter hoặc sang câu tiếp.
+                <span className="try-again">
+                  <FeedbackMark correct={false} /> Chưa đúng. Sửa lại rồi nhấn
+                  Enter.
                 </span>
               ) : (
                 <span>Học thử không cần tài khoản</span>
@@ -563,6 +572,7 @@ export default function LandingPage({
         e.key === 'Enter' &&
         !e.isComposing &&
         !e.defaultPrevented &&
+        !document.querySelector('dialog[open]') &&
         e.target === document.body &&
         window.scrollY < 200
       ) {

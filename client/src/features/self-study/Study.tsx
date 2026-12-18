@@ -1,3 +1,4 @@
+import { FeedbackMark } from '../../shared/ui/FeedbackMark';
 import { StudyCard } from './StudyCard';
 import { LessonLookup, WordTokens } from './WordSearch';
 import { AnswerPanel, type StudyAction } from './AnswerPanel';
@@ -247,7 +248,9 @@ function Runner({
             role="status"
           >
             <div>
-              <strong>✓ Đã hoàn thành</strong>
+              <strong>
+                <FeedbackMark /> Đã hoàn thành
+              </strong>
               {!!done && <span>{done} phần đã ghi nhận</span>}
             </div>
             {!enrollmentId && <b>+{r.xpAwarded} XP</b>}

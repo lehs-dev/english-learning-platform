@@ -149,25 +149,6 @@
 .trial-guide > p b {
   font-size: inherit;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .trial-notebook form .trial-paper {
-    animation: trial-in 0.2s ease-out;
-  }
-  @keyframes trial-in {
-    from {
-      transform: translateX(6px);
-      opacity: 0.75;
-    }
-  }
-  .trial-guide button[data-status='match'] {
-    animation: trial-check 0.22s ease-out;
-  }
-  @keyframes trial-check {
-    50% {
-      transform: translateY(-4px);
-    }
-  }
-}
 @media (max-width: 660px) {
   .trial-notebook > .skill-art {
     width: 74px;
@@ -195,5 +176,155 @@
   }
   .trial-heading small {
     font-size: 11px;
+  }
+}
+.trial-notebook:has([data-feedback='correct']) .trial-paper input {
+  color: #1d624c;
+  border-color: #409b75;
+  background: #f3fcf5;
+  box-shadow: 0 0 0 3px #dff2e7;
+}
+.trial-notebook:has([data-feedback='retry']) .trial-paper input {
+  color: #833e22;
+  border-color: #cc7b52;
+  background: #fff8f3;
+  box-shadow: 0 0 0 3px #fbe7da;
+}
+.trial-notebook:has([data-feedback='correct']) .trial-submit {
+  background: #146954;
+  border-color: #146954;
+}
+.trial-notebook:has([data-feedback='correct']) .trial-progress i {
+  background: #289975;
+}
+.trial-notebook .trial-end {
+  padding: 32px 20px;
+}
+.trial-end .skill-art {
+  width: 124px;
+}
+.trial-end p {
+  font-weight: 600;
+  color: #325c54;
+}
+.trial-notebook .trial-feedback .study-diff {
+  margin-top: 9px;
+}
+.trial-paper .trial-guide button[data-status='partial'] {
+  border-color: #dbac49;
+  background: #fff7dc;
+  color: #765014;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .estudy-landing .highlight-estudy {
+    background-repeat: no-repeat;
+    animation: ink-sweep 0.46s 0.25s cubic-bezier(0.25, 0.7, 0.23, 1) backwards;
+  }
+  @keyframes ink-sweep {
+    from {
+      background-size: 0% 100%;
+    }
+    to {
+      background-size: 100% 100%;
+    }
+  }
+  .trial-notebook > .skill-art {
+    animation: train-arrive 0.66s 0.12s cubic-bezier(0.2, 0.8, 0.22, 1)
+      backwards;
+  }
+  @keyframes train-arrive {
+    from {
+      opacity: 0;
+      transform: translate(-38px, -4px) rotate(1deg);
+    }
+    65% {
+      opacity: 1;
+      transform: translate(3px, 0) rotate(7deg);
+    }
+  }
+  .trial-notebook .trial-paper,
+  .trial-notebook .trial-end {
+    animation: trial-in 0.28s cubic-bezier(0.19, 0.86, 0.3, 1);
+  }
+  @keyframes trial-in {
+    from {
+      transform: translateX(9px);
+      opacity: 0.45;
+    }
+  }
+  .trial-guide button[data-status='match'] i {
+    animation: trial-check 0.27s cubic-bezier(0.15, 0.8, 0.32, 1.5);
+  }
+  @keyframes trial-check {
+    from {
+      transform: scale(0.4) rotate(-22deg);
+      opacity: 0.15;
+    }
+  }
+  .trial-guide button[data-status='revise'] i {
+    animation: trial-revise 0.2s ease-out;
+  }
+  .trial-notebook:has([data-feedback='retry']) .trial-paper input {
+    animation: trial-revise 0.26s ease-out;
+  }
+  @keyframes trial-revise {
+    25% {
+      transform: translateX(-4px);
+    }
+    60% {
+      transform: translateX(3px);
+    }
+  }
+  .trial-notebook
+    .trial-feedback[data-feedback]:not([data-feedback=''])
+    > :is(strong, .try-again),
+  .trial-notebook .study-diff,
+  .trial-notebook .trial-feedback p {
+    animation: response-in 0.21s ease-out;
+  }
+  @keyframes response-in {
+    from {
+      transform: translateY(4px);
+      opacity: 0.25;
+    }
+  }
+  .trial-notebook:has([data-feedback='correct']) > .skill-art .skill-drawing {
+    animation: train-step 0.48s ease-out;
+  }
+  @keyframes train-step {
+    28% {
+      transform: translateX(-7px);
+    }
+    64% {
+      transform: translateX(5px);
+    }
+  }
+  .trial-end .skill-art {
+    transform-origin: 50% 85%;
+    animation: award-in 0.48s cubic-bezier(0.18, 0.88, 0.27, 1.26);
+  }
+  @keyframes award-in {
+    from {
+      transform: rotate(-12deg) scale(0.61);
+      opacity: 0;
+    }
+  }
+  .trial-actions button,
+  .trial-paper input {
+    transition:
+      background-color 0.18s,
+      box-shadow 0.18s,
+      border-color 0.18s,
+      transform 0.18s;
+  }
+  .trial-actions .trial-submit:enabled:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 3px #194d48,
+      0 6px 12px -5px #23695b80;
+  }
+  .trial-actions .trial-submit:enabled:active {
+    transform: translateY(1px);
+    box-shadow: none;
   }
 }

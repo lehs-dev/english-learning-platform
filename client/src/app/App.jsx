@@ -220,6 +220,7 @@ import '../styles/access.css';
 import '../styles/wordLookup.css';
 import '../styles/lessonNotebook.css';
 import '../styles/guestStudy.css';
+import '../styles/feedback.css';
 export function App() {
   return import.meta.env.VITE_API_VERSION === '1' ? <Demo /> : <Workspace />;
 }

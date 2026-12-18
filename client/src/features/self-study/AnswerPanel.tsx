@@ -1,3 +1,4 @@
+import { FeedbackMark } from '../../shared/ui/FeedbackMark';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Schema } from '../../shared/api/v2';
 import { diffAnswerWords } from '../../shared/formatting/answerText';
@@ -314,6 +315,7 @@ export function AnswerPanel({
             }
           >
             <strong>
+              {correct != null && <FeedbackMark correct={correct} />}
               {correct == null
                 ? 'Đã nộp câu'
                 : correct

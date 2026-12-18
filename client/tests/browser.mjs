@@ -75,12 +75,18 @@ try {
       await page.locator('.trial-guide [data-status="revise"]').waitFor();
       await trial.press('Enter');
       await visible('Chưa đúng');
+      await page
+        .locator('.trial-feedback .feedback-mark[data-correct=false]')
+        .waitFor();
       await shot('guest-error');
       await trial.press('Backspace');
       await trial.pressSequentially('in');
       await page.locator('.trial-guide [data-status="match"]').waitFor();
       await trial.press('Enter');
       await visible('Chính xác!');
+      await page
+        .locator('.trial-feedback .feedback-mark[data-correct=true]')
+        .waitFor();
       await trial.press('Enter');
       await visible('chuyến tàu');
       await click('Ẩn câu mẫu');
@@ -115,6 +121,16 @@ try {
       await page.getByRole('searchbox').fill('set');
       await click('Tìm');
       await page.getByRole('link', { name: /set ·/ }).first().click();
+      await visible('He set his bag');
+      const entryURL = page.url();
+      await page
+        .getByRole('link', { name: 'Đăng nhập', exact: true })
+        .first()
+        .click();
+      await page.getByRole('dialog', { name: 'Đăng nhập' }).waitFor();
+      await page.goBack();
+      await page.getByRole('dialog').waitFor({ state: 'hidden' });
+      assert.equal(page.url(), entryURL);
       await visible('He set his bag');
       await page.goto(origin);
       await visible('Không cần tài khoản');

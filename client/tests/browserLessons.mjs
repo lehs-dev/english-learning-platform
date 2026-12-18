@@ -44,6 +44,7 @@ export async function lessons({ p, open, visible, button, fits }) {
   await field.fill('I am a doctor.');
   await field.press('Enter');
   await visible('Chưa đúng.');
+  await main.locator('.feedback-mark[data-correct=false]').waitFor();
   await main.locator('del').filter({ hasText: 'doctor' }).waitFor();
   await capture('typing-miss');
   await p.waitForFunction(
@@ -131,6 +132,7 @@ export async function lessons({ p, open, visible, button, fits }) {
   assert(await main.getByRole('radio').nth(1).isChecked());
   await key('Enter');
   await visible('Đã nộp câu');
+  assert.equal(await main.locator('.feedback-mark').count(), 0);
   assert(!/Chính xác|Chưa đúng|Điểm [0-9]/.test(await main.innerText()));
   await capture('test-blind');
   await button('Hoàn thành');

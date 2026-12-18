@@ -1,0 +1,80 @@
+.feedback-mark {
+  overflow: visible;
+  color: #238069;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  vertical-align: middle;
+}
+.feedback-mark[data-correct='false'] {
+  color: #bd5d29;
+}
+.mark-rays {
+  opacity: 0;
+  transform-origin: 16px 16px;
+}
+.trial-feedback :is(strong, .try-again),
+.study-page :is(.answer-good, .answer-retry, .lesson-summary) strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trial-feedback :is(strong, .try-again) {
+  justify-content: center;
+}
+.trial-feedback .try-again {
+  font-weight: 600;
+}
+.trial-feedback .feedback-mark {
+  width: 21px;
+  height: 21px;
+}
+.desk .lesson-summary strong {
+  display: flex;
+}
+.desk .lesson-summary .feedback-mark {
+  height: 32px;
+  width: 32px;
+}
+.desk .lesson-summary strong + span {
+  padding-left: 42px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feedback-mark {
+    animation: mark-stamp 0.32s cubic-bezier(0.18, 0.8, 0.32, 1.32);
+  }
+  .feedback-mark .mark-stroke {
+    stroke-dasharray: 1;
+    animation: mark-draw 0.26s 0.08s ease-out backwards;
+  }
+  .mark-rays {
+    animation: mark-shine 0.42s 0.16s ease-out both;
+  }
+  @keyframes mark-stamp {
+    from {
+      transform: scale(0.48) rotate(-12deg);
+      opacity: 0.2;
+    }
+  }
+  @keyframes mark-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes mark-shine {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    32% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.34);
+    }
+  }
+}

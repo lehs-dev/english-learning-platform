@@ -703,21 +703,167 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .study-page
-    :is(.answer-good, .answer-retry, .answer-sent, .lesson-summary, .exercise),
-  .card-face[aria-expanded='true'] > span {
-    animation: lesson-in 0.19s ease-out;
+  .study-page .exercise {
+    animation: lesson-in 0.26s cubic-bezier(0.19, 0.82, 0.27, 1);
   }
   @keyframes lesson-in {
     from {
-      opacity: 0.7;
-      transform: translateY(4px);
+      opacity: 0.6;
+      transform: translateX(8px);
+    }
+  }
+  .study-page
+    :is(
+      .answer-good,
+      .answer-retry,
+      .answer-sent,
+      .answer-tip,
+      .lesson-summary,
+      .submitted-line
+    ) {
+    animation: result-arrive 0.26s cubic-bezier(0.16, 0.8, 0.24, 1);
+  }
+  @keyframes result-arrive {
+    from {
+      opacity: 0.45;
+      transform: translateY(6px);
+    }
+  }
+  .study-page .correction :is(del, ins) {
+    animation: correction-in 0.22s 0.1s ease-out backwards;
+  }
+  .study-page .correction ins {
+    animation-delay: 0.24s;
+  }
+  @keyframes correction-in {
+    from {
+      opacity: 0;
+      transform: translateX(-4px);
     }
   }
   .study-page .option,
-  .study-page .card-face {
+  .study-page .choice-result,
+  .study-page .card-face,
+  .study-page button:not(.word-token) {
     transition:
-      background-color 0.18s,
-      box-shadow 0.18s;
+      background-color 0.17s,
+      border-color 0.17s,
+      box-shadow 0.17s,
+      transform 0.17s;
+  }
+  .study-page .option:has(:checked) kbd {
+    animation: choice-tap 0.25s ease-out;
+  }
+  @keyframes choice-tap {
+    40% {
+      transform: scale(1.15);
+    }
+  }
+  .study-page .card-face[aria-expanded='true'] {
+    animation: card-turn 0.37s cubic-bezier(0.2, 0.69, 0.28, 1);
+  }
+  .study-page .card-face[aria-expanded='false']:focus-visible {
+    animation: card-return 0.3s cubic-bezier(0.2, 0.69, 0.28, 1);
+  }
+  @keyframes card-turn {
+    from {
+      transform: perspective(850px) rotateY(-70deg) scale(0.96);
+      opacity: 0.5;
+    }
+    72% {
+      transform: perspective(850px) rotateY(3deg);
+    }
+  }
+  @keyframes card-return {
+    from {
+      transform: perspective(850px) rotateY(55deg);
+      opacity: 0.5;
+    }
+  }
+  .lesson-flashcard .card-notes,
+  .due-card details[open] > :not(summary) {
+    animation: result-arrive 0.23s 0.08s ease-out backwards;
+  }
+  .study-page .reading-notes .read-row details[open] p {
+    animation: result-arrive 0.2s ease-out;
+  }
+  .study-page button:enabled:not(.word-token, .card-face):active {
+    transform: translateY(2px);
+    box-shadow: none;
+  }
+  .voice-recorder button[data-recording='true']:before {
+    animation: mic-pulse 1.45s ease-out infinite;
+  }
+  @keyframes mic-pulse {
+    0% {
+      box-shadow: 0 0 0 0 #c04f4255;
+    }
+    70%,
+    100% {
+      box-shadow: 0 0 0 7px #c04f4200;
+    }
+  }
+  .word-dialog[open] {
+    animation: lookup-arrive 0.22s cubic-bezier(0.19, 0.8, 0.24, 1);
+  }
+  @keyframes lookup-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.975);
+    }
+  }
+  .word-menu {
+    transform-origin: center top;
+    animation: menu-arrive 0.16s ease-out;
+  }
+  @keyframes menu-arrive {
+    from {
+      opacity: 0.3;
+      transform: scaleY(0.97);
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .notebook .skill-grid > a {
+    transition:
+      transform 0.23s,
+      box-shadow 0.22s;
+  }
+  .notebook .skill-grid > a:hover {
+    transform: translateY(-4px);
+    box-shadow:
+      inset 0 1px 0 #fffc,
+      0 13px 18px -10px #47342465;
+  }
+  .skill-grid .skill-drawing {
+    transition: transform 0.32s cubic-bezier(0.16, 0.9, 0.3, 1.4);
+    transform-origin: 95px 104px;
+  }
+  .skill-grid a:is(:hover, :focus-visible) .skill-drawing {
+    transform: translateY(-6px) rotate(-5deg);
+  }
+  .skill-grid a:nth-child(even):is(:hover, :focus-visible) .skill-drawing {
+    transform: translateY(-6px) rotate(5deg);
+  }
+  .skill-grid a:is(:hover, :focus-visible) .skill-spark {
+    animation: spark-gleam 0.45s ease-out;
+  }
+  @keyframes spark-gleam {
+    30% {
+      opacity: 0.24;
+    }
+    75% {
+      fill: #fc801d;
+    }
+  }
+  .study-page .primary:enabled:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px var(--edge);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-page :is(input, textarea, button),
+  .trial-paper input {
+    transition: none;
   }
 }
