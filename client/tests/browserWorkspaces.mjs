@@ -593,9 +593,19 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await visible('Chưa có dữ liệu');
     assert.equal(await p.getByText('Chào bạn 👋').count(), 0);
     await open('review');
-    const flip = p.locator('.due-card summary').first();
+    const flip = p.locator('.due-card .card-face').first();
+    await flip.press('3');
+    assert.equal(await p.locator('.rating-options').count(), 0);
     await flip.press('Space');
-    await p.locator('.due-card details[open]').waitFor();
+    await p.locator('.due-card .rating-options').first().waitFor();
+    await p.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter(a => a.effect.getTiming().iterations !== Infinity)
+          .map(a => a.finished.catch(() => {}))
+      )
+    );
     await learner.shot('review');
     await flip.press('3');
     await visible('Đã ôn · +2 XP');

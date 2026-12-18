@@ -129,7 +129,6 @@
 .study-page .answer-panel,
 .study-page .answer-panel form,
 .lesson-flashcard,
-.card-stack,
 .card-notes,
 .sense-detail,
 .answer-panel .prompt {
@@ -141,8 +140,7 @@
   text-align: center;
 }
 .prompt strong,
-.submitted-line > small,
-.lesson-flashcard .card-face small {
+.submitted-line > small {
   color: var(--accent);
   font-size: 13px;
   font-weight: 700;
@@ -345,56 +343,6 @@
   font-size: 18px;
   min-height: 126px;
 }
-.desk .lesson-flashcard {
-  max-width: 525px;
-  align-items: center;
-}
-.desk .card-stack {
-  gap: 22px;
-}
-.desk .lesson-flashcard label {
-  width: 100%;
-  font-size: 14px;
-}
-.desk .lesson-flashcard .card-face {
-  display: grid;
-  place-items: center;
-  gap: 12px;
-  font-size: 20px;
-  padding: 23px;
-  min-height: 198px;
-  width: 100%;
-  background: linear-gradient(155deg, #faf5ff, #e8ddfb);
-  border: 1px solid #c5b1e8;
-  border-radius: 18px;
-  box-shadow:
-    0 5px #d2bfe8,
-    0 11px #efe7f5;
-  color: #3e305a;
-}
-.desk .lesson-flashcard .card-face[aria-expanded='true'] {
-  background: #e8f5ec;
-  box-shadow:
-    0 5px #b2d9cd,
-    0 11px #e0f3ee;
-  border-color: #6aada1;
-}
-.card-face strong {
-  font-size: clamp(28px, 4vw, 48px);
-}
-.card-notes {
-  justify-items: center;
-  padding: 12px 0;
-}
-.sense-detail {
-  width: 100%;
-  font-size: 16px;
-}
-.lesson-flashcard blockquote {
-  margin: 0;
-  padding-left: 14px;
-  border-left: 4px solid var(--edge);
-}
 .desk .reading-notes {
   font-size: 17px;
   line-height: 1.75;
@@ -537,18 +485,6 @@
 }
 
 @media (min-width: 1040px) {
-  .desk .lesson-flashcard.expanded {
-    max-width: 940px;
-    width: 100%;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 34px;
-  }
-  .desk .lesson-flashcard.expanded .card-notes {
-    gap: 25px;
-    padding: 22px;
-    background: #f8f3fc;
-    border-radius: 16px;
-  }
   .desk .study-page .exercise .answer-panel.translation {
     max-width: none;
     grid-template-columns: 1fr 1fr;
@@ -692,15 +628,6 @@
   .desk .study-page .reading-notes .word-token {
     overflow-wrap: anywhere;
   }
-  .desk .study-page .card-face {
-    min-height: 140px;
-  }
-  .desk .study-page .card-face > span {
-    font-size: 16px;
-  }
-  .desk .study-page .card-notes {
-    padding: 0;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .study-page .exercise {
@@ -743,7 +670,6 @@
   }
   .study-page .option,
   .study-page .choice-result,
-  .study-page .card-face,
   .study-page button:not(.word-token) {
     transition:
       background-color 0.17s,
@@ -758,31 +684,6 @@
     40% {
       transform: scale(1.15);
     }
-  }
-  .study-page .card-face[aria-expanded='true'] {
-    animation: card-turn 0.37s cubic-bezier(0.2, 0.69, 0.28, 1);
-  }
-  .study-page .card-face[aria-expanded='false']:focus-visible {
-    animation: card-return 0.3s cubic-bezier(0.2, 0.69, 0.28, 1);
-  }
-  @keyframes card-turn {
-    from {
-      transform: perspective(850px) rotateY(-70deg) scale(0.96);
-      opacity: 0.5;
-    }
-    72% {
-      transform: perspective(850px) rotateY(3deg);
-    }
-  }
-  @keyframes card-return {
-    from {
-      transform: perspective(850px) rotateY(55deg);
-      opacity: 0.5;
-    }
-  }
-  .lesson-flashcard .card-notes,
-  .due-card details[open] > :not(summary) {
-    animation: result-arrive 0.23s 0.08s ease-out backwards;
   }
   .study-page .reading-notes .read-row details[open] p {
     animation: result-arrive 0.2s ease-out;

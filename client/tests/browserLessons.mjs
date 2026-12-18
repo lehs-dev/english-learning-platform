@@ -135,15 +135,56 @@ export async function lessons({ p, open, visible, button, fits }) {
     assert.equal(await face.getAttribute('aria-expanded'), 'false');
     if (mode === 'Deep') {
       const local = main.getByPlaceholder('Gõ thử, không chấm điểm');
+      const before = sent.length;
+      await local.pressSequentially('sxt');
+      assert.equal(await main.locator('.ink-line [data-ink]').count(), 0);
+      await local.press('Enter');
+      await main.locator('.ink-line [data-ink=slip]').waitFor();
+      assert.deepEqual(
+        await local.evaluate(e => [e.selectionStart, e.selectionEnd]),
+        [1, 2]
+      );
+      await capture('deep-spelling');
+      await key('e');
+      assert.equal(await local.inputValue(), 'set');
+      await visible('Khớp với thẻ');
+      await button('Viết lại');
+      assert.equal(await local.inputValue(), '');
+      assert(!sent.slice(before).some(r => r.includes('sxt')));
       await local.fill('set');
       assert.equal(await face.locator('strong').innerText(), '•••');
       await local.press('Enter');
       assert.equal(await face.locator('strong').innerText(), 'set');
     }
+    await capture(mode.toLowerCase() + '-front');
+    assert.equal(await main.locator('.sense-detail').count(), 0);
+    const actions = sent.length;
     await face.press('Space');
     await face.getByText('đặt', { exact: true }).waitFor();
-    if (mode === 'Deep') await main.locator('.sense-detail').waitFor();
+    await main.locator('.sense-detail').waitFor();
+    assert.equal(await face.getAttribute('aria-expanded'), 'true');
+    await main.getByRole('button', { name: 'Nghe set giọng US' }).waitFor();
+    await face.press('Space');
+    assert.equal(await face.getAttribute('aria-expanded'), 'false');
+    assert(!(await main.locator('.sense-detail').isVisible()));
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await face.click();
+    assert.equal(await face.getAttribute('aria-expanded'), 'true');
+    assert.equal(
+      await face.evaluate(el => el.getAnimations({ subtree: true }).length),
+      0
+    );
+    await p.emulateMedia({ reducedMotion: 'no-preference' });
     await capture(mode.toLowerCase());
+    assert(
+      !sent
+        .slice(actions)
+        .some(r => r.includes('Progress') || r.includes('Answer'))
+    );
+    assert.equal(
+      await face.locator('.card-back').getAttribute('aria-hidden'),
+      'false'
+    );
     await button('Đã xem thẻ');
     await visible('Đã ghi nhận');
     assert(await main.getByRole('button', { name: 'Hoàn thành' }).isEnabled());

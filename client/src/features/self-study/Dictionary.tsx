@@ -1,3 +1,4 @@
+import { FlipCard } from './FlipCard';
 import { partLabel } from './partLabel';
 import { WordSearch } from './WordSearch';
 import { Pronunciations } from './Pronunciations';
@@ -534,6 +535,70 @@ export function Dictionary({ id, page }: { id?: string; page: string }) {
     </>
   );
 }
+const ratings = ['Again', 'Hard', 'Good', 'Easy'] as const;
+
+function DueCard({
+  card,
+  busy,
+  rate,
+}: {
+  card: Schema['Card'];
+  busy: boolean;
+  rate: (value: (typeof ratings)[number]) => void;
+}) {
+  const [back, flip] = useState(false);
+  return (
+    <article
+      className="due-card"
+      onKeyDown={e => {
+        if (
+          !back ||
+          busy ||
+          e.repeat ||
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.nativeEvent.isComposing
+        )
+          return;
+        if (/^[1-4]$/.test(e.key)) {
+          e.preventDefault();
+          rate(ratings[Number(e.key) - 1]);
+        }
+      }}
+    >
+      <small>
+        Ôn đến hạn · Bậc {card.stage}
+        {card.dueAt && ' · ' + new Date(card.dueAt).toLocaleString('vi')}
+      </small>
+      <FlipCard
+        back={back}
+        turn={() => flip(!back)}
+        english={card.english}
+        vietnamese={card.vietnamese}
+      />
+      {back && (
+        <>
+          <div className="bar rating-options">
+            {ratings.map((rating, i) => (
+              <button
+                key={rating}
+                disabled={busy}
+                onClick={() => rate(rating)}
+              >
+                <kbd>{i + 1}</kbd> {['Quên', 'Khó', 'Nhớ', 'Dễ'][i]}
+              </button>
+            ))}
+          </div>
+          {card.wordId && (
+            <a href={'#/dictionary/' + card.wordId}>Xem tất cả nghĩa</a>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
 function Cards({ deckId, review }: { deckId?: string; review: boolean }) {
   const summaryData = useSummaryData();
   const [revision, set] = useState(0),
@@ -607,90 +672,59 @@ function Cards({ deckId, review }: { deckId?: string; review: boolean }) {
         render={c => {
           const path = { cardId: c.cardId },
             expectedStamp = c.stamp;
+          if (review)
+            return (
+              <DueCard
+                key={c.cardId}
+                card={c}
+                busy={job.busy}
+                rate={rating =>
+                  job.run(
+                    'reviewCard',
+                    { path, body: { rating, expectedStamp } },
+                    r => {
+                      summaryData?.xp.reload();
+                      job.notify('Đã ôn · +' + r.xpAwarded + ' XP');
+                      refresh();
+                    }
+                  )
+                }
+              />
+            );
           return (
-            <article
-              key={c.cardId}
-              className={review ? 'due-card' : ''}
-            >
-              {review && <small>Ôn đến hạn · Bậc {c.stage}</small>}
+            <article key={c.cardId}>
               <h2>{c.english}</h2>
               <small>{c.dueAt && new Date(c.dueAt).toLocaleString('vi')}</small>
-              <details
-                open={!review}
-                onKeyDown={e => {
-                  if (
-                    !review ||
-                    !e.currentTarget.open ||
-                    e.repeat ||
-                    e.altKey ||
-                    e.ctrlKey ||
-                    e.metaKey
-                  )
-                    return;
-                  if (/^[1-4]$/.test(e.key)) {
-                    e.preventDefault();
-                    e.currentTarget
-                      .querySelectorAll<HTMLButtonElement>('button')
-                      [Number(e.key) - 1]?.click();
-                  }
-                }}
-              >
-                <summary>{review ? 'Lật thẻ · Space' : 'Xem nghĩa'}</summary>
+              <details open>
+                <summary>Xem nghĩa</summary>
                 <p>{c.vietnamese}</p>
                 {c.wordId && (
                   <a href={'#/dictionary/' + c.wordId}>Xem tất cả nghĩa</a>
                 )}
-                {review && (
-                  <div className="bar">
-                    {(['Again', 'Hard', 'Good', 'Easy'] as const).map(
-                      (rating, i) => (
-                        <button
-                          disabled={job.busy}
-                          key={rating}
-                          onClick={() =>
-                            job.run(
-                              'reviewCard',
-                              { path, body: { rating, expectedStamp } },
-                              r => {
-                                summaryData?.xp.reload();
-                                job.notify('Đã ôn · +' + r.xpAwarded + ' XP');
-                                refresh();
-                              }
-                            )
-                          }
-                        >
-                          <kbd>{i + 1}</kbd> {['Quên', 'Khó', 'Nhớ', 'Dễ'][i]}
-                        </button>
-                      )
-                    )}
-                  </div>
-                )}
               </details>
-              {!review && (
-                <div className="bar">
-                  <button
-                    disabled={job.busy}
-                    onClick={() =>
-                      job.run(
-                        'pauseCard',
-                        {
-                          path,
-                          body: { expectedStamp, isPaused: !c.isPaused },
-                        },
-                        refresh
-                      )
-                    }
-                  >
-                    {c.isPaused ? 'Tiếp tục ôn' : 'Tạm dừng'}
-                  </button>
-                  <button
-                    disabled={job.busy}
-                    onClick={() => remove(c)}
-                  >
-                    Gỡ thẻ
-                  </button>
-                </div>
-              )}
+              <div className="bar">
+                <button
+                  disabled={job.busy}
+                  onClick={() =>
+                    job.run(
+                      'pauseCard',
+                      {
+                        path,
+                        body: { expectedStamp, isPaused: !c.isPaused },
+                      },
+                      refresh
+                    )
+                  }
+                >
+                  {c.isPaused ? 'Tiếp tục ôn' : 'Tạm dừng'}
+                </button>
+                <button
+                  disabled={job.busy}
+                  onClick={() => remove(c)}
+                >
+                  Gỡ thẻ
+                </button>
+              </div>
             </article>
           );
         }}

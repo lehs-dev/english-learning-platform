@@ -100,19 +100,6 @@
   border-radius: 15px;
   box-shadow: 0 4px #e3d8f6;
 }
-.desk .due-card details {
-  width: min(100%, 540px);
-}
-.due-card summary {
-  padding: 10px;
-  background: #eee6fa;
-  border-radius: 10px;
-  color: #573f83;
-}
-.due-card details p {
-  font-size: 18px;
-  margin-block: 12px;
-}
 .due-card .bar {
   margin-top: 14px;
 }

@@ -1,0 +1,355 @@
+/* Both faces share a grid cell. Only the inner sheet rotates. */
+.desk .study-page .exercise[data-kind='Card'] {
+  justify-content: flex-start;
+  padding-top: clamp(26px, 3vw, 42px);
+}
+.desk .lesson-flashcard {
+  width: min(100%, 560px);
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+}
+.desk button.card-face {
+  display: block;
+  padding: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 21px;
+  background: none;
+  box-shadow: none;
+  perspective: 1300px;
+  color: #473568;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.desk button.card-face:hover:enabled {
+  filter: none;
+}
+.desk button.card-face:focus-visible {
+  outline: 3px solid #8861c9;
+  outline-offset: 6px;
+}
+.turn-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  transform-style: preserve-3d;
+}
+.card-face[aria-expanded='true'] .turn-sheet {
+  transform: rotateY(180deg);
+}
+.card-side {
+  grid-area: 1/1;
+  position: relative;
+  min-height: clamp(238px, 30dvh, 326px);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 20px 28px;
+  border-radius: 20px;
+  border: 1px solid var(--rim);
+  background:
+    radial-gradient(#52467219 0.9px, transparent 1px) 0 0 / 12px 12px,
+    linear-gradient(149deg, #ffffffc9, transparent 65%),
+    var(--tint);
+  box-shadow:
+    0 5px 0 -1px var(--rim),
+    0 11px 0 -3px var(--tint),
+    0 18px 24px -17px #4d365562;
+  backface-visibility: hidden;
+  overflow-wrap: anywhere;
+}
+.card-front {
+  --rim: #c3afe7;
+  --tint: #ede4fd;
+  --stripe: #ffd488;
+}
+.card-back {
+  transform: rotateY(180deg);
+  --rim: #99cdbb;
+  --tint: #dff4eb;
+  --stripe: #99dacc;
+  color: #185949;
+}
+.card-side::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  right: 9%;
+  width: 70px;
+  height: 21px;
+  transform: rotate(6deg);
+  background:
+    repeating-linear-gradient(90deg, #ffffff35 0 2px, transparent 2px 7px),
+    var(--stripe);
+  opacity: 0.88;
+}
+.card-side::after {
+  content: '✦';
+  position: absolute;
+  left: 8%;
+  bottom: 13%;
+  color: #da9129;
+  font-size: 22px;
+  text-shadow: 13px -14px 0 #ffffff;
+}
+.desk .card-face .card-side small {
+  justify-self: start;
+  text-transform: uppercase;
+  color: inherit;
+  font-size: 11px;
+  letter-spacing: 0.11em;
+}
+.card-side strong,
+.card-meaning b {
+  font-size: clamp(36px, 4.1vw, 60px);
+  letter-spacing: -0.035em;
+  line-height: 1.22;
+  font-weight: 800;
+  max-width: 100%;
+  background: linear-gradient(var(--stripe), var(--stripe)) 0 92%/100% 0.19em
+    no-repeat;
+}
+.card-meaning {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  font-size: 20px;
+}
+.card-meaning b {
+  font-size: clamp(30px, 3.1vw, 46px);
+}
+.turn-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  background: #ffffffba;
+  border-radius: 24px;
+  padding: 6px 12px;
+}
+.desk .card-notes {
+  justify-items: stretch;
+  min-width: 0;
+  gap: 18px;
+}
+.desk .card-notes:has(> [hidden]:only-child),
+.desk .card-notes:empty {
+  display: none;
+}
+.desk .card-notes .sense-note:not([hidden]),
+.desk .card-notes .sense-detail,
+.desk .card-notes .recall {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  font-size: 15px;
+}
+.desk .sense-detail blockquote {
+  margin: 0;
+  border-left: 4px solid #a58bd3;
+  padding: 3px 12px;
+}
+.desk .sense-tags,
+.recall-tools,
+.recall-tools small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.desk .sense-tags b {
+  background: #eee5ff;
+  border-radius: 7px;
+  color: #583288;
+  padding: 3px 9px;
+  font-size: 13px;
+}
+.desk .sense-detail .pronunciation-row {
+  margin: 0;
+}
+.desk .recall-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.desk .card-notes .recall label {
+  font-size: 16px;
+  gap: 10px;
+}
+.desk .recall-tools small {
+  font-weight: 500;
+  font-size: 13px;
+}
+.recall-tools .feedback-mark {
+  width: 20px;
+  height: 20px;
+}
+.desk .card-notes .save-word {
+  justify-content: flex-start;
+}
+.desk .card-notes .save-word select {
+  min-width: 0;
+}
+.desk .card-notes:has(.sense-note:not([hidden])),
+.desk .lesson-flashcard.expanded .card-notes {
+  background: #f9f6fe;
+  padding: 16px 20px;
+  border: 1px solid #e3daf2;
+  border-radius: 16px;
+}
+.desk .sense-detail .pronunciation-row button {
+  margin-inline-start: 6px;
+}
+.desk .rows .due-card {
+  align-items: center;
+  gap: 18px;
+}
+.desk .due-card .card-face {
+  max-width: 460px;
+}
+.desk .due-card .card-side {
+  min-height: 212px;
+}
+.desk .due-card .rating-options {
+  width: min(100%, 520px);
+}
+.desk .rating-options button {
+  gap: 6px;
+}
+.desk .rating-options button:nth-child(1) {
+  background: #ffe6d8;
+  color: #863f22;
+}
+.desk .rating-options button:nth-child(3) {
+  background: #d9f1e7;
+  color: #235746;
+}
+.desk .rating-options button:nth-child(4) {
+  background: #e4eefb;
+  color: #214974;
+}
+@media (min-width: 1040px) {
+  .desk .study-page .exercise[data-kind='Card'] {
+    padding-block: 28px 20px;
+  }
+  .desk .lesson-flashcard:not(.expanded) {
+    width: min(100%, 860px);
+    justify-items: center;
+  }
+  .desk .lesson-flashcard:not(.expanded) .card-face {
+    max-width: 540px;
+  }
+  .desk .lesson-flashcard:not(.expanded) .card-side {
+    min-height: clamp(200px, 24dvh, 250px);
+    gap: 10px;
+    padding-block: 16px;
+  }
+  .desk .lesson-flashcard:not(.expanded) .card-notes {
+    width: 100%;
+    padding: 12px 18px;
+  }
+  .desk .lesson-flashcard:not(.expanded) .sense-note:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) minmax(185px, 25%);
+    gap: 18px;
+    align-items: center;
+  }
+  .desk .lesson-flashcard:not(.expanded) .sense-detail {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 5px 14px;
+  }
+  .desk .lesson-flashcard:not(.expanded) .sense-detail blockquote {
+    grid-area: 1/2/3/3;
+  }
+  .desk .lesson-flashcard:not(.expanded) .save-word {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk .study-page .lesson-flashcard.expanded {
+    width: min(100%, 980px);
+    grid-template-columns: 1fr 1fr;
+    gap: 36px;
+    align-items: start;
+  }
+  .desk .lesson-flashcard.expanded .card-side {
+    min-height: 320px;
+  }
+  .desk .lesson-flashcard.expanded .card-notes {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 760px) {
+  .desk .study-page .exercise[data-kind='Card'] {
+    padding-top: 22px;
+    gap: 19px;
+  }
+  .desk .study-page button.card-face {
+    padding: 0;
+  }
+  .card-side,
+  .desk .due-card .card-side {
+    min-height: 185px;
+    gap: 10px;
+    padding: 14px;
+  }
+  .card-side::before {
+    width: 52px;
+    height: 16px;
+    top: -7px;
+  }
+  .card-side::after {
+    font-size: 16px;
+    left: 6%;
+  }
+  .desk .study-page .lesson-flashcard .card-notes {
+    padding: 12px;
+    gap: 14px;
+  }
+
+  .desk .study-page .card-notes .sense-detail {
+    font-size: 14px;
+    gap: 8px;
+  }
+  .desk .study-page .card-notes .recall label {
+    font-size: 14px;
+  }
+  .desk .study-page .card-notes .recall-tools small {
+    font-size: 12px;
+  }
+  .desk .due-card .rating-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .turn-sheet {
+    transition: transform 0.48s cubic-bezier(0.23, 0.67, 0.3, 1.04);
+  }
+  .card-side {
+    transition: box-shadow 0.25s;
+  }
+  .card-face:active .turn-sheet {
+    scale: 0.98;
+  }
+  .card-face[aria-expanded='true'] .card-meaning {
+    animation: card-meaning-in 0.32s 0.15s cubic-bezier(0.19, 0.9, 0.26, 1.13)
+      backwards;
+  }
+  @keyframes card-meaning-in {
+    from {
+      transform: translateY(6px) scale(0.95);
+      opacity: 0.6;
+    }
+  }
+  .card-notes .sense-note:not([hidden]),
+  .rating-options {
+    animation: result-arrive 0.32s 0.15s backwards;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-side[aria-hidden='true'] {
+    visibility: hidden;
+  }
+}
