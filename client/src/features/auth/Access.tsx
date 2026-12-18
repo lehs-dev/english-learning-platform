@@ -13,7 +13,7 @@ export function consumeLink() {
     '/reset-password': 'reset',
     '/auth/google/register': 'google',
     '/auth/google/verify-account': 'link',
-    '/auth/error': 'login',
+    '/auth/error': 'login?google=error',
     '/auth/complete': '',
     '/admin': 'login',
   };
@@ -112,6 +112,14 @@ export function Access({
         )}
       </div>
       <div className="access-fields">
+        {mode === 'login' &&
+          location.hash === '#/login?google=error' &&
+          !job.error && (
+            <p role="alert">
+              Đăng nhập Google chưa hoàn tất. Hãy thử lại hoặc đăng nhập bằng
+              email.
+            </p>
+          )}
         {mode === 'link' && (
           <p>Đăng nhập bằng email và mật khẩu cũ để liên kết Google.</p>
         )}

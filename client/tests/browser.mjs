@@ -60,6 +60,9 @@ try {
         true
       );
     try {
+      await page.goto(origin + '/auth/error');
+      await visible('Đăng nhập Google chưa hoàn tất');
+      await click('Đóng');
       await page.goto(origin);
       await visible('Không cần tài khoản');
       const trial = page.getByLabel('Nhập câu tiếng Anh');
