@@ -172,6 +172,12 @@ internal static class V2IdentityEndpoints
             var service = c.Get<AccountService>();
             var p = await service.PreferencesAsync(c.Actor, c.Ct)
                 ?? throw V2Call.Missing();
+            if (p.CurrentLevel == null || p.TargetLevel == null)
+                throw new EStudy.Application.Common.UseCaseException(
+                    409,
+                    "resource.invalid_state",
+                    "Update this profile with study settings."
+                );
             return Preferences(
                 await service.SetPreferencesAsync(
                     c.Actor,

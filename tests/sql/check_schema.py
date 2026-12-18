@@ -128,9 +128,15 @@ def main():
                     check=True, timeout=300,
                 )
                 execute('''
-                    IF (SELECT SUM(Points) FROM study.XpEvents) <> 95 OR (SELECT COUNT(*) FROM study.XpEvents) <> 6
+                    DECLARE @teacher uniqueidentifier = (SELECT UserId FROM app.Profiles WHERE Handle='teacher');
+                    IF (SELECT SUM(Points) FROM study.XpEvents WHERE LearnerId<>@teacher) <> 95 OR (SELECT COUNT(*) FROM study.XpEvents WHERE LearnerId<>@teacher) <> 6
                       THROW 52000, 'Expected 95 XP after 4 grants, review and reversal.', 1;
-                    IF (SELECT COUNT(*) FROM study.Tasks WHERE CompletedAttemptId IS NOT NULL) <> 1
+                    IF (SELECT COUNT(*) FROM study.XpEvents WHERE LearnerId=@teacher) <> 1 OR
+                       NOT EXISTS(SELECT 1 FROM study.XpEvents WHERE LearnerId=@teacher AND Kind='Lesson' AND Points=20)
+                      THROW 52000, 'Expected only the initial lesson XP for the second learner.', 1;
+                    IF (SELECT COUNT(*) FROM study.Tasks WHERE LearnerId=@teacher AND CompletedAttemptId IS NOT NULL) <> 1
+                      THROW 52000, 'Beginner task missing.', 1;
+                    IF (SELECT COUNT(*) FROM study.Tasks WHERE LearnerId<>@teacher AND CompletedAttemptId IS NOT NULL) <> 1
                       THROW 52000, 'Expected one completed study task.', 1;
                 ''', "EStudyCli")
                 print("PASS committed XP and task in SQL Server", flush=True)

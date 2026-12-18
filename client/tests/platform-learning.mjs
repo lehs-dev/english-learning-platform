@@ -1,3 +1,4 @@
+import { publishRoutines } from '../scripts/daily-routines.mjs';
 import { definitions, validate, schema } from '../scripts/mock/contract.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -991,6 +992,27 @@ export async function firstLesson({
   assert.equal((await teach('me')).nextStep, 'Learn');
   assert.equal((await teach('me/day')).plan, null);
   assert.equal((await teach('me/xp')).totalXp, 0);
+  const freeProfile = (await extra(teacher, 'me/study-settings')).preferences;
+  assert.equal(freeProfile.currentLevel, null);
+  await teach(
+    'me/preferences',
+    { accent: 'UK', expectedStamp: freeProfile.stamp },
+    409,
+    randomUUID(),
+    'PATCH'
+  );
+  const freeSettings = (await extra(teacher, 'me/study-settings')).preferences;
+  assert.equal(freeSettings.stamp, freeProfile.stamp);
+  await extra(teacher, 'me/study-settings', {
+    accent: 'UK',
+    inRanking: false,
+    allowFriendRequests: true,
+    expectedStamp: freeSettings.stamp,
+  });
+  assert.equal(
+    (await extra(teacher, 'me/study-settings')).preferences.accent,
+    'UK'
+  );
   assert.equal(
     (await teacher.request.get(origin + '/api/v2/teacher/classes')).status(),
     403
@@ -1010,6 +1032,91 @@ export async function firstLesson({
   assert.equal(denied.status(), 403);
   assert.ok(
     (await learn('classes')).items.some(x => x.classId === info.classId)
+  );
+  const createRoutines = () =>
+    publishRoutines(staff, (...args) => extra(admin, ...args));
+  const routines = await createRoutines();
+  await assert.rejects(createRoutines(), /đã tồn tại/);
+  assert.ok((await extra(teacher, 'me/setup')).beginnerTargets.includes('A1'));
+  await extra(teacher, 'me/setup', {
+    mode: 'Beginner',
+    minutesPerDay: 30,
+    targetLevel: 'A1',
+  });
+  const firstDay = await teach('me/day');
+  assert.equal(firstDay.tasks[0].lessonId, routines.typing);
+  await teach('me/study-device/claim', {});
+  const run = async (lessonId, mode, intent, data, studyTaskId) => {
+    const start = await teach(
+      'attempts',
+      { lessonId, mode, intent, studyTaskId },
+      201
+    );
+    const url = 'attempts/' + start.attemptId;
+    const [block] = (await teach(url)).blocks;
+    const { stamp } = await teach(url + '/actions', {
+      kind: 'Answer',
+      blockId: block.blockId,
+      ...data,
+      expectedStamp: start.stamp,
+    });
+    return teach(url + '/actions', { kind: 'Complete', expectedStamp: stamp });
+  };
+  const mistake = await run(
+    routines.typing,
+    'Typing',
+    'Test',
+    { answerText: 'She go to work by bus.' },
+    firstDay.tasks[0].studyTaskId
+  );
+  assert.equal(mistake.xpAwarded, 20);
+  const recommended = await extra(teacher, 'me/suggestions');
+  assert.equal(recommended.today.available, 20);
+  assert.equal(recommended.today.items.length, 1);
+  assert.equal(recommended.today.items[0].unitId, routines.unitId);
+  const learnerTab = await teacher.newPage();
+  learnerTab.setDefaultTimeout(12000);
+  await learnerTab.goto(origin + '/#/knowledge');
+  const skip = learnerTab.getByRole('button', { name: 'Để hôm khác' });
+  await skip.waitFor();
+  if (process.env.ESTUDY_SHOTS) {
+    for (const width of [1892, 1280, 390]) {
+      await learnerTab.setViewportSize({
+        width,
+        height: width === 1892 ? 944 : 860,
+      });
+      await learnerTab.screenshot({
+        path: '/tmp/estudy-routines-' + width + '.png',
+        fullPage: true,
+      });
+      assert.equal(
+        await learnerTab.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth
+        ),
+        true
+      );
+    }
+  }
+  await skip.click();
+  await learnerTab.getByText('Đã bỏ qua gợi ý hôm nay.').waitFor();
+  await learnerTab.close();
+  assert.equal((await extra(teacher, 'me/suggestions')).today.items.length, 0);
+  assert.equal(
+    (await run(routines.grammar, 'Quiz', 'Practice', { choiceNo: 2 }))
+      .xpAwarded,
+    0
+  );
+  assert.equal(
+    (
+      await run(routines.translate, 'ViEn', 'Practice', {
+        answerText: 'He reads books every evening.',
+      })
+    ).xpAwarded,
+    0
+  );
+  assert.equal((await teach('me/xp')).totalXp, 20);
+  console.log(
+    'PASS free → beginner A1 → missed rule → dismiss → grammar → translation, 20 XP'
   );
   const back = await extra(teacher, 'me/workspace');
   assert.equal(back.alternative, 'Teacher');
