@@ -473,6 +473,13 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await admin.button('Tìm');
     await admin.visible('Mạo từ (a, an, the)');
     await admin.fits();
+    await admin.button('Ẩn bài');
+    await admin.fill('Lý do thay đổi hiển thị', 'Kiểm tra nội dung');
+    await admin.button('Xác nhận ẩn');
+    await admin.button('Hiện bài');
+    await admin.fill('Lý do thay đổi hiển thị', 'Đã kiểm tra');
+    await admin.button('Xác nhận hiện');
+    await admin.visible('Ẩn bài');
     await admin.open('classroom');
     await admin.fill('Mã lớp', '12');
     await admin.button('Mở lớp');

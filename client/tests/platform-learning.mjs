@@ -1167,6 +1167,10 @@ export async function firstLesson({
     },
     201
   );
+  const catalog = await staff('studio/lessons');
+  assert.ok(catalog.items.length && catalog.items.every(item => !item.classId));
+  const classroom = await staff('studio/lessons?classId=' + info.classId);
+  assert.ok(classroom.items.some(item => item.lessonId === cl.lessonId));
   const wave = Buffer.alloc(16044);
   wave.write('RIFF');
   wave.writeUInt32LE(wave.length - 8, 4);

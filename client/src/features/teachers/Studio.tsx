@@ -92,6 +92,7 @@ export function Studio({
   const { can } = useAccount(),
     job = useCommand(),
     [selected, set] = useState<Lesson>(),
+    [changing, changeVisibility] = useState<string>(),
     [q, search] = useState(''),
     [module, filter] = useState<Schema['Module']>(),
     [visibility, display] = useState<Schema['Visibility']>(),
@@ -305,36 +306,69 @@ export function Studio({
             {(edit || l.draftVersionId || l.liveVersionId) && (
               <button onClick={() => set(l)}>Mở bài</button>
             )}
-            {can('lesson.hide') && l.visibility !== 'Archived' && (
-              <button
-                disabled={job.busy}
-                onClick={() => {
-                  const reason = prompt(
-                    'Lý do thay đổi hiển thị bài học'
-                  )?.trim();
-                  if (!reason) return;
-                  job.run(
-                    'setLessonVisibility',
-                    {
-                      path: { lessonId: l.lessonId },
-                      body: {
-                        expectedStamp: l.stamp,
-                        visibility:
-                          l.visibility === 'Active' ? 'Hidden' : 'Active',
-                        reason,
+            {can('lesson.hide') &&
+              l.visibility !== 'Archived' &&
+              (changing === l.lessonId ? (
+                <form
+                  className="bar visibility-form"
+                  onSubmit={e => {
+                    const reason = fields(e)('reason').trim();
+                    if (!reason || job.busy) return;
+                    job.run(
+                      'setLessonVisibility',
+                      {
+                        path: { lessonId: l.lessonId },
+                        body: {
+                          expectedStamp: l.stamp,
+                          visibility:
+                            l.visibility === 'Active' ? 'Hidden' : 'Active',
+                          reason,
+                        },
                       },
-                    },
-                    () => {
-                      set(undefined);
-                      refresh(v => v + 1);
-                      job.notify('Đã cập nhật hiển thị.');
-                    }
-                  );
-                }}
-              >
-                {l.visibility === 'Active' ? 'Ẩn bài' : 'Hiện bài'}
-              </button>
-            )}
+                      () => {
+                        changeVisibility(undefined);
+                        set(undefined);
+                        refresh(v => v + 1);
+                        job.notify('Đã cập nhật hiển thị.');
+                      }
+                    );
+                  }}
+                >
+                  <label>
+                    Lý do thay đổi hiển thị
+                    <input
+                      name="reason"
+                      required
+                      pattern=".*\S.*"
+                      maxLength={400}
+                      autoFocus
+                    />
+                  </label>
+                  <button
+                    className="primary"
+                    disabled={job.busy}
+                  >
+                    {l.visibility === 'Active'
+                      ? 'Xác nhận ẩn'
+                      : 'Xác nhận hiện'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={job.busy}
+                    onClick={() => changeVisibility(undefined)}
+                  >
+                    Hủy
+                  </button>
+                  <Status job={job} />
+                </form>
+              ) : (
+                <button
+                  disabled={job.busy}
+                  onClick={() => changeVisibility(l.lessonId)}
+                >
+                  {l.visibility === 'Active' ? 'Ẩn bài' : 'Hiện bài'}
+                </button>
+              ))}
             {classId &&
               (course || can('comment.moderate.all')) &&
               l.liveVersionId && (
@@ -472,6 +506,32 @@ function Editor({
               onChange={e => patch({ title: e.target.value })}
             />
           </label>
+          {lesson.module === 'News' && (
+            <div className="bar">
+              <label>
+                Tên nguồn
+                <input
+                  maxLength={180}
+                  value={base.sourceName ?? ''}
+                  onChange={e =>
+                    patch({ sourceName: e.target.value || undefined })
+                  }
+                />
+              </label>
+              <label>
+                Đường dẫn nguồn
+                <input
+                  type="url"
+                  maxLength={900}
+                  pattern="https?://.+"
+                  value={base.sourceUrl ?? ''}
+                  onChange={e =>
+                    patch({ sourceUrl: e.target.value || undefined })
+                  }
+                />
+              </label>
+            </div>
+          )}
           <div className="bar">
             <label>
               Trình độ
@@ -741,7 +801,7 @@ function blank(kind: Block['kind']): Block {
     case 'Translation':
       return { kind, required: true, textEn: '', textVi: '', unit: 'Sentence' };
     case 'Sound':
-      return { kind, required: false, soundId: '' };
+      return { kind, required: false, soundId: '', assetId: '' };
     case 'Card':
       return { kind, required: true, senseId: '' };
     case 'Text':
@@ -981,14 +1041,10 @@ function BlockEditor({
           </label>
         )}
         {b.kind === 'Sound' && (
-          <label>
-            Mã âm
-            <input
-              required
-              value={b.soundId}
-              onChange={e => change({ ...b, soundId: e.target.value })}
-            />
-          </label>
+          <SoundPicker
+            value={b.soundId}
+            onPick={soundId => change({ ...b, soundId })}
+          />
         )}
         {edit && b.kind === 'Sound' && (
           <Upload
@@ -1081,5 +1137,63 @@ function SensePicker({
         </Remote>
       )}
     </details>
+  );
+}
+
+function SoundPicker({
+  value,
+  onPick,
+}: {
+  value: string;
+  onPick: (id: string) => void;
+}) {
+  const us = useQuery('listSounds', { query: { accent: 'US' } });
+  const uk = useQuery('listSounds', { query: { accent: 'UK' } });
+  const sounds = [...(us.value?.items ?? []), ...(uk.value?.items ?? [])];
+  return (
+    <>
+      <label>
+        Âm IPA
+        <select
+          required
+          value={value}
+          onChange={e => onPick(e.target.value)}
+        >
+          <option value="">Chọn âm và giọng</option>
+          {value && !sounds.some(s => s.soundId === value) && (
+            <option value={value}>Âm #{value}</option>
+          )}
+          {sounds.map(s => (
+            <option
+              key={s.soundId}
+              value={s.soundId}
+            >
+              {s.symbol} · {s.accent} · {s.category}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(us.error || uk.error) && (
+        <button
+          type="button"
+          onClick={() => {
+            us.reload();
+            uk.reload();
+          }}
+        >
+          Tải lại bảng IPA
+        </button>
+      )}
+      {!sounds.length && !us.loading && !uk.loading && (
+        <label>
+          Mã âm
+          <input
+            required
+            value={value}
+            onChange={e => onPick(e.target.value)}
+          />
+        </label>
+      )}
+    </>
   );
 }
