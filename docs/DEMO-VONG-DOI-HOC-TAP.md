@@ -78,6 +78,15 @@ unset PlatformAdmin__Password SQLCMDPASSWORD
 
 Sau khi nâng cấp SQL đến 015, vào **Nhập Oxford**, chọn đúng bộ và tệp XLSX. Trang tính thứ nhất có các cột A–I theo [hợp đồng](../contracts/EStudy.Api.v2.md). Lưu đường dẫn `#/imports/<mã đợt>` hoặc mở lại bằng mã đợt nhập. Tải lại trang vẫn giữ đúng đợt đang duyệt. M27 giữ dữ liệu nguồn, chuẩn hóa từ loại để ghép từ điển, không tự duyệt. Đợt cũ không có nghĩa và ví dụ nguồn cần nhập lại nếu muốn xem các cột này.
 
+### Duyệt hàng loạt
+
+1. Tạo chủ đề ở **Chủ đề và lịch** nếu chưa có. Mở đợt nhập, lọc theo từ khóa hoặc cấp độ rồi chọn **Sẵn sàng**. Để trống cả hai bộ lọc nếu muốn xét toàn bộ đợt. Số dòng trên nút bao gồm tất cả các trang.
+2. Chọn chủ đề dùng chung cho nhóm này. Bấm **Duyệt hàng loạt**, kiểm tra số dòng, số từ mới và chủ đề rồi bấm **Xác nhận duyệt và xuất bản**. Hủy ở bước này không ghi dữ liệu. Chỉ xác nhận nếu đã kiểm tra chất lượng nội dung. Dữ liệu đủ trường vẫn có thể sai nghĩa.
+3. Hệ thống công khai các mục từ mới, giữ nguyên các mục đã ghép hợp lệ và duyệt liên kết chủ đề trong cùng một giao dịch. Dòng đã duyệt hoặc từ chối không bị ghi đè. Lộ trình và bài học vẫn cần biên soạn, phát hành riêng. Nhật ký có hành động `vocabulary.approve_batch`.
+4. **Cần xử lý** giữ các dòng thiếu IPA Mỹ, nghĩa tiếng Việt, ví dụ tiếng Anh hoặc bản dịch, có ghi chú biên tập, vượt độ dài, trùng cặp từ và từ loại hoặc cần đối chiếu từ điển. Mỗi dòng có thể có nhiều lý do nhưng chỉ được đếm một lần. Các dòng này vẫn chờ Admin duyệt riêng.
+
+### Duyệt từng mục và đưa vào lộ trình
+
 1. Tạo chủ đề ở **Chủ đề và lịch**. Mở lại đợt nhập, lọc theo từ, cấp và trạng thái. V3 `reviewVocabularySource` cho phép người biên tập xem IPA Mỹ, nghĩa, ví dụ, bản dịch và ghi chú.
 2. Kiểm tra nội dung. Nếu chưa có từ, người có cả quyền biên tập và xuất bản bấm **Xuất bản mục từ vào từ điển** (V3 `publishVocabularyEntry`). Thao tác này công khai nghĩa và ví dụ nhưng chưa duyệt dòng vào lộ trình. Nếu thiếu nghĩa, ghép mã từ phù hợp đã có hoặc từ chối. Không dùng số thứ tự Excel thay cho mã từ.
 3. Chọn chủ đề, kiểm tra mã từ và bấm **Duyệt mục**. Trong **Học liệu**, tạo bài Từ vựng, thêm thẻ rồi chọn nghĩa từ từ điển. Lưu, xuất bản và ghi mã bài.

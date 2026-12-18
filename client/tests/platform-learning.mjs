@@ -38,7 +38,7 @@ export async function firstLesson({
     );
     covered.add(operation.operationId);
   };
-  const extra = async (ctx, path, data, status = 200) => {
+  const extra = async (ctx, path, data, status = 200, key = randomUUID()) => {
     const url = origin + '/api/v3/' + path;
     const token = (
       await (await ctx.request.get(origin + '/api/v2/auth/csrf')).json()
@@ -48,7 +48,7 @@ export async function firstLesson({
         ? await ctx.request.get(url)
         : await ctx.request.post(url, {
             data,
-            headers: { 'X-CSRF-TOKEN': token, 'Idempotency-Key': randomUUID() },
+            headers: { 'X-CSRF-TOKEN': token, 'Idempotency-Key': key },
           });
     assert.equal(
       r.status(),
@@ -968,7 +968,7 @@ export async function firstLesson({
   );
   seen.add('M27');
   const base = 'admin/vocabulary-imports/' + batch.importId;
-  assert.equal(batch.totalRows, 2);
+  assert.equal(batch.totalRows, 8);
   const oxfordSource = base + '/source?q=ticket&level=A1';
   await extra(page, oxfordSource, undefined, 403);
   const imported = (await extra(admin, oxfordSource)).items[0];
@@ -976,6 +976,7 @@ export async function firstLesson({
   assert.equal(imported.exampleVi, 'Một vé.');
   assert.equal(imported.note, 'Check');
   const reviewPage = await admin.newPage();
+  reviewPage.on('pageerror', e => console.error('Admin import', e.message));
   try {
     await reviewPage.goto(origin + '/#/imports');
     await reviewPage.getByLabel('Mã đợt nhập').fill(batch.importId);
@@ -984,6 +985,23 @@ export async function firstLesson({
     await reviewPage.reload();
     await reviewPage.getByText('Một vé.', { exact: true }).waitFor();
     await reviewPage.setViewportSize({ width: 390, height: 860 });
+    await reviewPage.getByRole('button', { name: 'Cần xử lý · 5' }).click();
+    await reviewPage.getByText('Thiếu IPA Mỹ', { exact: true }).waitFor();
+    assert.equal(
+      await reviewPage.getByRole('button', { name: /Duyệt hàng loạt/ }).count(),
+      0
+    );
+    await reviewPage.getByRole('button', { name: 'Sẵn sàng · 3' }).click();
+    await reviewPage
+      .getByLabel('Chủ đề cho các dòng sẵn sàng')
+      .selectOption(topic.topicId);
+    await reviewPage
+      .getByRole('button', { name: 'Duyệt hàng loạt · 3' })
+      .click();
+    await reviewPage.getByRole('button', { name: 'Hủy', exact: true }).click();
+    await reviewPage
+      .getByRole('button', { name: 'Tất cả', exact: true })
+      .click();
     await reviewPage.getByLabel('Tìm trong Excel').fill('ticket');
     const reviewResponse = reviewPage.waitForResponse(
       r => r.url().includes('/source?') && r.url().includes('q=ticket')
@@ -999,6 +1017,73 @@ export async function firstLesson({
   } finally {
     await reviewPage.close();
   }
+  const ready = await extra(
+    admin,
+    base + '/source?state=Ready&level=A1&limit=1'
+  );
+  assert.equal(ready.readyRows, 2);
+  assert.equal(ready.items.length, 1);
+  assert.equal(ready.newEntries, 2);
+  const manual = await extra(admin, base + '/source?state=NeedsReview');
+  assert.equal(manual.needsReviewRows, 5);
+  assert(manual.items.every(r => r.issues.length && r.state === 'Pending'));
+  assert(
+    manual.items
+      .find(r => r.sourceLabel === 'gate')
+      .issues.includes('Thiếu IPA Mỹ')
+  );
+  const approval = base + '/approval';
+  const approve = {
+    q: '',
+    level: 'A1',
+    topicId: topic.topicId,
+    expectedStamp: ready.reviewStamp,
+  };
+  await extra(page, approval, approve, 403);
+  await extra(admin, approval, { ...approve, level: '' }, 409);
+  const requestKey = randomUUID();
+  const approved = await extra(admin, approval, approve, 200, requestKey);
+  assert.deepEqual(approved, { approvedRows: 2, createdEntries: 2 });
+  assert.deepEqual(
+    await extra(admin, approval, approve, 200, requestKey),
+    approved
+  );
+  await extra(admin, approval, approve, 409);
+  const remaining = await extra(admin, base + '/source?state=Ready');
+  assert.equal(remaining.readyRows, 1);
+  assert.equal(remaining.items[0].sourceLabel, 'platform');
+  assert.equal(remaining.approvedRows, 2);
+  assert.equal(remaining.needsReviewRows, 5);
+  const readyAction = {
+    ...approve,
+    level: '',
+    expectedStamp: remaining.reviewStamp,
+  };
+  const approveOnce = async () => {
+    const token = (await staff('auth/csrf')).token;
+    const res = await admin.request.post(origin + '/api/v3/' + approval, {
+      data: readyAction,
+      headers: { 'X-CSRF-TOKEN': token, 'Idempotency-Key': randomUUID() },
+    });
+    return res.status();
+  };
+  assert.deepEqual(
+    (await Promise.all([approveOnce(), approveOnce()])).sort(),
+    [200, 409]
+  );
+  const finalReview = await extra(admin, base + '/source?state=Approved');
+  assert.equal(finalReview.approvedRows, 3);
+  assert.equal(finalReview.readyRows, 0);
+  assert(
+    finalReview.items.every(r => r.topicIds.includes(topic.topicId) && r.wordId)
+  );
+  const batchWord = await learn(
+    'dictionary/words/' + finalReview.items[0].wordId
+  );
+  assert.equal(batchWord.headword, 'coach');
+  console.log(
+    'PASS batch approval across pages, exclusions, filters, replay and concurrent approvals'
+  );
   const publishEntry = base + '/rows/' + imported.rowId + '/entry';
   const linkedEntry = await extra(admin, publishEntry, {
     expectedStamp: imported.stamp,

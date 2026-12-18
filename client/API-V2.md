@@ -6,7 +6,7 @@ Tại 12d79ddf, main.jsx khởi động App.jsx. useSession, useRemote, CourseHu
 
 ## Mở rộng trên host PlatformV2
 
-[Hợp đồng V3](../contracts/EStudy.Api.v3.json) có 26 thao tác bổ sung. `npm run contracts:check` kiểm tra cả khai báo sinh từ V3. Mock vẫn dành cho V2. Xem [kịch bản demo](../docs/DEMO-VONG-DOI-HOC-TAP.md) và `tests/platform-learning.mjs` để chạy trên SQL Server.
+[Hợp đồng V3](../contracts/EStudy.Api.v3.json) có 27 thao tác bổ sung. `npm run contracts:check` kiểm tra cả khai báo sinh từ V3. Mock vẫn dành cho V2. Xem [kịch bản demo](../docs/DEMO-VONG-DOI-HOC-TAP.md) và `tests/platform-learning.mjs` để chạy trên SQL Server.
 
 - Thiết lập học từ đầu và học tự do dùng `getLearningSetup`, `completeLearningSetup`, `getStudySettings`, `saveStudySettings`. Khi chưa có cấp, A10 trả preferences rỗng và A11 từ chối cập nhật với HTTP 409. Giao diện HTTP dùng V3 để sửa tùy chọn.
 - Kiến thức và đánh giá dùng `getMyKnowledge`, `getMyKnowledgeDetail`, `listStudyRecommendations`, `dismissStudyRecommendation`, `getPlanAssessment`. Các liên kết luyện thêm và kiểm tra vẫn mở L01 rồi đọc L02 và gửi L03.
@@ -69,6 +69,7 @@ Trên database mới, Admin tạo và phát hành bài trong Studio, tạo lộ 
 
 - `python3 -B tests/sql/check_schema.py --http` chạy Chromium qua Vite, API thật, SMTP cục bộ và SQL Server tạm. Kịch bản dùng giao diện để đăng ký, xác nhận, đăng nhập, lập lịch, mở bài, gõ câu, nộp bài và xem 95 XP cấp 1. Các thao tác song song, quản trị, giáo viên, lớp, từ vựng và tin nhắn dùng thêm HTTP trực tiếp trong các phiên tách biệt. Kết thúc bằng truy vấn kiểm tra sổ XP và nhiệm vụ đã lưu.
 - Kiểm tra độ phủ đếm mỗi operationId đã nhận phản hồi mong đợi. Bộ kiểm tra yêu cầu phản hồi thành công cho 119 thao tác ngoài Google, gồm cả gán nhóm cho Admin khác và đọc âm thanh từ điển. Bốn thao tác Google được kiểm tra khi chưa cấu hình hoặc không có giao dịch hợp lệ. Có thêm các ca từ chối khi Admin tự đổi nhóm và khi tệp từ điển không tồn tại. Việc gọi đủ route chưa chứng minh mọi nhánh thành công hay mọi tổ hợp quyền. Kiểm tra JSON dùng schema đóng băng. Tệp, chuyển hướng và SSE có kiểm tra riêng.
+- V3 `reviewVocabularySource` phân loại các dòng Pending thành `Ready` và `NeedsReview`. Hai số đếm và `reviewStamp` áp dụng cho toàn bộ kết quả theo từ khóa và cấp, trước khi phân trang. Tổng đã duyệt và từ chối tính trên cả đợt. `approveVocabularyBatch` nhận `topicId`, `q`, `level` và `expectedStamp` từ bản xem trước. Chỉ người có cả `selfstudy.edit` và `selfstudy.publish` được xác nhận. Nếu danh sách đủ điều kiện đã đổi, tải lại sau HTTP 409. Dùng lại cùng Idempotency-Key và nội dung để nhận lại kết quả khi mất phản hồi.
 - Nhập Oxford qua M27 đọc sheet đầu của XLSX, dùng cột B cho từ, D cho từ loại và E cho cấp. Cần mục từ đã phát hành và chủ đề do Admin xác nhận trước khi đưa vào lộ trình. Việc nhập chỉ phục vụ đối chiếu, không tự tạo từ điển, IPA hoặc audio. Tệp media được kiểm tra cục bộ, giới hạn 28.000.000 byte và lưu trong SQL Server phát triển. Bản thu của người học ở trong trình duyệt.
 - Google tắt mặc định. Chỉ bật khi đã có `Google__ClientId`, `Google__ClientSecret` phía API, `Email__PublicOrigin` dùng HTTPS và callback `/api/v2/auth/google/callback` đã đăng ký. Kiểm thử cục bộ không đăng nhập với nhà cung cấp ngoài.
 

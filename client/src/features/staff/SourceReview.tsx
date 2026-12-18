@@ -15,11 +15,20 @@ const labels = {
 export function SourceReview({ importId }: { importId: string }) {
   const { can } = useAccount();
   const topics = useQuery('listEditorialTopics', {});
-  const [filter, set] = useState({ q: '', level: '', state: '' });
-  const [revision, refresh] = useState(0);
+  const [filter, set] = useState<{ q: string; level: Schema['Level'] | '' }>({
+    q: '',
+    level: '',
+  });
+  const [state, show] = useState('');
+  const [edited, editing] = useState(false);
+  const [confirmation, confirm] = useState('');
   const [topic, choose] = useState('');
+  const selected = topics.value?.items.find(t => t.topicId === topic);
+  const count = (n: number) => n.toLocaleString('vi-VN');
+  const [revision, refresh] = useState(0);
   const job = useCommand();
   function updated(message: string) {
+    confirm('');
     job.notify(message);
     refresh(r => r + 1);
   }
@@ -38,6 +47,13 @@ export function SourceReview({ importId }: { importId: string }) {
           </h3>
           <b>{labels[r.state as keyof typeof labels]}</b>
         </div>
+        {!!r.issues?.length && (
+          <div className="source-issues">
+            {r.issues.map(reason => (
+              <span key={reason}>{reason}</span>
+            ))}
+          </div>
+        )}
         <p>
           {r.ipaUs}{' '}
           {r.meaningVi ||
@@ -129,7 +145,9 @@ export function SourceReview({ importId }: { importId: string }) {
               name="topics"
               required
               key={topic}
-              defaultValue={r.topicIds.join(', ') || topic}
+              defaultValue={
+                r.topicIds.join(', ') || (r.issues?.length ? '' : topic)
+              }
               placeholder="1, 2"
             />
           </label>
@@ -154,17 +172,29 @@ export function SourceReview({ importId }: { importId: string }) {
     <section className="stack">
       <form
         className="bar"
+        onChange={() => {
+          editing(true);
+          confirm('');
+        }}
         onSubmit={e => {
           const get = fields(e);
-          set({ q: get('q').trim(), level: get('level'), state: get('state') });
+          editing(false);
+          confirm('');
+          set({
+            q: get('q').trim(),
+            level: get('level') as Schema['Level'] | '',
+          });
         }}
       >
         <input
+          disabled={job.busy}
           name="q"
+          maxLength={300}
           aria-label="Tìm trong Excel"
           placeholder="Tìm từ trong đợt nhập"
         />
         <select
+          disabled={job.busy}
           name="level"
           aria-label="Cấp độ"
         >
@@ -173,41 +203,18 @@ export function SourceReview({ importId }: { importId: string }) {
             <option key={l}>{l}</option>
           ))}
         </select>
-        <select
-          name="state"
-          aria-label="Trạng thái"
-        >
-          <option value="">Mọi trạng thái</option>
-          {Object.entries(labels).map(([v, s]) => (
-            <option
-              key={v}
-              value={v}
-            >
-              {s}
-            </option>
-          ))}
-        </select>
-        <button>Lọc danh sách</button>
+        <button disabled={job.busy}>Lọc danh sách</button>
       </form>
-      <label>
-        Điền chủ đề cho các dòng chưa ghép
-        <select
-          value={topic}
-          onChange={e => choose(e.target.value)}
-        >
-          <option value="">Chọn chủ đề</option>
-          {topics.value?.items.map(t => (
-            <option
-              key={t.topicId}
-              value={t.topicId}
-            >
-              {t.title} · #{t.topicId}
-            </option>
-          ))}
-        </select>
-      </label>
-      {topics.error && <button onClick={topics.reload}>Tải lại chủ đề</button>}
       <Status job={job} />
+      {job.error && (
+        <button
+          onClick={() => {
+            updated('Đã yêu cầu cập nhật danh sách.');
+          }}
+        >
+          Tải lại đợt nhập
+        </button>
+      )}
       <List
         key={revision}
         id="reviewVocabularySource"
@@ -216,21 +223,192 @@ export function SourceReview({ importId }: { importId: string }) {
           query: {
             q: filter.q || undefined,
             level: filter.level || undefined,
-            state: filter.state || undefined,
+            state: state || undefined,
             limit: 10,
           },
         }}
-        header={b => (
-          <div className="paper mint">
-            <h2>
-              #{importId} · {b.collection} · {b.totalRows} dòng
-            </h2>
-            <p>
-              {b.totalRows - b.approvedRows - b.rejectedRows} chờ duyệt ·{' '}
-              {b.approvedRows} đã duyệt · {b.rejectedRows} đã từ chối
+        header={b =>
+          !b.reviewStamp ? (
+            <p role="alert">
+              Máy chủ chưa hỗ trợ duyệt hàng loạt. Hãy cập nhật API để tiếp tục.
             </p>
-          </div>
-        )}
+          ) : (
+            <section className="paper mint stack source-batch">
+              <div className="bar">
+                <h2>
+                  #{importId} · {b.collection} · {count(b.totalRows)} dòng
+                </h2>
+                <small>
+                  Cả đợt ·{' '}
+                  {count(b.totalRows - b.approvedRows - b.rejectedRows)} chờ
+                  duyệt · {count(b.approvedRows)} đã duyệt ·{' '}
+                  {count(b.rejectedRows)} đã từ chối
+                </small>
+              </div>
+              <div
+                className="tabs"
+                aria-label="Phân loại dữ liệu"
+              >
+                {Object.entries({
+                  '': 'Tất cả',
+                  Ready: 'Sẵn sàng · ' + count(b.readyRows),
+                  NeedsReview: 'Cần xử lý · ' + count(b.needsReviewRows),
+                  ...labels,
+                }).map(([key, label]) => (
+                  <button
+                    key={key}
+                    disabled={job.busy}
+                    aria-pressed={state === key}
+                    onClick={() => {
+                      show(key);
+                      confirm('');
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {(filter.level || filter.q) && (
+                <small>
+                  Đang lọc theo {filter.level}{' '}
+                  {filter.q && '“' + filter.q + '”'}
+                </small>
+              )}
+              {edited && (
+                <small role="status">
+                  Bấm Lọc danh sách để áp dụng thay đổi trước khi duyệt.
+                </small>
+              )}
+              {state === 'NeedsReview' && (
+                <p>
+                  Các dòng này được giữ lại để kiểm tra từng mục. Có thể ghép
+                  với mã từ đã phát hành hoặc từ chối.
+                </p>
+              )}
+              {(!state || state === 'Pending' || state === 'Ready') &&
+                b.readyRows > 0 &&
+                can('selfstudy.publish') && (
+                  <>
+                    <div className="source-action">
+                      <label>
+                        Chủ đề cho các dòng sẵn sàng
+                        <select
+                          value={topic}
+                          disabled={job.busy}
+                          onChange={e => {
+                            choose(e.target.value);
+                            confirm('');
+                          }}
+                        >
+                          <option value="">Chọn chủ đề</option>
+                          {topics.value?.items.map(t => (
+                            <option
+                              key={t.topicId}
+                              value={t.topicId}
+                            >
+                              {t.title} · #{t.topicId}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {confirmation !== b.reviewStamp && (
+                        <button
+                          className="primary"
+                          disabled={!selected || job.busy || edited}
+                          onClick={() => confirm(b.reviewStamp)}
+                        >
+                          Duyệt hàng loạt · {count(b.readyRows)}
+                        </button>
+                      )}
+                    </div>
+                    {topics.error && (
+                      <button onClick={topics.reload}>Tải lại chủ đề</button>
+                    )}
+                    {topics.value && !topics.value.items.length && (
+                      <a href="#/settings">Tạo chủ đề trước khi duyệt →</a>
+                    )}
+                    {selected && confirmation === b.reviewStamp && (
+                      <div
+                        className="paper stack"
+                        role="group"
+                        aria-label="Xác nhận duyệt hàng loạt"
+                      >
+                        <strong>
+                          Duyệt {count(b.readyRows)} dòng vào “{selected.title}”
+                          trên tất cả các trang{' '}
+                          {filter.q || filter.level
+                            ? 'khớp bộ lọc'
+                            : 'của đợt này'}
+                          ?
+                        </strong>
+                        <p>
+                          Sẽ công khai {count(b.newEntries)} mục từ mới trong từ
+                          điển và dùng lại {count(b.readyRows - b.newEntries)}{' '}
+                          mục đã ghép. Giữ riêng {count(b.needsReviewRows)} dòng
+                          cần xử lý. Lộ trình học chưa thay đổi.
+                        </p>
+                        <div className="bar">
+                          <button
+                            disabled={job.busy}
+                            onClick={() => confirm('')}
+                          >
+                            Hủy
+                          </button>
+                          <button
+                            className="primary"
+                            disabled={job.busy || edited}
+                            onClick={() =>
+                              job.run(
+                                'approveVocabularyBatch',
+                                {
+                                  path: { importId },
+                                  body: {
+                                    ...filter,
+                                    topicId: topic,
+                                    expectedStamp: confirmation,
+                                  },
+                                },
+                                result => {
+                                  choose('');
+                                  show(
+                                    b.needsReviewRows
+                                      ? 'NeedsReview'
+                                      : 'Approved'
+                                  );
+                                  updated(
+                                    'Đã duyệt ' +
+                                      count(result.approvedRows) +
+                                      ' dòng vào “' +
+                                      selected.title +
+                                      '”. Đã xuất bản ' +
+                                      count(result.createdEntries) +
+                                      ' mục từ mới.'
+                                  );
+                                },
+                                () => {
+                                  confirm('');
+                                  return false;
+                                }
+                              )
+                            }
+                          >
+                            {job.busy
+                              ? 'Đang duyệt…'
+                              : 'Xác nhận duyệt và xuất bản'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+            </section>
+          )
+        }
+        empty={
+          state === 'NeedsReview'
+            ? 'Không còn dòng cần xử lý trong phạm vi này.'
+            : 'Không có dòng phù hợp.'
+        }
         render={row}
       />
     </section>
