@@ -32,7 +32,7 @@ public sealed record AttemptBlock(
         ?? Kind switch
         {
             "Typing" =>
-                "Xác định chủ ngữ và động từ trước, sau đó kiểm tra mạo từ và giới từ.",
+                "Kiểm tra chính tả từng từ. Nếu là một câu, chú ý chủ ngữ và dạng động từ.",
             "Translation" =>
                 "Tách câu thành từng cụm ý. Kiểm tra thì của động từ và thứ tự từ.",
             "Quiz" =>

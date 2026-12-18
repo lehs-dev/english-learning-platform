@@ -99,6 +99,10 @@ export async function lessons({ p, open, visible, button, fits }) {
   );
   await key('Enter');
   await visible('Cô ấy là bạn của tôi.');
+  assert(
+    !sent.some(line => line.includes('"kind":"Navigate"')),
+    'Class-only navigation cannot be used for self-study'
+  );
   assert.equal(await field.inputValue(), '');
   assert.equal(await ink.count(), 0);
   assert(await field.evaluate(e => e === document.activeElement));

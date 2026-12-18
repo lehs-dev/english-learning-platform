@@ -45,8 +45,7 @@ export function useEvents() {
     const seen = new Set<string>();
     let disconnected = false;
     const controller = new AbortController();
-    source.onerror = () => {
-      disconnected = true;
+    const verifySession = () => {
       request('getSession', { signal: controller.signal })
         .then(s => {
           if (
@@ -64,6 +63,10 @@ export function useEvents() {
           if (!controller.signal.aborted && [401, 403].includes(e.status))
             sessionEvents.dispatchEvent(new Event('invalidate'));
         });
+    };
+    source.onerror = () => {
+      disconnected = true;
+      verifySession();
     };
     source.onopen = () => {
       if (disconnected) {
@@ -88,8 +91,10 @@ export function useEvents() {
       seen.add(live.eventId);
       if (seen.size > 1000) seen.delete(seen.values().next().value!);
       if (live.kind === 'AccessChanged') {
-        source.close();
-        sessionEvents.dispatchEvent(new Event('invalidate'));
+        // SQL broadcasts lease replacement to both browsers, including the
+        // one that just acquired it. Check identity and device separately.
+        verifySession();
+        sessionEvents.dispatchEvent(new Event('device-change'));
         return;
       }
       if (

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { HttpError, request } from '../../shared/api/v2';
+import { HttpError, request, sessionEvents } from '../../shared/api/v2';
 import { go } from '../../shared/navigation/useHashRoute';
 export function Device({ children }: { children: ReactNode }) {
   const [lease, save] = useState(''),
@@ -36,6 +36,8 @@ export function Device({ children }: { children: ReactNode }) {
               signal,
             })
           : await request('claimStudyDevice', { body: {}, signal });
+        if (signal.aborted) return;
+        clearTimeout(timer);
         last = Date.now();
         save(device.leaseId);
         set(true);
@@ -44,6 +46,15 @@ export function Device({ children }: { children: ReactNode }) {
         timer = window.setTimeout(() => claim(), 30000);
       } catch (e) {
         if (signal.aborted) return;
+        if (
+          last &&
+          e instanceof HttpError &&
+          e.code === 'learning.device_in_use'
+        ) {
+          go('/');
+          return;
+        }
+        last = 0;
         set(false);
         if (e instanceof HttpError && e.code === 'learning.transfer_expired')
           return void claim();
@@ -51,8 +62,15 @@ export function Device({ children }: { children: ReactNode }) {
         else fail(e as Error);
       }
     }
+    function checkDevice() {
+      if (!last || signal.aborted) return;
+      clearTimeout(timer);
+      void claim();
+    }
+    sessionEvents.addEventListener('device-change', checkDevice);
     claim(token || undefined);
     return () => {
+      sessionEvents.removeEventListener('device-change', checkDevice);
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', visible);
       controller.abort();

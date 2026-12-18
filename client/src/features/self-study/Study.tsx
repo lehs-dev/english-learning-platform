@@ -7,7 +7,7 @@ import { LessonMedia, SoundGuide } from './LessonMedia';
 import { SkillArt } from '../../shared/ui/SkillArt';
 import { useRef, useState, useEffect } from 'react';
 import { useCommand, useQuery } from '../../shared/api/useQuery';
-import { type Schema } from '../../shared/api/v2';
+import { type Schema, sessionEvents } from '../../shared/api/v2';
 import { go } from '../../shared/navigation/useHashRoute';
 import { Remote, Status } from '../../shared/ui/Remote';
 import { Document } from '../../shared/ui/Document';
@@ -159,6 +159,12 @@ function Attempt({
   classId: string | null;
 }) {
   const data = useQuery('getAttempt', { path: { attemptId } });
+  const reload = data.reload;
+  useEffect(() => {
+    if (!classId) return;
+    sessionEvents.addEventListener('device-change', reload);
+    return () => sessionEvents.removeEventListener('device-change', reload);
+  }, [classId, reload]);
   return (
     <Remote data={data}>
       {initial => (
@@ -191,9 +197,9 @@ function Runner({
   const active = r.state === 'Active',
     test = intent === 'Test',
     finished = r.state === 'Completed';
-  const [reviewBlock, selectBlock] = useState<string>();
+  const [selectedBlock, selectBlock] = useState<string>();
   const x =
-    blocks.find(b => finished && b.blockId === reviewBlock) ??
+    blocks.find(b => b.blockId === selectedBlock) ??
     blocks.find(b => b.sortNo === r.cursorNo) ??
     blocks[0];
   const back = classId ? '#/khoa-hoc/' + classId : '#/';
@@ -293,7 +299,10 @@ function Runner({
   const [origin, leave] = useState(position);
   function move(blockId: string) {
     leave(position);
-    if (finished) selectBlock(blockId);
+    // Navigate persists a classroom cursor only. In self-study the server
+    // records the last submitted block, never an unsubmitted page change.
+    if (finished || (!enrollmentId && active && !job.busy))
+      selectBlock(blockId);
     else if (active && !job.busy) act({ kind: 'Navigate', blockId });
   }
   const done = blocks.filter(b => b.done).length;
@@ -371,6 +380,12 @@ function Runner({
           </div>
         ) : isRead ? (
           <Reading
+            busy={job.busy}
+            markRead={
+              active && initial.completionRule !== 'Manual'
+                ? blockId => act({ kind: 'Progress', blockId })
+                : undefined
+            }
             blocks={blocks}
             lookup={find}
           />
@@ -494,7 +509,8 @@ function Runner({
                   )}
                   {active &&
                     (x.kind === 'Card' ||
-                      (x.kind === 'Sound' && x.required)) && (
+                      (x.required &&
+                        ['Sound', 'Document', 'Text'].includes(x.kind))) && (
                       <button
                         className="primary"
                         disabled={job.busy || x.done}
@@ -506,7 +522,9 @@ function Runner({
                           ? '✓ Đã ghi nhận'
                           : x.kind === 'Card'
                             ? 'Đã xem thẻ'
-                            : 'Đã luyện âm'}
+                            : x.kind === 'Sound'
+                              ? 'Đã luyện âm'
+                              : 'Đã đọc phần này'}
                       </button>
                     )}
                 </article>

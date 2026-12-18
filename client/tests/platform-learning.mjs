@@ -762,6 +762,36 @@ export async function firstLesson({
     true
   );
   console.log('PASS independent deck schedules');
+  const article = await publish('Passage', 'AllRequired', [
+    {
+      kind: 'Translation',
+      unit: 'Paragraph',
+      textEn: 'At school.',
+      textVi: 'Ở trường.',
+      required: true,
+    },
+  ]);
+  const reading = await learn(
+    'attempts',
+    { lessonId: article, mode: 'Read', intent: 'Practice' },
+    201
+  );
+  const articleUrl = 'attempts/' + reading.attemptId;
+  const readView = await learn(articleUrl);
+  assert.equal(readView.countsForStudy, false);
+  assert.equal(reading.canComplete, false);
+  const readPart = await learn(articleUrl + '/actions', {
+    kind: 'Progress',
+    blockId: readView.blocks[0].blockId,
+    expectedStamp: reading.stamp,
+  });
+  assert.equal(readPart.canComplete, true);
+  const readDone = await learn(articleUrl + '/actions', {
+    kind: 'Complete',
+    expectedStamp: readPart.stamp,
+  });
+  assert.equal(readDone.xpAwarded, 0);
+  console.log('PASS reading can finish without credit for translation');
   await transfer('auth/login', { email, password });
   const conflict = await transfer('me/study-device/claim', {}, 409);
   const moved = await transfer('me/study-device/transfer', {
