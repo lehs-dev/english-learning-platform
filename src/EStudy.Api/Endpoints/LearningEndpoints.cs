@@ -9,6 +9,7 @@ internal static class LearningEndpoints
     {
         V2EnrollmentEndpoints.MapReviewTools(api);
         EditorialEndpoints.Map(api);
+        SuggestionEndpoints.Map(api);
         KnowledgeEndpoints.Map(api);
         V2Call.Map(api, "inviteAdmin", async c =>
         {

@@ -1,3 +1,4 @@
+import { Suggestions } from './Suggestions';
 import { useAccount } from '../../shared/api/session';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { Remote, Status } from '../../shared/ui/Remote';
@@ -287,6 +288,7 @@ export function Today() {
       <Remote data={day}>{d => <Greeting d={d} />}</Remote>
       <Tiles />
       <PlanPanels />
+      {import.meta.env.MODE !== 'mock' && <Suggestions compact />}
       <div className="book-columns">
         <section className="paper coral graph taped">
           <div className="bar">

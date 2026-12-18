@@ -1,3 +1,4 @@
+import { Suggestions } from './Suggestions';
 import { useState } from 'react';
 import { useQuery } from '../../shared/api/useQuery';
 import { Remote } from '../../shared/ui/Remote';
@@ -44,6 +45,7 @@ export function Knowledge() {
         <a href="#/schedule">Lịch học</a>
         <a href="#/decks">Bộ từ</a>
       </PageTitle>
+      <Suggestions />
       <Remote data={data}>
         {({ today, items }) => {
           const units = new Set(items.map(x => x.unitId));

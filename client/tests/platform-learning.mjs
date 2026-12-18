@@ -548,8 +548,28 @@ export async function firstLesson({
       },
       201
     );
+    let stamp = draft.stamp;
+    if (module === 'Vocab') {
+      for (const [position, mode, unitId] of [
+        [1, 'Deep', sense.unitId],
+        [1, 'Flashcards', sense.unitId],
+        [2, 'Quiz', unit.unitId],
+      ]) {
+        stamp = (
+          await extra(
+            admin,
+            'editor/lessons/' +
+              lessonId +
+              '/versions/' +
+              draft.versionId +
+              '/knowledge',
+            { expectedStamp: stamp, mode, position, unitId, relation: 'Target' }
+          )
+        ).stamp;
+      }
+    }
     await staff(url + '/versions/' + draft.versionId + '/publish', {
-      expectedStamp: draft.stamp,
+      expectedStamp: stamp,
     });
     versions.set(lessonId, url + '/versions/' + draft.versionId);
     return lessonId;
@@ -564,13 +584,18 @@ export async function firstLesson({
     {
       kind: 'Quiz',
       required: true,
-      textEn: 'Choose the place',
+      textEn: 'Where is the …? Choose the place.',
       choices: [
         { label: 'Station', isCorrect: true },
         { label: 'Train', isCorrect: false },
       ],
     },
   ]);
+  const proposed = await extra(page, 'me/suggestions');
+  assert.equal(proposed.today.available, 0);
+  assert.equal(proposed.today.items.length, 0);
+  assert.equal(proposed.tomorrow.items[0].lessonId, vocabulary);
+  assert.equal(proposed.tomorrow.items[0].reason, 'Repair');
   const theory = await publish('Grammar', 'Manual', [
     { kind: 'Document', required: false, markdown: '## Past tense' },
   ]);
@@ -613,6 +638,13 @@ export async function firstLesson({
       0
     );
   }
+  const skills = (await extra(page, 'me/knowledge')).items;
+  assert.equal(skills.find(x => x.skill === 'Recall').lastOutcome, 'Seen');
+  assert.equal(
+    skills.find(x => x.skill === 'Recognition').lastOutcome,
+    'Practice'
+  );
+  assert.equal(skills.find(x => x.skill === 'Recognition').correct, 0);
   const paused = (await learn('me/cards')).items[0];
   const active = await learn(
     'me/cards/' + card.cardId,

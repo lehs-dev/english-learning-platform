@@ -192,6 +192,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v3/me/suggestions': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['listStudyRecommendations'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v3/me/suggestions/{unitId}/dismiss': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['dismissStudyRecommendation'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v3/teacher/classes/{classId}/removed': {
     parameters: {
       query?: never;
@@ -886,6 +918,98 @@ export interface operations {
           expectedStamp: string;
           inRanking: boolean;
         };
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            saved: boolean;
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listStudyRecommendations: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            today: {
+              available: number;
+              date: string;
+              items: {
+                label: string;
+                lessonId: string;
+                minutes: number;
+                mode: string;
+                reason: string;
+                title: string;
+                unitId: string;
+              }[];
+            };
+            tomorrow: {
+              available: number;
+              date: string;
+              items: {
+                label: string;
+                lessonId: string;
+                minutes: number;
+                mode: string;
+                reason: string;
+                title: string;
+                unitId: string;
+              }[];
+            };
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  dismissStudyRecommendation: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+        'X-CSRF-TOKEN': string;
+      };
+      path: {
+        unitId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': Record<string, never>;
       };
     };
     responses: {
