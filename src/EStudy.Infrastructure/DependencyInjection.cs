@@ -159,8 +159,6 @@ public static class DependencyInjection
         );
         services.AddScoped<PasswordRecoveryService>();
         services.AddScoped<RegistrationService>();
-        services.AddScoped<IV2IdentityStore, SqlV2IdentityStore>();
-        services.AddScoped<V2IdentityService>();
     }
 
     private static void AddGovernance(IServiceCollection services)
