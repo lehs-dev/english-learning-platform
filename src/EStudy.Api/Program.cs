@@ -49,6 +49,8 @@ if (OpenApiGeneration.IsActive)
     builder.Services.AddOpenApi("standard", OpenApiGeneration.Configure);
 builder.Services.AddHealthChecks();
 builder.Services.AddApiCookies(builder.Environment, platformRuntime);
+if (platformRuntime)
+    builder.Services.AddGoogleOidc(builder.Configuration);
 builder.Services.AddRateLimiter(ApiRateLimits.Configure);
 
 var app = builder.Build();
@@ -83,6 +85,8 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapApi(localDemo, platformRuntime);
+if (platformRuntime)
+    V2Contract.Verify(app);
 app.Run();
 
 public partial class Program { }

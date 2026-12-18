@@ -102,6 +102,13 @@ internal static class V2DiscoveryEndpoints
             size + 1,
             ct
         );
+        var modes = new Dictionary<long, string>();
+        var policies =
+            context.RequestServices.GetRequiredService<IEnrollmentQueries>();
+        foreach (var row in rows)
+            modes[row.ClassId] = (
+                await policies.PolicyAsync(row.ClassId, ct)
+            ).JoinMode;
         return Results.Ok(
             new
             {
@@ -114,8 +121,7 @@ internal static class V2DiscoveryEndpoints
                         c.Title,
                         c.Description,
                         c.TopicName,
-                        // The current classroom domain admits learners directly to open classes.
-                        joinMode = "Direct",
+                        joinMode = modes[c.ClassId],
                         minLevel = Levels[c.MinLevel - 1],
                         maxLevel = Levels[c.MaxLevel - 1],
                         c.TeacherId,

@@ -22,6 +22,16 @@ internal static class ApiEndpoints
             V2PlanningEndpoints.Map(v2);
             V2AttemptEndpoints.Map(v2);
             V2StudioEndpoints.Map(v2);
+            V2GoogleEndpoints.Map(v2);
+            V2VocabularyEndpoints.Map(v2);
+            V2UploadEndpoints.Map(v2);
+            V2DiscussionEndpoints.Map(v2);
+            V2EnrollmentEndpoints.Map(v2);
+            V2InboxEndpoints.Map(v2);
+            V2ManagementEndpoints.Map(v2);
+            V2DictionaryEndpoints.Map(v2);
+            V2FlashcardEndpoints.Map(v2);
+            V2LibraryEndpoints.Map(v2);
         }
 
         if (!platformRuntime)
