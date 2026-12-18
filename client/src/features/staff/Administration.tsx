@@ -357,12 +357,12 @@ function ReviewProfile({ classId }: { classId: string }) {
           </p>
           <p>{d.description}</p>
           <small>
-            {d.lessons} bài đủ điều kiện duyệt ·{' '}
+            {d.lessons} bài hiện có ·{' '}
             {d.joinMode === 'Direct'
               ? 'Vào trực tiếp'
               : d.joinMode === 'Code'
                 ? 'Cần mã lớp'
-                : 'Cần duyệt'}
+                : 'Giáo viên duyệt ghi danh'}
           </small>
         </div>
       )}
@@ -458,6 +458,7 @@ function Approvals({ teachers }: { teachers: boolean }) {
         <List
           key={version}
           id="listTeacherApplications"
+          refreshWhileVisible={teacherState === 'Pending' && !job.busy}
           input={{ query: { state: teacherState } }}
           empty={
             teacherState !== 'Pending'
@@ -545,6 +546,7 @@ function Approvals({ teachers }: { teachers: boolean }) {
         <List
           key={version}
           id="listClassReviews"
+          refreshWhileVisible={reviewState === 'Pending' && !job.busy}
           empty={
             reviewState !== 'Pending'
               ? 'Chưa có yêu cầu duyệt lớp.'

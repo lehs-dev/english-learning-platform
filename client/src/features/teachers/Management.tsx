@@ -6,6 +6,7 @@ import { ClassCard, ClassFacts, classStates } from '../../shared/ui/ClassCard';
 import { Avatar, Heading, Metric, Blank } from '../../shared/ui/WorkspaceUI';
 import { Search } from '../../shared/ui/Remote';
 import { useState, useCallback } from 'react';
+import { useVisibleRefresh } from '../../shared/api/useVisibleRefresh';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { List, Remote, Status, fields } from '../../shared/ui/Remote';
 import { useAccount } from '../../shared/api/session';
@@ -17,6 +18,10 @@ export function Apply() {
   const data = useQuery('getTeacherApplication', {}),
     job = useCommand(),
     [images, set] = useState<string[]>([]);
+  useVisibleRefresh(
+    data.reload,
+    data.value?.application?.state === 'Pending' && !job.busy
+  );
   return (
     <section className="paper lilac taped">
       <a href="#/profile">← Cài đặt</a>
@@ -66,7 +71,10 @@ export function Apply() {
                         expectedStamp: a?.stamp ?? null,
                       },
                     },
-                    data.reload
+                    () => {
+                      set([]);
+                      data.reload();
+                    }
                   );
                 }}
               >
@@ -92,8 +100,8 @@ export function Apply() {
                   done={id => set(prev => [...prev, id])}
                 />
                 <p>
-                  Đã tải {images.length} ảnh bằng cấp. Khi được duyệt, tài khoản
-                  chuyển hẳn sang giảng viên.
+                  Đã tải {images.length} ảnh bằng cấp. Khi được duyệt, bạn có
+                  thể chuyển giữa giảng dạy và tự học trong Cài đặt.
                 </p>
                 <button disabled={!images.length || job.busy}>Gửi hồ sơ</button>
               </form>
@@ -121,6 +129,7 @@ export function Teaching({
     page === 'manage' ? null : {}
   );
   useClassReviews(dashboard.reload);
+  useVisibleRefresh(dashboard.reload, page === 'questions' || !page);
   if (page === 'manage')
     return (
       <Classes
@@ -617,6 +626,10 @@ function Course({
     manage = can('class.manage.own'),
     open = ['Open', 'Closed'].includes(c.effectiveState);
   const studio = can('lesson.edit.own') || can('lesson.publish.own');
+  useVisibleRefresh(
+    reload,
+    !tab && c.effectiveState === 'Pending' && !job.busy
+  );
   const root = '#/manage/' + c.classId;
   return (
     <>
@@ -883,6 +896,7 @@ function Roster({ classId }: { classId: string }) {
         </h2>
         <List
           id="listEnrollmentRequests"
+          refreshWhileVisible
           empty="Không có yêu cầu đang chờ."
           input={{ path: { classId } }}
           render={r => (
@@ -914,6 +928,7 @@ function Roster({ classId }: { classId: string }) {
         </div>
         <List
           id="listClassLearners"
+          refreshWhileVisible
           empty="Chưa có học viên phù hợp."
           input={{ path: { classId }, query: { q } }}
           render={r => (

@@ -15,7 +15,7 @@ export const classStates: Record<Schema['ClassState'], string> = {
 export const enrollmentLabels = {
   Direct: 'Vào trực tiếp',
   Code: 'Cần mã lớp',
-  Approval: 'Chờ xét duyệt',
+  Approval: 'Giáo viên duyệt ghi danh',
 };
 export function ClassFacts({ course: c }: { course: Schema['ClassCard'] }) {
   return (
