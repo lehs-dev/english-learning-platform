@@ -37,6 +37,7 @@ export function schedule(db, u, b) {
   const path = db.paths.findLast(
     p =>
       p.kind === 'Level' &&
+      (p.pathId !== '24' || u.fixture) &&
       p.state === 'Live' &&
       p.maxLevel === b.targetLevel &&
       p.minLevel <= b.currentLevel
@@ -62,7 +63,7 @@ export function schedule(db, u, b) {
         !keep.some(t => t.lessonId === l.lessonId && active(t))
     );
   const template = example('P05');
-  const fixture = !u.day && path.pathId === '24' && today === date;
+  const fixture = u.fixture && !u.day && path.pathId === '24' && today === date;
   const plan = {
     ...template.plan,
     startLevel: b.currentLevel,

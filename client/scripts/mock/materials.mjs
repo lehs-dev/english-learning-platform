@@ -8,7 +8,7 @@ import {
 } from '../../src/features/self-study/catalog.js';
 import { contentDefault } from '../../src/features/self-study/data/authoredCatalog.js';
 import { sample } from './speech.mjs';
-import { typingChapters, vocabularyChapters } from './paths.mjs';
+import { levelPaths, typingChapters, vocabularyChapters } from './paths.mjs';
 import { grammarPaths } from './grammar.mjs';
 import { schedule } from './calendar.mjs';
 import { uuid } from './contract.mjs';
@@ -265,6 +265,7 @@ export function materials(db, word) {
   });
   typingChapters(db, lesson, typing);
   vocabularyChapters(db, lesson);
+  levelPaths(db, path);
   const endings = [
     ['-ed', 'worked', 'Sau âm /k/ vô thanh, đọc đuôi -ed là /t/.'],
     ['-(e)s', 'cats', 'Sau âm /t/ vô thanh, đọc đuôi số nhiều là /s/.'],

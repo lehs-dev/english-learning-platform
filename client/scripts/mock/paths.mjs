@@ -305,3 +305,39 @@ export function vocabularyChapters(db, lesson) {
     p.lessonIds = p.groups.flatMap(g => g.items.map(i => i.lessonId));
   }
 }
+
+// Published planning examples for new accounts, built from the existing skills.
+export function levelPaths(db, path) {
+  const chapters = [];
+  for (const level of ['A2', 'B1', 'B2', 'C1']) {
+    const guided = db.paths.find(
+      p => p.kind === 'Guided' && p.minLevel === level
+    );
+    const grammar = db.paths.find(
+      p => p.kind === 'Grammar' && p.minLevel === level
+    );
+    const vocabulary = db.paths
+      .filter(p => p.kind === 'Vocabulary' && p.vocabularyItems.length)
+      .flatMap(p => p.vocabularyItems)
+      .filter(item => item.level === level)
+      .flatMap(item => item.lessonIds);
+    const ids = [
+      ...new Set([
+        ...guided.lessonIds.slice(0, 2),
+        ...vocabulary,
+        ...grammar.lessonIds,
+      ]),
+    ].filter(id => db.lessons.some(l => l.lessonId === id && l.cefr === level));
+    chapters.push(group(level + ' · ' + guided.title, ids));
+    const p = path(
+      'Lộ trình đến ' + level,
+      'Level',
+      'A1',
+      chapters.flatMap(g => g.items.map(i => i.lessonId))
+    );
+    p.maxLevel = level;
+    p.groups = chapters.slice();
+    // Keep the contract examples for A2 → B2 and the returning learner's B1 course.
+    db.paths.unshift(db.paths.pop());
+  }
+}

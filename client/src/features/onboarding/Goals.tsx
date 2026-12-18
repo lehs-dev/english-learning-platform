@@ -32,7 +32,11 @@ export function Goals() {
       )}
       <Remote data={options}>
         {o => {
-          const currentLevel = level ?? o.currentLevels[0];
+          const current = day.value?.upcomingPlan ?? day.value?.plan;
+          const currentLevel =
+            level ??
+            o.currentLevels.find(l => l === current?.startLevel) ??
+            o.currentLevels[0];
           return (
             <form
               onSubmit={e => {
@@ -71,7 +75,8 @@ export function Goals() {
               <label>
                 Trình độ mục tiêu
                 <select
-                  key={currentLevel}
+                  defaultValue={current?.goalLevel}
+                  key={currentLevel + (current?.planId ?? '')}
                   required
                   name="target"
                 >
@@ -84,6 +89,8 @@ export function Goals() {
                 Thời gian mỗi ngày
                 <select
                   name="minutes"
+                  key={current?.planId}
+                  defaultValue={current?.dailyMinutes}
                   required
                 >
                   {o.minutesPerDayOptions.map(m => (

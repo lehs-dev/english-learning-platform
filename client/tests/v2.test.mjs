@@ -1381,3 +1381,44 @@ test('Admin activity uses the study date and an exclusive end date', async () =>
   assert.equal(earlier.learning.checkIns, 0);
   assert.equal(earlier.learning.activeLearners, 0);
 });
+
+test('Planning • new accounts can follow the published levels and stay within daily budgets', async () => {
+  const api = client(mockServer());
+  const account = {
+    ...example('A02', 'firstLesson', 0),
+    email: 'student2@example.test',
+    handle: 'student2',
+  };
+  await api('A01');
+  await api('A02', account);
+  await api('A06', { token: await api.mail() });
+  await api.login('student2');
+  const { targetsByLevel } = await api('P12');
+  assert.deepEqual(targetsByLevel.A1, ['A2', 'B1', 'B2', 'C1']);
+  assert.deepEqual(targetsByLevel.B2, ['C1']);
+  const plan = await api('P07', {
+    currentLevel: 'A1',
+    targetLevel: 'C1',
+    minutesPerDay: 30,
+  });
+  const { groups } = await api.get('P03', { pathId: plan.pathId });
+  const lessons = groups.flatMap(g => g.items.map(x => x.lesson));
+  assert.deepEqual(
+    [...new Set(lessons.map(x => x.cefr))],
+    ['A2', 'B1', 'B2', 'C1']
+  );
+  const { items } = await api.get(
+    'P08',
+    {},
+    { planId: plan.planId, limit: 100 }
+  );
+  const days = new Map();
+  for (const t of items)
+    days.set(t.studyDate, (days.get(t.studyDate) ?? 0) + t.budgetMinutes);
+  assert.deepEqual(
+    items.map(t => t.lessonId),
+    lessons.map(l => l.lessonId)
+  );
+  assert.equal(days.size, plan.scheduledDays);
+  assert([...days.values()].every(n => n <= 30));
+});

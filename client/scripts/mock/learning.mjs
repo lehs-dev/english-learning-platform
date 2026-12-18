@@ -302,6 +302,23 @@ function start({ membership, user, db, body: b, reply }) {
   });
   return reply(view.attempt, 201);
 }
+function planningOptions(db) {
+  const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  const targetsByLevel = {};
+  for (const level of levels) {
+    const targets = db.paths
+      .filter(
+        p =>
+          p.kind === 'Level' &&
+          p.state === 'Live' &&
+          p.minLevel <= level &&
+          p.maxLevel > level
+      )
+      .map(p => p.maxLevel);
+    if (targets.length) targetsByLevel[level] = [...new Set(targets)].sort();
+  }
+  return { currentLevels: Object.keys(targetsByLevel), targetsByLevel };
+}
 export function learning(ctx) {
   const {
     id,
@@ -319,7 +336,7 @@ export function learning(ctx) {
   const day = user.day,
     today = db.today();
   const options = {
-    ...example('P12', 'options'),
+    ...(user.fixture ? example('P12', 'options') : planningOptions(db)),
     minutesPerDayOptions: db.settings.minutesPerDayOptions,
   };
   const device = user.device;
