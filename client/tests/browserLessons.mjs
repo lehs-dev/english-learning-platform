@@ -100,6 +100,17 @@ export async function lessons({ p, open, visible, button, fits }) {
     await visible('Đã ghi nhận');
     assert(await main.getByRole('button', { name: 'Hoàn thành' }).isEnabled());
   }
+  await open('study/44?mode=Quiz');
+  await main.getByRole('radio').first().waitFor();
+  await key('1');
+  await key('Enter');
+  await visible('Chưa đúng.');
+  await visible('Đáp án mẫu · reads');
+  await capture('vocab-quiz');
+  await button('Sửa câu trả lời');
+  await key('2');
+  await key('Enter');
+  await visible('Chính xác!');
   await open('grammar');
   await button('Ngữ pháp cốt lõi');
   await p.locator('.grammar-list .path-link').first().click();
@@ -154,6 +165,10 @@ export async function lessons({ p, open, visible, button, fits }) {
   await visible('Vào cửa miễn phí.');
   await capture('parallel');
   assert(!sent.slice(baseline).some(s => s.includes('attempts')));
+  await open('study/9007199254740993?mode=Standard');
+  await main.locator('video').waitFor();
+  assert(await main.getByRole('button', { name: 'Hoàn thành' }).isEnabled());
+  await capture('video-player');
   await open('study/9007199254740993?mode=Quiz');
   const video = main.locator('video');
   await video.waitFor();

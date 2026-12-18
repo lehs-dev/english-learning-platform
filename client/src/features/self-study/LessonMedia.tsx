@@ -2,6 +2,39 @@ import { useRef, useState, useEffect } from 'react';
 import { urlFor, type Schema } from '../../shared/api/v2';
 import { Recorder } from '../../shared/media/Recorder';
 
+import { useQuery } from '../../shared/api/useQuery';
+import { Remote } from '../../shared/ui/Remote';
+
+// V05 is an optional pronunciation guide. The sample itself stays pinned to the attempt.
+export function SoundGuide({ soundId }: { soundId: string }) {
+  const preferences = useQuery('getPreferences', {});
+  const sounds = useQuery(
+    'listSounds',
+    preferences.loading
+      ? null
+      : { query: { accent: preferences.value?.preferences?.accent ?? 'US' } }
+  );
+  return (
+    <Remote data={sounds}>
+      {s => {
+        const sound = s.items.find(v => v.soundId === soundId);
+        if (!sound) return null;
+        return (
+          <div className="sound-guide">
+            <strong>{sound.symbol}</strong>
+            <div>
+              <small>
+                {sound.category} · Bảng IPA {sound.accent}
+              </small>
+              {sound.guideVi && <p>{sound.guideVi}</p>}
+            </div>
+          </div>
+        );
+      }}
+    </Remote>
+  );
+}
+
 export function LessonMedia({
   block,
   attemptId,
@@ -67,6 +100,7 @@ export function LessonMedia({
   return (
     <div className={'lesson-media' + (speaking ? ' speaking' : '')}>
       <div className="sample-player">
+        {speaking && <strong>Nghe mẫu</strong>}
         {block.assetId ? (
           <>
             {block.kind === 'Video' ? (

@@ -203,6 +203,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await visible('She is my friend.');
     await open('study/46');
     await visible('Ghi âm trên máy');
+    await p.locator('.sound-guide strong').filter({ hasText: '/e/' }).waitFor();
     const sent = [];
     const recordRequest = r => {
       if (r.method() !== 'GET') sent.push(r.url());

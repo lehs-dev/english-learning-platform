@@ -77,6 +77,7 @@ export function Recorder() {
   const active = state === 'active';
   return (
     <div className="voice-recorder">
+      <strong>Ghi và nghe lại</strong>
       <div className="bar">
         <button
           type="button"

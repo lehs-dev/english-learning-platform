@@ -2,7 +2,7 @@ import { StudyCard } from './StudyCard';
 import { LessonLookup, WordTokens } from './WordSearch';
 import { AnswerPanel, type StudyAction } from './AnswerPanel';
 import { Reading } from './Reading';
-import { LessonMedia } from './LessonMedia';
+import { LessonMedia, SoundGuide } from './LessonMedia';
 import { SkillArt } from '../../shared/ui/SkillArt';
 import { useRef, useState, useEffect } from 'react';
 import { useCommand, useQuery } from '../../shared/api/useQuery';
@@ -207,9 +207,11 @@ function Runner({
   const outcome = (b: Schema['BlockView']) =>
     !b.done
       ? ''
-      : (!test || finished) && b.isCorrect === false
-        ? ' · Sai'
-        : ' ✓';
+      : test && !finished
+        ? ' · Đã nộp'
+        : b.isCorrect === false
+          ? ' · Sai'
+          : ' ✓';
   return (
     <>
       <section
@@ -343,6 +345,9 @@ function Runner({
                 >
                   {x.markdown && <Document text={x.markdown} />}
                   {x.kind === 'Video' && <h2>Nghe và xem video</h2>}
+                  {canLookup && speaking && x.soundId && (
+                    <SoundGuide soundId={x.soundId} />
+                  )}
                   {(x.kind === 'Sound' ||
                     (x.kind !== 'Video' && x.assetId)) && (
                     <LessonMedia

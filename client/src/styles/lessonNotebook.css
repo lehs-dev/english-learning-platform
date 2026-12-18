@@ -420,6 +420,29 @@
 .read-row p[lang='vi'] {
   color: #385b50;
 }
+.desk .sound-guide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+.desk .sound-guide strong {
+  color: var(--accent);
+  background: var(--stock);
+  border-radius: 16px;
+  font-size: 36px;
+  padding: 14px 20px;
+}
+.desk .exercise .sound-guide p {
+  text-align: left;
+}
+.desk .speaking strong {
+  font-size: 14px;
+}
+.desk .reading-notes > small {
+  display: block;
+  margin-top: 8px;
+}
 .desk .lesson-media,
 .desk .sample-player,
 .desk .voice-recorder {
@@ -550,6 +573,46 @@
   }
 }
 @media (max-width: 760px) {
+  .desk .study-page .part-index:has(.parts > button:nth-child(2):last-child) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .desk .study-page .part-index:has(.parts) .study-position progress {
+    min-width: 30px;
+  }
+  .desk .study-page .card-notes .pronunciation-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .desk .study-page .card-notes .save-word {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+  .desk .study-page .card-notes .save-word select {
+    width: min(45vw, 162px);
+  }
+  .desk .study-page .sound-guide {
+    gap: 10px;
+    font-size: 15px;
+  }
+  .desk .study-page .sound-guide strong {
+    font-size: 26px;
+    padding: 10px;
+  }
+  .desk .with-movie,
+  .desk .with-movie .sample-player,
+  .desk .with-movie .answer-panel {
+    gap: 9px;
+  }
+  .desk .study-page .with-movie .answer-panel .prompt h2 {
+    font-size: 19px;
+  }
+  .desk .study-page .with-movie .prompt {
+    gap: 4px;
+  }
+
   .desk .study-page {
     padding: 11px;
     gap: 11px;
