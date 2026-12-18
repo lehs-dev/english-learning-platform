@@ -3,7 +3,7 @@ import type {
   V2Operations as Frozen,
   V2Paths as Paths,
 } from './client.ts';
-import type { operations, paths } from './generated/schema-v3';
+import type { operations, paths } from './generated/schema-v3.d.ts';
 type V2Operations = Frozen & operations;
 type V2Paths = Paths & paths;
 export type Schema = V2Components['schemas'];

@@ -1,3 +1,4 @@
+import { SwitchWorkspace } from '../auth/SwitchWorkspace';
 import { nextTask, taskLink } from './Plan';
 import { VocabularyPath } from './VocabularyPath';
 import { PageTitle, useSummaryData } from './Notebook';
@@ -8,22 +9,10 @@ import { useAccount } from '../../shared/api/session';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import type { Schema } from '../../shared/api/v2';
 import { SkillArt } from '../../shared/ui/SkillArt';
-import { modules, artFor, subjectArt } from './lessonLabels';
+import { modes, modules, artFor, subjectArt } from './lessonLabels';
 export { modules };
 export const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] as const;
-export const modes = {
-  Typing: 'Gõ câu',
-  Dictation: 'Nghe chép',
-  Shadowing: 'Nói nhại',
-  Flashcards: 'Thẻ từ',
-  Deep: 'Học sâu',
-  Standard: 'Tiêu chuẩn',
-  Quiz: 'Trắc nghiệm',
-  ListenSpeak: 'Nghe và nói',
-  ViEn: 'Việt → Anh',
-  EnVi: 'Anh → Việt',
-  Read: 'Đọc',
-};
+export { modes };
 export function Lesson({ item: l }: { item: Schema['LessonCard'] }) {
   const { can } = useAccount();
   return (
@@ -465,6 +454,7 @@ export function Profile() {
       </PageTitle>
       <div className={u.nextStep === 'Learn' ? 'split' : 'stack'}>
         <div className="stack">
+          <SwitchWorkspace />
           <section className="paper pink taped">
             <h2>
               <SkillArt kind="Settings" />
@@ -517,7 +507,8 @@ export function Profile() {
                 </h2>
                 <p>
                   Gửi hồ sơ giảng viên và theo dõi kết quả xét duyệt. Sau khi
-                  được duyệt, tài khoản sẽ chuyển sang vai trò giảng viên.
+                  được duyệt, bạn vào không gian giảng viên. Bạn có thể quay lại
+                  tự học trong Cài đặt.
                 </p>
                 <a
                   className="action"

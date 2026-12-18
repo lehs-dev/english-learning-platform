@@ -141,7 +141,8 @@ internal static class V2EnrollmentEndpoints
             dto["enrollment"] =
                 enrollment == null ? null : Enrollment(enrollment);
             dto["allowedActions"] =
-                enrollment?.State == "Active" ? new[] { "Study", "Leave" }
+                row.TeacherId == c.Actor ? Array.Empty<string>()
+                : enrollment?.State == "Active" ? new[] { "Study", "Leave" }
                 : enrollment?.State is "Pending" or "Removed"
                     ? Array.Empty<string>()
                 : new[]

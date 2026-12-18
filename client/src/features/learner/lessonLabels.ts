@@ -1,3 +1,17 @@
+export const modes = {
+  Typing: 'Gõ câu',
+  Dictation: 'Nghe chép',
+  Shadowing: 'Nói nhại',
+  Flashcards: 'Thẻ từ',
+  Deep: 'Học sâu',
+  Standard: 'Tiêu chuẩn',
+  Quiz: 'Trắc nghiệm',
+  ListenSpeak: 'Nghe và nói',
+  ViEn: 'Việt → Anh',
+  EnVi: 'Anh → Việt',
+  Read: 'Đọc',
+};
+
 export const modules = {
   Typing: 'Gõ câu',
   Vocab: 'Từ vựng',

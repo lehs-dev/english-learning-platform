@@ -131,6 +131,8 @@ public static class PlatformRegistration
         );
         services.AddScoped<IAdminInvitations, AdminInvitations>();
         services.AddScoped<AdminAccess>();
+        services.AddScoped<IWorkspaceStore, WorkspaceStore>();
+        services.AddScoped<WorkspaceService>();
         services.AddScoped<GroupService>();
         services.AddScoped<
             EStudy.Application.Learning.Knowledge.IEvidenceStore,

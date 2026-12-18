@@ -110,6 +110,12 @@ public sealed class AdmissionService(
     )
     {
         var row = await Load(actor, id, false, ct);
+        if (row.TeacherId == actor)
+            throw new UseCaseException(
+                403,
+                "access.denied",
+                "Teachers cannot enroll in their own classes."
+            );
         if (
             row.EffectiveState(
                 await classes.CurrentAsync(id, ct),

@@ -1,6 +1,6 @@
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { Remote, Status } from '../../shared/ui/Remote';
-import { modes } from './Library';
+import { modes } from './lessonLabels';
 
 export function Suggestions({ compact = false }: { compact?: boolean }) {
   const data = useQuery('listStudyRecommendations', {}),

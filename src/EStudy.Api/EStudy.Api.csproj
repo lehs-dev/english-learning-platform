@@ -7,7 +7,10 @@
     <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/../../contracts</OpenApiDocumentsDirectory>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../../contracts/EStudy.Api.v3.json" LogicalName="EStudy.Learning.json" />
+    <EmbeddedResource
+      Include="../../contracts/EStudy.Api.v3.json"
+      LogicalName="EStudy.Learning.json"
+    />
     <EmbeddedResource Include="../../contracts/EStudy.Api.v2.json" LogicalName="EStudy.Http.json" />
     <ProjectReference Include="../EStudy.Application/EStudy.Application.csproj" />
     <ProjectReference Include="../EStudy.Infrastructure/EStudy.Infrastructure.csproj" />

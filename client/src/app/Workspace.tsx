@@ -25,6 +25,7 @@ import { useCommand } from '../shared/api/useQuery';
 import { Status } from '../shared/ui/Remote';
 import { Welcome, Directory, Comments } from '../features/courses/Classroom';
 import { Access, accessMode, consumeLink } from '../features/auth/Access';
+import { SwitchWorkspace } from '../features/auth/SwitchWorkspace';
 import { AccessDialog } from '../features/auth/AccessDialog';
 import { Goals } from '../features/onboarding/Goals';
 import { Today } from '../features/learner/Today';
@@ -165,7 +166,13 @@ function Shell({ token }: { token: string }) {
           token={token}
         />
       );
-    if (user?.nextStep === 'Onboarding') return <Goals />;
+    if (user?.nextStep === 'Onboarding')
+      return (
+        <>
+          <Goals />
+          <SwitchWorkspace />
+        </>
+      );
     if (['dictionary', 'sounds', 'affixes', 'verbs'].includes(page))
       return (
         <Dictionary

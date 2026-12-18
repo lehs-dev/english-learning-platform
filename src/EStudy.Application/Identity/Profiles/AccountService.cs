@@ -10,7 +10,8 @@ public sealed class AccountService(
     IPlatformCredentials credentials,
     StudyCalendar calendar,
     TimeProvider clock,
-    IAdminInvitations? admins = null
+    IAdminInvitations? admins = null,
+    IWorkspaceStore? spaces = null
 )
 {
     public Task<AccountProfile> RegisterAsync(
@@ -252,9 +253,11 @@ public sealed class AccountService(
                 "Application not found."
             );
         PlatformConcurrency.Check(teacher.Stamp, stamp);
+        var promotion = teacher.State == "Pending";
+        var dual = spaces != null && await spaces.HasOptedInAsync(target, ct);
         if (
-            account.AccountKind
-            != (teacher.State == "Pending" ? "Learner" : "Teacher")
+            account.AccountKind != (promotion ? "Learner" : "Teacher")
+            && !(dual && account.AccountKind == "Learner")
         )
             throw new UseCaseException(
                 409,
@@ -265,7 +268,16 @@ public sealed class AccountService(
         await session.SaveAsync(ct);
         // SQL changes the account, membership, security stamp and audit atomically.
         var result = await ActiveAsync(target, ct);
-        if (decision == "Active" && result.AccountKind != "Teacher")
+        if (dual && decision == "Suspended" && result.AccountKind == "Teacher")
+        {
+            await spaces!.ChangeAsync(target, "Learner", result.Stamp, ct);
+            result = await ActiveAsync(target, ct);
+        }
+        if (
+            promotion
+            && decision == "Active"
+            && result.AccountKind != "Teacher"
+        )
             throw new UseCaseException(
                 409,
                 "teacher.promotion_failed",

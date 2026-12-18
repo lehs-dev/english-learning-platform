@@ -41,7 +41,7 @@ internal sealed class SqlClassroomStore(PlatformDbContext db)
             where
                 t.UserId == teacherId
                 && t.State == "Active"
-                && p.AccountKind == "Teacher"
+                && (p.AccountKind == "Teacher" || p.AccountKind == "Learner")
                 && p.State == "Active"
             select t.UserId
         ).AnyAsync(ct);

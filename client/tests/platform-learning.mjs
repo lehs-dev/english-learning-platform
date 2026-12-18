@@ -963,6 +963,68 @@ export async function firstLesson({
     randomUUID(),
     'PUT'
   );
+  const noAccess = await extra(page, 'me/workspace');
+  assert.equal(noAccess.alternative, null);
+  await extra(
+    page,
+    'me/workspace',
+    { destination: 'Teacher', expectedStamp: noAccess.stamp },
+    403
+  );
+  const oldTeacher = await browser.newContext({
+    storageState: await teacher.storageState(),
+  });
+  const workspace = await extra(teacher, 'me/workspace');
+  assert.equal(workspace.alternative, 'Learner');
+  await extra(teacher, 'me/workspace', {
+    destination: 'Learner',
+    expectedStamp: workspace.stamp,
+  });
+  assert.equal(
+    (await oldTeacher.request.get(origin + '/api/v2/me')).status(),
+    401
+  );
+  await oldTeacher.close();
+  assert.equal((await teach('me')).accountKind, 'Learner');
+  if ((await teach('me')).onboardingRequired)
+    await extra(teacher, 'me/setup', { mode: 'Free' });
+  assert.equal((await teach('me')).nextStep, 'Learn');
+  assert.equal((await teach('me/day')).plan, null);
+  assert.equal((await teach('me/xp')).totalXp, 0);
+  assert.equal(
+    (await teacher.request.get(origin + '/api/v2/teacher/classes')).status(),
+    403
+  );
+  const own = await teach('classes/' + info.classId);
+  assert.deepEqual(own.allowedActions, []);
+  const denied = await teacher.request.post(
+    origin + '/api/v2/classes/' + info.classId + '/enrollments',
+    {
+      data: {},
+      headers: {
+        'X-CSRF-TOKEN': (await teach('auth/csrf')).token,
+        'Idempotency-Key': randomUUID(),
+      },
+    }
+  );
+  assert.equal(denied.status(), 403);
+  assert.ok(
+    (await learn('classes')).items.some(x => x.classId === info.classId)
+  );
+  const back = await extra(teacher, 'me/workspace');
+  assert.equal(back.alternative, 'Teacher');
+  await extra(teacher, 'me/workspace', {
+    destination: 'Teacher',
+    expectedStamp: back.stamp,
+  });
+  assert.equal((await teach('me')).nextStep, 'Teach');
+  assert.equal(
+    (await teacher.request.get(origin + '/api/v2/me/day')).status(),
+    403
+  );
+  console.log(
+    'PASS workspace switch, old session revoked, self-enrollment denied, class still public'
+  );
   const section = await teach(
     pc + '/sections',
     { title: 'Travel', sortNo: 1 },

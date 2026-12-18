@@ -1,6 +1,6 @@
 import { useQuery } from '../../shared/api/useQuery';
 import { Remote } from '../../shared/ui/Remote';
-import { modes } from './Library';
+import { modes } from './lessonLabels';
 
 export function Assessment() {
   const data = useQuery('getPlanAssessment', {});

@@ -9,6 +9,23 @@ internal static class LearningEndpoints
     {
         V2EnrollmentEndpoints.MapReviewTools(api);
         EditorialEndpoints.Map(api);
+        V2Call.Map(api, "getWorkspaceOptions", async c => new
+        {
+            alternative = await c.Get<WorkspaceService>()
+                .AlternativeAsync(c.Command.User, c.Ct),
+            stamp = c.Command.User.Stamp,
+        });
+        V2Call.Map(api, "switchWorkspace", async c =>
+        {
+            await c.Get<WorkspaceService>()
+                .ChangeAsync(
+                    c.Command.User,
+                    c.Text("destination"),
+                    c.Stamp,
+                    c.Ct
+                );
+            return new { saved = true };
+        });
         SuggestionEndpoints.Map(api);
         KnowledgeEndpoints.Map(api);
         V2Call.Map(api, "inviteAdmin", async c =>
