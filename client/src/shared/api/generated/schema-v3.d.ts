@@ -144,6 +144,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v3/me/assessment': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getPlanAssessment'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v3/me/knowledge': {
     parameters: {
       query?: never;
@@ -735,6 +751,52 @@ export interface operations {
         content: {
           'application/json': {
             saved: boolean;
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getPlanAssessment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            enough: boolean;
+            finished: boolean;
+            items: {
+              lessonId: string;
+              minutes: number;
+              mode: string;
+              title: string;
+              versionId: string;
+            }[];
+            stats: {
+              correct: number;
+              evaluated: number;
+              graded: number;
+              lessons: number;
+              missing: number;
+              testedUnits: number;
+              units: number;
+            };
           };
         };
       };

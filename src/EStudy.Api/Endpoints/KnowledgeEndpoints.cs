@@ -22,6 +22,26 @@ internal static class KnowledgeEndpoints
                 })
             )
         );
+        V2Call.Map(api, "getPlanAssessment", async c =>
+        {
+            var result = await c.Get<AssessmentService>()
+                .SummaryAsync(c.Actor, c.Ct);
+            var stats = result?.Stats ?? new CheckStats(0, 0, 0, 0, 0, 0, 0);
+            return new
+            {
+                finished = result != null,
+                enough = result?.Enough ?? false,
+                stats,
+                items = (result?.Papers ?? []).Select(x => new
+                {
+                    lessonId = Str(x.LessonId),
+                    versionId = Str(x.VersionId),
+                    x.Title,
+                    x.Mode,
+                    x.Minutes,
+                }),
+            };
+        });
         V2Call.Map(api, "getMyKnowledge", async c => new
         {
             today = c.Command.Today,

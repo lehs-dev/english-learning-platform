@@ -729,6 +729,18 @@ export async function firstLesson({
     expectedStamp: plan.stamp,
   });
   assert.equal(finished.state, 'Finished');
+  const assessed = await extra(page, 'me/assessment');
+  assert.equal(assessed.finished, true);
+  assert.equal(assessed.stats.units, 1);
+  assert.equal(assessed.stats.missing, 1);
+  assert.equal(assessed.stats.testedUnits, 1);
+  assert.equal(assessed.enough, false);
+  assert.ok(
+    assessed.items.some(x => x.lessonId === vocabulary && x.mode === 'Quiz')
+  );
+  assert.ok(!JSON.stringify(assessed).includes('Where station?'));
+  console.log('PASS versioned assessment, no automatic promotion');
+
   assert.equal((await learn('me/day')).plan.stamp, finished.stamp);
   const nextPath = await staff(
     'admin/paths',

@@ -1,3 +1,4 @@
+import { Assessment } from './Assessment';
 import { modules, artFor } from './lessonLabels';
 import { SkillArt } from '../../shared/ui/SkillArt';
 import { useState } from 'react';
@@ -143,6 +144,9 @@ export function Schedule() {
         <h1>Lịch học</h1>
         <a href="#/goals">Đổi mục tiêu</a>
       </div>
+      {import.meta.env.MODE !== 'mock' && plan?.state === 'Finished' && (
+        <Assessment />
+      )}
       <select
         aria-label="Thời gian"
         value={filter ?? ''}

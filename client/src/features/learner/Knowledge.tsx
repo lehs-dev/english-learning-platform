@@ -1,3 +1,4 @@
+import { Assessment } from './Assessment';
 import { Suggestions } from './Suggestions';
 import { useState } from 'react';
 import { useQuery } from '../../shared/api/useQuery';
@@ -45,6 +46,7 @@ export function Knowledge() {
         <a href="#/schedule">Lịch học</a>
         <a href="#/decks">Bộ từ</a>
       </PageTitle>
+      <Assessment />
       <Suggestions />
       <Remote data={data}>
         {({ today, items }) => {

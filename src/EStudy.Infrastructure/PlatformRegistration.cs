@@ -138,6 +138,11 @@ public static class PlatformRegistration
         >();
         services.AddScoped<EStudy.Application.Learning.Knowledge.LearningRecord>();
         services.AddScoped<
+            EStudy.Application.Learning.Knowledge.ICheckStore,
+            EStudy.Infrastructure.Learning.Knowledge.CheckStore
+        >();
+        services.AddScoped<EStudy.Application.Learning.Knowledge.AssessmentService>();
+        services.AddScoped<
             EStudy.Application.Learning.Knowledge.ISuggestionStore,
             EStudy.Infrastructure.Learning.Knowledge.SuggestionStore
         >();
