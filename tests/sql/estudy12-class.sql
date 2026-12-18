@@ -6,9 +6,9 @@ IF @@TRANCOUNT<>0 THROW 52100, 'Run class checks outside a transaction.', 1;
 DECLARE @admin uniqueidentifier=NEWID(), @teacher uniqueidentifier=NEWID(), @other uniqueidentifier=NEWID();
 INSERT dbo.AspNetUsers (Id) VALUES (@admin),(@teacher),(@other);
 INSERT app.Profiles (UserId,Handle,PublicCode,DisplayName,AccountKind) VALUES
-    (@admin,CONVERT(nvarchar(36),@admin),CONVERT(varchar(32),@admin),N'Class admin','Admin'),
-    (@teacher,CONVERT(nvarchar(36),@teacher),CONVERT(varchar(32),@teacher),N'Class owner','Learner'),
-    (@other,CONVERT(nvarchar(36),@other),CONVERT(varchar(32),@other),N'Other teacher','Learner');
+    (@admin,CONVERT(nvarchar(36),@admin),REPLACE(CONVERT(char(36),@admin),'-',''),N'Class admin','Admin'),
+    (@teacher,CONVERT(nvarchar(36),@teacher),REPLACE(CONVERT(char(36),@teacher),'-',''),N'Class owner','Learner'),
+    (@other,CONVERT(nvarchar(36),@other),REPLACE(CONVERT(char(36),@other),'-',''),N'Other teacher','Learner');
 INSERT app.Teachers (UserId,Education) VALUES (@teacher,N'TESOL'),(@other,N'TESOL');
 UPDATE app.Teachers SET State='Active',DecidedBy=@admin,DecidedAt=SYSUTCDATETIME()
 WHERE UserId IN (@teacher,@other);

@@ -44,8 +44,8 @@ BEGIN
                 @class bigint=NULL, @module varchar(12)='Grammar';
         INSERT dbo.AspNetUsers (Id) VALUES (@learner),(@other),(@admin),(@teacher);
         INSERT app.Profiles (UserId,Handle,PublicCode,DisplayName,AccountKind) VALUES
-            (@learner,N'xptest1',CONVERT(varchar(32),@learner),N'One','Learner'),(@other,N'xptest2',CONVERT(varchar(32),@other),N'Two','Learner'),
-            (@admin,N'xptest3',CONVERT(varchar(32),@admin),N'Admin','Admin'),(@teacher,N'xptest4',CONVERT(varchar(32),@teacher),N'Teacher','Learner');
+            (@learner,N'xptest1',REPLACE(CONVERT(char(36),@learner),'-',''),N'One','Learner'),(@other,N'xptest2',REPLACE(CONVERT(char(36),@other),'-',''),N'Two','Learner'),
+            (@admin,N'xptest3',REPLACE(CONVERT(char(36),@admin),'-',''),N'Admin','Admin'),(@teacher,N'xptest4',REPLACE(CONVERT(char(36),@teacher),'-',''),N'Teacher','Learner');
         INSERT app.Learners (UserId,CurrentLevel,TargetLevel,MinutesPerDay)
         VALUES (@learner,1,2,30),(@other,1,2,30);
         INSERT study.StudyDays (LearnerId,StudyDate,TimeZoneId,StartUtc,EndUtc)

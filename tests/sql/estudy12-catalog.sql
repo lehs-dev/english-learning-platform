@@ -29,9 +29,9 @@ BEGIN
         DECLARE @lo uniqueidentifier=IIF(@a<@b,@a,@b), @hi uniqueidentifier=IIF(@a<@b,@b,@a);
         INSERT dbo.AspNetUsers (Id) VALUES (@admin),(@lo),(@hi);
         INSERT app.Profiles (UserId,Handle,PublicCode,DisplayName,AccountKind) VALUES
-            (@admin,CONVERT(nvarchar(36),@admin),CONVERT(varchar(32),@admin),N'Editor','Admin'),
-            (@lo,CONVERT(nvarchar(36),@lo),CONVERT(varchar(32),@lo),N'First','Learner'),
-            (@hi,CONVERT(nvarchar(36),@hi),CONVERT(varchar(32),@hi),N'Second','Learner');
+            (@admin,CONVERT(nvarchar(36),@admin),REPLACE(CONVERT(char(36),@admin),'-',''),N'Editor','Admin'),
+            (@lo,CONVERT(nvarchar(36),@lo),REPLACE(CONVERT(char(36),@lo),'-',''),N'First','Learner'),
+            (@hi,CONVERT(nvarchar(36),@hi),REPLACE(CONVERT(char(36),@hi),'-',''),N'Second','Learner');
         INSERT app.Learners (UserId,CurrentLevel,TargetLevel,MinutesPerDay)
         VALUES (@lo,1,2,20),(@hi,1,2,20);
 
