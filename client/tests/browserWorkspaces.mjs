@@ -527,8 +527,16 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await p.getByText('Nhắn tin', { exact: true }).click();
     await fill('Tin nhắn', 'Chào bạn 👋');
     await button('Gửi');
-    await teacher.visible('Chào bạn 👋');
-    assert.equal(await p.getByText('Chào bạn 👋', { exact: true }).count(), 1);
+    // The recipient can get the event before the sender receives the POST response.
+    await Promise.all(
+      [p, teacher.p].map(async chat => {
+        const delivered = chat
+          .getByRole('log')
+          .getByText('Chào bạn 👋', { exact: true });
+        await delivered.first().waitFor({ state: 'visible' });
+        assert.equal(await delivered.count(), 1);
+      })
+    );
     await fits();
     if (width === 1280) {
       let connections = 0,
