@@ -27,7 +27,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--platform", action="store_true",
                         help="Run the .NET application tests against a fresh 1.2 database")
-    platform = parser.parse_args().platform
+    parser.add_argument("--http", action="store_true",
+                        help="Exercise the React client and PlatformV2 host on disposable SQL Server")
+    args = parser.parse_args()
+    platform = args.platform or args.http
     network = ["-p", "127.0.0.1::1433"] if platform else ["--network", "none"]
     password = secrets.token_urlsafe(32) + "9t!X"
     container = docker(
@@ -81,6 +84,15 @@ def main():
                     THROW 52000, 'Expected a single initialized administrator.', 1;
             """, "EStudyCli")
             print("PASS host initialization and admin bootstrap", flush=True)
+            if args.http:
+                subprocess.run(
+                    ["node", "tests/platform.mjs"], cwd=HERE.parents[1] / "client",
+                    env={**os.environ, "ESTUDY_API": str(api),
+                         "ESTUDY_TEST_DATABASE": connection.replace("Database=EStudyCheck;", "Database=EStudyCli;")},
+                    check=True, timeout=150,
+                )
+                if not args.platform:
+                    return
             subprocess.run(
                 ["dotnet", str(HERE.parent / "EStudy.Platform.Tests" / "bin" / "Release"
                                / "net10.0" / "EStudy.Platform.Tests.dll")],

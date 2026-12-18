@@ -66,18 +66,23 @@ Mở [localhost:5173](http://localhost:5173/). Vite chuyển tiếp API đến [
 
 ### Chạy HTTP v2 trên PlatformDbContext
 
-Để chạy lát cắt HTTP v2 hiện có trên database 1.2, dùng một database Platform đã được khởi tạo bằng `--init-platform` và đặt cấu hình sau:
+Dùng database riêng đã khởi tạo bằng `--init-platform`. Cấu hình `ConnectionStrings__PlatformDb` bằng chuỗi kết nối đầy đủ qua biến môi trường bảo mật. Ví dụ sau dùng SMTP thử nghiệm đang lắng nghe trên máy cục bộ ở cổng 1025.
 
 ```bash
 export Application__Mode=PlatformV2
-export ConnectionStrings__PlatformDb="Server=tcp:127.0.0.1,${MSSQL_PORT:-1433};Database=EStudyPlatform;User Id=sa;Encrypt=True;TrustServerCertificate=True"
-dotnet run --project src/EStudy.Api
+export Email__PublicOrigin=http://127.0.0.1:5173
+export Email__Host=127.0.0.1 Email__Port=1025 Email__EnableSsl=false
+export Email__From=estudy@example.test
+dotnet run --project src/EStudy.Api --launch-profile http
 ```
 
-`PlatformV2` không đăng ký `StudyDbContext` và không map các route v1. Cookie phiên v2 dùng tên `EStudy.Session`; các endpoint v2 state-changing vẫn yêu cầu `X-CSRF-TOKEN`. Cấu hình này hiện bao phủ lát cắt Identity đang triển khai; các operation v2 còn lại chưa được coi là hoàn tất cho đến khi có endpoint, projection và kiểm thử tương ứng.
+Ở terminal khác, chạy `npm --prefix client run dev -- --host 127.0.0.1` sau khi cài dependency và mở [trang đăng ký](http://127.0.0.1:5173/#/register). Mở liên kết xác nhận trong hộp thư SMTP thử nghiệm. Khi đổi cổng của Vite, đổi cả `Email__PublicOrigin`.
 
+`PlatformV2` không đăng ký `StudyDbContext` và không map các route v1. Cookie phiên là `EStudy.Session`. Các yêu cầu thay đổi dữ liệu cần `X-CSRF-TOKEN`. Xem [phạm vi HTTP đã nối](client/API-V2.md#phạm-vi-http-platformv2).
 
-Cấu hình trên chọn `Application__Mode=LocalDemo` và database `EStudyDemo`. Profile `http` của API chọn môi trường `Development`. Các biến tài khoản có tiền tố `LocalDemo__`, ví dụ `LocalDemo__StudentEmail`.
+### Ghi chú về LocalDemo
+
+Cấu hình demo v1 chọn `Application__Mode=LocalDemo` và database `EStudyDemo`. Profile `http` của API chọn môi trường `Development`. Các biến tài khoản có tiền tố `LocalDemo__`, ví dụ `LocalDemo__StudentEmail`.
 
 Migration `InitialSchema` dành cho database mới. Lệnh `--reset-demo` xóa và tạo lại database demo. Tệp `docs/EStudy-1.2.sql` chỉ dùng với database trống riêng. Không chạy script này trên `EStudyDemo`. Build, kiểm tra model và sinh OpenAPI không yêu cầu SQL Server đang chạy.
 
@@ -87,6 +92,13 @@ Kiểm tra Domain 1.2 bằng Docker sau khi build solution ở cấu hình Relea
 dotnet build EStudy.slnx -c Release
 python3 -B tests/sql/check_schema.py
 python3 -B tests/sql/check_schema.py --platform
+```
+
+Để kiểm tra thêm từ Chromium qua Vite đến API thật, sau khi build Release và chạy `npm --prefix client ci`, dùng các lệnh dưới. Bài kiểm tra tự tạo SQL Server tạm, nhận email trong bộ nhớ trên loopback và dùng cổng 5198 cho Vite. Có thể kết hợp `--platform --http` trong cùng lần chạy.
+
+```bash
+client/node_modules/.bin/playwright install chromium
+python3 -B tests/sql/check_schema.py --http
 ```
 
 ## Kiểm tra thay đổi

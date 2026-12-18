@@ -52,6 +52,12 @@ Từ thư mục `client/`, dùng `npm ci` rồi chọn một trong hai chế đ�
 
 Để dùng v2, bỏ biến `VITE_API_VERSION=1` nếu đang bật bản demo cũ. Không cần sửa component. Địa chỉ mặc định khi phát triển là `http://localhost:5173/`. Nếu cổng đang bận, thêm `-- --port 5193` vào lệnh chạy Vite. Chỉ dùng mock cục bộ với dữ liệu thử.
 
+### Phạm vi HTTP PlatformV2
+
+Host hiện ánh xạ 9 trong 123 operationId. Luồng tài khoản gồm `getCsrfToken`, `register`, `resendConfirmation`, `confirmEmail`, `login`, `getSession` và `logout`. Trang khách lấy lớp đang mở qua `listClasses`. Thiết lập ban đầu gọi `getPlanningOptions` để lấy các đích cao hơn từ lộ trình loại Level đã phát hành.
+
+Khi chưa có lộ trình phù hợp, giao diện hiển thị thông báo và không cho gửi kế hoạch. Ngay cả khi đã có lộ trình, host vẫn thiếu `createPlan` và các API học bài. Dùng `dev:mock` để kiểm tra các màn này. Kết quả firstLesson trên mock không xác nhận việc ghi tiến độ vào SQL Server. Xem [hướng dẫn chạy và kiểm thử HTTP](../README.md#chạy-http-v2-trên-platformdbcontext).
+
 ### Xem giao diện
 
 Trên trang khách, `#/login`, `#/register` và `#/forgot` mở popup ngay trên nội dung đang xem. Esc hoặc nút đóng trở về trang gốc. Đường dẫn mở trực tiếp dùng trang chủ làm nền. Form đăng nhập bằng email dùng A03.
