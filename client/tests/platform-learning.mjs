@@ -989,6 +989,79 @@ export async function firstLesson({
     undefined,
     403
   );
+  await teach(pc + '/submissions', { expectedStamp: info.stamp }, 409);
+  const section = await teach(
+    pc + '/sections',
+    { title: 'Travel', sortNo: 1 },
+    201
+  );
+  const cl = await teach(
+    'studio/lessons',
+    {
+      module: 'Class',
+      classId: info.classId,
+      sectionKey: section.sectionKey,
+      sortNo: 1,
+    },
+    201
+  );
+  const wave = Buffer.alloc(16044);
+  wave.write('RIFF');
+  wave.writeUInt32LE(wave.length - 8, 4);
+  wave.write('WAVEfmt ', 8);
+  wave.writeUInt32LE(16, 16);
+  wave.writeUInt16LE(1, 20);
+  wave.writeUInt16LE(1, 22);
+  wave.writeUInt32LE(8000, 24);
+  wave.writeUInt32LE(16000, 28);
+  wave.writeUInt16LE(2, 32);
+  wave.writeUInt16LE(16, 34);
+  wave.write('data', 36);
+  wave.writeUInt32LE(16000, 40);
+  const audio = await teacher.request.post(origin + '/api/v2/studio/assets', {
+    headers: { 'X-CSRF-TOKEN': (await teach('auth/csrf')).token },
+    multipart: {
+      kind: 'Audio',
+      purpose: 'Lesson',
+      file: { name: 'clip.wav', mimeType: 'audio/wav', buffer: wave },
+    },
+  });
+  assert.equal(audio.status(), 202, await audio.text());
+  const clip = await audio.json();
+  assert.equal(clip.durationMs, 1000);
+  validate(
+    definitions.find(x => x.id === 'T16'),
+    202,
+    clip
+  );
+  seen.add('T16');
+  const material = {
+    title: 'Getting around',
+    cefr: 'A1',
+    minutes: 5,
+    completionRule: 'Manual',
+    topicIds: [],
+    blocks: [
+      { kind: 'Document', markdown: '## Read this', required: false },
+      { kind: 'Audio', assetId: clip.assetId, required: false },
+    ],
+  };
+  const initial = await teach(
+    'studio/lessons/' + cl.lessonId + '/drafts',
+    material,
+    201
+  );
+  const ver = await teach(
+    'studio/lessons/' + cl.lessonId + '/versions/' + initial.versionId,
+    { ...material, title: 'Getting around town', expectedStamp: initial.stamp },
+    200,
+    randomUUID(),
+    'PUT'
+  );
+  const preview = await teach(
+    'studio/lessons/' + cl.lessonId + '/versions/' + ver.versionId
+  );
+  assert.deepEqual(preview.draft.blocks, material.blocks);
   const review = await teach(
     pc + '/submissions',
     { expectedStamp: info.stamp },
@@ -1007,6 +1080,17 @@ export async function firstLesson({
     { expectedStamp: review.stamp, decision: 'Approve' }
   );
   const updated = (await teach('teacher/classes')).items[0];
+  await teach(
+    pc + '/gate',
+    { gate: 'Open', expectedStamp: updated.stamp },
+    409,
+    randomUUID(),
+    'PUT'
+  );
+  const live = await teach(
+    'studio/lessons/' + cl.lessonId + '/versions/' + ver.versionId + '/publish',
+    { expectedStamp: ver.stamp }
+  );
   await teach(
     pc + '/gate',
     { gate: 'Open', expectedStamp: updated.stamp },
@@ -1216,82 +1300,6 @@ export async function firstLesson({
   console.log(
     'PASS workspace switch, old session revoked, self-enrollment denied, class still public'
   );
-  const section = await teach(
-    pc + '/sections',
-    { title: 'Travel', sortNo: 1 },
-    201
-  );
-  const cl = await teach(
-    'studio/lessons',
-    {
-      module: 'Class',
-      classId: info.classId,
-      sectionKey: section.sectionKey,
-      sortNo: 1,
-    },
-    201
-  );
-  const wave = Buffer.alloc(16044);
-  wave.write('RIFF');
-  wave.writeUInt32LE(wave.length - 8, 4);
-  wave.write('WAVEfmt ', 8);
-  wave.writeUInt32LE(16, 16);
-  wave.writeUInt16LE(1, 20);
-  wave.writeUInt16LE(1, 22);
-  wave.writeUInt32LE(8000, 24);
-  wave.writeUInt32LE(16000, 28);
-  wave.writeUInt16LE(2, 32);
-  wave.writeUInt16LE(16, 34);
-  wave.write('data', 36);
-  wave.writeUInt32LE(16000, 40);
-  const audio = await teacher.request.post(origin + '/api/v2/studio/assets', {
-    headers: { 'X-CSRF-TOKEN': (await teach('auth/csrf')).token },
-    multipart: {
-      kind: 'Audio',
-      purpose: 'Lesson',
-      file: { name: 'clip.wav', mimeType: 'audio/wav', buffer: wave },
-    },
-  });
-  assert.equal(audio.status(), 202, await audio.text());
-  const clip = await audio.json();
-  assert.equal(clip.durationMs, 1000);
-  validate(
-    definitions.find(x => x.id === 'T16'),
-    202,
-    clip
-  );
-  seen.add('T16');
-  const material = {
-    title: 'Getting around',
-    cefr: 'A1',
-    minutes: 5,
-    completionRule: 'Manual',
-    topicIds: [],
-    blocks: [
-      { kind: 'Document', markdown: '## Read this', required: false },
-      { kind: 'Audio', assetId: clip.assetId, required: false },
-    ],
-  };
-  const initial = await teach(
-    'studio/lessons/' + cl.lessonId + '/drafts',
-    material,
-    201
-  );
-  const ver = await teach(
-    'studio/lessons/' + cl.lessonId + '/versions/' + initial.versionId,
-    { ...material, title: 'Getting around town', expectedStamp: initial.stamp },
-    200,
-    randomUUID(),
-    'PUT'
-  );
-  const preview = await teach(
-    'studio/lessons/' + cl.lessonId + '/versions/' + ver.versionId
-  );
-  assert.deepEqual(preview.draft.blocks, material.blocks);
-  const live = await teach(
-    'studio/lessons/' + cl.lessonId + '/versions/' + ver.versionId + '/publish',
-    { expectedStamp: ver.stamp }
-  );
   await learn('teachers');
   await learn('teachers/' + invited.userId);
   const open = 'classes/' + info.classId;
@@ -1426,6 +1434,24 @@ export async function firstLesson({
       randomUUID(),
       'PATCH'
     );
+    const intro = await teach(
+      'studio/lessons',
+      { module: 'Class', classId: created.classId },
+      201
+    );
+    assert.equal(intro.sortNo, 1);
+    const second = await teach(
+      'studio/lessons',
+      { module: 'Class', classId: created.classId },
+      201
+    );
+    assert.equal(second.sortNo, 2);
+    const base = 'studio/lessons/' + intro.lessonId;
+    const prepared = await teach(
+      base + '/drafts',
+      { ...material, blocks: [material.blocks[0]] },
+      201
+    );
     const pending = await teach(
       manage + '/submissions',
       { expectedStamp: modified.stamp },
@@ -1439,6 +1465,9 @@ export async function firstLesson({
         '/decisions',
       { expectedStamp: pending.stamp, decision: 'Approve' }
     );
+    await teach(base + '/versions/' + prepared.versionId + '/publish', {
+      expectedStamp: prepared.stamp,
+    });
     const current = async () =>
       (await teach('teacher/classes')).items.find(
         x => x.classId === created.classId

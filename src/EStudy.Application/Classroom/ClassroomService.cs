@@ -68,6 +68,22 @@ public sealed class ClassroomService(
         return value;
     }
 
+    internal async Task RequireMaterialAsync(
+        long classId,
+        bool publishedOnly,
+        CancellationToken ct
+    )
+    {
+        if (!await store.HasMaterialAsync(classId, publishedOnly, ct))
+            throw new UseCaseException(
+                409,
+                "resource.invalid_state",
+                publishedOnly
+                    ? "Publish a lesson before enrollment."
+                    : "Prepare a valid lesson before review."
+            );
+    }
+
     public async Task<ClassReview> SubmitAsync(
         Guid actor,
         long classId,
@@ -78,6 +94,8 @@ public sealed class ClassroomService(
         await using var tx = await session.BeginAsync(ct);
         var value = await LoadAsync(actor, classId, "class.submit.own", ct);
         RequireCurrent(value.Stamp, stamp);
+        value.RequireOwner(actor);
+        await RequireMaterialAsync(classId, false, ct);
         var previous = await store.CurrentAsync(classId, ct);
         var next = value.SubmitForReview(actor, previous, UtcNow);
         // Clear the filtered unique key before inserting the next round.
@@ -116,6 +134,8 @@ public sealed class ClassroomService(
         )
             throw Missing();
         RequireCurrent(review.Stamp, stamp);
+        if (approve)
+            await RequireMaterialAsync(classId, false, ct);
         value.Decide(review, actor, approve, reason, UtcNow);
         session.Audit(
             actor,
@@ -141,6 +161,9 @@ public sealed class ClassroomService(
         await using var tx = await session.BeginAsync(ct);
         var value = await LoadAsync(actor, classId, "class.manage.own", ct);
         RequireCurrent(value.Stamp, stamp);
+        value.RequireOwner(actor);
+        if (gate == "Open")
+            await RequireMaterialAsync(classId, true, ct);
         value.SetGate(actor, await store.CurrentAsync(classId, ct), gate);
         session.Audit(
             actor,
@@ -210,6 +233,7 @@ public sealed class ClassroomService(
             throw Missing();
         var current = await store.CurrentAsync(classId, ct);
         var existing = await store.EnrollmentAsync(classId, actor, ct);
+        await RequireMaterialAsync(classId, true, ct);
         var enrollment = value.Join(actor, current, existing, UtcNow);
         if (existing == null)
             store.Add(enrollment);

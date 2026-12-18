@@ -10,6 +10,23 @@ internal sealed class SqlClassroomStore(PlatformDbContext db)
     : IClassroomStore,
         ILessonCommentStore
 {
+    public Task<bool> HasMaterialAsync(
+        long classId,
+        bool publishedOnly,
+        CancellationToken ct
+    ) =>
+        db
+            .Database.SqlQuery<long>(
+                $"""
+                SELECT l.Id AS [Value] FROM catalog.Lessons l
+                JOIN catalog.LessonVersions v ON v.LessonId=l.Id
+                WHERE l.ClassId={classId} AND l.Visibility='Active'
+                  AND (v.State='Live' OR ({publishedOnly}=0 AND v.State='Draft'))
+                  AND NOT EXISTS (SELECT 1 FROM catalog.vPublishIssues i WHERE i.VersionId=v.Id)
+                """
+            )
+            .AnyAsync(ct);
+
     public Task<TeachingClass?> FindAsync(long id, CancellationToken ct) =>
         db.Set<TeachingClass>().SingleOrDefaultAsync(c => c.Id == id, ct);
 

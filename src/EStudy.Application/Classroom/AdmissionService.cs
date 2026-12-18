@@ -151,7 +151,9 @@ public sealed class AdmissionService(
             );
         var pending = policy.JoinMode == "Approval";
         var now = Now;
-        if (!pending)
+        if (pending)
+            await service.RequireMaterialAsync(id, true, ct);
+        else
             await service.JoinAsync(actor, id, ct);
         return await queries.RecordAsync(
             id,

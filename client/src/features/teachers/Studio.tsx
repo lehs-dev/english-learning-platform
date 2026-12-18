@@ -138,9 +138,7 @@ export function Studio({
                         module: 'Class',
                         classId,
                         sectionKey: get('section') || undefined,
-                        sortNo: course
-                          ? course.lessons + 1
-                          : Number(get('order')),
+                        sortNo: course ? undefined : Number(get('order')),
                       }
                     : { module: get('module') as Schema['Module'] },
                 },
@@ -206,7 +204,7 @@ export function Studio({
           ref={editor}
         >
           <Editor
-            key={selected.lessonId + rev}
+            key={selected.lessonId + ':' + rev}
             lesson={selected}
             edit={edit}
             publish={
@@ -374,9 +372,14 @@ function Editor({
   const base = draft ??
     data.value?.draft ?? {
       title: '',
-      minutes: 0,
+      minutes: 10,
       cefr: 'B1',
-      completionRule: 'Manual',
+      completionRule:
+        lesson.module === 'Vocab'
+          ? 'CardsOrQuiz'
+          : ['Typing', 'Sentence'].includes(lesson.module)
+            ? 'AllRequired'
+            : 'Manual',
       topicIds: [],
       blocks: [],
     };
@@ -483,17 +486,20 @@ function Editor({
                 ))}
               </select>
             </label>
+            <label>
+              Phút dự kiến
+              <input
+                type="number"
+                required
+                min="1"
+                max="32767"
+                value={base.minutes}
+                onChange={e => patch({ minutes: Number(e.target.value) })}
+              />
+            </label>
             {!lesson.classId && (
               <>
-                <label>
-                  Phút dự kiến
-                  <input
-                    type="number"
-                    min="0"
-                    value={base.minutes}
-                    onChange={e => patch({ minutes: Number(e.target.value) })}
-                  />
-                </label>
+                {' '}
                 <label>
                   Hoàn thành
                   <select
@@ -505,9 +511,13 @@ function Editor({
                       })
                     }
                   >
-                    <option value="Manual">Tự xác nhận</option>
+                    {!['Typing', 'Sentence', 'Vocab'].includes(
+                      lesson.module
+                    ) && <option value="Manual">Tự xác nhận</option>}
                     <option value="AllRequired">Nộp đủ câu</option>
-                    <option value="CardsOrQuiz">Thẻ hoặc trắc nghiệm</option>
+                    {lesson.module === 'Vocab' && (
+                      <option value="CardsOrQuiz">Thẻ hoặc trắc nghiệm</option>
+                    )}
                   </select>
                 </label>
                 <label>

@@ -721,18 +721,38 @@ function Course({
             {c.currentReview?.outcome === 'Approved' &&
               c.effectiveState === 'Closed' && (
                 <p className="slip">
-                  Lớp đã được duyệt. Mở đăng ký khi bạn sẵn sàng nhận học viên.
+                  {c.lessons ? (
+                    'Lớp đã được duyệt. Mở đăng ký khi bạn sẵn sàng nhận học viên.'
+                  ) : (
+                    <>
+                      Lớp đã được duyệt.{' '}
+                      <a href={root + '/studio'}>Xuất bản bài đầu tiên</a> để mở
+                      đăng ký.
+                    </>
+                  )}
                 </p>
               )}
             {c.currentReview?.reason && (
               <p className="slip">{c.currentReview.reason}</p>
             )}
             <div className="bar">
+              {studio && ['Returned', 'Draft'].includes(c.effectiveState) && (
+                <p>
+                  Trước khi gửi duyệt, hãy{' '}
+                  <a href={root + '/studio'}>lưu ít nhất một bài hoàn chỉnh</a>.
+                </p>
+              )}
               {can('class.submit.own') &&
                 ['Returned', 'Draft'].includes(c.effectiveState) && (
                   <button
                     onClick={() =>
-                      job.run('submitClass', { path, body }, reload)
+                      job.run('submitClass', { path, body }, reload, e => {
+                        if (e.code !== 'resource.invalid_state') return false;
+                        job.notify(
+                          'Kiểm tra lại bản nháp. Lớp cần ít nhất một bài hợp lệ để gửi duyệt.'
+                        );
+                        return true;
+                      })
                     }
                   >
                     Gửi duyệt
@@ -740,6 +760,7 @@ function Course({
                 )}
               {manage && open && (
                 <button
+                  disabled={job.busy || (c.gate !== 'Open' && !c.lessons)}
                   onClick={() =>
                     job.run(
                       'setClassGate',
