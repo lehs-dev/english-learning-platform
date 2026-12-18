@@ -45,7 +45,7 @@ Khảo sát [AIO English](https://aioenglish.com/) ngày 18/12/2026 qua trình d
 
 ## Ánh xạ thiết kế EStudy
 
-Cột thay đổi là định hướng sản phẩm theo hợp đồng, không phải chứng nhận khả năng của AIO hay biên bản kiểm thử. Tên thành phần chỉ đến cây ứng dụng v2 trong `src/features` và `src/shared`.
+Bảng nêu các lựa chọn thiết kế cho EStudy theo hợp đồng. Phần dưới mô tả những hành vi đã triển khai và các giới hạn. Tên thành phần chỉ đến cây ứng dụng v2 trong `src/features` và `src/shared`.
 
 | AIO đã quan sát | EStudy ở mốc gốc | Thay đổi hoặc giữ lại | Thành phần | operationId |
 | --- | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ Cột thay đổi là định hướng sản phẩm theo hợp đồng, không p
 | Chuỗi, lịch và XP | Sidebar nhỏ, avatar, kế hoạch, điểm | Giữ thông tin máy chủ, dẫn đến nhiệm vụ đang chờ, tách thời lượng dự kiến | Notebook, Rail, Today, Task, Xp | getDay, checkIn, listTasks, getXp |
 | Cấp và chương | Lộ trình và liên kết từng chế độ | Giữ thứ tự phát hành và hành động tiếp theo, không tự tăng cấp | Library, Skills | listTopics, listPaths, getPath, listLessons, listLessonProgress |
 | Gõ, nghe chép, sửa sai | Một ô chung và danh sách nút phần | Vùng gõ, phát lại, mục lục gọn, đối chiếu sau nộp, lịch sử theo khối | Study, AnswerPanel, LessonMedia | startAttempt, getAttempt, actOnAttempt, getAttemptAsset |
-| Nói nhại và bảng âm | Player và recorder | Tách mẫu với bản thu cục bộ, xử lý lỗi và giải phóng micro | Pronunciation, LessonMedia, Recorder | listSounds, getDictionaryAudio, getAttemptAsset |
+| Nói nhại và bảng âm | Player và recorder | Tách mẫu với bản thu cục bộ, xử lý lỗi và giải phóng micro | Pronunciation, SoundGuide, LessonMedia, Recorder | getPreferences, listSounds, getDictionaryAudio, getAttemptAsset |
 | Học sâu, lật, kiểm tra | Nghĩa trong details | Lật bằng Space, ghi nhớ bằng cách tự gõ, quiz theo phiên và chờ kết quả | VocabularyPath, StudyCard, AnswerPanel | getVocabularyProgress, getPath, getAttempt, actOnAttempt, searchDictionary, getWord |
 | Ôn cách quãng | Danh sách bộ, mở nghĩa rồi chọn | Lật trước, tự đánh giá bốn mức, lấy lịch từ dịch vụ | Decks, Cards, SaveWord | listDecks, createDeck, listCards, saveCard, removeCard, reviewCard, pauseCard |
 | Lý thuyết và thực hành | Markdown và radio | Chia rõ phần đọc, chọn bằng số, phản hồi theo quyền của lượt học | Document, AnswerPanel | getPath, getAttempt, actOnAttempt |
@@ -65,7 +65,41 @@ Cột thay đổi là định hướng sản phẩm theo hợp đồng, không p
 | Kết quả sau bài | Điểm, XP và liên kết về | Biên nhận, xem lại, luyện sai và nhiệm vụ tiếp theo từ lịch | Study, Xp | actOnAttempt, getAttempt, getDay, getXp, startAttempt |
 | Tạm dừng | Khóa thiết bị v2 | Giữ phiên thiết bị, bỏ dữ liệu gõ dở khi rời trang | Device, Study | claimStudyDevice, transferStudyDevice, releaseStudyDevice, subscribeEvents |
 
-## Nguyên tắc và giới hạn
+## Thiết kế đã áp dụng trong EStudy
+
+Đây là đặc tả của giao diện trong `client/`. Màu và kích thước lấy từ CSS của EStudy. Những quan sát về AIO ở trên chỉ là tham khảo. Ảnh chụp tự động dùng dữ liệu mock EStudy, không chứa tài khoản hoặc ảnh AIO.
+
+### Khung nhìn và phân cấp
+
+- Trang khách đưa minh họa tàu và sổ thử lên cạnh lời giới thiệu. Sáu bước dùng học liệu riêng trong `trialContent.js` và âm thanh tổng hợp cục bộ. Thẻ từ có IPA, chữ chính 19 px, từ loại và dấu ✓ hoặc !. Xanh ghi nhận từ khớp, màu đào đánh dấu chỗ cần sửa. Thanh tiến độ đổi trong 250 ms, thẻ khớp nhích 4 px trong 220 ms. Tắt hiệu ứng khi người dùng chọn giảm chuyển động.
+- Thẻ tài khoản rộng tối đa 472 px. Tiêu đề 26 px, nút Google, đường chia, nhãn 13 px, các trường cách nhau 12 px, cuối cùng là hành động chính và liên kết đổi form. Vòng focus xanh 3 px đổi sang đỏ khi trường không hợp lệ. Khi gửi, focus về trường sai đầu tiên, báo lỗi và chặn yêu cầu không hợp lệ. Nút hiện mật khẩu giữ nguyên giá trị. Onboarding EStudy lấy lựa chọn từ kế hoạch của API.
+- Sidebar 178 px, cách vùng chính 15 px, phần dưới chứa avatar mở Cài đặt, chuỗi, XP và Đăng xuất. Từ 820 px trở xuống chuyển sang thanh điều hướng trên cùng. Tám thẻ kỹ năng xếp theo lưới 8, 4 hoặc 2 cột. Bảng kế hoạch đếm các nhiệm vụ có `completedAttemptId` trong số nhiệm vụ còn hiệu lực. Cả trang chủ và lộ trình đều dùng nhiệm vụ chờ đầu tiên theo `sortNo`. Ưu tiên chương chứa bài đó khi chưa chọn chương. Mở cấp khác để xem không cập nhật mục tiêu.
+- Trong bài, hàng quay lại, loại lượt học và tra từ nằm trên tiêu đề. Bên dưới là vị trí, mục lục, giấy làm bài, điều khiển tạm dừng và chuyển phần. Tối đa sáu phần dùng nút, từ bảy phần dùng danh sách thả xuống. Thanh vị trí cho biết đang ở đâu, không phải tỷ lệ đạt. Khu vực học màu `#fffefa`, bo 18 px, dòng kẻ cách 32 px. Nội dung nhập rộng tối đa 840 px, ô gõ cao tối thiểu 56 px. Bản dịch và video dùng bố cục hai cột lần lượt từ 1040 px và 1150 px.
+- Giấy xanh lam `#cfe4f4` cho gõ và nghe chép, tím `#e2d8f6` cho thẻ từ, đào `#f9dcc7` cho lý thuyết và câu hỏi, xanh bạc hà `#ceeada` cho đọc và dịch, xanh ngọc `#c9e9e8` cho nghe nói, hồng `#f7d5df` cho video. Khi chuyển phần hoặc nhận kết quả, giấy hiện dần và dịch lên 4 px trong 190 ms nếu cho phép chuyển động. Trên màn hình hẹp, nguồn nằm trên ô dịch, video nằm trên câu hỏi và nút hành động cao tối thiểu 40 px.
+
+### Thao tác, phản hồi và giới hạn dữ liệu
+
+| Ngữ cảnh | Thao tác | Kết quả trên EStudy |
+| --- | --- | --- |
+| Bài thử | Enter để bắt đầu, kiểm tra, rồi chuyển bước. F2 nghe lại, F4 bật tắt mẫu khi ô gõ có focus | Có thể sửa bằng Backspace, chọn từng từ, xem gợi ý hoặc bỏ qua. Tổng kết cục bộ, không tạo lượt hay XP. |
+| Gõ và nghe chép | Enter nộp. F2 phát lại mẫu nếu có. Nút 0,75× đổi tốc độ | Không hiện bản đích trước khi được phép. Khi nghe chép cũng ẩn nghĩa. Sau khi máy chủ trả sai, đặt focus vào Sửa câu trả lời. Chỉ so sánh từ nếu đã nhận mẫu. Khi đúng và có phần tiếp, Enter chuyển phần. |
+| Tra từ | Gõ, đợi 220 ms, dùng ↑ ↓ và Enter hoặc chọn bằng chuột. Escape đóng danh sách trước rồi đóng hộp tra | Hộp tra trong bài cho xem IPA, nghĩa, ví dụ và lưu vào bộ từ. Chỉ gửi từ được chọn hoặc nội dung ô tra. Đóng hộp giữ nguyên vị trí và nội dung đang gõ trong bộ nhớ. |
+| Thẻ và học sâu | Space khi thẻ có focus, gõ từ để nhớ, Enter hiện lại từ. Bấm Đã xem thẻ để gửi Progress | Học sâu đối chiếu đúng mã nghĩa trước khi hiện thêm ví dụ và cho lưu. Phần gõ thử chỉ để tự so sánh. Ôn đến hạn dùng Space rồi 1–4 tương ứng Quên, Khó, Nhớ, Dễ. V12 quyết định lịch và XP. |
+| Ngữ pháp và trắc nghiệm | Đọc bài Markdown, dùng phím 1–9 chọn đáp án trong nhóm, Enter nộp | Hiện lựa chọn vừa nộp và phản hồi nếu có quyền. Test ẩn tra từ, gợi ý, lời giải, điểm và đúng sai đến khi hoàn tất. Khi nộp xong bài kiểm tra, đọc lại L02. |
+| Dịch câu, đoạn và báo | Enter xuống dòng, Ctrl+Enter nộp | Đếm từ và ký tự tại máy. Chiều dịch lấy từ lượt học. Trong Read, có thể mở từng nghĩa, đọc song song, chỉ hiện tiếng Anh và phóng chữ. Đổi kiểu đọc không gửi L03. |
+| Luyện âm và nói nhại | Nghe mẫu, bấm ghi, dừng, nghe lại | Nếu mã âm khớp bảng IPA theo giọng đã chọn thì hiện hướng dẫn. Đồng hồ chạy trong lúc ghi. Khi từ chối micro, vẫn nghe mẫu được. Thu hồi URL blob và dừng micro khi ra khỏi màn. |
+| Video | Phát, tua, nghe chậm và chuyển sang quiz | Giữ nguyên player khi mở câu hỏi kế tiếp của video tự học. F2 quay về mốc đầu, dừng tại mốc cuối nếu có. Chỉ dùng các chế độ dịch vụ trả về. |
+| Tạm dừng, kết thúc | Tạm dừng rồi Tiếp tục học. Chủ động bấm Hoàn thành khi máy chủ cho phép | Bỏ phần gõ chưa nộp. Sau Complete, hiển thị biên nhận, điểm, XP, phần đã ghi nhận và nhiệm vụ khác nếu có. Luyện câu sai dùng lượt Practice. Không tự hoàn tất khi đến phần cuối. |
+
+### Khi thiếu dữ liệu hoặc gặp lỗi
+
+`Remote` hiển thị trạng thái tải và cho thử lại. `Status` báo lệnh đang chạy, kết quả hoặc lỗi. Chờ phản hồi trước khi mở lại nút gửi. Nếu mất phản hồi, lỗi máy chủ hoặc xung đột phiên bản, tải lại lượt để lấy trạng thái đã xác nhận. Tách thông báo không có kết quả tra, chưa có âm mẫu, chưa có thẻ đến hạn, không có bài trong ngày và lỗi micro. Không suy ra phiên âm, ví dụ hay đáp án khi thiếu dữ liệu.
+
+### Điểm nên giữ và phần chưa triển khai
+
+Nên giữ cách đưa thao tác tiếp theo đến gần câu vừa làm, tách lời giải khỏi đề và cho phép tra từ tại chỗ. Bài dài cần mục lục gọn, chỉ báo đã nộp khác đúng và sai, và hỗ trợ bàn phím mà vẫn có nút chạm. Nếu cần thêm phụ đề đồng bộ, chấm phát âm, ghép từ loại hoặc phân tích bản dịch, cần thiết kế dữ liệu và quyền truy cập trước khi đưa vào giao diện.
+
+## Giới hạn của hợp đồng v2
 
 - Dùng giấy pastel, minh họa EStudy và chữ đọc rõ. Dùng nhãn kèm màu cho trạng thái đã nộp, sai, đúng. Tránh chiếm phần đầu trang bằng mọi nút của bài dài. Trên điện thoại ưu tiên vùng nhập và nút chạm. Không lấy tài nguyên, CSS, bài tập hay ảnh AIO vào ứng dụng.
 - Không tạo combo, ước tính ngày đạt trình độ, bài thi nâng cấp, tự chuyển điểm hay tự thêm từ vào kho từ số câu đã làm. P04 chỉ cho biết chế độ khả dụng. Không có trục độ khó riêng cho bài gõ, phân tích ngữ pháp từng từ hay dịch do AI chấm. V01/V14 có thể thiếu từ hoặc IPA. L02 không bảo đảm mọi video có phụ đề, âm thanh từng câu hoặc mốc. Không thêm mode video ngoài Standard và Quiz.

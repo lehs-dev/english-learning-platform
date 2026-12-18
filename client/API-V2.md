@@ -73,6 +73,14 @@ Vào `#/login` với một trong ba tài khoản dưới đây. Mật khẩu dù
 - Bài trong lớp cho phép chuyển phần tự do. Theo L02–L03, người học bấm **Hoàn thành** ở phần cuối. Màn hình không theo dõi thời lượng lớp. Lịch, chuỗi điểm danh, XP và cấp tài khoản lấy từ API.
 - Sau khi gửi lớp, thông báo duyệt giúp cập nhật trạng thái trên trang tổng quan lớp và danh sách của giảng viên. Lớp được duyệt ở trạng thái đóng đăng ký cho tới khi giảng viên mở. M15 dùng ngày kết thúc loại trừ. Các hồ sơ chờ duyệt không phụ thuộc bộ lọc ngày.
 
+### Tương tác trong bài
+
+[Xem đối chiếu UI/UX, đầu vào, trạng thái và giới hạn theo operationId](UI-UX-REFERENCE.md).
+
+- Trong bài thử cục bộ, dùng Enter để kiểm tra và đi tiếp, F2 nghe mẫu và F4 bật tắt câu mẫu. Học liệu minh họa ở `features/landing/trialContent.js`, âm tổng hợp meSpeak giọng Anh trong `public/media/trial/`.
+- Trong lượt học, Enter nộp câu gõ, phím số chọn đáp án trắc nghiệm, Ctrl+Enter nộp bản dịch nhiều dòng, Space lật thẻ khi có focus. F2 phát lại mẫu. Gõ thử ở Học sâu chỉ dùng để đối chiếu tại chỗ. Dùng nút ghi nhận thẻ hoặc phần luyện âm khi nội dung yêu cầu. V05 tra hướng dẫn theo mã âm, L04 lấy bản mẫu của lượt. Bản thu chỉ phát lại bằng URL blob cục bộ.
+- L02 cung cấp chế độ và nội dung. L03 nhận từng thao tác riêng. Không lưu bản gõ dở. Tra từ và đổi cách đọc không gửi đáp án. Khi kiểm tra, chỉ xem đúng sai sau khi hoàn thành. Chỉ hiện nhiệm vụ tiếp theo theo lịch nếu có bài đang chờ. Trạng thái lớp và quyền hoàn thành tiếp tục theo biên nhận API.
+
 ### Chạy đúng bộ ví dụ firstLesson
 
 1. Bắt đầu trên mock mới. Vào `#/register`, nhập tên `Linh`, tên tìm bạn `linh`, email `linh@example.test` và mật khẩu mẫu ở trên.
@@ -100,7 +108,8 @@ npm run test:browser
 
 - Các kiểm tra tĩnh đối chiếu schema, cấu trúc module, định dạng và kiểu. `npm test` gồm kiểm thử Node, với yêu cầu và phản hồi v2 qua mock trong bộ nhớ.
 - `tests/browser.mjs` kiểm tra bài thử công khai, các yêu cầu đúng mẫu firstLesson, CSRF, khóa chống gửi lặp và sổ điểm. `tests/browserWorkspaces.mjs` kiểm tra thêm các vai trò, từ điển và âm thanh, xử lý mất phản hồi, quyền trên hai tab, chuyển thiết bị, xung đột bản soạn, gửi tệp, sắp nhóm bài, chat và SSE.
-- Chromium chạy ở chiều rộng 1280 và 390 px, thêm 1892 × 944 cho các trang học viên. `ESTUDY_SHOTS=1 npm run test:browser` ghi ảnh vào `/tmp/estudy-*.png`. Kiểm thử dùng mic giả và mô phỏng từ chối mic. Dùng cổng 5194 cho Vite thử nghiệm.
+- `tests/browserLessons.mjs` kiểm tra sửa lỗi bằng bàn phím, không gửi nháp, tra từ, nghe chép, lật thẻ, học sâu, trắc nghiệm từ vựng, ngữ pháp, ẩn đáp án kiểm tra, dịch hai chiều, báo song ngữ và video. `tests/browserShots.mjs` dùng cùng một trạng thái ở hai chiều rộng desktop.
+- Chromium chạy ở 1280 × 860 và 390 × 860, thêm 1892 × 944 cho trang khách và các màn học viên. `ESTUDY_SHOTS=1 npm run test:browser` ghi ảnh vào `/tmp/estudy-*.png`. Kiểm thử dùng mic giả và mô phỏng từ chối mic. Dùng cổng 5194 cho Vite thử nghiệm.
 - `tests/production.mjs` đọc JavaScript của bản build và chạy Chromium với Vite preview ở cổng 5195. Thử lại sau 503 vẫn yêu cầu A01, không nạp tài khoản hoặc giao diện mock.
 
 ### Đối chiếu K01–K84
