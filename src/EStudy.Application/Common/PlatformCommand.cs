@@ -28,7 +28,7 @@ public sealed class PlatformCommand(
     {
         await using var tx = await session.BeginAsync(ct);
         Browser = browser;
-        if (access != "public")
+        if (access != "public" && (access != "optional" || actor != Guid.Empty))
         {
             if (actor == Guid.Empty)
                 throw new UseCaseException(

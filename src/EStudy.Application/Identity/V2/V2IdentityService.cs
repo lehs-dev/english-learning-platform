@@ -1,13 +1,95 @@
 using EStudy.Application.Common;
 using EStudy.Application.Identity;
+using EStudy.Application.Identity.Profiles;
+using EStudy.Domain.Identity.Profiles;
 
 namespace EStudy.Application.Identity.V2;
 
 public sealed class V2IdentityService(
     IV2IdentityStore store,
-    IConfirmationDelivery delivery
+    IConfirmationDelivery delivery,
+    IPasswordRecoveryDelivery recovery
 )
 {
+    public async Task<AccountProfile> InviteAsync(
+        AccountService accounts,
+        Guid admin,
+        string email,
+        string handle,
+        string displayName,
+        string education,
+        string bio,
+        CancellationToken ct
+    )
+    {
+        var address = V2IdentityValidation.Email(email);
+        var secret =
+            Convert.ToBase64String(
+                System.Security.Cryptography.RandomNumberGenerator.GetBytes(48)
+            ) + "aZ1!";
+        var profile = await accounts.RegisterAsync(
+            address,
+            secret,
+            V2IdentityValidation.Handle(handle),
+            V2IdentityValidation.DisplayName(displayName),
+            ct
+        );
+        var application = await accounts.ApplyAsync(
+            profile.UserId,
+            education,
+            bio,
+            null,
+            ct
+        );
+        var result = await accounts.DecideAsync(
+            admin,
+            profile.UserId,
+            "Active",
+            null,
+            application.Stamp,
+            ct
+        );
+        var link = await store.RecoveryAsync(address, ct)
+            ?? throw new UseCaseException(
+                409,
+                "account.already_exists",
+                "Check this email."
+            );
+        await recovery.SendResetLinkAsync(link, ct);
+        return result;
+    }
+
+    public async Task ForgotAsync(string email, CancellationToken ct)
+    {
+        if (
+            await store.RecoveryAsync(V2IdentityValidation.Email(email), ct) is
+            { } link
+        )
+            await recovery.SendResetLinkAsync(link, ct);
+    }
+
+    public async Task ResetAsync(
+        string token,
+        string password,
+        CancellationToken ct
+    )
+    {
+        if (
+            string.IsNullOrWhiteSpace(token)
+            || token.Length > 4096
+            || !await store.ResetAsync(
+                token,
+                V2IdentityValidation.Password(password),
+                ct
+            )
+        )
+            throw new UseCaseException(
+                422,
+                "auth.invalid_token",
+                "Invalid or expired reset link."
+            );
+    }
+
     public async Task<V2RegistrationResult> RegisterAsync(
         string? email,
         string? password,

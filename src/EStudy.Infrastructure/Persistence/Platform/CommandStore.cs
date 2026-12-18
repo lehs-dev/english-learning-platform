@@ -40,6 +40,14 @@ internal sealed class CommandStore(PlatformDbContext db) : ICommandStore
         CancellationToken ct
     )
     {
+        if (
+            lease != null
+            && await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE study.DeviceLeases SET ExpiresAt={lease.ExpiresAt} WHERE LearnerId={actor} AND Browser={lease.Browser} AND LeaseId={lease.LeaseId}",
+                ct
+            ) == 1
+        )
+            return;
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"DELETE FROM study.DeviceLeases WHERE LearnerId={actor}",
             ct

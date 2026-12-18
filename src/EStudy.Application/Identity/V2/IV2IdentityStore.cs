@@ -12,6 +12,8 @@ public interface IV2IdentityStore
         CancellationToken ct
     );
 
+    Task<PasswordResetLink?> RecoveryAsync(string email, CancellationToken ct);
+    Task<bool> ResetAsync(string token, string password, CancellationToken ct);
     Task<bool> ConfirmEmailAsync(string token, CancellationToken ct);
 
     Task<EmailConfirmation?> ResendAsync(string email, CancellationToken ct);

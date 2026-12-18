@@ -95,6 +95,71 @@ internal sealed class SqlV2IdentityStore(
         );
     }
 
+    public async Task<PasswordResetLink?> RecoveryAsync(
+        string email,
+        CancellationToken ct
+    )
+    {
+        var user = await users.FindByEmailAsync(email);
+        if (
+            user == null
+            || user.Email == null
+            || await users.IsLockedOutAsync(user)
+        )
+            return null;
+        await db.Entry(user).ReloadAsync(ct);
+        if (
+            !user.EmailConfirmed
+            && !await db.Set<AccountProfile>()
+                .AnyAsync(
+                    x =>
+                        x.UserId == user.Id
+                        && x.AccountKind == "Teacher"
+                        && x.State == "Active",
+                    ct
+                )
+        )
+            return null;
+        var token = await users.GeneratePasswordResetTokenAsync(user);
+        return new(
+            user.Id,
+            user.Email,
+            tokenCodec.Encode($"{user.Id:D}:{token}")
+        );
+    }
+
+    public async Task<bool> ResetAsync(
+        string token,
+        string password,
+        CancellationToken ct
+    )
+    {
+        var decoded = tokenCodec.Decode(token)?.Split(':', 2);
+        if (decoded?.Length != 2 || !Guid.TryParse(decoded[0], out var id))
+            return false;
+        var user = await users.FindByIdAsync(id.ToString());
+        if (user == null)
+            return false;
+        if (!user.EmailConfirmed)
+        {
+            if (
+                !await db.Set<AccountProfile>()
+                    .AnyAsync(
+                        x =>
+                            x.UserId == user.Id
+                            && x.AccountKind == "Teacher"
+                            && x.State == "Active",
+                        ct
+                    )
+            )
+                return false;
+            user.EmailConfirmed = true;
+        }
+        return (
+            await users.ResetPasswordAsync(user, decoded[1], password)
+        ).Succeeded;
+    }
+
     public async Task<bool> ConfirmEmailAsync(
         string token,
         CancellationToken ct
@@ -186,6 +251,17 @@ internal sealed class SqlV2IdentityStore(
             ],
             V2AuthenticationSchemes.Platform
         );
+        if (
+            context.Request.Path == "/api/v2/auth/login"
+            && context.Request.Cookies["EStudy.Google"]
+                is { Length: 64 } pending
+        )
+            identity.AddClaim(
+                new Claim(
+                    "estudy.google.proof",
+                    GoogleIdentityService.Hash(pending)
+                )
+            );
         await context.SignInAsync(
             V2AuthenticationSchemes.Platform,
             new ClaimsPrincipal(identity),
