@@ -534,9 +534,54 @@ export async function firstLesson({
   await learn(url, undefined, 403);
   await transfer(url);
   await transfer('me/study-device/release', { leaseId: moved.leaseId }, 204);
-  await learn('me/plans/' + plan.planId + '/finish', {
+  const finished = await learn('me/plans/' + plan.planId + '/finish', {
     expectedStamp: plan.stamp,
   });
+  assert.equal(finished.state, 'Finished');
+  assert.equal((await learn('me/day')).plan.stamp, finished.stamp);
+  const nextPath = await staff(
+    'admin/paths',
+    {
+      title: 'Grammar basics',
+      kind: 'Level',
+      code: 'a2-grammar',
+      minLevel: 'A1',
+      maxLevel: 'A2',
+      groups: [{ title: 'Foundation', items: [{ lessonId: theory }] }],
+    },
+    201
+  );
+  await staff('admin/paths/' + nextPath.pathId + '/publish', {
+    pathKey: nextPath.pathKey,
+    expectedStamp: nextPath.stamp,
+  });
+  const nextSetup = {
+    currentLevel: 'A1',
+    targetLevel: 'A2',
+    minutesPerDay: 60,
+  };
+  assert.equal(
+    (await learn('me/plans', { ...nextSetup, expectedStamp: plan.stamp }, 409))
+      .code,
+    'resource.changed'
+  );
+  const upcoming = await learn(
+    'me/plans',
+    { ...nextSetup, expectedStamp: finished.stamp },
+    201
+  );
+  const after = await learn('me/day');
+  assert.equal(after.plan.planId, finished.planId);
+  assert.equal(after.upcomingPlan.planId, upcoming.planId);
+  assert.equal(after.upcomingPlan.state, 'Scheduled');
+  assert.equal(
+    Date.parse(upcoming.startsOn) - Date.parse(day.studyDate),
+    86400000
+  );
+  assert.equal((await learn('me/xp')).totalXp, 95);
+  console.log(
+    'PASS replan after finish, stale revision rejected, today preserved'
+  );
   const teacher = await browser.newContext(),
     teach = api(teacher);
   const teacherEmail = 'teacher@example.test';

@@ -68,8 +68,16 @@ public sealed class PlanningService(
                 "Choose an available daily budget."
             );
         var active = await plans.ActiveAsync(learner, ct);
-        PlatformConcurrency.Check(active?.Stamp, stamp);
         var now = clock.GetUtcNow().UtcDateTime;
+        // P05 still exposes today's plan after it is finished. Verify that
+        // revision before allowing the next schedule to replace the goal.
+        var displayed = active
+            ?? await plans.EffectiveAsync(
+                learner,
+                DateOnly.FromDateTime(now.AddHours(7)),
+                ct
+            );
+        PlatformConcurrency.Check(displayed?.Stamp, stamp);
         foreach (
             var path in (await plans.PublishedAsync(ct))
                 .Where(p =>
@@ -112,7 +120,7 @@ public sealed class PlanningService(
             var plan = await ChooseAsync(
                 learner,
                 path.Id,
-                stamp,
+                active?.Stamp,
                 ct,
                 remaining
             );
@@ -196,6 +204,11 @@ public sealed class PlanningService(
         var lessons = selected ?? await plans.LessonsAsync(pathId, ct);
         var startsOn =
             active != null
+            || (
+                selected != null
+                && await plans.EffectiveAsync(learner, day.StudyDate, ct)
+                    != null
+            )
             || (await plans.TasksAsync(learner, day.StudyDate, ct)).Count > 0
                 ? day.StudyDate.AddDays(1)
                 : day.StudyDate;
