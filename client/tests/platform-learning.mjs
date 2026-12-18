@@ -311,6 +311,11 @@ export async function firstLesson({
   assert.equal(start.lessonId, lessonId);
   assert.equal(start.studyTaskId, day.tasks[0].studyTaskId);
   await page.getByText('Nhà ga ở đâu?').first().waitFor();
+  await page.evaluate(id => {
+    location.hash = '#/study/' + id;
+  }, lessonId);
+  await click('Tiếp tục lượt cũ');
+  await page.getByText('Nhà ga ở đâu?').first().waitFor();
   const url = 'attempts/' + started.attemptId;
   const view = await learn(url);
   assert.equal(view.blocks[0].textEn, null);

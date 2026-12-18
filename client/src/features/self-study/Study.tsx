@@ -29,19 +29,32 @@ function Lesson({ id, resume, params }: Props) {
   const job = useCommand(),
     task = params.get('task') || undefined;
   const mode = (params.get('mode') as Schema['Mode']) || 'Standard';
-  function start() {
+  const [conflict, setConflict] = useState(false);
+  function start(expectedStamp?: string) {
+    setConflict(false);
     job.run(
       'startAttempt',
       {
         body: {
           lessonId: id,
+          ...(expectedStamp ? { restart: true, expectedStamp } : {}),
           mode,
           studyTaskId: task,
           intent: (params.get('intent') as Schema['Intent']) || 'Study',
           retryOfId: params.get('retry') || undefined,
         },
       },
-      r => set(r.attemptId)
+      r => set(r.attemptId),
+      e => {
+        if (
+          e.code === 'learning.active_attempt' ||
+          (expectedStamp && e.code === 'resource.changed')
+        ) {
+          setConflict(true);
+          return true;
+        }
+        return false;
+      }
     );
   }
   useEffect(() => {
@@ -51,7 +64,21 @@ function Lesson({ id, resume, params }: Props) {
     return (
       <section className="sheet">
         <Status job={job} />
-        {job.error && <button onClick={start}>Thử lại</button>}
+        {conflict && (
+          <ResumeChoice
+            id={id}
+            resume={set}
+            restart={start}
+          />
+        )}
+        {job.error && <button onClick={() => start()}>Thử lại</button>}
+        <a
+          href={
+            params.get('class') ? '#/khoa-hoc/' + params.get('class') : '#/'
+          }
+        >
+          ← Quay lại
+        </a>
       </section>
     );
   return (
@@ -59,6 +86,69 @@ function Lesson({ id, resume, params }: Props) {
       attemptId={attemptId}
       classId={params.get('class')}
     />
+  );
+}
+function ResumeChoice({
+  id,
+  resume,
+  restart,
+}: {
+  id: string;
+  resume: (id: string) => void;
+  restart: (stamp?: string) => void;
+}) {
+  const progress = useQuery('listLessonProgress', { query: { lessonId: id } });
+  const attemptId = progress.value?.items.find(
+    x => x.lessonId === id
+  )?.lastAttemptId;
+  const current = useQuery(
+    'getAttempt',
+    attemptId ? { path: { attemptId } } : null
+  );
+  const a = current.value;
+  return (
+    <div className="stack">
+      <h2>Bạn đang học dở bài này</h2>
+      {progress.loading || current.loading ? (
+        <p role="status">Đang tìm lượt học…</p>
+      ) : a &&
+        a.attempt.lessonId === id &&
+        ['Active', 'Paused'].includes(a.attempt.state) ? (
+        <>
+          <p>
+            {a.title} · {modes[a.mode]} ·{' '}
+            {a.studyTaskId ? 'Theo lịch' : 'Ngoài lịch'} · Phần{' '}
+            {a.attempt.cursorNo}
+          </p>
+          <p>Tiếp tục để giữ phần đã nộp. Bắt đầu lại sẽ kết thúc lượt cũ.</p>
+          <div className="bar">
+            <button
+              className="primary"
+              onClick={() => resume(a.attempt.attemptId)}
+            >
+              Tiếp tục lượt cũ
+            </button>
+            <button
+              onClick={() => {
+                if (confirm('Kết thúc lượt học dở và bắt đầu lại từ đầu?'))
+                  restart(a.attempt.stamp);
+              }}
+            >
+              Bắt đầu lại
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p>
+            {current.error?.message ||
+              progress.error?.message ||
+              'Lượt học vừa thay đổi.'}
+          </p>
+          <button onClick={() => restart()}>Cập nhật lượt học</button>
+        </>
+      )}
+    </div>
   );
 }
 function Attempt({

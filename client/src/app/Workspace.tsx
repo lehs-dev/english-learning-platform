@@ -269,6 +269,7 @@ function Shell({ token }: { token: string }) {
       if (can('study.learn') && (page === 'study' || page === 'attempt') && id)
         return (
           <Study
+            key={page + '/' + id + '?' + params.toString()}
             id={id}
             resume={page === 'attempt'}
             params={params}
