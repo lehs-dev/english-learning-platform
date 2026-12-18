@@ -38,7 +38,7 @@ export function useEvents() {
   );
   const refresh = unread.reload;
   useEffect(() => {
-    if (!user) return;
+    if (!user?.emailVerified || user.onboardingRequired) return;
     const source = new EventSource(urlFor('subscribeEvents'), {
       withCredentials: true,
     });

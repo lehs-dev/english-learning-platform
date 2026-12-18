@@ -14,6 +14,31 @@ public sealed class PlanningService(
     TimeProvider clock
 )
 {
+    public static IReadOnlyList<int> MinutesPerDayOptions { get; } =
+    [30, 60, 120];
+
+    public async Task<IReadOnlyDictionary<byte, byte[]>> TargetsAsync(
+        CancellationToken ct
+    )
+    {
+        var paths = (await plans.PublishedAsync(ct))
+            .Where(p => p.Kind == "Level")
+            .ToList();
+        var result = new SortedDictionary<byte, byte[]>();
+        for (byte start = 1; start < 6; start++)
+        {
+            var targets = paths
+                .Where(p => p.MinLevel <= start && p.MaxLevel > start)
+                .Select(p => p.MaxLevel)
+                .Distinct()
+                .Order()
+                .ToArray();
+            if (targets.Length > 0)
+                result.Add(start, targets);
+        }
+        return result;
+    }
+
     public async Task<IReadOnlyList<LearningPathVersion>> PathsAsync(
         Guid learner,
         CancellationToken ct

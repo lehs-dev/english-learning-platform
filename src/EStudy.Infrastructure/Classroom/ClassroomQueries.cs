@@ -7,15 +7,31 @@ namespace EStudy.Infrastructure.Classroom;
 
 internal sealed class ClassroomQueries(PlatformDbContext db) : IClassroomQueries
 {
-    public async Task<IReadOnlyList<ClassCard>> OpenClassesAsync(
+    public Task<IReadOnlyList<ClassCard>> OpenClassesAsync(
         Guid? teacherId,
+        CancellationToken ct
+    ) => FindAsync(teacherId, null, 0, "", 0, int.MaxValue, ct);
+
+    public async Task<IReadOnlyList<ClassCard>> FindAsync(
+        Guid? teacherId,
+        long? topicId,
+        byte level,
+        string query,
+        long after,
+        int take,
         CancellationToken ct
     ) =>
         await db
             .Database.SqlQuery<ClassCard>(
                 $"""
-                SELECT ClassId,Title,Description,MinLevel,MaxLevel,TeacherId,DisplayName,AvatarUrl,TopicName,Learners,Lessons,Lectures,Videos,Questions
-                FROM classroom.vClassCards WHERE {teacherId} IS NULL OR TeacherId={teacherId} ORDER BY ClassId
+                SELECT TOP ({take}) v.ClassId,v.Title,v.Description,v.MinLevel,v.MaxLevel,v.TeacherId,
+                    v.DisplayName,v.AvatarUrl,v.TopicName,v.Learners,v.Lessons,v.Lectures,v.Videos,v.Questions
+                FROM classroom.vClassCards v JOIN classroom.Classes c ON c.Id=v.ClassId
+                WHERE v.ClassId>{after} AND ({teacherId} IS NULL OR v.TeacherId={teacherId})
+                    AND ({topicId} IS NULL OR c.TopicId={topicId})
+                    AND ({level}=0 OR {level} BETWEEN v.MinLevel AND v.MaxLevel)
+                    AND ({query}=N'' OR CHARINDEX({query},v.Title)>0 OR CHARINDEX({query},v.DisplayName)>0)
+                ORDER BY v.ClassId
                 """
             )
             .ToListAsync(ct);

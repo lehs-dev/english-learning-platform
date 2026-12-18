@@ -12,6 +12,16 @@ public sealed class ClassroomDirectory(
 )
 {
     // These public projections deliberately exclude pending/hidden classes and private account data.
+    public Task<IReadOnlyList<ClassCard>> FindAsync(
+        Guid? teacherId,
+        long? topicId,
+        byte level,
+        string query,
+        long after,
+        int take,
+        CancellationToken ct
+    ) => queries.FindAsync(teacherId, topicId, level, query, after, take, ct);
+
     public Task<IReadOnlyList<ClassCard>> OpenClassesAsync(
         Guid? teacherId,
         CancellationToken ct

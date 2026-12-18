@@ -159,6 +159,41 @@ internal static class ClassroomChecks
             "Open",
             ct
         );
+        var matches = await directory.FindAsync(
+            teacher,
+            topic.Id,
+            2,
+            "Eng",
+            0,
+            1,
+            ct
+        );
+        Check(
+            matches.Single().ClassId == classroom.Id
+                && (
+                    await directory.FindAsync(
+                        teacher,
+                        topic.Id,
+                        2,
+                        "Eng",
+                        classroom.Id,
+                        1,
+                        ct
+                    )
+                ).Count == 0
+                && (
+                    await directory.FindAsync(
+                        teacher,
+                        topic.Id,
+                        4,
+                        "Eng",
+                        0,
+                        1,
+                        ct
+                    )
+                ).Count == 0,
+            "class directory filters and exclusive cursor"
+        );
         var joined = await classes.JoinAsync(learner, classroom.Id, ct);
         await classes.JoinAsync(friend, classroom.Id, ct);
         Check(

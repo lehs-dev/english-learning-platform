@@ -32,6 +32,12 @@ export function Goals() {
       )}
       <Remote data={options}>
         {o => {
+          if (!o.currentLevels.length)
+            return (
+              <p role="status">
+                Chưa có lộ trình được phát hành. Vui lòng quay lại sau.
+              </p>
+            );
           const current = day.value?.upcomingPlan ?? day.value?.plan;
           const currentLevel =
             level ??
