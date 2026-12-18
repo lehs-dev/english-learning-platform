@@ -183,6 +183,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await p.locator('.level-list .path-link').first().click();
     await p.getByRole('link', { name: 'Nói nhại' }).first().click();
     await visible('Đã luyện âm');
+    await learner.shot('shadowing');
     await button('Đã luyện âm');
     await button('Phần tiếp theo →');
     await visible('She is my friend.');
@@ -194,9 +195,19 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     };
     p.on('request', recordRequest);
     await button('Ghi âm trên máy');
+    await p
+      .locator('.voice-recorder time')
+      .filter({ hasText: /0:0[1-9]/ })
+      .waitFor();
     await button('Dừng ghi');
-    await p.locator('audio[src^="blob:"]').waitFor();
+    const recording = p.locator('audio[src^="blob:"]');
+    await recording.evaluate(a => a.play());
+    await p.waitForFunction(
+      () => document.querySelector('audio[src^="blob:"]')?.currentTime > 0
+    );
+    await recording.evaluate(a => a.pause());
     p.off('request', recordRequest);
+    await learner.shot('recorded');
     assert.deepEqual(sent, []);
     await p.context().clearPermissions();
     await p.evaluate(() => {

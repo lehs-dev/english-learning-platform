@@ -1,17 +1,32 @@
 import { useState, useEffect, useRef } from 'react';
+
 export function Recorder() {
   const recorder = useRef<MediaRecorder>(),
     live = useRef(true);
-  const [active, set] = useState(false),
-    [url, save] = useState(''),
-    [error, fail] = useState(false);
-  useEffect(
-    () => () => {
-      live.current = false;
-      recorder.current?.stream.getTracks().forEach(t => t.stop());
-    },
-    []
+  const [state, change] = useState<'idle' | 'asking' | 'active' | 'stopping'>(
+    'idle'
   );
+  const [url, save] = useState(''),
+    [error, fail] = useState('');
+  const [seconds, tick] = useState(0);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+      const r = recorder.current;
+      if (r?.state === 'recording') r.stop();
+      r?.stream.getTracks().forEach(t => t.stop());
+    };
+  }, []);
+  useEffect(() => {
+    if (state !== 'active') return;
+    const start = performance.now();
+    const timer = setInterval(
+      () => tick(Math.floor((performance.now() - start) / 1000)),
+      500
+    );
+    return () => clearInterval(timer);
+  }, [state]);
   useEffect(
     () => () => {
       if (url) URL.revokeObjectURL(url);
@@ -19,6 +34,8 @@ export function Recorder() {
     [url]
   );
   async function start() {
+    change('asking');
+    fail('');
     let stream: MediaStream | undefined;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -29,40 +46,75 @@ export function Recorder() {
       const r = new MediaRecorder(stream);
       recorder.current = r;
       const chunks: Blob[] = [];
-      r.ondataavailable = e => chunks.push(e.data);
-      r.onstop = () => {
+      r.ondataavailable = e => {
+        if (e.data.size) chunks.push(e.data);
+      };
+      r.onerror = () => {
         r.stream.getTracks().forEach(t => t.stop());
         if (live.current) {
-          save(URL.createObjectURL(new Blob(chunks, { type: r.mimeType })));
-          set(false);
+          fail('Ghi âm bị gián đoạn. Thử lại khi micro sẵn sàng.');
+          change('idle');
+        }
+      };
+      r.onstop = () => {
+        r.stream.getTracks().forEach(t => t.stop());
+        if (live.current && r === recorder.current) {
+          if (chunks.length)
+            save(URL.createObjectURL(new Blob(chunks, { type: r.mimeType })));
+          else fail('Chưa thu được âm thanh. Hãy thử lại.');
+          change('idle');
         }
       };
       r.start();
-      set(true);
-      fail(false);
+      tick(0);
+      change('active');
     } catch {
       stream?.getTracks().forEach(t => t.stop());
-      fail(true);
+      fail('Không mở được micro. Bạn vẫn có thể nghe âm mẫu.');
+      change('idle');
     }
   }
+  const active = state === 'active';
   return (
-    <div className="bar">
-      <button
-        type="button"
-        onClick={() => (active ? recorder.current?.stop() : start())}
-      >
-        {active ? 'Dừng ghi' : 'Ghi âm trên máy'}
-      </button>
-      {url && (
+    <div className="voice-recorder">
+      <div className="bar">
+        <button
+          type="button"
+          disabled={state === 'asking' || state === 'stopping'}
+          data-recording={active}
+          onClick={() => {
+            if (active) {
+              if (recorder.current?.state === 'recording') {
+                change('stopping');
+                recorder.current.stop();
+              }
+            } else start();
+          }}
+        >
+          {active
+            ? 'Dừng ghi'
+            : state === 'asking'
+              ? 'Đang mở micro…'
+              : state === 'stopping'
+                ? 'Đang dừng…'
+                : 'Ghi âm trên máy'}
+        </button>
+        {active ? (
+          <time>
+            {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+          </time>
+        ) : (
+          <small>Chỉ nghe lại trên thiết bị này.</small>
+        )}
+      </div>
+      {url && state === 'idle' && (
         <audio
           controls
           src={url}
           aria-label="Nghe lại bản ghi"
         />
       )}
-      {error && (
-        <p role="alert">Không mở được micro. Bạn vẫn có thể nghe âm mẫu.</p>
-      )}
+      {error && <p role="alert">{error}</p>}
     </div>
   );
 }
