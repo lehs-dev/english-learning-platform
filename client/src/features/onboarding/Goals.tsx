@@ -34,7 +34,13 @@ export function Goals() {
         <Remote data={day}>
           {d => (
             <p>
-              Hiện tại · {d.plan?.goalLevel} · {d.plan?.dailyMinutes} phút
+              {d.plan
+                ? 'Hiện tại · ' +
+                  d.plan.goalLevel +
+                  ' · ' +
+                  d.plan.dailyMinutes +
+                  ' phút'
+                : 'Bạn đang học tự do.'}
             </p>
           )}
         </Remote>
@@ -44,7 +50,9 @@ export function Goals() {
           if (!o.currentLevels.length && !setup.value?.beginnerTargets.length)
             return (
               <p role="status">
-                Chưa có lộ trình được phát hành. Vui lòng quay lại sau.
+                Chưa có chặng mới phù hợp. Bạn có thể học tự do hoặc ôn lại bài
+                cũ.
+                {change && <a href="#/knowledge"> Xem kiến thức đã học →</a>}
               </p>
             );
           const current = day.value?.upcomingPlan ?? day.value?.plan;

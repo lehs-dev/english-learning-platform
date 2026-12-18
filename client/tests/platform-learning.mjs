@@ -857,7 +857,21 @@ export async function firstLesson({
   assert.equal(amended.total, 0);
   assert.equal(amended.items[0].timing, 'Exempt');
   assert.equal((await learn('me/xp')).totalXp, 95);
-  console.log('PASS removed lesson exempt without artificial XP');
+  const noTasks = (await learn('me/day')).upcomingPlan;
+  assert.equal(noTasks.totalMinutes, 0);
+  assert.equal(noTasks.scheduledDays, 0);
+  await page.goto(origin + '/#/schedule');
+  await page.getByText('Chặng này không còn bài bắt buộc').waitFor();
+  await page
+    .getByRole('button', { name: 'Xác nhận kết thúc lộ trình' })
+    .click();
+  await page.getByText('Đã kết thúc lộ trình.').waitFor();
+  assert.equal((await learn('me/day')).upcomingPlan, null);
+  assert.equal((await learn('me/xp')).totalXp, 95);
+  await page.goto(origin + '/#/');
+  console.log(
+    'PASS removed lesson exempt, scheduled plan closed without artificial XP'
+  );
   const teacher = await browser.newContext(),
     teach = api(teacher);
   const teacherEmail = 'teacher@example.test';

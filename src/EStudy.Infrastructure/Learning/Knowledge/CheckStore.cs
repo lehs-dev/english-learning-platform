@@ -45,7 +45,7 @@ FROM study.AssessmentEvidence e WHERE e.LearnerId={owner} AND e.PlanId={plan} AN
                 JOIN catalog.Blocks b ON b.Id=k.BlockId JOIN catalog.vAvailableLessons l ON l.VersionId=k.VersionId
                 WHERE x.PlanId={plan} AND x.LearnerId={owner} AND l.ClassId IS NULL AND b.Kind IN ('Typing','Quiz','Translation')
                 AND k.Mode NOT IN ('Shadowing','ListenSpeak','Read')
-                AND NOT EXISTS (SELECT 1 FROM study.Attempts a WHERE a.LearnerId={owner} AND a.Intent='Test' AND a.State='Active')
+                AND NOT EXISTS (SELECT 1 FROM study.Attempts a WHERE a.LearnerId={owner} AND a.Intent='Test' AND a.State IN ('Active','Paused'))
                 ORDER BY l.LessonId,k.Mode
                 """
             )

@@ -226,7 +226,9 @@ internal static class V2PlanningEndpoints
             goalLevel = Level(p.GoalLevel),
             p.DailyMinutes,
             totalMinutes = rows.Sum(r => r.BudgetMinutes),
-            scheduledDays = end.DayNumber - p.StartsOn.DayNumber + 1,
+            scheduledDays = rows.Count == 0
+                ? 0
+                : end.DayNumber - p.StartsOn.DayNumber + 1,
             estimatedEndDate = end,
             state = p.StartsOn > c.Command.Today && p.State == "Active"
                 ? "Scheduled"

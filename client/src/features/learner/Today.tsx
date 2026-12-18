@@ -132,28 +132,35 @@ export function PlanProgress({ plan }: { plan: Schema['Plan'] }) {
   });
   return (
     <Remote data={data}>
-      {s => (
-        <div className="plan-progress">
-          <b>{Math.round(s.percent)}%</b> chặng đường đến {plan.goalLevel}
-          <progress
-            max={100}
-            value={s.percent}
-            aria-label="Tiến độ lộ trình"
-          />
-          <div className="split">
-            <span>
-              Bài đã học
-              <b>
-                {s.completed}/{s.total}
-              </b>
-            </span>
-            <span>
-              Dự kiến hoàn thành
-              <b>{plan.estimatedEndDate.split('-').reverse().join('/')}</b>
-            </span>
+      {s =>
+        !s.total ? (
+          <div className="plan-progress">
+            <b>Đã hết bài bắt buộc</b>
+            <a href="#/schedule">Xem tổng kết →</a>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="plan-progress">
+            <b>{Math.round(s.percent)}%</b> chặng đường đến {plan.goalLevel}
+            <progress
+              max={100}
+              value={s.percent}
+              aria-label="Tiến độ lộ trình"
+            />
+            <div className="split">
+              <span>
+                Bài đã học
+                <b>
+                  {s.completed}/{s.total}
+                </b>
+              </span>
+              <span>
+                Dự kiến hoàn thành
+                <b>{plan.estimatedEndDate.split('-').reverse().join('/')}</b>
+              </span>
+            </div>
+          </div>
+        )
+      }
     </Remote>
   );
 }
@@ -183,7 +190,7 @@ export function PlanPanels() {
                   Kế hoạch hôm nay.
                 </h2>
                 <b className="tally">
-                  {completed}/{active.length}
+                  {active.length ? completed + '/' + active.length : '0'}
                   <small>bài</small>
                 </b>
               </div>

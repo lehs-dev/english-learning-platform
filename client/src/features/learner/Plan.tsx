@@ -142,7 +142,13 @@ export function Schedule() {
   const [filter, set] = useState<Schema['TaskFilter']>(),
     job = useCommand();
   const day = useQuery('getDay', {}),
-    plan = day.value?.plan;
+    plan = day.value?.upcomingPlan ?? day.value?.plan;
+  const summary = useQuery(
+    'listTasks',
+    plan && ['Active', 'Scheduled'].includes(plan.state)
+      ? { query: { planId: plan.planId, limit: 1 } }
+      : null
+  );
   return (
     <section className="sheet">
       <div className="bar">
@@ -151,6 +157,49 @@ export function Schedule() {
       </div>
       {import.meta.env.MODE !== 'mock' && plan?.state === 'Finished' && (
         <Assessment />
+      )}
+      {plan && ['Active', 'Scheduled'].includes(plan.state) && (
+        <Remote data={summary}>
+          {s =>
+            s.completed === s.total ? (
+              <div className="paper mint">
+                <h2>
+                  {s.total
+                    ? 'Đã học hết bài trong chặng này'
+                    : 'Chặng này không còn bài bắt buộc'}
+                </h2>
+                <p>
+                  {s.total
+                    ? 'Bạn có thể xem tổng kết và chọn mục tiêu tiếp theo.'
+                    : 'Các bài được miễn không tính vào tiến độ và không phát XP bài học.'}
+                </p>
+                <button
+                  disabled={job.busy}
+                  onClick={() =>
+                    job.run(
+                      'finishPlan',
+                      {
+                        path: { planId: plan.planId },
+                        body: { expectedStamp: plan.stamp },
+                      },
+                      () => {
+                        day.reload();
+                        job.notify('Đã kết thúc lộ trình.');
+                      },
+                      () => {
+                        day.reload();
+                        summary.reload();
+                        return false;
+                      }
+                    )
+                  }
+                >
+                  Xác nhận kết thúc lộ trình
+                </button>
+              </div>
+            ) : null
+          }
+        </Remote>
       )}
       <select
         aria-label="Thời gian"
@@ -177,31 +226,10 @@ export function Schedule() {
         header={s => (
           <>
             <p>
-              {s.completed}/{s.total} bài · {s.percent}%
+              {s.total
+                ? s.completed + '/' + s.total + ' bài · ' + s.percent + '%'
+                : 'Không có bài bắt buộc trong danh sách này.'}
             </p>
-            {plan &&
-              plan.state === 'Active' &&
-              !filter &&
-              s.percent === 100 && (
-                <button
-                  disabled={job.busy}
-                  onClick={() =>
-                    job.run(
-                      'finishPlan',
-                      {
-                        path: { planId: plan.planId },
-                        body: { expectedStamp: plan.stamp },
-                      },
-                      () => {
-                        day.reload();
-                        job.notify('Đã kết thúc lộ trình.');
-                      }
-                    )
-                  }
-                >
-                  Xác nhận kết thúc lộ trình
-                </button>
-              )}
           </>
         )}
         render={t => (
