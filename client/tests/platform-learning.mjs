@@ -123,9 +123,29 @@ export async function firstLesson({
     'PUT'
   );
   assert.equal((await staff('admin/permissions')).groups.length, 2);
+  const inviteBody = {
+    email: 'second@example.test',
+    handle: 'other-admin',
+    displayName: 'Second admin',
+    groupId: group.groupId,
+  };
+  await extra(admin, 'admin/invitations', inviteBody);
+  const pending = (await extra(admin, 'admin/invitations')).items[0];
+  const acceptToken = () =>
+    Buffer.from(letters.at(-1).split('\n\n').slice(1).join('\n'), 'base64')
+      .toString()
+      .match(/invite-[A-F0-9]{64}/)[0];
+  const cancelled = acceptToken();
+  await extra(admin, 'admin/invitations/' + pending.id + '/revoke', {});
+  await extra(other, 'invitations/accept', { token: cancelled, password }, 422);
+  await extra(admin, 'admin/invitations', inviteBody);
+  const secret = acceptToken();
+  await extra(other, 'invitations/accept', { token: secret, password });
+  await extra(other, 'invitations/accept', { token: secret, password }, 422);
   const admins = (await staff('admin/accounts')).items;
   const root = admins.find(a => a.handle === 'admin');
   const colleague = admins.find(a => a.handle === 'other-admin');
+  assert.deepEqual(colleague.groupIds, [group.groupId]);
   const assigned = await staff(
     'admin/accounts/' + colleague.userId + '/permission-groups',
     { groupIds: [group.groupId], expectedStamp: colleague.stamp },

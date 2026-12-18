@@ -76,6 +76,8 @@ const errors: Record<string, string> = {
   'class.enrollment_changed': 'Ghi danh đã thay đổi. Hãy mở lại lớp.',
   'learning.device_in_use': 'Thiết bị khác đang học.',
   'rate.limited': 'Thao tác quá nhanh. Vui lòng đợi.',
+  'admin.last_manager':
+    'Cần giữ ít nhất một quản trị viên có quyền quản lý tài khoản và phân quyền.',
   'server.unavailable': 'Máy chủ chưa sẵn sàng.',
   'validation.failed': 'Vui lòng kiểm tra thông tin đã nhập.',
 };

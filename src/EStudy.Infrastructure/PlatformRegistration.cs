@@ -126,6 +126,11 @@ public static class PlatformRegistration
             EStudy.Application.Social.IInboxQueries,
             EStudy.Infrastructure.Social.InboxQueries
         >();
+        services.AddScoped<IAdminDelivery>(sp =>
+            sp.GetRequiredService<SmtpConfirmationDelivery>()
+        );
+        services.AddScoped<IAdminInvitations, AdminInvitations>();
+        services.AddScoped<AdminAccess>();
         services.AddScoped<GroupService>();
         services.AddScoped<ITaskRepairStore, TaskRepairStore>();
         services.AddScoped<TaskRepair>();

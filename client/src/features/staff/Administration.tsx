@@ -641,8 +641,128 @@ function Accounts({ teachers }: { teachers: boolean }) {
     job = useCommand(),
     { can } = useAccount();
   const catalog = useQuery('getPermissions', can('roles.manage') ? {} : null);
+  const invites = useQuery(
+    'listAdminInvites',
+    can('roles.manage') &&
+      can('accounts.manage') &&
+      import.meta.env.MODE !== 'mock'
+      ? {}
+      : null
+  );
   return (
     <>
+      {catalog.value && invites.value && (
+        <details className="paper sky">
+          <summary>
+            Mời quản trị viên · {invites.value.items.length} lời mời đang chờ
+          </summary>
+          <form
+            onSubmit={e => {
+              const get = fields(e);
+              const form = e.currentTarget;
+              job.run(
+                'inviteAdmin',
+                {
+                  body: {
+                    email: get('email'),
+                    displayName: get('displayName'),
+                    handle: get('handle'),
+                    groupId: get('groupId'),
+                  },
+                },
+                () => {
+                  form.reset();
+                  invites.reload();
+                  job.notify(
+                    'Đã gửi liên kết tạo mật khẩu. Lời mời có hiệu lực 30 phút.'
+                  );
+                }
+              );
+            }}
+          >
+            <label>
+              Họ tên
+              <input
+                required
+                name="displayName"
+                maxLength={100}
+              />
+            </label>
+            <label>
+              Tên tài khoản
+              <input
+                required
+                name="handle"
+                minLength={3}
+                maxLength={40}
+              />
+            </label>
+            <label>
+              Email mới
+              <input
+                required
+                type="email"
+                name="email"
+              />
+            </label>
+            <label>
+              Nhóm quyền
+              <select
+                required
+                name="groupId"
+                defaultValue=""
+              >
+                <option
+                  value=""
+                  disabled
+                >
+                  Chọn quyền cần thiết
+                </option>
+                {catalog.value.groups
+                  .filter(
+                    g =>
+                      g.permissions.includes('admin.access') &&
+                      g.permissions.every(can)
+                  )
+                  .map(g => (
+                    <option
+                      key={g.groupId}
+                      value={g.groupId}
+                    >
+                      {g.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <button
+              className="primary"
+              disabled={job.busy}
+            >
+              Gửi lời mời
+            </button>
+          </form>
+          {invites.value.items.map(i => (
+            <div
+              className="bar"
+              key={i.id}
+            >
+              {i.displayName} · đến {new Date(i.expiresAt).toLocaleString('vi')}
+              <button
+                disabled={job.busy}
+                onClick={() =>
+                  job.run(
+                    'revokeAdminInvite',
+                    { path: { id: i.id }, body: {} },
+                    invites.reload
+                  )
+                }
+              >
+                Thu hồi
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
       <div className="bar">
         <Search
           label="Tên hoặc mã tài khoản"

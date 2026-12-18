@@ -9,6 +9,41 @@ internal static class LearningEndpoints
     {
         V2EnrollmentEndpoints.MapReviewTools(api);
         EditorialEndpoints.Map(api);
+        V2Call.Map(api, "inviteAdmin", async c =>
+        {
+            await c.Get<AdminAccess>()
+                .InviteAsync(
+                    c.Actor,
+                    c.Text("email"),
+                    c.Text("handle"),
+                    c.Text("displayName"),
+                    c.Ref("groupId") ?? throw Invalid(),
+                    c.Ct
+                );
+            return new { saved = true };
+        });
+        V2Call.Map(api, "listAdminInvites", async c => new
+        {
+            items = (
+                await c.Get<AdminAccess>().PendingAsync(c.Actor, c.Ct)
+            ).Select(x => new
+            {
+                id = Str(x.Id),
+                x.DisplayName,
+                expiresAt = Utc(x.ExpiresAt),
+            }),
+        });
+        V2Call.Map(api, "revokeAdminInvite", async c =>
+        {
+            await c.Get<AdminAccess>().RevokeAsync(c.Actor, c.Id("id"), c.Ct);
+            return new { saved = true };
+        });
+        V2Call.Map(api, "acceptAdminInvite", async c =>
+        {
+            await c.Get<AdminAccess>()
+                .AcceptAsync(c.Text("token"), c.Text("password"), c.Ct);
+            return new { saved = true };
+        });
         V2Call.Map(api, "getStudySettings", async c =>
         {
             var p = await c.Get<AccountService>()

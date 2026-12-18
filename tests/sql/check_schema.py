@@ -110,10 +110,6 @@ def main():
                     recording.setparams((1, 2, 8000, 0, "NONE", ""))
                     recording.writeframes(bytes(1600))
                 execute(f"""
-                    DECLARE @target uniqueidentifier=NEWID();
-                    INSERT dbo.AspNetUsers(Id) VALUES(@target);
-                    INSERT app.Profiles(UserId,Handle,PublicCode,DisplayName,AccountKind)
-                    VALUES(@target,N'other-admin','10000002',N'Second admin','Admin');
                     INSERT catalog.Assets(UploadedBy,Kind,Location,State,DurationMs)
                     SELECT UserId,'Audio','Dictionary/test.wav','Ready',100 FROM app.Profiles WHERE Handle='admin';
                     DECLARE @audio bigint=SCOPE_IDENTITY();

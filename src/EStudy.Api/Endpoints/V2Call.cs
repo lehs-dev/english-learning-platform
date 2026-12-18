@@ -163,7 +163,7 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
         )
             ? route
             : V2Contract.Extensions[name];
-        api.MapMethods(
+        var endpoint = api.MapMethods(
                 path,
                 [method],
                 async (HttpContext http, PlatformCommand operation) =>
@@ -173,6 +173,8 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
                 }
             )
             .WithName(name);
+        if (name == "acceptAdminInvite")
+            endpoint.RequireRateLimiting("credentials");
     }
 
     private async Task<IResult> Execute(
@@ -254,7 +256,7 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
                 browser,
                 access,
                 device,
-                Key == Guid.Empty ? null : Key,
+                Key == Guid.Empty || access == "public" ? null : Key,
                 hash,
                 async () =>
                 {
