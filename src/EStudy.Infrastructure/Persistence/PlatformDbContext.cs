@@ -9,9 +9,12 @@ namespace EStudy.Infrastructure.Persistence;
 // The SQL baseline owns cross-aggregate FKs, filtered indexes, triggers and views.
 // Keep nullable composite references (lesson/class, lesson/section) out of EF keys.
 public sealed class PlatformDbContext(
-    DbContextOptions<PlatformDbContext> options
+    DbContextOptions<PlatformDbContext> options,
+    PlatformModel? schema = null
 ) : IdentityDbContext<IdentityUser<Guid>, IdentityRole<Guid>, Guid>(options)
 {
+    internal bool WithLearningSetup => schema?.WithLearningSetup ?? false;
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
@@ -41,7 +44,7 @@ public sealed class PlatformDbContext(
             b.Property(t => t.LoginProvider).HasMaxLength(128);
             b.Property(t => t.ProviderKey).HasMaxLength(128);
         });
-        ProfilesMapping.Configure(model);
+        ProfilesMapping.Configure(model, WithLearningSetup);
         ClassroomMapping.Configure(model);
         CatalogMapping.Configure(model);
         AttemptsMapping.Configure(model);

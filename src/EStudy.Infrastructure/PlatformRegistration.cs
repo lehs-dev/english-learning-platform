@@ -40,7 +40,12 @@ public static class PlatformRegistration
         services.AddHttpContextAccessor();
         services.TryAddSingleton<TimeProvider>(new PlatformClock());
         services.AddDbContext<PlatformDbContext>(options =>
-            options.UseSqlServer(connection)
+            options
+                .UseSqlServer(connection)
+                .ReplaceService<
+                    Microsoft.EntityFrameworkCore.Infrastructure.IModelCacheKeyFactory,
+                    PlatformModelKey
+                >()
         );
         services
             .AddIdentityCore<IdentityUser<Guid>>(options =>
@@ -82,6 +87,7 @@ public static class PlatformRegistration
     )
     {
         services.AddPlatform(connection);
+        services.AddSingleton(new PlatformModel(true));
         services.AddScoped(sp =>
             ActivatorUtilities.CreateInstance<StudyAwards>(sp, true)
         );

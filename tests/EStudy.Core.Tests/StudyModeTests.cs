@@ -1,6 +1,7 @@
 using EStudy.Core.Tests.Shared;
 using EStudy.Domain.Common;
 using EStudy.Domain.Learning.Attempts;
+using EStudy.Domain.Learning.Knowledge;
 using static EStudy.Core.Tests.Shared.TestAssert;
 
 namespace EStudy.Core.Tests;
@@ -43,6 +44,10 @@ internal static class StudyModeTests
     internal static Task<int> RunAsync() =>
         TestCaseRunner.RunAsync(
             "Study modes",
+            (
+                "Knowledge evidence distinguishes a rule from an unrelated typo",
+                () => Sync(Knowledge)
+            ),
             ("All module/mode pairs, defaults and practice", () =>
                 Sync(Matrix)
             ),
@@ -248,6 +253,69 @@ internal static class StudyModeTests
             "learning.invalid_quiz"
         );
         Reject(() => Start(Lesson("Sentence", Quiz), "ViEn"));
+    }
+
+    private static void Knowledge()
+    {
+        var b = Typing with { TextEn = "She goes to work by bus." };
+        var lesson = Lesson("Typing", b);
+        string Outcome(
+            string answer,
+            string intent = "Study",
+            string mode = "Typing"
+        )
+        {
+            var a = Start(lesson, mode, intent);
+            var r = a.Record(
+                lesson,
+                null,
+                1,
+                "Answer",
+                null,
+                answer,
+                null,
+                Now
+            );
+            return EvidenceRule.Outcome(
+                "Target",
+                "She go to work by bus.",
+                a,
+                b,
+                r
+            );
+        }
+        Equal("Miss", Outcome("She go to work by bus."));
+        Equal("Seen", Outcome("She goes to work by buus."));
+        Equal("Practice", Outcome(b.TextEn!, "Practice"));
+        Equal("Correct", Outcome(b.TextEn!, "Test"));
+        Equal("Listening", EvidenceRule.Skill("Dictation", "Typing"));
+        Equal("Writing", EvidenceRule.Skill("ViEn", "Translation"));
+        Equal("Recognition", EvidenceRule.Skill("Quiz", "Quiz"));
+        var date = new DateOnly(2026, 12, 18);
+        KnowledgeFact first = new("Correct", date, 1);
+        KnowledgeFact second = new("Correct", date.AddDays(1), 2);
+        Equal(
+            "Consolidate",
+            KnowledgeProgress.From([first, first, first]).Stage
+        );
+        Equal(
+            "Consolidate",
+            KnowledgeProgress
+                .From([first, first, second with { LessonId = 1 }])
+                .Stage
+        );
+        var learned = KnowledgeProgress.From([first, first, second]);
+        Equal("Mastered", learned.Stage);
+        Equal(date.AddDays(8), learned.NextReview);
+        var lapse = KnowledgeProgress.From([
+            first,
+            first,
+            second,
+            new("Miss", date.AddDays(2), 1),
+        ]);
+        Equal("Learning", lapse.Stage);
+        Equal(3, lapse.Correct);
+        Equal(date.AddDays(3), lapse.NextReview);
     }
 
     private static void Direction()
