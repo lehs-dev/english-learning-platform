@@ -1,3 +1,11 @@
+import { Avatar, Heading } from '../../shared/ui/WorkspaceUI';
+import {
+  ClassCard,
+  ClassFacts,
+  enrollmentLabels,
+} from '../../shared/ui/ClassCard';
+import { SkillArt } from '../../shared/ui/SkillArt';
+import { levels } from '../learner/Library';
 import { useState } from 'react';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { useAccount } from '../../shared/api/session';
@@ -34,85 +42,187 @@ const states = {
   Left: 'Đã rời lớp',
   Removed: 'Đã bị loại',
 };
+function TeacherCard({
+  teacher: t,
+  detail = false,
+}: {
+  teacher: Schema['TeacherCard'];
+  detail?: boolean;
+}) {
+  return (
+    <section
+      className={'paper teacher-card ' + (detail ? 'mint' : 'sand taped')}
+    >
+      <div className="byline">
+        <Avatar
+          name={t.displayName}
+          src={t.avatarUrl}
+        />
+        <div>
+          <h2>{t.displayName}</h2>
+          <small>{t.openClasses} lớp đang mở</small>
+        </div>
+      </div>
+      <p>
+        <strong>Học vấn</strong> · {t.education}
+      </p>
+      {t.bio && <p>{t.bio}</p>}
+      {!detail && (
+        <a
+          className="action"
+          href={'#/giao-vien/' + t.teacherId}
+        >
+          Xem giảng viên →
+        </a>
+      )}
+    </section>
+  );
+}
+function Enrolled({ item: e }: { item: Schema['Enrollment'] }) {
+  const info = useQuery(
+    'getClass',
+    ['Left', 'Removed'].includes(e.state)
+      ? null
+      : { path: { classId: e.classId } }
+  );
+  const badge = (
+    <div className="bar">
+      <b>{states[e.state]}</b>
+      <a href={'#/khoa-hoc/' + e.classId}>Xem lớp →</a>
+    </div>
+  );
+  if (info.loading || info.value)
+    return (
+      <Remote data={info}>
+        {c => (
+          <ClassCard
+            course={c}
+            actions={badge}
+          />
+        )}
+      </Remote>
+    );
+  return (
+    <section className="paper">
+      <h2>Lớp #{e.classId}</h2>
+      {badge}
+      <Remote data={info}>{() => null}</Remote>
+    </section>
+  );
+}
 export function Directory({ page, id }: { page: string; id?: string }) {
   const [q, set] = useState(''),
+    [cefr, filter] = useState<Schema['Level']>(),
     { user } = useAccount(),
     teachers = page === 'giao-vien';
   const detail = useQuery(
     'getTeacher',
     teachers && id ? { path: { teacherId: id } } : null
   );
+  const links: Record<string, string> = {
+    'khoa-hoc': 'Tìm lớp',
+    'giao-vien': 'Giảng viên',
+  };
+  if (user?.nextStep === 'Learn') links.enrolled = 'Lớp của tôi';
   return (
-    <section className="sheet">
-      <div className="bar">
-        <a href="#/khoa-hoc">Tìm lớp</a>
-        <a href="#/giao-vien">Giảng viên</a>
-        {user?.nextStep === 'Learn' && <a href="#/enrolled">Lớp của tôi</a>}
-      </div>
+    <>
+      <Heading
+        title="Học với giáo viên."
+        icon="Teacher"
+        tone="peach"
+      >
+        {Object.entries(links).map(([key, label]) => (
+          <a
+            key={key}
+            aria-current={key === page ? 'page' : undefined}
+            href={'#/' + key}
+          >
+            {label}
+          </a>
+        ))}
+      </Heading>
       {page === 'enrolled' ? (
-        <List
-          id="listEnrollments"
-          input={{}}
-          render={e => (
-            <a
-              key={e.enrollmentId}
-              href={'#/khoa-hoc/' + e.classId}
-            >
-              Lớp {e.classId} · {states[e.state]}
-            </a>
-          )}
-        />
+        <div className="directory-grid">
+          <List
+            id="listEnrollments"
+            input={{}}
+            empty="Bạn chưa ghi danh lớp nào."
+            render={e => (
+              <Enrolled
+                item={e}
+                key={e.enrollmentId}
+              />
+            )}
+          />
+        </div>
       ) : !teachers && id ? (
         <Detail classId={id} />
       ) : (
         <>
           <Remote data={detail}>
             {t => (
-              <div>
-                <h1>{t.displayName}</h1>
-                <p>{t.education}</p>
-                <p>{t.bio}</p>
-              </div>
+              <TeacherCard
+                teacher={t}
+                detail
+              />
             )}
           </Remote>
-          <Search
-            label={teachers && !id ? 'Tên giảng viên' : 'Tên lớp'}
-            onSearch={set}
-          />
-          {teachers && !id ? (
-            <List
-              id="listTeachers"
-              input={{ query: { q } }}
-              render={t => (
-                <a
-                  key={t.teacherId}
-                  href={'#/giao-vien/' + t.teacherId}
-                >
-                  <h2>{t.displayName}</h2>
-                  {t.education} · {t.openClasses} lớp đang mở
-                </a>
-              )}
+          <section className="paper directory-filter">
+            <h2>
+              <SkillArt kind={teachers && !id ? 'Friends' : 'Reading'} />
+              {id
+                ? 'Lớp đang giảng dạy'
+                : teachers
+                  ? 'Tìm giảng viên'
+                  : 'Khám phá lớp học'}
+            </h2>
+            <Search
+              label={teachers && !id ? 'Tên giảng viên' : 'Tên lớp'}
+              onSearch={set}
             />
-          ) : (
-            <List
-              id="listClasses"
-              input={{ query: { q, teacherId: id } }}
-              render={c => (
-                <article key={c.classId}>
-                  <small>
-                    {c.minLevel}–{c.maxLevel} · {c.teacherName} · {c.lessons}{' '}
-                    bài
-                  </small>
-                  <h2>{c.title}</h2>
-                  <p>{c.description}</p>
-                  <a href={'#/khoa-hoc/' + c.classId}>Xem lớp →</a>
-                </article>
-              )}
-            />
-          )}
+            <select
+              aria-label="Trình độ"
+              value={cefr ?? ''}
+              onChange={e =>
+                filter((e.target.value as Schema['Level']) || undefined)
+              }
+            >
+              <option value="">Mọi trình độ</option>
+              {levels.map(l => (
+                <option key={l}>{l}</option>
+              ))}
+            </select>
+          </section>
+          <div className="directory-grid">
+            {teachers && !id ? (
+              <List
+                id="listTeachers"
+                input={{ query: { q, cefr } }}
+                empty="Không tìm thấy giảng viên phù hợp."
+                render={t => (
+                  <TeacherCard
+                    key={t.teacherId}
+                    teacher={t}
+                  />
+                )}
+              />
+            ) : (
+              <List
+                id="listClasses"
+                input={{ query: { q, teacherId: id, cefr } }}
+                empty="Không tìm thấy lớp phù hợp."
+                render={c => (
+                  <ClassCard
+                    course={c}
+                    key={c.classId}
+                  />
+                )}
+              />
+            )}
+          </div>
         </>
       )}
-    </section>
+    </>
   );
 }
 function Detail({ classId }: { classId: string }) {
@@ -133,61 +243,131 @@ function Detail({ classId }: { classId: string }) {
           lesson = (id: string) => '#/study/' + id + '?class=' + classId;
         return (
           <>
-            <h1>{c.title}</h1>
-            <a href={'#/giao-vien/' + c.teacherId}>{c.teacherName}</a>
-            <p>{c.description}</p>
-            <p>
-              {c.topicName} · {c.lessons} bài · {c.learners} học viên
-            </p>
-            {!user && <a href="#/login">Đăng nhập để tham gia</a>}
-            {e && <b>{states[e.state]}</b>}
-            {can('class.join') &&
-              actions.some(a =>
-                ['Enroll', 'EnterCode', 'RequestJoin'].includes(a)
-              ) && (
-                <form
-                  onSubmit={e => {
-                    const get = fields(e);
-                    job.run(
-                      'enroll',
-                      { path, body: { code: get('code') || undefined } },
-                      () => data.reload()
-                    );
-                  }}
-                >
-                  {c.joinMode === 'Code' && (
-                    <label>
-                      Mã vào lớp
-                      <input
-                        required
-                        type="password"
-                        name="code"
-                        autoComplete="off"
-                      />
-                    </label>
+            <div className="book-columns">
+              <section className="paper graph sky">
+                <div className="bar">
+                  <h1>{c.title}</h1>
+                  <b>
+                    {c.minLevel}–{c.maxLevel}
+                  </b>
+                </div>
+                <div className="tabs">
+                  <span>{c.topicName}</span>
+                  <span>{c.lessons} bài học</span>
+                  <span>{enrollmentLabels[c.joinMode]}</span>
+                </div>
+                <p>{c.description}</p>
+                <ClassFacts course={c} />
+                <div className="bar enrollment">
+                  {!user && <a href="#/login">Đăng nhập để tham gia</a>}
+                  {e && <b>{states[e.state]}</b>}
+                  {can('class.join') &&
+                    actions.some(a =>
+                      ['Enroll', 'EnterCode', 'RequestJoin'].includes(a)
+                    ) && (
+                      <form
+                        onSubmit={e => {
+                          const get = fields(e);
+                          job.run(
+                            'enroll',
+                            { path, body: { code: get('code') || undefined } },
+                            () => data.reload()
+                          );
+                        }}
+                      >
+                        {c.joinMode === 'Code' && (
+                          <label>
+                            Mã vào lớp
+                            <input
+                              required
+                              type="password"
+                              name="code"
+                              autoComplete="off"
+                            />
+                          </label>
+                        )}
+                        <button
+                          className="primary"
+                          disabled={job.busy}
+                        >
+                          {join[c.joinMode]}
+                        </button>
+                      </form>
+                    )}
+                  {e && actions.includes('Leave') && !leaving && (
+                    <button onClick={() => set(true)}>Rời lớp</button>
                   )}
+                </div>
+                <Status job={job} />
+              </section>
+              <TeacherCard teacher={c.teacher} />
+            </div>
+            {e && actions.includes('Leave') && leaving && (
+              <div
+                className="paper coral"
+                role="alertdialog"
+                aria-label="Xác nhận rời lớp"
+              >
+                <p>
+                  Rời lớp sẽ xóa tiến độ học của bạn trong lớp này. Nếu tham gia
+                  lại, bạn sẽ học từ đầu.
+                </p>
+                <div className="bar">
+                  <button onClick={() => set(false)}>Ở lại</button>
                   <button
-                    className="primary"
                     disabled={job.busy}
+                    onClick={() =>
+                      job.run(
+                        'leaveClass',
+                        {
+                          path,
+                          body: {
+                            confirmProgressReset: true,
+                            expectedStamp: e.stamp,
+                            enrollmentId: e.enrollmentId,
+                          },
+                        },
+                        () => {
+                          go('/enrolled');
+                          refresh();
+                        }
+                      )
+                    }
                   >
-                    {join[c.joinMode]}
+                    Rời lớp và xóa tiến độ
                   </button>
-                </form>
-              )}
+                </div>
+              </div>
+            )}
             <Remote data={progress}>
               {p => (
-                <>
-                  <h2>
-                    {p.completed}/{p.total} bài · {p.percent}%
-                  </h2>
+                <section className="paper taped">
+                  <div className="bar">
+                    <h2>
+                      <SkillArt kind="Grammar" />
+                      Bài học trong lớp
+                    </h2>
+                    <b>
+                      {p.completed}/{p.total} bài · {Math.round(p.percent)}%
+                    </b>
+                  </div>
+                  <progress
+                    aria-label="Tiến độ lớp"
+                    max={100}
+                    value={p.percent}
+                  />
+                  {!p.lessons.length && (
+                    <p>Giảng viên chưa xuất bản bài nào.</p>
+                  )}
                   {p.latestLessonId && can('study.learn') && (
                     <a href={lesson(p.latestLessonId)}>Tiếp tục →</a>
                   )}
                   {p.lessons.map(l => (
                     <article
-                      className="bar"
+                      className="slip bar course-lesson"
                       key={l.lessonId}
                     >
+                      <strong>{l.sortNo}</strong>
                       <div>
                         <small>
                           {l.sectionTitle} {l.firstCompletedAt && '✓ Đã xong'}{' '}
@@ -196,57 +376,50 @@ function Detail({ classId }: { classId: string }) {
                         <h2>{l.title}</h2>
                       </div>
                       {can('study.learn') && (
-                        <a href={lesson(l.lessonId)}>Mở bài</a>
+                        <a
+                          className="action primary"
+                          href={lesson(l.lessonId)}
+                        >
+                          Mở bài
+                        </a>
                       )}
                       <a href={'#/comments/' + classId + '/' + l.lessonId}>
                         Thảo luận
                       </a>
                     </article>
                   ))}
-                </>
+                </section>
               )}
             </Remote>
-            {e &&
-              actions.includes('Leave') &&
-              (leaving ? (
-                <div
-                  role="alertdialog"
-                  aria-label="Xác nhận rời lớp"
-                >
-                  <p>
-                    Rời lớp sẽ xóa tiến độ học của bạn trong lớp này. Nếu tham
-                    gia lại, bạn sẽ học từ đầu.
-                  </p>
-                  <div className="bar">
-                    <button onClick={() => set(false)}>Ở lại</button>
-                    <button
-                      disabled={job.busy}
-                      onClick={() =>
-                        job.run(
-                          'leaveClass',
-                          {
-                            path,
-                            body: {
-                              confirmProgressReset: true,
-                              expectedStamp: e.stamp,
-                              enrollmentId: e.enrollmentId,
-                            },
-                          },
-                          () => {
-                            go('/enrolled');
-                            refresh();
-                          }
-                        )
-                      }
-                    >
-                      Rời lớp và xóa tiến độ
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button onClick={() => set(true)}>Rời lớp</button>
-              ))}
-            <Status job={job} />
+            <section className="paper sand">
+              <div className="bar">
+                <h2>
+                  <SkillArt kind="Teacher" />
+                  Lớp của {c.teacherName}
+                </h2>
+                <a href={'#/giao-vien/' + c.teacherId}>Xem hồ sơ →</a>
+              </div>
+              <List
+                id="listClasses"
+                input={{ query: { teacherId: c.teacherId, limit: 6 } }}
+                render={l => (
+                  <a
+                    className="slip bar"
+                    key={l.classId}
+                    href={'#/khoa-hoc/' + l.classId}
+                  >
+                    <b>
+                      {l.title}
+                      {l.classId === classId && ' · Đang xem'}
+                    </b>
+                    <small>
+                      {l.learners} học viên · {l.lectures} bài giảng ·{' '}
+                      {l.videos} video · {l.questions} câu hỏi
+                    </small>
+                  </a>
+                )}
+              />
+            </section>
           </>
         );
       }}
@@ -270,8 +443,11 @@ export function Comments({
       set(undefined);
     };
   return (
-    <section className="sheet">
-      <h2>Thảo luận và hỏi đáp</h2>
+    <section className="paper taped conversation">
+      <h2>
+        <SkillArt kind="Messages" />
+        Thảo luận và hỏi đáp
+      </h2>
       {can('comment.write') && (
         <form
           onSubmit={e => {
@@ -324,6 +500,7 @@ export function Comments({
       <List
         key={rev}
         id="listComments"
+        empty="Chưa có trao đổi nào trong bài học này."
         input={{ path }}
         render={c => {
           const target = { ...path, commentId: c.commentId },
@@ -331,6 +508,7 @@ export function Comments({
             a = c.allowedActions;
           return (
             <article
+              className="slip"
               key={c.commentId}
               style={{ paddingLeft: c.parentId ? 22 : 0 }}
             >

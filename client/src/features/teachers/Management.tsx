@@ -1,3 +1,9 @@
+import { useCollection } from '../../shared/api/useCollection';
+import { go } from '../../shared/navigation/useHashRoute';
+import { SkillArt } from '../../shared/ui/SkillArt';
+import { ClassCard, ClassFacts, classStates } from '../../shared/ui/ClassCard';
+import { Avatar, Heading, Metric, Blank } from '../../shared/ui/WorkspaceUI';
+import { Search } from '../../shared/ui/Remote';
 import { useState } from 'react';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { List, Remote, Status, fields } from '../../shared/ui/Remote';
@@ -11,8 +17,12 @@ export function Apply() {
     job = useCommand(),
     [images, set] = useState<string[]>([]);
   return (
-    <section className="sheet">
-      <h1>Hồ sơ giảng viên</h1>
+    <section className="paper lilac taped">
+      <a href="#/profile">← Cài đặt</a>
+      <h1>
+        <SkillArt kind="Teacher" />
+        Hồ sơ giảng viên
+      </h1>
       <Remote data={data}>
         {({ application: a }) => (
           <>
@@ -94,80 +104,396 @@ export function Apply() {
     </section>
   );
 }
-export function Teaching({ page }: { page: string }) {
+type DashboardData = Schema['TeacherDashboard'];
+export function Teaching({
+  page,
+  id,
+  tab,
+}: {
+  page: string;
+  id?: string;
+  tab?: string;
+}) {
+  const { can, user } = useAccount();
   const dashboard = useQuery(
-      'getTeacherDashboard',
-      page === 'manage' ? null : {}
-    ),
-    { can } = useAccount();
-  const [rev, set] = useState(0),
-    reload = () => set(v => v + 1);
+    'getTeacherDashboard',
+    page === 'manage' ? null : {}
+  );
   if (page === 'manage')
     return (
-      <section className="sheet">
-        <h1>Quản lý lớp</h1>
-        {can('class.create') && (
-          <details>
-            <summary>Tạo lớp</summary>
-            <ClassForm reload={reload} />
-          </details>
-        )}
-        <List
-          id="listManagedClasses"
-          key={rev}
-          input={{}}
-          render={c => (
-            <Course
-              key={c.classId}
-              c={c}
-              reload={reload}
-            />
-          )}
-        />
-      </section>
+      <Classes
+        id={id}
+        tab={tab}
+      />
     );
+  if (page === 'students' && !can('class.manage.own'))
+    return <p>Không có quyền truy cập.</p>;
+  const create = can('class.create') ? (
+    <a
+      className="action primary"
+      href="#/manage/new"
+    >
+      ＋ Tạo lớp
+    </a>
+  ) : undefined;
   return (
     <Remote data={dashboard}>
-      {d => (
-        <>
-          <section className="hero">
-            <h1>Tổng quan giảng dạy</h1>
-            <p>
-              {d.classCount} lớp · {d.learnerCount} học viên ·{' '}
-              {d.unansweredCount} câu hỏi chờ
-            </p>
-          </section>
-          <section className="sheet">
-            <h2>Tiến độ lớp</h2>
-            {d.classes.map(c => (
-              <div key={c.classId}>
-                <b>{c.title}</b> · {c.learnerCount} học viên · {c.progressPct}%
-                <progress
-                  max={100}
-                  value={c.progressPct}
-                />
-              </div>
-            ))}
-            <a href="#/manage">Quản lý lớp →</a>
-            <h2>Câu hỏi cần trả lời</h2>
-            {!d.unanswered.length && <p>Không có câu hỏi chờ.</p>}
-            {d.unanswered.map(x => (
-              <a
-                href={'#/comments/' + x.classId + '/' + x.lessonId}
-                key={x.commentId}
+      {d => {
+        if (page === 'students' || page === 'questions') {
+          const students = page === 'students',
+            current =
+              d.classes.find(c => c.classId === id) ??
+              (students ? d.classes[0] : undefined);
+          return (
+            <>
+              <Heading
+                icon={students ? 'Friends' : 'Messages'}
+                tone={students ? 'coral' : 'lilac'}
+                title={students ? 'Quản lý học viên.' : 'Bình luận & hỏi đáp.'}
               >
-                Lớp {x.classId} · Bài {x.lessonId} ·{' '}
-                {new Date(x.createdAt).toLocaleString('vi')}
-              </a>
-            ))}
-          </section>
-        </>
-      )}
+                <select
+                  aria-label="Chọn lớp"
+                  value={current?.classId ?? ''}
+                  onChange={e => go('/' + page + '/' + e.target.value)}
+                >
+                  {!students && <option value="">Tất cả lớp</option>}
+                  {d.classes.map(c => (
+                    <option
+                      key={c.classId}
+                      value={c.classId}
+                    >
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+                {current && (
+                  <a href={'#/manage/' + current.classId}>Chi tiết lớp →</a>
+                )}
+              </Heading>
+              {students ? (
+                current ? (
+                  <Roster classId={current.classId} />
+                ) : (
+                  <Blank icon="Teacher">Bạn chưa có lớp học.</Blank>
+                )
+              ) : (
+                <>
+                  <Questions
+                    data={d}
+                    classId={current?.classId}
+                  />
+                  {current ? (
+                    <LessonDiscussions classId={current.classId} />
+                  ) : (
+                    <section className="paper sky">
+                      <h2>Trao đổi theo lớp</h2>
+                      {d.classes.map(c => (
+                        <a
+                          className="slip bar"
+                          key={c.classId}
+                          href={'#/questions/' + c.classId}
+                        >
+                          {c.title}{' '}
+                          <small>{c.unansweredCount} câu hỏi chờ →</small>
+                        </a>
+                      ))}
+                    </section>
+                  )}
+                </>
+              )}
+            </>
+          );
+        }
+        return (
+          <>
+            <Heading
+              title="Tổng quan giảng dạy."
+              icon="Teacher"
+              tone="mint"
+              action={create}
+            >
+              <span>Chào {user?.displayName}</span>
+              <a href="#/manage">Quản lý lớp →</a>
+            </Heading>
+            <div className="metric-grid">
+              <Metric
+                icon="Teacher"
+                label="Lớp phụ trách"
+                value={d.classCount}
+                tone="sky"
+                href="#/manage"
+              />
+              <Metric
+                icon="Friends"
+                label="Học viên"
+                value={d.learnerCount}
+                tone="peach"
+                href={can('class.manage.own') ? '#/students' : undefined}
+              />
+              <Metric
+                icon="Messages"
+                label="Câu hỏi chờ trả lời"
+                value={d.unansweredCount}
+                tone="lilac"
+                href="#/questions"
+              />
+            </div>
+            <div className="office-overview">
+              <section className="paper sand taped">
+                <div className="bar">
+                  <h2>
+                    <SkillArt kind="Progress" />
+                    Tiến độ lớp.
+                  </h2>
+                  <a href="#/manage">Xem tất cả →</a>
+                </div>
+                {!d.classes.length && (
+                  <Blank icon="Teacher">Chưa có lớp học.</Blank>
+                )}
+                {d.classes.map(c => (
+                  <a
+                    key={c.classId}
+                    className="slip class-summary"
+                    href={'#/manage/' + c.classId}
+                  >
+                    <div className="bar">
+                      <h3>{c.title}</h3>
+                      <span className={'state ' + c.effectiveState}>
+                        {classStates[c.effectiveState]}
+                      </span>
+                    </div>
+                    <div className="bar">
+                      <small>
+                        {c.learnerCount} học viên ·{' '}
+                        {c.assignedLessons
+                          ? `${c.completedLessons}/${c.assignedLessons} lượt hoàn thành bài`
+                          : 'Chưa có bài được giao'}
+                      </small>
+                      <b>{Math.round(c.progressPct)}%</b>
+                    </div>
+                    <progress
+                      max="100"
+                      value={c.progressPct}
+                      aria-label={c.title}
+                    />
+                  </a>
+                ))}
+              </section>
+              <div className="stack">
+                <Questions data={d} />
+                <section className="paper graph sky">
+                  <h2>
+                    <SkillArt kind="Briefcase" />
+                    Công cụ giảng dạy.
+                  </h2>
+                  <a
+                    className="slip bar"
+                    href="#/manage"
+                  >
+                    Soạn bài và quản lý lớp <b>→</b>
+                  </a>
+                  {can('class.manage.own') && (
+                    <a
+                      className="slip bar"
+                      href="#/students"
+                    >
+                      Duyệt yêu cầu ghi danh <b>→</b>
+                    </a>
+                  )}
+                  <a
+                    className="slip bar"
+                    href="#/questions"
+                  >
+                    Xem trao đổi từng bài <b>→</b>
+                  </a>
+                </section>
+              </div>
+            </div>
+          </>
+        );
+      }}
     </Remote>
   );
 }
+function Questions({
+  data: d,
+  classId,
+}: {
+  data: DashboardData;
+  classId?: string;
+}) {
+  const rows = d.unanswered.filter(x => !classId || x.classId === classId);
+  return (
+    <section className="paper">
+      <div className="bar">
+        <h2>
+          <SkillArt kind="Messages" />
+          Câu hỏi cần trả lời.
+        </h2>
+        <b>{rows.length}</b>
+      </div>
+      {!rows.length && (
+        <Blank icon="Messages">Bạn đã trả lời hết các câu hỏi.</Blank>
+      )}
+      {rows.map(x => (
+        <a
+          className="slip bar"
+          key={x.commentId}
+          href={'#/comments/' + x.classId + '/' + x.lessonId}
+        >
+          <b>
+            {d.classes.find(c => c.classId === x.classId)?.title} · Bài #
+            {x.lessonId}
+          </b>
+          <small>{new Date(x.createdAt).toLocaleString('vi')} →</small>
+        </a>
+      ))}
+    </section>
+  );
+}
+function LessonDiscussions({ classId }: { classId: string }) {
+  return (
+    <section className="paper sand">
+      <h2>Thảo luận theo bài</h2>
+      <List
+        id="listStudioLessons"
+        input={{ query: { classId, visibility: 'Active' } }}
+        render={l =>
+          l.liveVersionId ? (
+            <a
+              className="slip bar"
+              key={l.lessonId}
+              href={'#/comments/' + classId + '/' + l.lessonId}
+            >
+              {l.title} <small>Thảo luận →</small>
+            </a>
+          ) : (
+            <small key={l.lessonId}>{l.title} · Chưa xuất bản</small>
+          )
+        }
+      />
+    </section>
+  );
+}
+function Classes({ id, tab }: { id?: string; tab?: string }) {
+  const { can } = useAccount(),
+    [q, search] = useState(''),
+    [state, filter] = useState<Schema['ClassState']>();
+  const detail = useCollection(
+    'listManagedClasses',
+    id && id !== 'new' ? {} : null
+  );
+  if (id === 'new' && can('class.create'))
+    return (
+      <>
+        <Heading
+          title="Tạo lớp học."
+          icon="Teacher"
+          tone="mint"
+        >
+          <a href="#/manage">← Quản lý lớp</a>
+        </Heading>
+        <section className="paper taped">
+          <ClassForm reload={created => go('/manage/' + created.classId)} />
+        </section>
+      </>
+    );
+  if (id)
+    return (
+      <Remote data={detail}>
+        {items => {
+          const c = items.find(c => c.classId === id);
+          return c ? (
+            <Course
+              c={c}
+              tab={tab}
+              reload={detail.reload}
+            />
+          ) : (
+            <a href="#/manage">Lớp không khả dụng. Trở lại danh sách →</a>
+          );
+        }}
+      </Remote>
+    );
+  return (
+    <>
+      <Heading
+        title="Quản lý lớp."
+        icon="Teacher"
+        tone="sky"
+        action={
+          can('class.create') && (
+            <a
+              className="action primary"
+              href="#/manage/new"
+            >
+              ＋ Tạo lớp
+            </a>
+          )
+        }
+      >
+        <Search
+          label="Tìm tên lớp"
+          onSearch={search}
+        />
+        <select
+          aria-label="Trạng thái lớp"
+          value={state ?? ''}
+          onChange={e =>
+            filter((e.target.value as Schema['ClassState']) || undefined)
+          }
+        >
+          <option value="">Tất cả trạng thái</option>
+          {Object.entries(classStates).map(([k, label]) => (
+            <option
+              key={k}
+              value={k}
+            >
+              {label}
+            </option>
+          ))}
+        </select>
+      </Heading>
+      <div className="directory-grid">
+        <List
+          id="listManagedClasses"
+          input={{ query: { q, state } }}
+          empty="Chưa có lớp phù hợp."
+          render={c => (
+            <ClassCard
+              managed
+              key={c.classId}
+              course={c}
+              actions={
+                <div className="bar">
+                  <span className={'state ' + c.effectiveState}>
+                    {classStates[c.effectiveState]}
+                  </span>
+                  <a href={'#/manage/' + c.classId}>Chi tiết</a>
+                  {(can('lesson.edit.own') || can('lesson.publish.own')) && (
+                    <button
+                      onClick={() => go('/manage/' + c.classId + '/studio')}
+                    >
+                      Bài học
+                    </button>
+                  )}
+                </div>
+              }
+            />
+          )}
+        />
+      </div>
+    </>
+  );
+}
 type Managed = Schema['ManagedClass'];
-function ClassForm({ c, reload }: { c?: Managed; reload: () => void }) {
+function ClassForm({
+  c,
+  reload,
+}: {
+  c?: Managed;
+  reload: (c: Managed) => void;
+}) {
   const job = useCommand();
   return (
     <form
@@ -192,9 +518,9 @@ function ClassForm({ c, reload }: { c?: Managed; reload: () => void }) {
             reload
           );
         else
-          job.run('createClass', { body }, () => {
+          job.run('createClass', { body }, created => {
             form.reset();
-            reload();
+            reload(created);
           });
       }}
     >
@@ -262,105 +588,83 @@ function ClassForm({ c, reload }: { c?: Managed; reload: () => void }) {
     </form>
   );
 }
-function Course({ c, reload }: { c: Managed; reload: () => void }) {
+function Course({
+  c,
+  tab,
+  reload,
+}: {
+  c: Managed;
+  tab?: string;
+  reload: () => void;
+}) {
   const { can } = useAccount(),
-    job = useCommand(),
-    [tab, set] = useState('');
+    job = useCommand();
   const path = { classId: c.classId },
     body = { expectedStamp: c.stamp },
-    manage = can('class.manage.own');
-  const open = ['Open', 'Closed'].includes(c.effectiveState);
+    manage = can('class.manage.own'),
+    open = ['Open', 'Closed'].includes(c.effectiveState);
+  const studio = can('lesson.edit.own') || can('lesson.publish.own');
+  const root = '#/manage/' + c.classId;
   return (
-    <article className="stack">
-      <h2>
-        {c.title} · #{c.classId}
-      </h2>
-      <p>
-        {
-          {
-            Draft: 'Bản nháp',
-            Pending: 'Chờ duyệt',
-            Returned: 'Cần chỉnh sửa',
-            Open: 'Đang mở',
-            Closed: 'Đã đóng',
-            Hidden: 'Đã ẩn',
-            Archived: 'Lưu trữ',
-          }[c.effectiveState]
-        }{' '}
-        · {c.learners} học viên · {c.lessons} bài {c.currentReview?.reason}
-      </p>
-      <div className="bar">
-        {manage && <button onClick={() => set('edit')}>Thông tin</button>}
-        {can('class.submit.own') &&
-          ['Returned', 'Draft'].includes(c.effectiveState) && (
-            <button
-              onClick={() => job.run('submitClass', { path, body }, reload)}
-            >
-              Gửi duyệt
-            </button>
-          )}
-        {manage && open && (
-          <button
-            onClick={() =>
-              job.run(
-                'setClassGate',
-                {
-                  path,
-                  body: {
-                    ...body,
-                    gate: c.gate === 'Open' ? 'Closed' : 'Open',
-                  },
-                },
-                reload
-              )
-            }
-          >
-            {c.gate === 'Open' ? 'Đóng đăng ký' : 'Mở đăng ký'}
-          </button>
-        )}
-        {manage && open && (
-          <button
-            disabled={job.busy}
-            onClick={() =>
-              confirm('Lưu trữ lớp và dừng quyền học trong lớp?') &&
-              job.run(
-                'setClassGate',
-                { path, body: { ...body, gate: 'Archived' } },
-                reload
-              )
-            }
-          >
-            Lưu trữ
-          </button>
-        )}
-        {manage && c.joinMode === 'Code' && (
-          <button
-            onClick={() =>
-              job.run('issueClassCode', { path, body }, r => {
-                alert('Mã vào lớp · ' + r.code);
-                reload();
-              })
-            }
-          >
-            Cấp mã mới
-          </button>
-        )}
+    <>
+      <Heading
+        title={c.title}
+        icon="Teacher"
+        tone="sky"
+        action={
+          <span className={'state ' + c.effectiveState}>
+            {classStates[c.effectiveState]}
+          </span>
+        }
+      >
+        <a href="#/manage">← Danh sách lớp</a>
+        <a
+          href={root}
+          aria-current={!tab ? 'page' : undefined}
+        >
+          Tổng quan
+        </a>
         {manage && (
-          <button onClick={() => set('people')}>Học viên và yêu cầu</button>
+          <a
+            href={root + '/edit'}
+            aria-current={tab === 'edit' ? 'page' : undefined}
+          >
+            Thông tin
+          </a>
         )}
-        {(can('lesson.edit.own') || can('lesson.publish.own')) && (
-          <button onClick={() => set('studio')}>Bài học</button>
+        {studio && (
+          <a
+            href={root + '/studio'}
+            aria-current={tab === 'studio' ? 'page' : undefined}
+          >
+            Bài học
+          </a>
         )}
-      </div>
-      <Status job={job} />
-      {tab === 'edit' && (
-        <>
+        {manage && <a href={'#/students/' + c.classId}>Học viên và yêu cầu</a>}
+        <a href={'#/questions/' + c.classId}>Hỏi đáp</a>
+      </Heading>
+      {tab === 'studio' && studio ? (
+        <Studio course={c} />
+      ) : tab === 'edit' && manage ? (
+        <section className="paper taped">
+          <h2>Chỉnh sửa lớp học</h2>
           <ClassForm
+            key={c.stamp}
             c={c}
             reload={reload}
           />
+          <h2>Chương trình học</h2>
+          {c.sections.map(s => (
+            <div
+              className="slip"
+              key={s.sectionKey}
+            >
+              {s.sortNo} · {s.title}
+            </div>
+          ))}
           <form
             className="bar"
+            key={'section-' + c.stamp}
             onSubmit={e =>
               job.run(
                 'addSection',
@@ -383,16 +687,91 @@ function Course({ c, reload }: { c: Managed; reload: () => void }) {
             />
             <button>Thêm chương</button>
           </form>
+        </section>
+      ) : (
+        <>
+          <section className="paper sand taped">
+            <div className="bar">
+              <h2>
+                {c.topicName} · {c.minLevel}–{c.maxLevel}
+              </h2>
+              <small>Mã lớp #{c.classId}</small>
+            </div>
+            <p>{c.description}</p>
+            <ClassFacts course={c} />
+            {c.currentReview?.reason && (
+              <p className="slip">{c.currentReview.reason}</p>
+            )}
+            <div className="bar">
+              {can('class.submit.own') &&
+                ['Returned', 'Draft'].includes(c.effectiveState) && (
+                  <button
+                    onClick={() =>
+                      job.run('submitClass', { path, body }, reload)
+                    }
+                  >
+                    Gửi duyệt
+                  </button>
+                )}
+              {manage && open && (
+                <button
+                  onClick={() =>
+                    job.run(
+                      'setClassGate',
+                      {
+                        path,
+                        body: {
+                          ...body,
+                          gate: c.gate === 'Open' ? 'Closed' : 'Open',
+                        },
+                      },
+                      reload
+                    )
+                  }
+                >
+                  {c.gate === 'Open' ? 'Đóng đăng ký' : 'Mở đăng ký'}
+                </button>
+              )}
+              {manage && open && (
+                <button
+                  disabled={job.busy}
+                  onClick={() =>
+                    confirm('Lưu trữ lớp và dừng quyền học trong lớp?') &&
+                    job.run(
+                      'setClassGate',
+                      { path, body: { ...body, gate: 'Archived' } },
+                      reload
+                    )
+                  }
+                >
+                  Lưu trữ
+                </button>
+              )}
+              {manage && c.joinMode === 'Code' && (
+                <button
+                  onClick={() =>
+                    job.run('issueClassCode', { path, body }, r => {
+                      alert('Mã vào lớp · ' + r.code);
+                      reload();
+                    })
+                  }
+                >
+                  Cấp mã mới
+                </button>
+              )}
+            </div>
+          </section>
+          {open && <LessonDiscussions classId={c.classId} />}
         </>
       )}
-      {tab === 'people' && <Roster classId={c.classId} />}
-      {tab === 'studio' && <Studio course={c} />}
-    </article>
+      <Status job={job} />
+    </>
   );
 }
 function Roster({ classId }: { classId: string }) {
   const job = useCommand(),
     [rev, set] = useState(0),
+    [q, search] = useState(''),
     [removed, store] = useState<Schema['Enrollment']>();
   function decide(
     learnerId: string,
@@ -424,52 +803,84 @@ function Roster({ classId }: { classId: string }) {
           Cho phép ghi danh lại
         </button>
       )}
-      <h3>Chờ duyệt</h3>
-      <List
-        id="listEnrollmentRequests"
-        input={{ path: { classId } }}
-        render={r => (
-          <div
-            className="bar"
-            key={r.learnerId}
-          >
-            {r.displayName}
-            <button onClick={() => decide(r.learnerId, r.stamp, 'Approve')}>
-              Chấp nhận
-            </button>
-            <button onClick={() => decide(r.learnerId, r.stamp, 'Reject')}>
-              Từ chối
-            </button>
-          </div>
-        )}
-      />
-      <h3>Đang học</h3>
-      <List
-        id="listClassLearners"
-        input={{ path: { classId } }}
-        render={r => (
-          <div
-            className="bar"
-            key={r.learnerId}
-          >
-            {r.avatarUrl && (
-              <img
-                width="40"
-                src={r.avatarUrl}
-                alt=""
-              />
-            )}
-            <b>{r.displayName}</b>
-            {r.completedLessons}/{r.totalLessons} · {r.progressPct}% ·{' '}
-            {r.lastClassActivityAt
-              ? new Date(r.lastClassActivityAt).toLocaleString('vi')
-              : 'Chưa học'}
-            <button onClick={() => decide(r.learnerId, r.stamp, 'Remove')}>
-              Loại khỏi lớp
-            </button>
-          </div>
-        )}
-      />
+      <section className="paper sand taped">
+        <h2>
+          <SkillArt kind="Bell" />
+          Yêu cầu ghi danh.
+        </h2>
+        <List
+          id="listEnrollmentRequests"
+          empty="Không có yêu cầu đang chờ."
+          input={{ path: { classId } }}
+          render={r => (
+            <div
+              className="bar"
+              key={r.learnerId}
+            >
+              {r.displayName}
+              <button onClick={() => decide(r.learnerId, r.stamp, 'Approve')}>
+                Chấp nhận
+              </button>
+              <button onClick={() => decide(r.learnerId, r.stamp, 'Reject')}>
+                Từ chối
+              </button>
+            </div>
+          )}
+        />
+      </section>
+      <section className="paper">
+        <div className="bar">
+          <h2>
+            <SkillArt kind="Friends" />
+            Học viên trong lớp.
+          </h2>
+          <Search
+            label="Tìm tên học viên"
+            onSearch={search}
+          />
+        </div>
+        <List
+          id="listClassLearners"
+          empty="Chưa có học viên phù hợp."
+          input={{ path: { classId }, query: { q } }}
+          render={r => (
+            <div
+              className="bar"
+              key={r.learnerId}
+            >
+              <div className="byline">
+                <Avatar
+                  name={r.displayName}
+                  src={r.avatarUrl}
+                />
+                <div>
+                  <b>{r.displayName}</b>
+                  <small>
+                    {r.lastClassActivityAt
+                      ? 'Lần học gần nhất · ' +
+                        new Date(r.lastClassActivityAt).toLocaleString('vi')
+                      : 'Chưa học'}
+                  </small>
+                </div>
+              </div>
+              <div>
+                <b>
+                  {r.completedLessons}/{r.totalLessons} bài ·{' '}
+                  {Math.round(r.progressPct)}%
+                </b>
+                <progress
+                  max="100"
+                  value={r.progressPct}
+                  aria-label={'Tiến độ của ' + r.displayName}
+                />
+              </div>
+              <button onClick={() => decide(r.learnerId, r.stamp, 'Remove')}>
+                Loại khỏi lớp
+              </button>
+            </div>
+          )}
+        />
+      </section>
     </div>
   );
 }

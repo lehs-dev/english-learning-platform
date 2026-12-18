@@ -421,53 +421,77 @@ export function Profile() {
               <a href="#/friends">Bạn bè</a>
             )}
             <a href="#/xp">Điểm XP</a>
+            {u.permissions.includes('teacher.apply') && (
+              <a href="#/apply">Đăng ký dạy</a>
+            )}
           </>
         )}
       </PageTitle>
       <div className={u.nextStep === 'Learn' ? 'split' : 'stack'}>
-        <section className="paper pink taped">
-          <h2>
-            <SkillArt kind="Settings" />
-            Hồ sơ.
-          </h2>
-          <p>
-            @{u.handle} · {u.publicCode}
-          </p>
-          <form
-            onSubmit={e => {
-              const get = fields(e);
-              job.run(
-                'patchProfile',
-                {
-                  body: {
-                    displayName: get('name'),
-                    avatarUrl: get('avatar') || null,
-                    expectedStamp: u.stamp,
+        <div className="stack">
+          <section className="paper pink taped">
+            <h2>
+              <SkillArt kind="Settings" />
+              Hồ sơ.
+            </h2>
+            <p>
+              @{u.handle} · {u.publicCode}
+            </p>
+            <form
+              onSubmit={e => {
+                const get = fields(e);
+                job.run(
+                  'patchProfile',
+                  {
+                    body: {
+                      displayName: get('name'),
+                      avatarUrl: get('avatar') || null,
+                      expectedStamp: u.stamp,
+                    },
                   },
-                },
-                refresh
-              );
-            }}
-          >
-            <label>
-              Tên hiển thị
-              <input
-                required
-                name="name"
-                defaultValue={u.displayName}
-              />
-            </label>
-            <label>
-              Đường dẫn ảnh đại diện
-              <input
-                type="url"
-                name="avatar"
-                defaultValue={u.avatarUrl ?? ''}
-              />
-            </label>
-            <button disabled={job.busy}>Cập nhật hồ sơ</button>
-          </form>
-        </section>
+                  refresh
+                );
+              }}
+            >
+              <label>
+                Tên hiển thị
+                <input
+                  required
+                  name="name"
+                  defaultValue={u.displayName}
+                />
+              </label>
+              <label>
+                Đường dẫn ảnh đại diện
+                <input
+                  type="url"
+                  name="avatar"
+                  defaultValue={u.avatarUrl ?? ''}
+                />
+              </label>
+              <button disabled={job.busy}>Cập nhật hồ sơ</button>
+            </form>
+          </section>
+          {u.nextStep === 'Learn' &&
+            u.permissions.includes('teacher.apply') && (
+              <section className="paper lilac">
+                <h2>
+                  <SkillArt kind="Teacher" />
+                  Đăng ký dạy.
+                </h2>
+                <p>
+                  Gửi hồ sơ giảng viên và theo dõi kết quả xét duyệt. Sau khi
+                  được duyệt, tài khoản sẽ chuyển sang vai trò giảng viên.
+                </p>
+                <a
+                  className="action"
+                  href="#/apply"
+                >
+                  Mở hồ sơ giảng viên →
+                </a>
+              </section>
+            )}
+        </div>
         <Remote data={data}>
           {({ preferences: p }) =>
             p && (

@@ -330,6 +330,11 @@ export function classes(ctx) {
   const app = db.applications.find(a => a.userId === account);
   for (const x of db.classes) {
     const ls = db.lessons.filter(l => l.classId === x.classId && !l.hidden);
+    const author = owner(db, x)?.session;
+    if (author) {
+      x.teacherName = author.displayName;
+      x.teacherAvatarUrl = author.avatarUrl;
+    }
     x.lessons = ls.length;
     x.learners = roster(db, x).length;
     for (const [field, k] of [
@@ -344,7 +349,19 @@ export function classes(ctx) {
       return reply(
         page(
           teachers
-            .filter(t => match(t.session.displayName, q.q))
+            .filter(
+              t =>
+                match(t.session.displayName, q.q) &&
+                ((!q.cefr && !q.topicId) ||
+                  db.classes.some(
+                    x =>
+                      x.teacherId === t.session.userId &&
+                      available(db, x) &&
+                      (!q.cefr ||
+                        (x.minLevel <= q.cefr && q.cefr <= x.maxLevel)) &&
+                      (!q.topicId || q.topicId === x.topicId)
+                  ))
+            )
             .map(t => teacher(db, t))
         )
       );
@@ -536,6 +553,7 @@ export function classes(ctx) {
       const unanswered = db.comments
         .filter(
           x =>
+            (!q.classId || x.classId === q.classId) &&
             x.isQuestion &&
             x.state === 'Visible' &&
             mine.some(c => c.classId === x.classId) &&

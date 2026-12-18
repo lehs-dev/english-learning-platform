@@ -9,6 +9,7 @@ import { PlanPanels } from '../features/learner/Today';
 import { PageTitle } from '../features/learner/Notebook';
 import { Notebook } from '../features/learner/Notebook';
 import { useState, useEffect, useCallback } from 'react';
+import { Rail, staffIcons } from '../shared/ui/WorkspaceUI';
 import { Brand } from '../shared/ui/Brand';
 import { useHashRoute, go } from '../shared/navigation/useHashRoute';
 import { Session, useAccount } from '../shared/api/session';
@@ -118,16 +119,19 @@ function Shell({ token }: { token: string }) {
     admin = user?.nextStep === 'Admin' && can('admin.access');
   const nav: Record<string, string> = {};
   if (!user) nav.dictionary = 'Từ điển';
-  if (!user || learn) nav['khoa-hoc'] = 'Lớp học';
+  if (!user) nav['khoa-hoc'] = 'Học với giáo viên';
   if (admin) Object.assign(nav, adminPages(can));
-  if (teach) Object.assign(nav, { '': 'Tổng quan', manage: 'Quản lý lớp' });
+  if (teach) {
+    nav[''] = 'Tổng quan';
+    nav.manage = 'Quản lý lớp';
+    if (can('class.manage.own')) nav.students = 'Học viên';
+    nav.questions = 'Hỏi đáp';
+  }
 
   if (teach && can('social.use'))
     Object.assign(nav, { friends: 'Bạn bè', chat: 'Tin nhắn' });
   if (user && !user.onboardingRequired && user.emailVerified)
-    nav.notifications = unread ? 'Thông báo •' : 'Thông báo';
-  if (user && user.emailVerified && !user.onboardingRequired)
-    nav.profile = 'Hồ sơ';
+    nav.notifications = 'Thông báo';
   if (!user && !page) return <Welcome />;
   function screen() {
     if (page === 'reset' || page === 'confirm')
@@ -212,7 +216,14 @@ function Shell({ token }: { token: string }) {
           id={id}
         />
       );
-    if (teach) return <Teaching page={page} />;
+    if (teach)
+      return (
+        <Teaching
+          page={page}
+          id={id}
+          tab={sub}
+        />
+      );
     if (learn && can('teacher.apply') && page === 'apply') return <Apply />;
     if (learn) {
       if (page === 'typing') return <Typing />;
@@ -296,6 +307,33 @@ function Shell({ token }: { token: string }) {
         {screen()}
       </Notebook>
     );
+  if (teach || admin) {
+    const role = teach ? 'Giảng viên' : 'Quản trị viên';
+    const active =
+      page === 'comments' ? (teach ? 'questions' : 'moderate') : page;
+    return (
+      <div
+        className={
+          'desk notebook staff-desk ' + (teach ? 'teaching' : 'administer')
+        }
+      >
+        <Rail
+          active={active}
+          role={role}
+          exit={exit}
+          unread={unread}
+          subtitle={'@' + user.handle}
+          links={Object.fromEntries(
+            Object.entries(nav).map(([k, title]) => [
+              k,
+              [title, ...staffIcons[k]],
+            ])
+          )}
+        />
+        <main key={route}>{screen()}</main>
+      </div>
+    );
+  }
   return (
     <div className="desk">
       <header className="bar">

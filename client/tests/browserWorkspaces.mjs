@@ -30,6 +30,18 @@ export async function workspaces({ browser, page, width, origin, stream }) {
         .filter({ visible: true })
         .first()
         .waitFor();
+    const shot = async name => {
+      await p
+        .locator('main [role=status]')
+        .filter({ hasText: 'Đang tải' })
+        .first()
+        .waitFor({ state: 'hidden' });
+      await fits();
+      if (process.env.ESTUDY_SHOTS)
+        await p.screenshot({
+          path: '/tmp/estudy-' + name + '-' + width + '.png',
+        });
+    };
     const fits = async () =>
       assert(
         await p.evaluate(
@@ -42,7 +54,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await fill('Mật khẩu', samples.password);
     await button('Đăng nhập');
     await visible('Đăng xuất');
-    return { p, open, button, visible, fill, fits };
+    return { p, open, button, visible, fill, fits, shot };
   }
   try {
     const learner = await actor('learner');
@@ -85,7 +97,9 @@ export async function workspaces({ browser, page, width, origin, stream }) {
       ['paths', 'Mục lục'],
       ['profile', 'Quyền riêng tư'],
     ]) {
-      if (wide) await p.locator('nav a[href="#/' + route + '"]').click();
+      if (route === 'profile')
+        await p.getByRole('link', { name: 'Cài đặt', exact: true }).click();
+      else if (wide) await p.locator('nav a[href="#/' + route + '"]').click();
       else await p.getByLabel('Chuyển màn hình').selectOption(route);
       await visible(label);
       await capture(route);
@@ -220,7 +234,15 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await button('Xem hai cột');
     await visible('Thư viện mở cửa');
     await fits();
+    await open('khoa-hoc');
+    await visible('Giao tiếp cơ bản');
+    await learner.shot('classes');
+    await open('giao-vien');
+    await visible('Minh Anh');
+    await learner.shot('teachers');
     await open('khoa-hoc/12');
+    await visible('Ghi danh');
+    await learner.shot('detail');
     await button('Ghi danh');
     await p.getByText('Mở bài', { exact: true }).last().click();
     await button('Phần 3');
@@ -240,7 +262,15 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await fits();
     const teacher = await actor('teacher');
     await teacher.visible('Tổng quan giảng dạy');
+    await teacher.shot('teacher');
+    await teacher.open('students');
+    await teacher.visible('Hoài An');
+    await teacher.shot('roster');
+    await teacher.p.getByLabel('Chọn lớp').selectOption('13');
+    await teacher.visible('Chưa có học viên phù hợp');
     await teacher.open('manage');
+    await teacher.visible('Giao tiếp cơ bản');
+    await teacher.shot('manage');
     await teacher.button('Bài học');
     await teacher.button('Tạo bài học');
     await teacher.fill('Tiêu đề', 'Luyện phỏng vấn');
@@ -256,6 +286,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await teacher.fill('Tiếng Anh', 'Choose the correct answer');
     await teacher.fill('Lựa chọn 1', 'Yes');
     await teacher.fill('Lựa chọn 2', 'No');
+    await teacher.shot('studio');
     await teacher.button('Lưu bản nháp');
     await teacher.visible('Xuất bản');
     await teacher.fits();
@@ -290,6 +321,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await teacher.visible('Đã phát hành');
     const admin = await actor('admin');
     await admin.visible('Hoạt động từ');
+    await admin.shot('admin');
     await admin.open('classroom');
     await admin.fill('Mã lớp', '12');
     await admin.button('Mở lớp');
@@ -299,6 +331,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await admin.fits();
     await admin.open('accounts');
     await admin.visible('@teacher');
+    await admin.shot('accounts');
     await admin.fits();
     await admin.open('publish');
     await admin.fill('Tên lộ trình', 'Hai nhóm bài');
@@ -329,6 +362,8 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await admin.fits();
     await admin.open('roles');
     await admin.visible('Tạo nhóm quyền');
+    await admin.p.getByText('Tạo nhóm quyền', { exact: false }).first().click();
+    await admin.shot('roles');
     await open('friends');
     await p.getByRole('searchbox').fill('@teacher');
     await button('Tìm');
@@ -426,7 +461,10 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await button('Đăng xuất');
     await visible('Chơi thử ngay');
     assert.equal(await p.getByText('Hoài An').count(), 0);
-    await second.open('apply');
+    await second.p.getByRole('link', { name: 'Cài đặt', exact: true }).click();
+    await second.p
+      .getByRole('link', { name: 'Đăng ký dạy', exact: true })
+      .click();
     await second.fill('Học vấn', 'Đại học');
     await second.fill('Giới thiệu', 'Giảng dạy tiếng Anh');
     await second.p.locator('input[type=file]').setInputFiles({
