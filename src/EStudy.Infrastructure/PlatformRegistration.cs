@@ -87,16 +87,67 @@ public static class PlatformRegistration
         );
         services
             .AddIdentityCore<IdentityUser<Guid>>()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<PasswordResetTokenProvider>(
+                PasswordResetTokenProvider.ProviderName
+            );
+        services.Configure<IdentityOptions>(o =>
+            o.Tokens.PasswordResetTokenProvider =
+                PasswordResetTokenProvider.ProviderName
+        );
         services.AddDataProtection().SetApplicationName("EStudy.V2");
         services.AddSingleton(SmtpSettings.Read(config, environment));
         services.AddScoped<SmtpConfirmationDelivery>();
         services.AddScoped<IConfirmationDelivery>(provider =>
             provider.GetRequiredService<SmtpConfirmationDelivery>()
         );
+        services.AddScoped<IPasswordRecoveryDelivery>(sp =>
+            sp.GetRequiredService<SmtpConfirmationDelivery>()
+        );
+        services.AddScoped(sp =>
+            ActivatorUtilities.CreateInstance<CardService>(sp, true)
+        );
         services.AddScoped<V2IdentityService>();
         services.AddScoped<ICommandStore, CommandStore>();
         services.AddScoped<PlatformCommand>();
+        services.AddScoped<
+            EStudy.Application.Catalog.IVocabularyQueries,
+            EStudy.Infrastructure.Catalog.VocabularyQueries
+        >();
+        services.AddScoped<
+            EStudy.Application.Catalog.IUploadQueries,
+            EStudy.Infrastructure.Catalog.UploadQueries
+        >();
+        services.AddScoped<
+            EStudy.Application.Classroom.IEnrollmentQueries,
+            EStudy.Infrastructure.Classroom.EnrollmentQueries
+        >();
+        services.AddScoped<
+            EStudy.Application.Social.IInboxQueries,
+            EStudy.Infrastructure.Social.InboxQueries
+        >();
+        services.AddScoped<GroupService>();
+        services.AddScoped<IGoogleIdentity, GoogleIdentity>();
+        services.AddScoped<GoogleIdentityService>();
+        services.AddScoped<EStudy.Application.Catalog.VocabularyPublisher>();
+        services.AddScoped<EStudy.Application.Catalog.PlatformMedia>();
+        services.AddScoped<EStudy.Application.Classroom.AdmissionService>();
+        services.AddScoped<
+            EStudy.Application.Identity.Profiles.IManagementQueries,
+            EStudy.Infrastructure.Identity.Profiles.ManagementQueries
+        >();
+        services.AddScoped<
+            EStudy.Application.Retention.Lexicon.IDictionaryQueries,
+            EStudy.Infrastructure.Retention.Lexicon.DictionaryQueries
+        >();
+        services.AddScoped<
+            EStudy.Application.Retention.Cards.IFlashcardQueries,
+            EStudy.Infrastructure.Retention.Cards.FlashcardQueries
+        >();
+        services.AddScoped<
+            EStudy.Application.Catalog.ILibraryQueries,
+            EStudy.Infrastructure.Catalog.LibraryQueries
+        >();
         return services;
     }
 }
