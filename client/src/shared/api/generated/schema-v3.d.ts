@@ -80,6 +80,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v3/editor/knowledge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['listKnowledgeUnits'];
+    put?: never;
+    post: operations['createKnowledgeUnit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v3/editor/lessons/{lessonId}/versions/{versionId}/knowledge': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getDraftKnowledge'];
+    put?: never;
+    post: operations['setDraftKnowledge'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v3/invitations/accept': {
     parameters: {
       query?: never;
@@ -387,6 +419,181 @@ export interface operations {
               }[];
             }[];
             nextCursor: string | null;
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listKnowledgeUnits: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: {
+              assessable: number;
+              kind: string;
+              label: string;
+              lessons: number;
+              prerequisiteId: string | null;
+              unitId: string;
+            }[];
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  createKnowledgeUnit: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+        'X-CSRF-TOKEN': string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          /** @enum {string} */
+          kind: 'Grammar' | 'Sense' | 'Phrase' | 'Sound';
+          label: string;
+          prerequisiteId?: string;
+          sourceId?: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            unitId: string;
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  getDraftKnowledge: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        lessonId: string;
+        versionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: {
+              errorPattern: string | null;
+              mode: string;
+              position: number;
+              relation: string;
+              unitId: string;
+            }[];
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  setDraftKnowledge: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+        'X-CSRF-TOKEN': string;
+      };
+      path: {
+        lessonId: string;
+        versionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          errorPattern?: string;
+          expectedStamp: string;
+          /** @enum {string} */
+          mode:
+            | 'Typing'
+            | 'Dictation'
+            | 'Shadowing'
+            | 'Quiz'
+            | 'ViEn'
+            | 'EnVi'
+            | 'Flashcards'
+            | 'Deep'
+            | 'ListenSpeak'
+            | 'Standard'
+            | 'Read';
+          position: number;
+          /** @enum {string} */
+          relation: 'Target' | 'Support' | 'Mention' | 'Remove';
+          unitId: string;
+        };
+      };
+    };
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            stamp: string;
           };
         };
       };

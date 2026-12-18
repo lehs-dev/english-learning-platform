@@ -202,9 +202,30 @@ export async function firstLesson({
     },
     201
   );
+  const unit = await extra(admin, 'editor/knowledge', {
+    kind: 'Phrase',
+    label: 'Asking for directions',
+  });
+  const mappings =
+    'editor/lessons/' +
+    lessonId +
+    '/versions/' +
+    draft.versionId +
+    '/knowledge';
+  const binding = {
+    position: 1,
+    unitId: unit.unitId,
+    expectedStamp: draft.stamp,
+    mode: 'Typing',
+    relation: 'Target',
+    errorPattern: 'Where station?',
+  };
+  const assignedSkill = await extra(admin, mappings, binding);
+  await extra(admin, mappings, binding, 409);
+  assert.equal((await extra(admin, mappings)).items[0].unitId, unit.unitId);
   await staff(
     'studio/lessons/' + lessonId + '/versions/' + draft.versionId + '/publish',
-    { expectedStamp: draft.stamp }
+    { expectedStamp: assignedSkill.stamp }
   );
   const path = await staff(
     'admin/paths',

@@ -132,6 +132,11 @@ public static class PlatformRegistration
         services.AddScoped<IAdminInvitations, AdminInvitations>();
         services.AddScoped<AdminAccess>();
         services.AddScoped<GroupService>();
+        services.AddScoped<
+            EStudy.Application.Learning.Knowledge.IKnowledgeStore,
+            EStudy.Infrastructure.Learning.Knowledge.KnowledgeStore
+        >();
+        services.AddScoped<EStudy.Application.Learning.Knowledge.KnowledgeEditor>();
         services.AddScoped<ITaskRepairStore, TaskRepairStore>();
         services.AddScoped<TaskRepair>();
         services.AddScoped<IGoogleIdentity, GoogleIdentity>();

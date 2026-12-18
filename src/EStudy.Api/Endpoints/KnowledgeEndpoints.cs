@@ -1,0 +1,70 @@
+using EStudy.Application.Learning.Knowledge;
+using static V2Call;
+
+internal static class KnowledgeEndpoints
+{
+    internal static void Map(RouteGroupBuilder api)
+    {
+        V2Call.Map(api, "listKnowledgeUnits", async c => new
+        {
+            items = (await c.Get<IKnowledgeStore>().UnitsAsync(c.Ct)).Select(
+                u => new
+                {
+                    unitId = Str(u.Id),
+                    u.Label,
+                    u.Kind,
+                    prerequisiteId = Str(u.PrerequisiteId),
+                    u.Lessons,
+                    u.Assessable,
+                }
+            ),
+        });
+        V2Call.Map(api, "createKnowledgeUnit", async c => new
+        {
+            unitId = Str(
+                await c.Get<KnowledgeEditor>()
+                    .CreateAsync(
+                        c.Actor,
+                        c.Text("label"),
+                        c.Text("kind"),
+                        c.Ref("sourceId"),
+                        c.Ref("prerequisiteId"),
+                        c.Ct
+                    )
+            ),
+        });
+        V2Call.Map(api, "getDraftKnowledge", async c => new
+        {
+            items = (
+                await c.Get<KnowledgeEditor>()
+                    .ReadAsync(c.Id("lessonId"), c.Id("versionId"), c.Ct)
+            ).Select(k => new
+            {
+                unitId = Str(k.UnitId),
+                k.Position,
+                k.Mode,
+                k.Relation,
+                k.ErrorPattern,
+            }),
+        });
+        V2Call.Map(api, "setDraftKnowledge", async c => new
+        {
+            stamp = await c.Get<KnowledgeEditor>()
+                .BindAsync(
+                    c.Actor,
+                    c.Id("lessonId"),
+                    c.Id("versionId"),
+                    c.Stamp,
+                    new(
+                        0,
+                        c.Int("position")!.Value,
+                        Parse(c.Text("unitId")),
+                        c.Text("mode"),
+                        c.Text("relation"),
+                        c.Optional("errorPattern")
+                    ),
+                    c.Ct
+                ),
+        });
+    }
+}
