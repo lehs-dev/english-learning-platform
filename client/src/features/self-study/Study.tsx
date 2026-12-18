@@ -165,6 +165,13 @@ function Attempt({
     sessionEvents.addEventListener('device-change', reload);
     return () => sessionEvents.removeEventListener('device-change', reload);
   }, [classId, reload]);
+  if (data.error)
+    return (
+      <section className="sheet">
+        <a href={classId ? '#/khoa-hoc/' + classId : '#/'}>← Quay lại</a>
+        <Remote data={data}>{() => null}</Remote>
+      </section>
+    );
   return (
     <Remote data={data}>
       {initial => (
@@ -245,7 +252,12 @@ function Runner({
         if (v.state === 'Abandoned') go('/');
       },
       e => {
-        if (!e.status || e.status >= 500 || e.code === 'resource.changed')
+        if (
+          !e.status ||
+          e.status === 404 ||
+          e.status >= 500 ||
+          e.code === 'resource.changed'
+        )
           reload();
         return false;
       }

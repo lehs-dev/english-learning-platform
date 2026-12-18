@@ -350,7 +350,9 @@ export function AnswerPanel({
                 ? 'Đã nộp câu'
                 : correct
                   ? 'Chính xác!'
-                  : 'Chưa đúng.'}
+                  : translation
+                    ? 'Bản dịch chưa khớp đáp án mẫu.'
+                    : 'Chưa đúng.'}
             </strong>
             {!show && ' Xem kết quả sau khi hoàn thành.'}
             {correct === false && sample && (

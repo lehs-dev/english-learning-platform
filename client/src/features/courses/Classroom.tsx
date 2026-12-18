@@ -368,7 +368,14 @@ function Detail({ classId }: { classId: string }) {
                     <p>Giảng viên chưa xuất bản bài nào.</p>
                   )}
                   {p.latestLessonId && can('study.learn') && (
-                    <a href={lesson(p.latestLessonId)}>Tiếp tục →</a>
+                    <a href={lesson(p.latestLessonId)}>
+                      {p.lessons.some(
+                        l =>
+                          l.lessonId === p.latestLessonId && l.firstCompletedAt
+                      )
+                        ? 'Học lại bài gần nhất →'
+                        : 'Tiếp tục →'}
+                    </a>
                   )}
                   {p.lessons.map(l => (
                     <article

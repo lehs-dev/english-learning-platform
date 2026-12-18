@@ -237,7 +237,7 @@ export function Library({
                 className="action"
                 href="#/paths?all"
               >
-                Đổi lộ trình
+                Xem các lộ trình
               </a>
             }
           >

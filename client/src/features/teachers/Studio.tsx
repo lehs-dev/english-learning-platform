@@ -104,6 +104,7 @@ export function Studio({
     [module, filter] = useState<Schema['Module']>(),
     [visibility, display] = useState<Schema['Visibility']>(),
     editor = useRef<HTMLDivElement>(null),
+    [blockedRevision, refreshList] = useState(0),
     [rev, refresh] = useState(0);
   const edit = can(
       course
@@ -220,6 +221,7 @@ export function Studio({
               (!course || ['Open', 'Closed'].includes(course.effectiveState))
             }
             saved={open}
+            onBlocked={() => refreshList(v => v + 1)}
           />
         </div>
       )}
@@ -267,7 +269,7 @@ export function Studio({
         </select>
       </div>
       <List
-        key={rev}
+        key={rev + ':' + blockedRevision}
         id="listStudioLessons"
         input={{ query: { classId, q: q || undefined, module, visibility } }}
         empty="Không có bài học phù hợp."
@@ -400,11 +402,13 @@ function Editor({
   edit,
   publish,
   saved,
+  onBlocked,
 }: {
   lesson: Lesson;
   edit: boolean;
   publish: boolean;
   saved: (l: Lesson) => void;
+  onBlocked: () => void;
 }) {
   const { can } = useAccount();
   const job = useCommand(),
@@ -781,6 +785,7 @@ function Editor({
                     },
                     () => {
                       data.reload();
+                      onBlocked();
                       job.notify('Đã chặn phiên bản.');
                     }
                   );
