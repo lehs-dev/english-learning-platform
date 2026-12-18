@@ -4,7 +4,7 @@ Nền tảng học tiếng Anh với React, ASP.NET Core 10 và SQL Server. Host
 
 ## Bắt đầu đọc mã nguồn
 
-Đọc [kiến trúc và quy ước](docs/architecture.md) để biết ranh giới các tầng, cách tìm một chức năng và cách thay đổi hợp đồng API. Demo HTTP hiện dùng EF Core và `InitialSchema`. [Domain EStudy 1.2](docs/README-1.2.md) có dịch vụ C#, ánh xạ EF, lệnh khởi tạo và kiểm thử riêng trên SQL Server.
+Đọc [kiến trúc và quy ước](docs/architecture.md) để biết ranh giới các tầng, cách tìm một chức năng và cách thay đổi hợp đồng API. Bản demo v1 dùng EF Core và `InitialSchema`. Host HTTP v2 dùng `PlatformDbContext`. [Domain EStudy 1.2](docs/README-1.2.md) có dịch vụ C#, ánh xạ EF, lệnh khởi tạo và kiểm thử riêng trên SQL Server.
 
 | Vị trí | Trách nhiệm |
 | --- | --- |
@@ -66,7 +66,15 @@ Mở [localhost:5173](http://localhost:5173/). Vite chuyển tiếp API đến [
 
 ### Chạy HTTP v2 trên PlatformDbContext
 
-Dùng database riêng đã khởi tạo bằng `--init-platform`. Cấu hình `ConnectionStrings__PlatformDb` bằng chuỗi kết nối đầy đủ qua biến môi trường bảo mật. Ví dụ sau dùng SMTP thử nghiệm đang lắng nghe trên máy cục bộ ở cổng 1025.
+Tạo một database SQL Server trống riêng. Cấu hình `ConnectionStrings__PlatformDb`, `PlatformAdmin__Email` và `PlatformAdmin__Password` bằng biến môi trường bảo mật. Chạy một lần trong môi trường Development.
+
+```bash
+dotnet run --project src/EStudy.Api --launch-profile http -- --init-platform
+dotnet run --project src/EStudy.Api --launch-profile http -- --bootstrap-platform-admin
+unset PlatformAdmin__Password
+```
+
+Lệnh khởi tạo cài cả [schema nền](docs/EStudy-1.2.sql) và [các bảng cho HTTP](src/EStudy.Infrastructure/Persistence/Platform/Http.sql). Database 1.2 hoặc bản tích hợp cũ chưa có đường nâng cấp tại chỗ. Giữ nguyên database cũ và trỏ cấu hình sang database mới. Cài FFmpeg để kiểm tra tệp âm thanh và video. Ví dụ chạy API dưới đây dùng SMTP thử nghiệm ở cổng 1025.
 
 ```bash
 export Application__Mode=PlatformV2
@@ -94,7 +102,7 @@ python3 -B tests/sql/check_schema.py
 python3 -B tests/sql/check_schema.py --platform
 ```
 
-Để kiểm tra thêm từ Chromium qua Vite đến API thật, sau khi build Release và chạy `npm --prefix client ci`, dùng các lệnh dưới. Bài kiểm tra tự tạo SQL Server tạm, nhận email trong bộ nhớ trên loopback và dùng cổng 5198 cho Vite. Có thể kết hợp `--platform --http` trong cùng lần chạy.
+Để kiểm tra thêm từ Chromium qua Vite đến API thật, sau khi build Release và chạy `npm --prefix client ci`, dùng các lệnh dưới. Bài kiểm tra tự tạo SQL Server tạm, nhận email trong bộ nhớ trên loopback và dùng cổng 5198 cho Vite. Cần có Chromium và FFmpeg. Có thể kết hợp `--platform --http` trong cùng lần chạy. Đặt `ESTUDY_SHOTS=1` khi chạy để ghi ảnh tổng kết bài đầu ở `/tmp/estudy-real-95xp.png`.
 
 ```bash
 client/node_modules/.bin/playwright install chromium

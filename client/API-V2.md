@@ -54,9 +54,14 @@ Từ thư mục `client/`, dùng `npm ci` rồi chọn một trong hai chế đ�
 
 ### Phạm vi HTTP PlatformV2
 
-Host hiện ánh xạ 9 trong 123 operationId. Luồng tài khoản gồm `getCsrfToken`, `register`, `resendConfirmation`, `confirmEmail`, `login`, `getSession` và `logout`. Trang khách lấy lớp đang mở qua `listClasses`. Thiết lập ban đầu gọi `getPlanningOptions` để lấy các đích cao hơn từ lộ trình loại Level đã phát hành.
+Host kiểm tra tên, phương thức HTTP và đường dẫn của 123 operationId khi khởi động. Chạy [PlatformV2 với SQL Server](../README.md#chạy-http-v2-trên-platformdbcontext) để dùng `npm run dev`. Tài khoản và dữ liệu mẫu của mock chỉ có trong `dev:mock`.
 
-Khi chưa có lộ trình phù hợp, giao diện hiển thị thông báo và không cho gửi kế hoạch. Ngay cả khi đã có lộ trình, host vẫn thiếu `createPlan` và các API học bài. Dùng `dev:mock` để kiểm tra các màn này. Kết quả firstLesson trên mock không xác nhận việc ghi tiến độ vào SQL Server. Xem [hướng dẫn chạy và kiểm thử HTTP](../README.md#chạy-http-v2-trên-platformdbcontext).
+Trên database mới, Admin tạo và phát hành bài trong Studio, tạo lộ trình loại Level chứa bài đó rồi phát hành lộ trình. Khi chưa có đích hợp lệ, màn hình lập lịch sẽ báo chưa có lộ trình. Máy chủ chọn nhiệm vụ, chấm câu đã nộp, xác nhận hoàn thành và ghi XP trong giao dịch. Khi thử lại cùng lệnh, giữ nguyên `Idempotency-Key` và nội dung. Đổi dữ liệu với khóa cũ sẽ nhận 409. Phiên học đang hoạt động cần được chuyển khi đổi thiết bị.
+
+- `python3 -B tests/sql/check_schema.py --http` chạy Chromium qua Vite, API thật, SMTP cục bộ và SQL Server tạm. Kịch bản dùng giao diện để đăng ký, xác nhận, đăng nhập, lập lịch, mở bài, gõ câu, nộp bài và xem 95 XP cấp 1. Các thao tác song song, quản trị, giáo viên, lớp, từ vựng và tin nhắn dùng thêm HTTP trực tiếp trong các phiên tách biệt. Kết thúc bằng truy vấn kiểm tra sổ XP và nhiệm vụ đã lưu.
+- Kiểm tra độ phủ đếm mỗi operationId đã nhận phản hồi mong đợi. Bộ kiểm tra yêu cầu phản hồi thành công cho 119 thao tác ngoài Google, gồm cả gán nhóm cho Admin khác và đọc âm thanh từ điển. Bốn thao tác Google được kiểm tra khi chưa cấu hình hoặc không có giao dịch hợp lệ. Có thêm các ca từ chối khi Admin tự đổi nhóm và khi tệp từ điển không tồn tại. Việc gọi đủ route chưa chứng minh mọi nhánh thành công hay mọi tổ hợp quyền. Kiểm tra JSON dùng schema đóng băng. Tệp, chuyển hướng và SSE có kiểm tra riêng.
+- Nhập Oxford qua M27 đọc sheet đầu của XLSX, dùng cột B cho từ, D cho từ loại và E cho cấp. Cần mục từ đã phát hành và chủ đề do Admin xác nhận trước khi đưa vào lộ trình. Việc nhập chỉ phục vụ đối chiếu, không tự tạo từ điển, IPA hoặc audio. Tệp media được kiểm tra cục bộ, giới hạn 28.000.000 byte và lưu trong SQL Server phát triển. Bản thu của người học ở trong trình duyệt.
+- Google tắt mặc định. Chỉ bật khi đã có `Google__ClientId`, `Google__ClientSecret` phía API, `Email__PublicOrigin` dùng HTTPS và callback `/api/v2/auth/google/callback` đã đăng ký. Kiểm thử cục bộ không đăng nhập với nhà cung cấp ngoài.
 
 ### Xem giao diện
 

@@ -4,7 +4,7 @@
 
 **Phạm vi hiện tại** gồm Domain, các dịch vụ Application, ASP.NET Core Identity và ánh xạ EF Core trên database 1.2. [AddPlatform](../src/EStudy.Infrastructure/PlatformRegistration.cs) đăng ký các dịch vụ theo từng scope. Hai lệnh Development của host dùng cấu hình này để khởi tạo schema và Admin. Bộ kiểm thử tích hợp gọi các dịch vụ thật qua DI và SQL Server.
 
-**Demo hiện tại** vẫn chạy riêng. Các route HTTP và màn hình hiện có vẫn dùng `StudyDbContext` cùng migration `InitialSchema`. Không trỏ demo vào database 1.2. Hai cấu hình có cùng kiểu người dùng Identity và phải được đăng ký riêng. Đồ án khởi tạo mới, không nhập dữ liệu từ database cũ.
+**Demo hiện tại** vẫn chạy riêng. Các route HTTP và màn hình v1 vẫn dùng `StudyDbContext` cùng migration `InitialSchema`. Không trỏ demo vào database 1.2. Hai cấu hình có cùng kiểu người dùng Identity và phải được đăng ký riêng. Đồ án khởi tạo mới, không nhập dữ liệu từ database cũ.
 
 ## Quyết định đã chốt
 
@@ -116,10 +116,8 @@ Thống nhất thứ tự khóa giữa các đường ghi có chung tài nguyên
 
 [PlatformSession](../src/EStudy.Infrastructure/Persistence/Platform/PlatformSession.cs) thực thi khóa theo giao dịch, đọc quyền hiện tại và phân loại lỗi SQL. [PlatformTransaction](../src/EStudy.Infrastructure/Persistence/Platform/PlatformTransaction.cs) giải phóng dữ liệu EF đang theo dõi sau commit hoặc rollback. [ReceiptRetry](../src/EStudy.Application/Common/ReceiptRetry.cs) thử lại cả lệnh tối đa hai lần sau deadlock, chỉ áp dụng cho lệnh có biên nhận. Vi phạm khóa duy nhất không tự động được coi là thành công.
 
-Dịch vụ nhận `actor` từ lớp gọi tin cậy. Khi tích hợp HTTP phải xác minh phiên bằng `AccountService.ResolveAsync` và lấy ID từ phiên, không lấy từ thân request. `PlatformTicket` chứa dấu xác thực dùng nội bộ. Các phương thức liên quan media kiểm tra quyền và trả khóa lưu trữ cho adapter. Chúng không truyền byte tệp hay xác minh nội dung tệp vật lý.
+Dịch vụ lấy `actor` từ phiên đăng nhập. [Host PlatformV2](../README.md#chạy-http-v2-trên-platformdbcontext) sử dụng cookie, kiểm tra dấu xác thực và thêm các bảng riêng cho HTTP. `PlatformMedia` kiểm tra quyền đối với từng tệp. Adapter phát triển kiểm tra định dạng và lưu nội dung bằng SQL Server. Xem [phạm vi kiểm thử HTTP và các giới hạn](../client/API-V2.md#phạm-vi-http-platformv2).
 
 ## Phần tích hợp tiếp theo
 
-1. Nối dịch vụ 1.2 vào xác thực HTTP, cookie, API và luồng tải tệp. Kiểm thử phiên cũ trên hai thiết bị. Giữ hợp đồng công khai cho các route tái sử dụng và sinh TypeScript từ OpenAPI.
-2. Nối các màn hình trong cây `client/src/features` hiện có. Kiểm tra xóa bộ nhớ Learner khi đổi vai trò và kiểm thử ba vai trò trên trình duyệt.
-3. Tạo bộ học liệu và tài khoản demo riêng. Chốt ngưỡng cấp sau cấp 1, nguồn học liệu và phạm vi giữ lại của MFA quản trị, ngân hàng câu hỏi dùng lại, giao bài, phản hồi riêng, sức chứa, giá, ngưỡng đạt, đánh giá khóa học, báo cáo vi phạm, bản quyền media, thống kê thời gian và kiểm duyệt xếp hạng. Chỉ chuyển host mặc định khi đã kiểm tra các luồng này theo phạm vi đồ án.
+Tạo bộ học liệu và tài khoản demo riêng. Chốt nguồn học liệu và phạm vi giữ lại của MFA quản trị, ngân hàng câu hỏi dùng lại, giao bài, phản hồi riêng, sức chứa, giá, ngưỡng đạt, đánh giá khóa học, báo cáo vi phạm, bản quyền media, thống kê thời gian và kiểm duyệt xếp hạng. Chỉ chuyển host mặc định khi đã kiểm tra các luồng này theo phạm vi đồ án.
