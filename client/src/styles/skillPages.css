@@ -591,3 +591,13 @@
 .notebook .study-page .exercise [aria-live]:empty {
   display: none;
 }
+
+.notebook .exercise-filter {
+  margin-block: 10px;
+}
+.notebook .exercise-filter select,
+.notebook .ribbon .tabs select {
+  width: auto;
+  max-width: 100%;
+  background: #fffc;
+}

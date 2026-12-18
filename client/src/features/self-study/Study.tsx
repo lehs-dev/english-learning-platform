@@ -22,14 +22,7 @@ function Lesson({ id, resume, params }: Props) {
   const [attemptId, set] = useState(resume ? id : '');
   const job = useCommand(),
     task = params.get('task') || undefined;
-  const lessons = useQuery(
-    'listLessons',
-    task && !params.has('mode') ? { query: { limit: 100 } } : null
-  );
-  const mode =
-    (params.get('mode') as Schema['Mode']) ||
-    lessons.value?.items.find(l => l.lessonId === id)?.defaultMode ||
-    'Standard';
+  const mode = (params.get('mode') as Schema['Mode']) || 'Standard';
   function start() {
     job.run(
       'startAttempt',
@@ -46,8 +39,8 @@ function Lesson({ id, resume, params }: Props) {
     );
   }
   useEffect(() => {
-    if (!attemptId && !lessons.loading) start();
-  }, [lessons.loading]);
+    if (!attemptId) start();
+  }, []);
   if (!attemptId)
     return (
       <section className="sheet">
@@ -187,6 +180,18 @@ function Runner({
             <strong>Điểm {r.scorePct}%</strong>
           )}
         </div>
+        {x && blocks.length > 1 && mode !== 'Read' && (
+          <div className="bar study-position">
+            <small>
+              Phần {blocks.indexOf(x) + 1} / {blocks.length}
+            </small>
+            <progress
+              aria-label="Vị trí trong bài"
+              value={blocks.indexOf(x) + 1}
+              max={blocks.length}
+            />
+          </div>
+        )}
         {finished && (
           <p role="status">
             ✓ Đã hoàn thành{' '}
@@ -247,6 +252,13 @@ function Runner({
                 key={x.blockId}
                 className="exercise"
               >
+                {x.kind === 'Typing' && (
+                  <small>
+                    {mode === 'Dictation'
+                      ? 'Nghe rồi gõ lại bằng tiếng Anh.'
+                      : 'Gõ từ, cụm từ hoặc câu tương ứng bằng tiếng Anh.'}
+                  </small>
+                )}
                 {x.markdown && <Document text={x.markdown} />}
                 {x.assetId &&
                   (x.kind === 'Video' ? (
@@ -264,7 +276,8 @@ function Runner({
                   (canShow ||
                     !['Translation', 'Typing'].includes(x.kind) ||
                     mode === 'EnVi') && <h2>{x.textEn}</h2>}
-                {x.textVi &&
+                {mode !== 'Dictation' &&
+                  x.textVi &&
                   (canShow || x.kind !== 'Translation' || mode !== 'EnVi') &&
                   (x.kind === 'Card' ? (
                     <details>

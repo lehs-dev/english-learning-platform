@@ -1,5 +1,7 @@
 import { subjectArt } from './lessonLabels';
-import { useState } from 'react';
+import { useCollection } from '../../shared/api/useCollection';
+import { go } from '../../shared/navigation/useHashRoute';
+import { useEffect, useState } from 'react';
 import { PageTitle } from './Notebook';
 import { Lesson, levels, modes } from './Library';
 import { useQuery } from '../../shared/api/useQuery';
@@ -333,8 +335,76 @@ export function Grammar() {
     </>
   );
 }
+function TopicFilter({
+  module,
+  topicId,
+  select,
+}: {
+  module: 'Sentence' | 'Video';
+  topicId?: string;
+  select: (id?: string) => void;
+}) {
+  const topics = useCollection('listTopics', { query: { module } });
+  return (
+    <Remote data={topics}>
+      {all => (
+        <select
+          aria-label="Chủ đề"
+          value={topicId ?? ''}
+          onChange={e => select(e.target.value || undefined)}
+        >
+          <option value="">Tất cả chủ đề</option>
+          {all
+            .filter(t => !all.some(c => c.parentId === t.topicId))
+            .map(t => (
+              <option
+                key={t.topicId}
+                value={t.topicId}
+              >
+                {t.title}
+              </option>
+            ))}
+        </select>
+      )}
+    </Remote>
+  );
+}
+function RandomSentence({
+  cefr,
+  topicId,
+}: {
+  cefr?: Schema['Level'];
+  topicId?: string;
+}) {
+  const { can } = useAccount();
+  const [draw, setDraw] = useState(false);
+  const pool = useCollection(
+    'listLessons',
+    draw ? { query: { module: 'Sentence', mode: 'ViEn', cefr, topicId } } : null
+  );
+  useEffect(() => {
+    const lessons = pool.value;
+    if (lessons?.length)
+      go(
+        '/study/' +
+          lessons[Math.floor(Math.random() * lessons.length)].lessonId +
+          '?mode=ViEn'
+      );
+  }, [pool.value]);
+  if (!can('study.learn')) return null;
+  if (draw)
+    return (
+      <Remote data={pool}>
+        {lessons =>
+          lessons.length ? null : <p>Chưa có bài dịch Việt – Anh phù hợp.</p>
+        }
+      </Remote>
+    );
+  return <button onClick={() => setDraw(true)}>Dịch ngẫu nhiên</button>;
+}
 export function Reading() {
-  const [cefr, set] = useState<Schema['Level']>();
+  const [cefr, set] = useState<Schema['Level']>(),
+    [topicId, select] = useState<string>();
   return (
     <>
       <PageTitle page="reading">
@@ -369,9 +439,30 @@ export function Reading() {
                 ? 'Đọc đối chiếu hai ngôn ngữ hoặc thử dịch một đoạn.'
                 : 'Chọn một chủ đề và chiều dịch để luyện từng câu.'}
             </p>
+            {!i && (
+              <div className="bar exercise-filter">
+                <TopicFilter
+                  module="Sentence"
+                  topicId={topicId}
+                  select={select}
+                />
+                <RandomSentence
+                  key={[topicId, cefr].join('-')}
+                  topicId={topicId}
+                  cefr={cefr}
+                />
+              </div>
+            )}
             <List
               id="listLessons"
-              input={{ query: { module, cefr, limit: i ? 3 : 6 } }}
+              input={{
+                query: {
+                  module,
+                  cefr,
+                  topicId: i ? undefined : topicId,
+                  limit: i ? 3 : 6,
+                },
+              }}
               render={l => (
                 <Lesson
                   key={l.lessonId}
@@ -402,12 +493,29 @@ export function Reading() {
   );
 }
 export function Videos() {
-  const [q, search] = useState(''),
+  const [topicId, select] = useState<string>(),
+    [difficulty, filter] = useState<number>(),
+    [q, search] = useState(''),
     [cefr, set] = useState<Schema['Level']>();
   const { can } = useAccount();
   return (
     <>
       <PageTitle page="videos">
+        <TopicFilter
+          module="Video"
+          topicId={topicId}
+          select={select}
+        />
+        <select
+          aria-label="Độ khó"
+          value={difficulty ?? ''}
+          onChange={e => filter(Number(e.target.value) || undefined)}
+        >
+          <option value="">Mọi độ khó</option>
+          <option value="1">Dễ</option>
+          <option value="2">Vừa</option>
+          <option value="3">Khó</option>
+        </select>
         <Search
           label="Tìm video"
           onSearch={search}
@@ -420,7 +528,15 @@ export function Videos() {
       <div className="video-shelf">
         <List
           id="listLessons"
-          input={{ query: { module: 'Video', q: q || undefined, cefr } }}
+          input={{
+            query: {
+              module: 'Video',
+              q: q || undefined,
+              cefr,
+              topicId,
+              difficulty,
+            },
+          }}
           header={v => {
             const first = v.items[0];
             if (!first) return null;

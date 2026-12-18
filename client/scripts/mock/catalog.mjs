@@ -129,9 +129,14 @@ export function catalog(db) {
   add('47', 'Ở thư viện', 'Sentence', ['ViEn', 'EnVi'], 'AllRequired', [
     translation,
   ]);
-  add('48', 'Đọc đoạn ngắn', 'Passage', ['Read', 'EnVi'], 'AllRequired', [
-    translation,
-  ]);
+  add(
+    '48',
+    'Đọc đoạn ngắn',
+    'Passage',
+    ['Read', 'EnVi', 'ViEn'],
+    'AllRequired',
+    [translation]
+  );
   add(
     '49',
     'Bản tin thư viện',
@@ -147,13 +152,52 @@ export function catalog(db) {
       },
     ]
   );
-  add(
+  function video(
+    lessonId,
+    assetId,
+    title,
+    cefr,
+    difficulty,
+    topicTitle,
+    question,
+    answers,
+    key
+  ) {
+    add(lessonId, title, 'Video', ['Standard', 'Quiz'], 'Manual', [
+      { kind: 'Video', assetId, required: false },
+      {
+        kind: 'Quiz',
+        required: false,
+        textEn: question,
+        key,
+        choices: answers.map((label, i) => ({ choiceNo: i + 1, label })),
+      },
+    ]);
+    const topicId = db.id();
+    db.topics.push({
+      topicId,
+      title: topicTitle,
+      slug: 'video-' + assetId,
+      parentId: null,
+      sortNo: db.topics.length + 1,
+    });
+    Object.assign(db.lessons.at(-1), {
+      cefr,
+      difficulty,
+      minutes: 3,
+      topicIds: [topicId],
+    });
+  }
+  video(
     '9007199254740993',
+    '6002',
     'Ở quán cà phê',
-    'Video',
-    ['Standard', 'Quiz'],
-    'Manual',
-    [{ kind: 'Video', assetId: '6002', required: false }, quiz]
+    'A1',
+    2,
+    'Ẩm thực',
+    'What does the customer order?',
+    ['Coffee', 'Tea', 'Water'],
+    2
   );
   db.lessons.find(l => l.lessonId === '43').minutes = 25;
   db.lessons.find(l => l.lessonId === '45').minutes = 10;
@@ -186,15 +230,28 @@ export function catalog(db) {
     lessonIds: ['43', '45', '47'],
   });
   materials(db, word);
-  for (const [assetId, title, cefr] of [
-    ['6003', 'Cuộc họp đầu tuần', 'B1'],
-    ['6004', 'Chào hỏi và làm quen', 'A1'],
-  ]) {
-    add(db.id(), title, 'Video', ['Standard'], 'Manual', [
-      { kind: 'Video', assetId, required: false },
-    ]);
-    Object.assign(db.lessons.at(-1), { cefr, minutes: 5 });
-  }
+  video(
+    db.id(),
+    '6003',
+    'Cuộc họp đầu tuần',
+    'B1',
+    3,
+    'Công việc',
+    'When does the meeting start?',
+    ['At nine', 'At ten', 'At noon'],
+    1
+  );
+  video(
+    db.id(),
+    '6004',
+    'Chào hỏi và làm quen',
+    'A1',
+    1,
+    'Giao tiếp',
+    'How often does the speaker learn English?',
+    ['Every week', 'On Mondays', 'Every day'],
+    3
+  );
 }
 export function asset(ctx, assetId) {
   const item = ctx.db.assets.get(assetId);
@@ -300,6 +357,7 @@ export function explore(ctx) {
             l =>
               match(l.title, q.q) &&
               (!q.cefr || q.cefr === l.cefr) &&
+              (!q.difficulty || q.difficulty === l.difficulty) &&
               (!q.mode || l.availableModes.includes(q.mode)) &&
               (!q.module || l.module === q.module) &&
               (!q.topicId || l.topicIds.includes(q.topicId))

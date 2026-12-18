@@ -355,15 +355,22 @@
   border-right: 1px solid var(--border);
   padding-right: 15px;
 }
-.book-streak:before {
-  content: '♨';
-  font-size: 19px;
+.book-streak svg {
+  width: 24px;
+  height: 31px;
   float: left;
-  background: #f3eee8;
   margin-right: 9px;
-  color: #c75030;
-  padding: 0 6px;
-  border-radius: 9px;
+  color: #99949b;
+  filter: grayscale(1);
+}
+.book-streak .lit {
+  color: #ee5b2a;
+  filter: drop-shadow(0 2px 3px #be421749);
+}
+.study-position progress {
+  flex: 1;
+  max-width: 100%;
+  min-width: 0;
 }
 .book-streak small,
 .book-week b,
@@ -731,7 +738,7 @@
     padding: 0;
     border: 0;
   }
-  .book-streak:before {
+  .book-streak svg {
     display: none;
   }
   .check-strip {

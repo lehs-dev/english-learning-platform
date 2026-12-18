@@ -40,6 +40,20 @@ function Greeting({ d }: { d: Schema['Day'] }) {
         </time>
         <div className="check-strip">
           <span className="book-streak">
+            <svg
+              viewBox="0 0 32 38"
+              aria-hidden="true"
+              className={d.checkedInAt ? 'lit' : ''}
+            >
+              <path
+                fill="currentColor"
+                d="M15 1C18 10 5 12 8 21Q4 19 4 15C-4 30 8 37 16 37S34 29 29 17Q28 22 25 22C27 13 21 4 15 1Z"
+              />
+              <path
+                fill="#ffd677"
+                d="M17 16C16 23 9 24 10 30C11 37 22 37 23 30Q24 26 17 16Z"
+              />
+            </svg>
             <b>{d.streakDays ? d.streakDays + ' ngày' : 'Chuỗi mới'}</b>
             <small>Chuỗi điểm danh</small>
           </span>

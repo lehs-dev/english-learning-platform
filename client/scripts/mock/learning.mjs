@@ -200,7 +200,10 @@ function start({ membership, user, db, body: b, reply }) {
   const mode = !b.mode || b.mode === 'Standard' ? lesson.defaultMode : b.mode;
   if (!lesson.availableModes.includes(mode)) fail(422, 'learning.invalid_mode');
   const intent = b.intent ?? 'Study';
-  let content = lesson.blocks;
+  let content =
+    mode === 'Quiz' && lesson.module !== 'Video'
+      ? lesson.blocks.filter(b => b.kind === 'Quiz')
+      : lesson.blocks;
   if (b.retryOfId) {
     const previous = user.attempts.find(
       a => a.view.attempt.attemptId === b.retryOfId
@@ -284,6 +287,7 @@ function start({ membership, user, db, body: b, reply }) {
       keys[v.blockId] = key ?? (mode === 'EnVi' ? v.textVi : v.textEn);
       if (mode === 'EnVi') v.textVi = null;
       else v.textEn = null;
+      if (mode === 'Dictation') v.textVi = null;
     } else if (key != null) keys[v.blockId] = key;
     return v;
   });

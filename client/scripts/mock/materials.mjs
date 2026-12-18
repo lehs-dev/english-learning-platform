@@ -248,20 +248,32 @@ export function materials(db, word) {
   });
   // Preserve the fixture's Level path when creating a fresh plan.
   db.paths.unshift(db.paths.pop());
-  db.sounds = contentDefault.sounds.map(([symbol, example, category], i) => ({
-    soundId: symbol === 'e' ? '1' : db.id(),
-    symbol: '/' + symbol + '/',
-    category: i >= 44 ? 'Âm cuối' : i >= 20 ? 'Phụ âm' : category,
-    row: Math.floor(i / 8),
-    column: i % 8,
-    guideVi:
-      example +
-      ' · ' +
-      (pronunciationDetails[symbol]?.[0] ?? 'Tập đọc từ mẫu thật chậm.'),
-    samples: {
-      UK: sample(db, example, 'UK', true),
-      US: sample(db, example, 'US', true),
-    },
-    exampleSenseId: symbol === 'e' ? '111' : null,
-  }));
+  const endings = [
+    ['-ed', 'worked', 'Sau âm /k/ vô thanh, đọc đuôi -ed là /t/.'],
+    ['-(e)s', 'cats', 'Sau âm /t/ vô thanh, đọc đuôi số nhiều là /s/.'],
+    ['-t', 'cat', 'Chạm đầu lưỡi vào lợi trên rồi ngắt hơi.'],
+    ['-k', 'back', 'Nâng phần sau của lưỡi để chặn hơi.'],
+    ['-s', 'rice', 'Để hơi thoát nhẹ giữa hai hàm răng.'],
+    ['-st', 'past', 'Nối âm /s/ với /t/ mà không thêm nguyên âm.'],
+  ];
+  db.sounds = [...contentDefault.sounds.slice(0, 44), ...endings].map(
+    ([symbol, example, category], i) => ({
+      soundId: symbol === 'e' ? '1' : db.id(),
+      symbol: i >= 44 ? symbol : '/' + symbol + '/',
+      category: i >= 44 ? 'Âm cuối' : i >= 20 ? 'Phụ âm' : category,
+      row: Math.floor(i / 8),
+      column: i % 8,
+      guideVi:
+        example +
+        ' · ' +
+        (i >= 44
+          ? category
+          : (pronunciationDetails[symbol]?.[0] ?? 'Tập đọc từ mẫu thật chậm.')),
+      samples: {
+        UK: sample(db, example, 'UK', true),
+        US: sample(db, example, 'US', true),
+      },
+      exampleSenseId: symbol === 'e' ? '111' : null,
+    })
+  );
 }

@@ -1184,8 +1184,43 @@ test('Learner notebook • lesson cards, bilingual words, paths and protected di
     const { blocks } = await api.get('L02', { attemptId });
     const { assetId } = blocks[0];
     assert(assetId);
-    if (mode === 'Dictation') assert.equal(blocks[0].textEn, null);
+    if (mode === 'Dictation') {
+      assert.equal(blocks[0].textEn, null);
+      assert.equal(blocks[0].textVi, null);
+    }
     await api.get('L04', { attemptId, assetId });
     await api('V06', undefined, { assetId }, bad('content.not_found'));
+  }
+});
+
+test('IPA practice inventory and video filters match playable questions', async () => {
+  const api = client(mockServer());
+  await api.login('learner');
+  for (const [accent, count] of [
+    ['UK', 50],
+    ['US', 46],
+  ]) {
+    const { items } = await api.get('V05', {}, { accent });
+    assert.equal(items.length, count);
+    assert(items.every(x => x.audioId));
+    assert.equal(new Set(items.map(x => x.symbol)).size, count);
+  }
+  await api('L06', {});
+  for (const difficulty of [1, 2, 3]) {
+    const { items } = await api.get('P04', {}, { module: 'Video', difficulty });
+    assert.equal(items.length, 1);
+    const { lessonId, topicIds } = items[0];
+    assert.deepEqual(
+      (await api.get('P04', {}, { module: 'Video', topicId: topicIds[0] }))
+        .items,
+      items
+    );
+    const { attemptId } = await api('L01', { lessonId, mode: 'Quiz' });
+    const { blocks } = await api.get('L02', { attemptId });
+    assert.deepEqual(
+      blocks.map(b => b.kind),
+      ['Video', 'Quiz']
+    );
+    assert.equal(blocks[1].solution, null);
   }
 });
