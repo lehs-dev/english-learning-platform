@@ -1,3 +1,4 @@
+import { definitions, validate, schema } from '../scripts/mock/contract.mjs';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 export async function firstLesson({
@@ -7,7 +8,10 @@ export async function firstLesson({
   email,
   password,
   adminPassword,
+  letters,
+  seen,
 }) {
+  const violations = [];
   const admin = await browser.newContext(),
     other = await browser.newContext();
   const api =
@@ -22,16 +26,40 @@ export async function firstLesson({
         ).json();
         res = await ctx.request.fetch(url + path, {
           method,
-          data,
-          headers: { 'X-CSRF-TOKEN': token, 'Idempotency-Key': key },
+          data: method === 'DELETE' ? undefined : data,
+          headers: {
+            ...(method === 'DELETE'
+              ? { 'If-Match': '"' + data.stamp + '"' }
+              : {}),
+            'X-CSRF-TOKEN': token,
+            'Idempotency-Key': key,
+          },
         });
       }
-      const body = status === 204 && res.ok() ? null : await res.json();
+      const body = res.headers()['content-type']?.includes('json')
+        ? await res.json()
+        : undefined;
       assert.equal(
         res.status(),
         status,
         path + ' ' + body?.code + ' ' + body?.title
       );
+      const op = definitions.find(
+        o =>
+          o.method === (data === undefined ? 'GET' : method) &&
+          o.match.test('/api/v2/' + path.split('?')[0])
+      );
+      try {
+        if (status >= 400) {
+          assert(op.responses[status]);
+          const test = schema('Problem' + status);
+          assert(test(body), op.operationId + JSON.stringify(test.errors));
+        } else validate(op, status, body);
+        if (res.ok() || ['A12', 'A15', 'A16'].includes(op.id)) seen.add(op.id);
+      } catch (e) {
+        violations.push(e.message);
+        console.error('CONTRACT', e.message);
+      }
       console.log(status, path);
       return body;
     };
@@ -42,6 +70,72 @@ export async function firstLesson({
     email: 'bootstrap@example.test',
     password: adminPassword,
   });
+  await learn('auth/google/start', undefined, 503);
+  assert.equal(
+    (
+      await page.request.get(
+        origin + '/api/v2/auth/google/callback?error=access_denied',
+        { maxRedirects: 0 }
+      )
+    ).headers().location,
+    '/auth/error'
+  );
+  seen.add('A13');
+  await learn(
+    'auth/google/register',
+    { handle: 'pending', displayName: 'New user' },
+    409
+  );
+  await learn('auth/google/link', {}, 409);
+  const group = await staff(
+    'admin/permission-groups',
+    { name: 'Analytics', permissions: ['admin.access', 'analytics.read'] },
+    201
+  );
+  await staff(
+    'admin/permission-groups/' + group.groupId,
+    {
+      name: 'Metrics',
+      permissions: ['admin.access'],
+      expectedStamp: group.stamp,
+    },
+    200,
+    randomUUID(),
+    'PUT'
+  );
+  assert.equal((await staff('admin/permissions')).groups.length, 2);
+  const admins = (await staff('admin/accounts')).items;
+  const root = admins.find(a => a.handle === 'admin');
+  const colleague = admins.find(a => a.handle === 'other-admin');
+  const assigned = await staff(
+    'admin/accounts/' + colleague.userId + '/permission-groups',
+    { groupIds: [group.groupId], expectedStamp: colleague.stamp },
+    200,
+    randomUUID(),
+    'PUT'
+  );
+  assert.deepEqual(assigned.groupIds, [group.groupId]);
+  assert.notEqual(assigned.stamp, colleague.stamp);
+  await staff(
+    'admin/accounts/' + root.userId + '/permission-groups',
+    { groupIds: [group.groupId], expectedStamp: root.stamp },
+    403,
+    randomUUID(),
+    'PUT'
+  );
+  await staff('admin/audit');
+  await staff('admin/dashboard');
+  await staff('admin/teacher-applications');
+  const settings = await staff('admin/planning-options');
+  await staff(
+    'admin/planning-options',
+    { minutesPerDayOptions: [30, 60, 120], expectedStamp: settings.stamp },
+    200,
+    randomUUID(),
+    'PUT'
+  );
+  await learn('auth/forgot-password', { email }, 202);
+  await learn('classes');
   const setup = { currentLevel: 'A2', targetLevel: 'B1', minutesPerDay: 30 };
   assert.equal(
     (await learn('me/plans', setup, 422)).code,
@@ -92,8 +186,40 @@ export async function firstLesson({
   assert.deepEqual((await learn('me/planning-options')).targetsByLevel.A2, [
     'B1',
   ]);
-  const planKey = randomUUID();
-  const plan = await learn('me/plans', setup, 201, planKey);
+  // The browser uses the real generated client. Replays below use its exact request key.
+  const action = async (path, trigger, expected) => {
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        r =>
+          r.request().method() === 'POST' &&
+          r.url() === origin + '/api/v2/' + path
+      ),
+      trigger(),
+    ]);
+    const result = await response.json();
+    assert.equal(response.status(), expected, path + ' ' + result.code);
+    validate(
+      definitions.find(
+        o => o.method === 'POST' && o.match.test('/api/v2/' + path)
+      ),
+      expected,
+      result
+    );
+    return { result, request: response.request() };
+  };
+  const click = name => page.getByRole('button', { name, exact: true }).click();
+  await page.reload();
+  await page.getByLabel('Trình độ hiện tại').selectOption('A2');
+  await page.getByLabel('Trình độ mục tiêu').selectOption('B1');
+  await page.locator('select[name=minutes]').selectOption('30');
+  const { result: plan, request: create } = await action(
+    'me/plans',
+    () => click('Bắt đầu học'),
+    201
+  );
+  const planKey = create.headers()['idempotency-key'];
+  assert.deepEqual(create.postDataJSON(), setup);
+  await page.getByText('Học ngay').first().waitFor();
   assert.deepEqual(await learn('me/plans', setup, 201, planKey), plan);
   assert.equal(
     (await learn('me/plans', { ...setup, minutesPerDay: 60 }, 409, planKey))
@@ -101,6 +227,69 @@ export async function firstLesson({
     'request.key_conflict'
   );
   assert.equal((await learn('me')).nextStep, 'Learn');
+  assert.equal(
+    (await learn('lessons?module=Typing')).items[0].lessonId,
+    lessonId
+  );
+  assert.equal((await learn('paths')).items[0].pathId, path.pathId);
+  assert.equal(
+    (await learn('paths/' + path.pathId)).groups[0].items[0].lesson.lessonId,
+    lessonId
+  );
+  await learn('topics');
+  await staff('studio/lessons');
+  await staff('studio/lessons/' + lessonId + '/versions/' + draft.versionId);
+  await learn('leaderboard?period=Week');
+  const pref = (await learn('me/preferences')).preferences;
+  await learn(
+    'me/preferences',
+    { accent: 'UK', expectedStamp: pref.stamp },
+    200,
+    randomUUID(),
+    'PATCH'
+  );
+  const user = await learn('me');
+  await learn(
+    'me',
+    { displayName: 'Linh B', expectedStamp: user.stamp },
+    200,
+    randomUUID(),
+    'PATCH'
+  );
+  const station = (await learn('dictionary?q=station')).items[0];
+  const entry = await learn('dictionary/words/' + station.wordId);
+  assert.equal(entry.headword, 'station');
+  const sound = await page.request.get(
+    origin + '/api/v2/dictionary/audio/' + entry.audioUsId
+  );
+  assert.equal(sound.status(), 200);
+  assert.equal(sound.headers()['content-type'], 'audio/wav');
+  assert.equal((await sound.body()).subarray(0, 4).toString(), 'RIFF');
+  seen.add('V06');
+  await learn('dictionary/irregular-verbs');
+  await learn('dictionary/affixes');
+  await learn('dictionary/affixes/1/words');
+  await learn('dictionary/audio/123', undefined, 404);
+  await learn('sounds?accent=US');
+  const deck = await learn('me/decks', { title: 'Travel' }, 201);
+  const card = await learn(
+    'me/decks/' + deck.deckId + '/cards',
+    { english: 'station', vietnamese: 'nhà ga' },
+    201
+  );
+  assert.equal((await learn('me/decks')).items[0].cardCount, 1);
+  await learn(
+    'me/cards/' + card.cardId,
+    { isPaused: true, expectedStamp: card.stamp },
+    200,
+    randomUUID(),
+    'PATCH'
+  );
+  assert.equal((await learn('me/cards')).items[0].isPaused, true);
+  await learn('people?q=@nobody');
+  await learn('me/friendships');
+  await learn('me/conversations');
+  await learn('me/notifications');
   const day = await learn('me/day');
   assert.equal(day.tasks[0].lessonId, lessonId);
   assert.equal(
@@ -113,14 +302,15 @@ export async function firstLesson({
     learn('me/check-ins', check),
   ]);
   assert.deepEqual(checks.map(x => x.xpAwarded).sort(), [0, 15]);
-  await learn('me/study-device/claim', {});
-  const start = {
-    lessonId,
-    studyTaskId: day.tasks[0].studyTaskId,
-    mode: 'Typing',
-    intent: 'Study',
-  };
-  const started = await learn('attempts', start, 201);
+  const { result: started, request: begin } = await action(
+    'attempts',
+    () => page.getByText('Học ngay').first().click(),
+    201
+  );
+  const start = begin.postDataJSON();
+  assert.equal(start.lessonId, lessonId);
+  assert.equal(start.studyTaskId, day.tasks[0].studyTaskId);
+  await page.getByText('Nhà ga ở đâu?').first().waitFor();
   const url = 'attempts/' + started.attemptId;
   const view = await learn(url);
   assert.equal(view.blocks[0].textEn, null);
@@ -131,7 +321,14 @@ export async function firstLesson({
     blockId: view.blocks[0].blockId,
     expectedStamp: started.stamp,
   };
-  const correct = await learn(url + '/actions', answer);
+  await page.getByLabel('Câu trả lời').first().fill(answer.answerText);
+  const { result: correct, request: submission } = await action(
+    url + '/actions',
+    () => click('Nộp câu'),
+    200
+  );
+  assert.deepEqual(submission.postDataJSON(), answer);
+  await page.getByText('Chính xác!').first().waitFor();
   assert.equal(correct.isCorrect, true);
   assert.equal(correct.canComplete, true);
   assert.equal(
@@ -139,11 +336,33 @@ export async function firstLesson({
     'resource.changed'
   );
   const finish = { kind: 'Complete', expectedStamp: correct.stamp };
-  const same = randomUUID();
-  const [a, b] = await Promise.all([
-    learn(url + '/actions', finish, 200, same),
-    learn(url + '/actions', finish, 200, same),
+  const duplicate = page
+    .waitForRequest(
+      r =>
+        r.url() === origin + '/api/v2/' + url + '/actions' &&
+        r.method() === 'POST'
+    )
+    .then(request =>
+      learn(
+        url + '/actions',
+        request.postDataJSON(),
+        200,
+        request.headers()['idempotency-key']
+      )
+    );
+  const [{ result: a, request: complete }, b] = await Promise.all([
+    action(url + '/actions', () => click('Hoàn thành'), 200),
+    duplicate,
   ]);
+  assert.deepEqual(complete.postDataJSON(), finish);
+  await page.getByText('95 XP · Cấp 1').first().waitFor();
+  console.log('PASS plan, answer, completion and 95 XP in Chromium');
+  if (process.env.ESTUDY_SHOTS)
+    await page.screenshot({
+      path: '/tmp/estudy-real-95xp.png',
+      fullPage: true,
+    });
+  await page.goto(origin + '/#/');
   assert.deepEqual(a, b);
   assert.equal(a.completedTaskId, start.studyTaskId);
   assert.equal(a.xpAwarded, 80);
@@ -155,6 +374,158 @@ export async function firstLesson({
   assert.equal((await learn('me/tasks')).percent, 100);
   assert.equal((await learn('me/lesson-progress')).items[0].lessonId, lessonId);
   assert.equal((await learn('me/day')).dailyPlanAwarded, true);
+  for (const intent of ['Study', 'Test']) {
+    const opened = await learn(
+      'attempts',
+      { lessonId, mode: 'Typing', intent },
+      201
+    );
+    const item = 'attempts/' + opened.attemptId;
+    const submit = item + '/actions';
+    const data = {
+      blockId: view.blocks[0].blockId,
+      expectedStamp: opened.stamp,
+    };
+    assert.equal(
+      (
+        await learn(
+          submit,
+          { kind: 'Complete', expectedStamp: opened.stamp },
+          422
+        )
+      ).code,
+      'learning.incomplete'
+    );
+    if (intent === 'Test')
+      await learn(submit, { ...data, kind: 'Reveal' }, 422);
+    const wrong = await learn(submit, {
+      ...data,
+      kind: 'Answer',
+      answerText: 'Wrong answer.',
+    });
+    assert.equal(wrong.isCorrect, intent === 'Test' ? null : false);
+    assert.equal(wrong.solution, intent === 'Test' ? null : answer.answerText);
+    assert.equal((await learn(item)).blocks[0].solution, wrong.solution);
+    const final =
+      intent === 'Test'
+        ? wrong
+        : await learn(submit, { ...answer, expectedStamp: wrong.stamp });
+    const done = await learn(submit, {
+      kind: 'Complete',
+      expectedStamp: final.stamp,
+    });
+    assert.equal(done.scorePct, intent === 'Test' ? 0 : 100);
+    assert.equal(done.xpAwarded, 0);
+    assert.equal((await learn(item)).blocks[0].solution, answer.answerText);
+  }
+  const publish = async (module, completionRule, blocks) => {
+    const { lessonId } = await staff('studio/lessons', { module }, 201);
+    const url = 'studio/lessons/' + lessonId;
+    const draft = await staff(
+      url + '/drafts',
+      {
+        title: 'Practice ' + module,
+        cefr: 'A2',
+        minutes: 10,
+        completionRule,
+        topicIds: [],
+        blocks,
+      },
+      201
+    );
+    await staff(url + '/versions/' + draft.versionId + '/publish', {
+      expectedStamp: draft.stamp,
+    });
+    return lessonId;
+  };
+  const dictionary = await learn('dictionary/words/' + station.wordId);
+  const vocabulary = await publish('Vocab', 'CardsOrQuiz', [
+    {
+      kind: 'Card',
+      required: true,
+      senseId: dictionary.groups[0].senses[0].senseId,
+    },
+    {
+      kind: 'Quiz',
+      required: true,
+      textEn: 'Choose the place',
+      choices: [
+        { label: 'Station', isCorrect: true },
+        { label: 'Train', isCorrect: false },
+      ],
+    },
+  ]);
+  const theory = await publish('Grammar', 'Manual', [
+    { kind: 'Document', required: false, markdown: '## Past tense' },
+  ]);
+  for (const mode of ['Flashcards', 'Deep', 'Quiz', 'Standard']) {
+    let progress = await learn(
+      'attempts',
+      {
+        lessonId: mode === 'Standard' ? theory : vocabulary,
+        mode,
+        intent: 'Practice',
+      },
+      201
+    );
+    const url = 'attempts/' + progress.attemptId;
+    const item = await learn(url);
+    assert.equal(item.countsForStudy, false);
+    assert.equal(item.blocks.length, 1);
+    const block = item.blocks[0];
+    if (mode !== 'Standard') {
+      assert.equal(progress.canComplete, false);
+      if (mode !== 'Quiz') assert.equal(block.textEn, 'station');
+      const next =
+        mode === 'Quiz'
+          ? { kind: 'Answer', choiceNo: 1 }
+          : { kind: 'Progress' };
+      progress = await learn(url + '/actions', {
+        ...next,
+        blockId: block.blockId,
+        expectedStamp: progress.stamp,
+      });
+    }
+    assert.equal(progress.canComplete, true);
+    assert.equal(
+      (
+        await learn(url + '/actions', {
+          kind: 'Complete',
+          expectedStamp: progress.stamp,
+        })
+      ).xpAwarded,
+      0
+    );
+  }
+  const paused = (await learn('me/cards')).items[0];
+  const active = await learn(
+    'me/cards/' + card.cardId,
+    { isPaused: false, expectedStamp: paused.stamp },
+    200,
+    randomUUID(),
+    'PATCH'
+  );
+  const reviewCard = await learn('me/cards/' + card.cardId + '/reviews', {
+    rating: 'Good',
+    expectedStamp: active.stamp,
+  });
+  assert.equal(reviewCard.xpAwarded, 2);
+  const undo = await staff(
+    'admin/xp/' + reviewCard.grants[0].eventId + '/reverse',
+    { reason: 'Correct duplicate exercise' },
+    201
+  );
+  assert.equal(undo.points, -2);
+  assert.equal((await learn('me/xp')).totalXp, 95);
+  const remove = 'me/decks/' + deck.deckId + '/cards/' + card.cardId;
+  await learn(remove, reviewCard.card, 409, randomUUID(), 'DELETE');
+  await learn(
+    remove + '?confirmLastCard=true',
+    reviewCard.card,
+    204,
+    randomUUID(),
+    'DELETE'
+  );
   await transfer('auth/login', { email, password });
   const conflict = await transfer('me/study-device/claim', {}, 409);
   const moved = await transfer('me/study-device/transfer', {
@@ -166,6 +537,511 @@ export async function firstLesson({
   await learn('me/plans/' + plan.planId + '/finish', {
     expectedStamp: plan.stamp,
   });
+  const teacher = await browser.newContext(),
+    teach = api(teacher);
+  const teacherEmail = 'teacher@example.test';
+  const invited = await staff(
+    'admin/teachers',
+    {
+      email: teacherEmail,
+      handle: 'teacher',
+      displayName: 'Teacher Mai',
+      education: 'English teaching degree',
+      bio: 'English teacher for beginners.',
+    },
+    201
+  );
+  assert.equal(invited.accountKind, 'Teacher');
+  const body = Buffer.from(
+    letters.at(-1).split('\n\n').slice(1).join('\n'),
+    'base64'
+  ).toString();
+  const reset = new URL(
+    body.split(/\s+/).find(x => x.startsWith(origin + '/reset-password#'))
+  );
+  const token = new URLSearchParams(reset.hash.slice(1)).get('token');
+  await teach('auth/reset-password', { token, password }, 204);
+  await teach('auth/login', { email: teacherEmail, password });
+  const topic = await staff(
+    'admin/topics',
+    { slug: 'travel', title: 'Travel', sortNo: 1 },
+    201
+  );
+  await staff('admin/topics/' + topic.topicId + '/move', {
+    parentId: null,
+    sortNo: 2,
+  });
+  const uploaded = await admin.request.post(
+    origin + '/api/v2/admin/vocabulary-imports',
+    {
+      headers: { 'X-CSRF-TOKEN': (await staff('auth/csrf')).token },
+      multipart: {
+        collection: 'Oxford3000',
+        file: {
+          name: 'words.xlsx',
+          mimeType:
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          buffer: Buffer.from(process.env.ESTUDY_SHEET, 'base64'),
+        },
+      },
+    }
+  );
+  assert.equal(uploaded.status(), 201);
+  const batch = await uploaded.json();
+  validate(
+    definitions.find(x => x.id === 'M27'),
+    201,
+    batch
+  );
+  seen.add('M27');
+  const base = 'admin/vocabulary-imports/' + batch.importId;
+  const line = (await staff(base)).items[0];
+  assert.equal(line.wordId, station.wordId);
+  const mapping = {
+    wordId: line.wordId,
+    level: line.level,
+    topicIds: [topic.topicId],
+  };
+  await staff(
+    base + '/rows/' + line.rowId,
+    { decision: 'Approve', expectedStamp: line.stamp, ...mapping },
+    200,
+    randomUUID(),
+    'PUT'
+  );
+  const words = await staff(
+    'admin/paths',
+    {
+      title: 'Travel words',
+      kind: 'Vocabulary',
+      code: 'travel-words',
+      minLevel: 'A2',
+      maxLevel: 'B1',
+      groups: [{ title: 'Travel', items: [{ lessonId }] }],
+      vocabularyItems: [{ ...mapping, lessonIds: [lessonId] }],
+    },
+    201
+  );
+  await staff('admin/paths/' + words.pathId + '/publish', {
+    pathKey: words.pathKey,
+    expectedStamp: words.stamp,
+  });
+  assert.equal(
+    (await learn('paths/' + words.pathId + '/vocabulary')).stats
+      .completedWordCount,
+    1
+  );
+  const info = await teach(
+    'teacher/classes',
+    {
+      topicId: topic.topicId,
+      title: 'Travel English',
+      description: 'Short conversations',
+      minLevel: 'A1',
+      maxLevel: 'B1',
+      joinMode: 'Direct',
+    },
+    201
+  );
+  const pc = 'teacher/classes/' + info.classId;
+  const review = await teach(
+    pc + '/submissions',
+    { expectedStamp: info.stamp },
+    201
+  );
+  assert.equal(
+    (await staff('admin/class-reviews')).items[0].reviewId,
+    review.reviewId
+  );
+  await staff(
+    'admin/classes/' +
+      info.classId +
+      '/reviews/' +
+      review.reviewId +
+      '/decisions',
+    { expectedStamp: review.stamp, decision: 'Approve' }
+  );
+  const updated = (await teach('teacher/classes')).items[0];
+  await teach(
+    pc + '/gate',
+    { gate: 'Open', expectedStamp: updated.stamp },
+    200,
+    randomUUID(),
+    'PUT'
+  );
+  const section = await teach(
+    pc + '/sections',
+    { title: 'Travel', sortNo: 1 },
+    201
+  );
+  const cl = await teach(
+    'studio/lessons',
+    {
+      module: 'Class',
+      classId: info.classId,
+      sectionKey: section.sectionKey,
+      sortNo: 1,
+    },
+    201
+  );
+  const wave = Buffer.alloc(16044);
+  wave.write('RIFF');
+  wave.writeUInt32LE(wave.length - 8, 4);
+  wave.write('WAVEfmt ', 8);
+  wave.writeUInt32LE(16, 16);
+  wave.writeUInt16LE(1, 20);
+  wave.writeUInt16LE(1, 22);
+  wave.writeUInt32LE(8000, 24);
+  wave.writeUInt32LE(16000, 28);
+  wave.writeUInt16LE(2, 32);
+  wave.writeUInt16LE(16, 34);
+  wave.write('data', 36);
+  wave.writeUInt32LE(16000, 40);
+  const audio = await teacher.request.post(origin + '/api/v2/studio/assets', {
+    headers: { 'X-CSRF-TOKEN': (await teach('auth/csrf')).token },
+    multipart: {
+      kind: 'Audio',
+      purpose: 'Lesson',
+      file: { name: 'clip.wav', mimeType: 'audio/wav', buffer: wave },
+    },
+  });
+  assert.equal(audio.status(), 202, await audio.text());
+  const clip = await audio.json();
+  assert.equal(clip.durationMs, 1000);
+  validate(
+    definitions.find(x => x.id === 'T16'),
+    202,
+    clip
+  );
+  seen.add('T16');
+  const material = {
+    title: 'Getting around',
+    cefr: 'A1',
+    minutes: 5,
+    completionRule: 'Manual',
+    topicIds: [],
+    blocks: [
+      { kind: 'Document', markdown: '## Read this', required: false },
+      { kind: 'Audio', assetId: clip.assetId, required: false },
+    ],
+  };
+  const initial = await teach(
+    'studio/lessons/' + cl.lessonId + '/drafts',
+    material,
+    201
+  );
+  const ver = await teach(
+    'studio/lessons/' + cl.lessonId + '/versions/' + initial.versionId,
+    { ...material, title: 'Getting around town', expectedStamp: initial.stamp },
+    200,
+    randomUUID(),
+    'PUT'
+  );
+  const preview = await teach(
+    'studio/lessons/' + cl.lessonId + '/versions/' + ver.versionId
+  );
+  assert.deepEqual(preview.draft.blocks, material.blocks);
+  const live = await teach(
+    'studio/lessons/' + cl.lessonId + '/versions/' + ver.versionId + '/publish',
+    { expectedStamp: ver.stamp }
+  );
+  await learn('teachers');
+  await learn('teachers/' + invited.userId);
+  const open = 'classes/' + info.classId;
+  await learn(open);
+  const initialKey = randomUUID();
+  const enrolled = await learn(open + '/enrollments', {}, 201, initialKey);
+  await learn('me/enrollments');
+  await learn(open + '/progress');
+  await learn('me/study-device/claim', {});
+  const chapter = await learn('attempts', { lessonId: cl.lessonId }, 201);
+  const session = 'attempts/' + chapter.attemptId;
+  const opened = await learn(session);
+  assert.equal(opened.enrollmentId, enrolled.enrollmentId);
+  assert.equal(opened.blocks[0].markdown, material.blocks[0].markdown);
+  const file = await page.request.get(
+    origin + '/api/v2/' + session + '/assets/' + clip.assetId,
+    { headers: { Range: 'bytes=0-3' } }
+  );
+  assert.equal(file.status(), 206);
+  assert.equal((await file.body()).toString(), 'RIFF');
+  seen.add('L04');
+  const marked = await learn(session + '/actions', {
+    kind: 'Complete',
+    expectedStamp: chapter.stamp,
+  });
+  assert.equal(marked.xpAwarded, 0);
+  assert.equal((await learn(open + '/progress')).percent, 100);
+  assert.equal(
+    (await learn('me/lesson-progress?module=Class')).items[0].enrollmentId,
+    enrolled.enrollmentId
+  );
+  await teach(pc + '/learners');
+  const comments = open + '/lessons/' + cl.lessonId + '/comments';
+  const discarded = await learn(
+    comments,
+    { body: 'Test comment', isQuestion: false },
+    201
+  );
+  await learn(
+    comments + '/' + discarded.commentId,
+    discarded,
+    204,
+    randomUUID(),
+    'DELETE'
+  );
+  const question = await learn(
+    comments,
+    { body: 'Question?', isQuestion: true },
+    201
+  );
+  const edited = await learn(
+    comments + '/' + question.commentId,
+    { expectedStamp: question.stamp, body: 'A question?' },
+    200,
+    randomUUID(),
+    'PATCH'
+  );
+  assert.equal((await teach('teacher/dashboard')).unansweredCount, 1);
+  await teach(comments);
+  await teach(comments + '/' + question.commentId + '/hide', {
+    reason: 'Moderation',
+    expectedStamp: edited.stamp,
+  });
+  assert.equal((await learn(comments)).items[0].body, null);
+  const decisions = pc + '/learners/' + user.userId + '/decisions';
+  const removed = await teach(decisions, {
+    action: 'Remove',
+    expectedStamp: enrolled.stamp,
+    reason: 'Pause access',
+  });
+  await learn(session, undefined, 404);
+  await teach(decisions, {
+    action: 'AllowRejoin',
+    expectedStamp: removed.stamp,
+    reason: 'Resume access',
+  });
+  const restored = await learn(open + '/enrollments', {}, 201);
+  assert.notEqual(restored.enrollmentId, enrolled.enrollmentId);
+  assert.equal((await learn(open + '/progress')).percent, 100);
+  await learn(session, undefined, 404);
+  await learn(open + '/leave', {
+    enrollmentId: restored.enrollmentId,
+    expectedStamp: restored.stamp,
+    confirmProgressReset: true,
+  });
+  const joinedAgain = await learn(open + '/enrollments', {}, 201);
+  assert.notEqual(joinedAgain.enrollmentId, restored.enrollmentId);
+  assert.equal(
+    (await learn(open + '/enrollments', {}, 409, initialKey)).code,
+    'class.enrollment_changed'
+  );
+  assert.equal((await learn(open + '/progress')).percent, 0);
+  assert.deepEqual((await learn('me/lesson-progress?module=Class')).items, []);
+  await learn(session, undefined, 404);
+  await learn(session + '/assets/' + clip.assetId, undefined, 404);
+  await staff(
+    'admin/lessons/' + cl.lessonId + '/visibility',
+    {
+      visibility: 'Hidden',
+      reason: 'Remove old version',
+      expectedStamp: preview.lesson.stamp,
+    },
+    204
+  );
+  await staff(
+    'admin/lessons/' + cl.lessonId + '/versions/' + live.versionId + '/block',
+    { reason: 'Remove outdated materials', expectedStamp: live.stamp },
+    204
+  );
+  for (const joinMode of ['Approval', 'Code']) {
+    const created = await teach(
+      'teacher/classes',
+      {
+        topicId: topic.topicId,
+        title: 'Practice ' + joinMode,
+        description: 'Class exercises',
+        minLevel: 'A1',
+        maxLevel: 'B1',
+        joinMode,
+      },
+      201
+    );
+    const manage = 'teacher/classes/' + created.classId;
+    const modified = await teach(
+      manage,
+      { title: 'Travel ' + joinMode, expectedStamp: created.stamp },
+      200,
+      randomUUID(),
+      'PATCH'
+    );
+    const pending = await teach(
+      manage + '/submissions',
+      { expectedStamp: modified.stamp },
+      201
+    );
+    await staff(
+      'admin/classes/' +
+        created.classId +
+        '/reviews/' +
+        pending.reviewId +
+        '/decisions',
+      { expectedStamp: pending.stamp, decision: 'Approve' }
+    );
+    const current = async () =>
+      (await teach('teacher/classes')).items.find(
+        x => x.classId === created.classId
+      );
+    const gate = await teach(
+      manage + '/gate',
+      { gate: 'Open', expectedStamp: (await current()).stamp },
+      200,
+      randomUUID(),
+      'PUT'
+    );
+    const enroll = 'classes/' + created.classId + '/enrollments';
+    if (joinMode === 'Approval') {
+      await learn(enroll, {}, 202);
+      const request = (await teach(manage + '/enrollment-requests')).items[0];
+      await teach(manage + '/learners/' + request.learnerId + '/decisions', {
+        action: 'Approve',
+        expectedStamp: request.stamp,
+      });
+    } else {
+      const { code } = await teach(manage + '/join-code', {
+        expectedStamp: gate.stamp,
+      });
+      await learn(enroll, { code: 'wrong-code' }, 422);
+      await learn(enroll, { code }, 201);
+    }
+    await staff('admin/classes/' + created.classId + '/visibility', {
+      hidden: true,
+      reason: 'Archive practice',
+      expectedStamp: (await current()).stamp,
+    });
+  }
+  const friend = await learn(
+    'me/friendships/' + invited.userId + '/requests',
+    {},
+    201
+  );
+  await teach('me/friendships/' + user.userId + '/actions', {
+    action: 'Accept',
+    expectedStamp: friend.stamp,
+  });
+  await learn(
+    'me/conversations/' + invited.userId + '/messages',
+    { body: 'Hello!' },
+    201
+  );
+  assert.equal(
+    (await teach('me/conversations/' + user.userId + '/messages')).items[0]
+      .body,
+    'Hello!'
+  );
+  await page.evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const events = new EventSource('/api/v2/me/events');
+        const timeout = setTimeout(() => {
+          events.close();
+          reject(Error('Event stream timeout'));
+        }, 12000);
+        events.onopen = () => {
+          globalThis.incoming = new Promise(done => {
+            events.addEventListener(
+              'MessageCreated',
+              event => {
+                clearTimeout(timeout);
+                events.close();
+                done(JSON.parse(event.data));
+              },
+              { once: true }
+            );
+            setTimeout(() => done(null), 13000);
+          });
+          resolve();
+        };
+        events.onerror = () => {
+          events.close();
+          reject(Error('Could not open event stream'));
+        };
+      })
+  );
+  await teach(
+    'me/conversations/' + user.userId + '/messages',
+    { body: 'Welcome' },
+    201
+  );
+  const event = await page.evaluate(() => globalThis.incoming);
+  assert.equal(event?.message?.body, 'Welcome');
+  const valid = schema('LiveEvent');
+  assert(valid(event), JSON.stringify(valid.errors));
+  seen.add('S11');
+  const notice = (await teach('me/notifications')).items[0];
+  await teach('me/notifications/' + notice.notificationId + '/read', {});
+  const upload = await page.request.post(origin + '/api/v2/studio/assets', {
+    headers: { 'X-CSRF-TOKEN': (await learn('auth/csrf')).token },
+    multipart: {
+      kind: 'Image',
+      purpose: 'Credential',
+      file: {
+        name: 'proof.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+          'base64'
+        ),
+      },
+    },
+  });
+  assert.equal(upload.status(), 202);
+  const { assetId } = await upload.json();
+  assert.equal((await learn('studio/assets/' + assetId)).state, 'Ready');
+  await learn(
+    'me/teacher-application',
+    {
+      education: 'Bachelor of English',
+      bio: 'English teacher and learner',
+      credentialAssetIds: [assetId],
+      expectedStamp: null,
+    },
+    201
+  );
+  const proof =
+    origin +
+    '/api/v2/teacher-applications/' +
+    user.userId +
+    '/credentials/' +
+    assetId;
+  assert.equal((await teacher.request.get(proof)).status(), 404);
+  assert.equal(
+    (
+      await admin.request.get(proof, { headers: { Range: 'bytes=0-3' } })
+    ).status(),
+    206
+  );
+  seen.add('T22');
+  const app = (await learn('me/teacher-application')).application;
+  await staff('admin/teachers/' + user.userId + '/decisions', {
+    decision: 'Reject',
+    reason: 'Insufficient credentials',
+    expectedStamp: app.stamp,
+  });
+  await staff('admin/assets/' + assetId + '/block', {
+    reason: 'Invalid certificate',
+  });
+  const account = (await staff('admin/accounts')).items.find(
+    x => x.userId === invited.userId
+  );
+  await staff('admin/accounts/' + invited.userId + '/state', {
+    state: 'Suspended',
+    reason: 'Account verification',
+    expectedStamp: account.stamp,
+  });
+  await teacher.close();
+
+  assert.deepEqual(violations, []);
   await other.close();
   await admin.close();
   console.log(

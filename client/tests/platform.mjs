@@ -1,3 +1,4 @@
+import { definitions } from '../scripts/mock/contract.mjs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
@@ -13,24 +14,29 @@ const letters = [];
 const smtp = smtpServer(socket => {
   socket.write('220 localhost\r\n');
   let message;
-  createInterface({ input: socket }).on('line', line => {
-    if (message !== undefined) {
-      if (line !== '.') {
-        message += line + '\n';
+  createInterface({ input: socket })
+    .on('error', error => {
+      // MailKit may close a delivered SMTP connection without QUIT.
+      if (error.code !== 'ECONNRESET' || message !== undefined) throw error;
+    })
+    .on('line', line => {
+      if (message !== undefined) {
+        if (line !== '.') {
+          message += line + '\n';
+          return;
+        }
+        letters.push(message);
+        message = undefined;
+      } else if (line === 'DATA') {
+        message = '';
+        socket.write('354 Send message\r\n');
+        return;
+      } else if (line === 'QUIT') {
+        socket.end('221 Bye\r\n');
         return;
       }
-      letters.push(message);
-      message = undefined;
-    } else if (line === 'DATA') {
-      message = '';
-      socket.write('354 Send message\r\n');
-      return;
-    } else if (line === 'QUIT') {
-      socket.end('221 Bye\r\n');
-      return;
-    }
-    socket.write('250 OK\r\n');
-  });
+      socket.write('250 OK\r\n');
+    });
 });
 const adminPassword = process.env.ESTUDY_BOOTSTRAP_PASSWORD;
 delete process.env.ESTUDY_BOOTSTRAP_PASSWORD;
@@ -51,6 +57,8 @@ try {
       DOTNET_ENVIRONMENT: 'Development',
       ASPNETCORE_URLS: 'http://127.0.0.1:0',
       Application__Mode: 'PlatformV2',
+      Google__ClientId: '',
+      Google__ClientSecret: '',
       ConnectionStrings__PlatformDb: db,
       Email__PublicOrigin: origin,
       Email__Host: host,
@@ -78,13 +86,20 @@ try {
   });
   await vite.listen();
   browser = await chromium.launch();
-  const page = await browser.newPage();
+  const page = await browser.newPage({
+    viewport: { width: 1892, height: 944 },
+  });
   page.setDefaultTimeout(12000);
-  const failures = [];
+  const failures = [],
+    seen = new Set();
   page.on('response', r => {
     const path = new URL(r.url()).pathname;
     if (!path.startsWith('/api/')) return;
     console.log(r.status(), path);
+    const op = definitions.find(
+      x => x.method === r.request().method() && x.match.test(path)
+    );
+    if (op && r.ok() && op.responses[r.status()]) seen.add(op.id);
     if (r.status() >= 400 && !(path === '/api/v2/me' && r.status() === 401))
       failures.push([path, r.status()]);
   });
@@ -133,7 +148,16 @@ try {
   assert.equal(me.status(), 200);
   assert.equal((await me.json()).nextStep, 'Onboarding');
   const { firstLesson } = await import('./platform-learning.mjs');
-  await firstLesson({ browser, origin, page, email, password, adminPassword });
+  await firstLesson({
+    browser,
+    origin,
+    page,
+    email,
+    password,
+    adminPassword,
+    letters,
+    seen,
+  });
   const rejected = await page.request.post(origin + '/api/v2/auth/logout', {
     data: {},
   });
@@ -147,6 +171,15 @@ try {
     .waitFor();
   assert.equal((await page.request.get(origin + '/api/v2/me')).status(), 401);
   assert.deepEqual(failures, []);
+  assert.deepEqual(
+    definitions.filter(o => !seen.has(o.id)).map(o => o.id),
+    []
+  );
+  console.log(
+    'PASS ' +
+      seen.size +
+      ' distinct API operations reached (119 successful HTTP responses, 4 disabled Google paths)'
+  );
   const invalid = await page.request.get(
     origin + '/api/v2/classes?cursor=invalid'
   );

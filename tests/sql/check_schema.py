@@ -3,6 +3,10 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import argparse
+import base64
+import io
+import wave
+import zipfile
 import os
 import secrets
 import subprocess
@@ -21,6 +25,19 @@ def docker(*args, env=None, sql=None, timeout=90):
     if result.returncode:
         raise RuntimeError(result.stdout + result.stderr)
     return result.stdout.strip()
+
+
+def workbook():
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, 'w') as book:
+        book.writestr('[Content_Types].xml', '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>')
+        rel = '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{}" Target="{}"/></Relationships>'
+        book.writestr('_rels/.rels', rel.format('officeDocument', 'xl/workbook.xml'))
+        book.writestr('xl/_rels/workbook.xml.rels', rel.format('worksheet', 'worksheets/sheet1.xml'))
+        book.writestr('xl/workbook.xml', '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Words" sheetId="1" r:id="rId1"/></sheets></workbook>')
+        cells = ''.join(f'<c r="{col}1" t="inlineStr"><is><t>{val}</t></is></c>' for col, val in zip('ABCDEF', ('1','station','ˈsteɪʃən','noun','B1','nhà ga')))
+        book.writestr('xl/worksheets/sheet1.xml', f'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">{cells}</row></sheetData></worksheet>')
+    return base64.b64encode(stream.getvalue()).decode()
 
 
 def main():
@@ -76,6 +93,7 @@ def main():
                         "DOTNET_ENVIRONMENT": "Development",
                         "ConnectionStrings__PlatformDb": connection.replace("Database=EStudyCheck;", "Database=EStudyCli;"),
                         "PlatformAdmin__Email": "bootstrap@example.test",
+                        "PlatformAdmin__Handle": "admin",
                         "PlatformAdmin__Password": bootstrap_password,
                         "Logging__LogLevel__Default": "Warning",
                     }, check=True, timeout=60,
@@ -86,16 +104,36 @@ def main():
             """, "EStudyCli")
             print("PASS host initialization and admin bootstrap", flush=True)
             if args.http:
+                # Reference data that the learner-facing contract cannot create.
+                sound = io.BytesIO()
+                with wave.open(sound, "wb") as recording:
+                    recording.setparams((1, 2, 8000, 0, "NONE", ""))
+                    recording.writeframes(bytes(1600))
+                execute(f"""
+                    DECLARE @target uniqueidentifier=NEWID();
+                    INSERT dbo.AspNetUsers(Id) VALUES(@target);
+                    INSERT app.Profiles(UserId,Handle,PublicCode,DisplayName,AccountKind)
+                    VALUES(@target,N'other-admin','10000002',N'Second admin','Admin');
+                    INSERT catalog.Assets(UploadedBy,Kind,Location,State,DurationMs)
+                    SELECT UserId,'Audio','Dictionary/test.wav','Ready',100 FROM app.Profiles WHERE Handle='admin';
+                    DECLARE @audio bigint=SCOPE_IDENTITY();
+                    INSERT catalog.Uploads(AssetId,Mime,Bytes) VALUES(@audio,'audio/wav',0x{sound.getvalue().hex()});
+                    INSERT lex.Entries(Headword,PartOfSpeech,EditedBy)
+                    SELECT N'station','noun',UserId FROM app.Profiles WHERE Handle='admin';
+                    DECLARE @entry bigint = SCOPE_IDENTITY();
+                    INSERT lex.Senses(EntryId,SenseNo,Cefr,MeaningVi) VALUES(@entry,1,3,N'nhà ga');
+                    UPDATE lex.Entries SET State='Live',AudioUsId=@audio WHERE Id=@entry;
+                """, "EStudyCli")
                 subprocess.run(
                     ["node", "tests/platform.mjs"], cwd=HERE.parents[1] / "client",
                     env={**os.environ, "ESTUDY_API": str(api),
-                         "ESTUDY_BOOTSTRAP_PASSWORD": bootstrap_password,
+                         "ESTUDY_BOOTSTRAP_PASSWORD": bootstrap_password, "ESTUDY_SHEET": workbook(),
                          "ESTUDY_TEST_DATABASE": connection.replace("Database=EStudyCheck;", "Database=EStudyCli;")},
-                    check=True, timeout=150,
+                    check=True, timeout=300,
                 )
                 execute('''
-                    IF (SELECT SUM(Points) FROM study.XpEvents) <> 95 OR (SELECT COUNT(*) FROM study.XpEvents) <> 4
-                      THROW 52000, 'Expected 4 durable grants worth 95 XP.', 1;
+                    IF (SELECT SUM(Points) FROM study.XpEvents) <> 95 OR (SELECT COUNT(*) FROM study.XpEvents) <> 6
+                      THROW 52000, 'Expected 95 XP after 4 grants, review and reversal.', 1;
                     IF (SELECT COUNT(*) FROM study.Tasks WHERE CompletedAttemptId IS NOT NULL) <> 1
                       THROW 52000, 'Expected one completed study task.', 1;
                 ''', "EStudyCli")
