@@ -4,7 +4,7 @@ namespace EStudy.Application.Classroom;
 
 public interface IClassroomStore
 {
-    Task<bool> HasMaterialAsync(
+    Task<ClassMaterialCounts> MaterialAsync(
         long classId,
         bool publishedOnly,
         CancellationToken ct

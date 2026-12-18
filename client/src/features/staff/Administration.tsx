@@ -245,13 +245,13 @@ function Dashboard() {
                   />
                   <Metric
                     icon="Reading"
-                    label="Bài tự học đã xong"
+                    label="Lượt hoàn thành bài tự học"
                     value={d.learning.completedSelfStudyLessons}
                     tone="sky"
                   />
                   <Metric
                     icon="Teacher"
-                    label="Bài trên lớp đã xong"
+                    label="Lượt hoàn thành bài lớp"
                     value={d.learning.completedClassLessons}
                     tone="pink"
                   />
@@ -357,7 +357,7 @@ function ReviewProfile({ classId }: { classId: string }) {
           </p>
           <p>{d.description}</p>
           <small>
-            {d.lessons} bài ·{' '}
+            {d.lessons} bài đủ điều kiện duyệt ·{' '}
             {d.joinMode === 'Direct'
               ? 'Vào trực tiếp'
               : d.joinMode === 'Code'

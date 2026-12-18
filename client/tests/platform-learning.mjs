@@ -1124,6 +1124,11 @@ export async function firstLesson({
     (await staff('admin/class-reviews')).items[0].reviewId,
     review.reviewId
   );
+  const pendingClass = await extra(
+    admin,
+    'admin/classes/' + info.classId + '/profile'
+  );
+  assert.equal(pendingClass.lessons, 1, 'Count the valid draft during review');
   await staff(
     'admin/classes/' +
       info.classId +

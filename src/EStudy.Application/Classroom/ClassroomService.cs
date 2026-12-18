@@ -74,7 +74,9 @@ public sealed class ClassroomService(
         CancellationToken ct
     )
     {
-        if (!await store.HasMaterialAsync(classId, publishedOnly, ct))
+        if (
+            (await store.MaterialAsync(classId, publishedOnly, ct)).Lessons == 0
+        )
             throw new UseCaseException(
                 409,
                 "resource.invalid_state",
