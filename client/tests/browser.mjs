@@ -62,8 +62,62 @@ try {
       await page.goto(origin);
       await visible('Không cần tài khoản');
       const trial = page.getByLabel('Nhập câu tiếng Anh');
+      const shot = async name => {
+        await fits();
+        if (process.env.ESTUDY_SHOTS)
+          await page.evaluate(() =>
+            Promise.all(
+              document
+                .getAnimations()
+                .filter(a => a.effect.getTiming().iterations !== Infinity)
+                .map(a => a.finished.catch(() => {}))
+            )
+          );
+        if (process.env.ESTUDY_SHOTS)
+          await page.screenshot({
+            path: '/tmp/estudy-' + name + '-' + width + '.png',
+          });
+      };
+      await shot('guest');
+      await page.keyboard.press('Enter');
+      assert(await trial.evaluate(el => el === document.activeElement));
+      await trial.press('F2');
+      await page.waitForFunction(
+        () => document.querySelector('.trial-notebook audio')?.currentTime > 0
+      );
+      await trial.fill('trax');
+      await page.locator('.trial-guide [data-status="revise"]').waitFor();
+      await trial.press('Enter');
+      await visible('Chưa đúng');
+      await shot('guest-error');
+      await trial.press('Backspace');
+      await trial.pressSequentially('in');
+      await page.locator('.trial-guide [data-status="match"]').waitFor();
+      await trial.press('Enter');
+      await visible('Chính xác!');
+      await trial.press('Enter');
+      await visible('chuyến tàu');
+      await click('Ẩn câu mẫu');
       await trial.fill('Local only');
       await trial.press('Enter');
+      await page.getByText('Chưa đúng.', { exact: false }).first().waitFor();
+      await trial.press('F4');
+      for (const line of [
+        'the train',
+        'We take the train.',
+        'every Friday',
+        'We take the train every Friday.',
+        'Do you take the train?',
+      ]) {
+        await trial.fill(line);
+        await trial.press('Enter');
+        await visible('Chính xác!');
+        if (line.startsWith('We take the train every'))
+          await shot('guest-phrase');
+        await trial.press('Enter');
+      }
+      await visible('6 đúng');
+      await click('Chơi lại');
       await fits();
       await page
         .getByRole('link', { name: 'Giảng viên', exact: true })
@@ -80,14 +134,40 @@ try {
       assert(!calls.some(r => r.method() !== 'GET'));
       await click('Đăng ký');
       const u = example('A02', 'firstLesson', 0);
+      await shot('register');
       await fill('Tên hiển thị', u.displayName);
+      await fill('Tên tìm bạn cố định', 'ab');
+      await click('Tạo tài khoản');
+      await visible('Tên tìm bạn cần');
+      assert(!calls.some(r => r.method() !== 'GET'));
       await fill('Tên tìm bạn cố định', u.handle);
+      await fill('Email', 'invalid');
+      await click('Tạo tài khoản');
+      await visible('Kiểm tra địa chỉ email');
+      assert(
+        await page
+          .getByLabel('Email', { exact: true })
+          .evaluate(
+            el =>
+              el === document.activeElement &&
+              el.getAttribute('aria-invalid') === 'true'
+          )
+      );
+      await shot('validation');
       await fill('Email', u.email);
       await fill('Mật khẩu', u.password);
       await click('Tạo tài khoản');
       await page.getByText('Mở hộp thư thử nghiệm').click();
       await page.getByText('Mở liên kết EStudy').click();
       await click('Xác nhận email');
+      await page.getByRole('heading', { name: 'Đăng nhập' }).waitFor();
+      await shot('login');
+      await click('Hiện mật khẩu');
+      assert.equal(
+        await page.locator('input[name=password]').getAttribute('type'),
+        'text'
+      );
+      await click('Ẩn mật khẩu');
       await fill('Email', u.email);
       await fill('Mật khẩu', u.password);
       await click('Đăng nhập');

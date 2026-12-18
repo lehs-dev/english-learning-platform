@@ -217,6 +217,7 @@ import '../styles/notebook.css';
 import '../styles/skillPages.css';
 import '../styles/workspacesV2.css';
 import '../styles/access.css';
+import '../styles/guestStudy.css';
 export function App() {
   return import.meta.env.VITE_API_VERSION === '1' ? <Demo /> : <Workspace />;
 }

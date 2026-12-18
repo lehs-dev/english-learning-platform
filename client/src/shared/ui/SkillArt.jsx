@@ -1,5 +1,61 @@
 // Static, decorative artwork shared by the lesson, course and landing views.
 const drawing = {
+  Train: (
+    <g
+      stroke="#214958"
+      strokeWidth="4"
+      strokeLinejoin="round"
+    >
+      <path
+        d="M9 114h168"
+        strokeLinecap="round"
+      />
+      <circle
+        cx="52"
+        cy="102"
+        r="10"
+        fill="#fff9dc"
+      />
+      <circle
+        cx="128"
+        cy="102"
+        r="10"
+        fill="#fff9dc"
+      />
+      <path
+        d="M29 50Q29 40 40 40h74q20 0 33 18l22 31q6 12-8 12H28Z"
+        fill="#fff8e6"
+      />
+      <path
+        d="M31 83h130l8 11H31Z"
+        fill="#eb7972"
+        stroke="none"
+      />
+      <path
+        d="M119 51h21l15 21h-36Z"
+        fill="#5fb7bb"
+      />
+      {[40, 66, 92].map(x => (
+        <rect
+          key={x}
+          x={x}
+          y="51"
+          width="16"
+          height="20"
+          rx="4"
+          fill="#8bd3da"
+        />
+      ))}
+      <path
+        d="M60 40 77 21h24L84 40"
+        fill="#ffc457"
+      />
+      <path
+        d="M8 65h9M4 83h13"
+        strokeLinecap="round"
+      />
+    </g>
+  ),
   Cafe: (
     <g>
       <ellipse
