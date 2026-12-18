@@ -1,0 +1,108 @@
+.desk .ribbon:has(.word-search) {
+  overflow: visible;
+  z-index: 3;
+}
+.desk form.word-search {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.desk .word-search input {
+  flex: 1;
+  width: 100%;
+  font-size: 15px;
+}
+.desk .word-menu {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  background: #fffefa;
+  border: 1px solid #c8bfae;
+  border-radius: 13px;
+  padding: 5px;
+  box-shadow: 0 8px 25px #24253126;
+  max-height: 42vh;
+  overflow: auto;
+}
+.desk .word-menu :is(button, p) {
+  display: block;
+  text-align: left;
+  width: 100%;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  padding: 10px 12px;
+  font-weight: 400;
+}
+.desk .word-menu button b {
+  margin-right: 8px;
+}
+.desk .word-menu button:is(:hover, [aria-selected='true']) {
+  background: #d9eee9;
+  color: #104738;
+}
+.word-dialog {
+  width: min(490px, 94vw);
+  border: 1px solid #c9c3b3;
+  border-radius: 17px;
+  padding: 22px;
+  background: #fffdf7;
+  color: var(--ink);
+  max-height: 86dvh;
+  min-height: min(380px, 80dvh);
+  box-shadow: 4px 5px #cab786;
+}
+.word-dialog::backdrop {
+  background: #16223360;
+  backdrop-filter: blur(2px);
+}
+.word-dialog .word-search {
+  margin-block: 18px;
+}
+.word-dialog blockquote {
+  margin: 7px 0;
+  padding: 10px 15px;
+  border-left: 3px solid #9ccbc0;
+  background: #ecf5ec;
+}
+.desk .word-token {
+  font: inherit;
+  letter-spacing: inherit;
+  display: inline;
+  margin: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  color: inherit;
+  background: none;
+  text-decoration: underline dotted #8f928c 1px;
+  text-underline-offset: 5px;
+}
+.desk .word-token:hover {
+  background: #fce8ac;
+  transform: none;
+}
+.desk .rows .due-card {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  padding: 22px;
+  gap: 9px;
+  background: #fcfafc;
+  border: 1px solid #c7bde2;
+  border-radius: 15px;
+  box-shadow: 0 4px #e3d8f6;
+}
+.due-card .bar {
+  margin-top: 14px;
+}
+.due-card .bar button {
+  flex: 1;
+}

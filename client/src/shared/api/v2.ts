@@ -56,6 +56,15 @@ const errors: Record<string, string> = {
   'request.key_conflict': 'Yêu cầu đã thay đổi. Hãy kiểm tra lại.',
   'resource.invalid_state': 'Không thể thực hiện trong trạng thái hiện tại.',
   'learning.incomplete': 'Bạn vẫn còn phần chưa hoàn thành.',
+  'auth.link_expired': 'Liên kết đã hết hạn. Hãy đăng nhập lại.',
+  'learning.active_attempt': 'Đã có lượt học đang mở cho bài này.',
+  'planning.invalid_minutes': 'Hãy chọn số phút từ danh sách.',
+  'planning.task_replaced': 'Bài này đã được thay. Hãy mở lại lịch học.',
+  'planning.invalid_task': 'Nhiệm vụ không còn phù hợp với bài học.',
+  'media.too_large': 'Tệp vượt quá dung lượng cho phép.',
+  'media.unsupported': 'Định dạng tệp không được hỗ trợ.',
+  'studio.invalid_asset': 'Tệp chưa sẵn sàng hoặc không phù hợp với nội dung.',
+  'class.enrollment_changed': 'Ghi danh đã thay đổi. Hãy mở lại lớp.',
   'learning.device_in_use': 'Thiết bị khác đang học.',
   'rate.limited': 'Thao tác quá nhanh. Vui lòng đợi.',
   'server.unavailable': 'Máy chủ chưa sẵn sàng.',
@@ -105,13 +114,15 @@ export function urlFor<O extends Operation>(
   });
 }
 export function csrf() {
-  if (!token)
-    token = request('getCsrfToken', {})
+  if (!token) {
+    const current = request('getCsrfToken', {})
       .then(r => r.token)
       .catch(e => {
-        token = undefined;
+        if (token === current) token = undefined;
         throw e;
       });
+    token = current;
+  }
   return token;
 }
 export async function request<O extends Operation>(
@@ -157,7 +168,7 @@ export async function request<O extends Operation>(
     headers,
     body,
     redirect: 'error',
-  }).catch(e => {
+  }).catch(() => {
     signal.throwIfAborted();
     throw new HttpError({}, 0);
   });
@@ -175,6 +186,7 @@ export async function request<O extends Operation>(
     if (error.code === 'csrf.invalid') token = undefined;
     else if (
       id !== 'getSession' &&
+      id !== 'login' &&
       (error.code === 'session.expired' || error.status === 403)
     )
       sessionEvents.dispatchEvent(new Event('invalidate'));
@@ -182,6 +194,8 @@ export async function request<O extends Operation>(
   }
   const result =
     response.status === 204 ||
+    id === 'resendConfirmation' ||
+    id === 'forgotPassword' ||
     (response.status === 202 && !response.headers.get('content-type'))
       ? undefined
       : response.headers.get('content-type')?.includes('json')

@@ -1,0 +1,190 @@
+/* The same metrics on both layers keep the native caret on the letters. */
+.ink-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+  width: 100%;
+  --ink-size: clamp(19px, 1.75vw, 26px);
+  --pen: var(--accent, #205d80);
+}
+.trial-paper .ink-field {
+  width: min(430px, 100%);
+  --ink-size: clamp(16px, 1.4vw, 19px);
+}
+.lesson-flashcard .ink-field {
+  --ink-size: 19px;
+}
+.notebook .exercise .ink-field input[name='answer'],
+.notebook .exercise .lesson-flashcard .ink-field input,
+.trial-paper .ink-field input,
+.ink-field .ink-line {
+  font:
+    600 var(--ink-size) / 1.45 system-ui,
+    sans-serif;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  letter-spacing: 0.015em;
+  text-align: center;
+  width: 100%;
+  color: #25344a;
+  caret-color: var(--pen);
+}
+.ink-field input::placeholder {
+  font-size: min(var(--ink-size), 17px);
+  font-weight: 400;
+  letter-spacing: normal;
+  color: #6d7986;
+}
+.ink-field[data-painted='true'] input {
+  -webkit-text-fill-color: transparent;
+}
+.ink-field[data-painted='true'] input::selection {
+  background: #badff5;
+  color: transparent;
+}
+.ink-field[data-tone='revise'] input::selection {
+  background: #ffdeb7;
+}
+.ink-clip {
+  position: absolute;
+  inset: 0 calc(var(--ink-padding, 16px) + 1px);
+  overflow: hidden;
+  pointer-events: none;
+}
+.notebook .exercise .ink-field input[name='answer'],
+.notebook .exercise .lesson-flashcard .ink-field input,
+.trial-paper .ink-field input {
+  padding-inline: var(--ink-padding, 16px);
+  border-width: 1px;
+}
+.trial-paper .ink-field {
+  --ink-padding: 12px;
+}
+.ink-field .ink-line {
+  width: max-content;
+  min-width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: pre;
+  pointer-events: none;
+  user-select: none;
+}
+.ink-line > span,
+.marked-answer > span {
+  position: relative;
+}
+.ink-line > span {
+  flex: none;
+}
+.ink-line [data-ink='match'],
+.marked-answer [data-ink='match'] {
+  color: #137059;
+}
+:is(.ink-line, .marked-answer) [data-ink='slip'] {
+  color: #a62f19;
+  background: #ffdcc6;
+  box-shadow: inset 0 -2px #da573b;
+  border-radius: 4px;
+}
+:is(.ink-line, .marked-answer) [data-ink='gap']:before {
+  content: '';
+  position: absolute;
+  bottom: -0.13em;
+  left: -0.19em;
+  border: 0.19em solid transparent;
+  border-bottom-color: #c14227;
+}
+.ink-field[data-tone='revise'] {
+  --pen: #bc4326;
+}
+.ink-field[data-tone='match'] {
+  --pen: #17745a;
+}
+.notebook .study-page .exercise .ink-field[data-tone='revise'] input,
+.trial-paper .ink-field[data-tone='revise'] input {
+  border-color: #dc8353;
+  box-shadow: 0 0 0 3px #ffebd9;
+  background: #fffaf5;
+}
+.notebook .study-page .exercise .ink-field[data-tone='match'] input,
+.trial-paper .ink-field[data-tone='match'] input {
+  border-color: #44a67f;
+  box-shadow: 0 0 0 3px #d4f3e4;
+  background: #f5fff9;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ink-line > span {
+    transition:
+      color 0.16s,
+      background-color 0.16s;
+  }
+  .ink-line [data-stroke='write'] {
+    animation: ink-write 0.18s cubic-bezier(0.2, 0.85, 0.3, 1.32);
+  }
+  .ink-line [data-stroke='write'][data-ink='slip'] {
+    animation: ink-slip 0.22s ease-out;
+  }
+  .ink-line [data-stroke='write']:after,
+  .ink-line .ink-erase {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    width: max(0.32em, 100%);
+    height: 3px;
+    border-radius: 4px;
+    background: var(--pen);
+    animation: ink-glow 0.46s ease-out forwards;
+  }
+  .ink-line .ink-erase {
+    position: relative;
+    width: 0;
+    bottom: -0.65em;
+    box-shadow: 0 0 0 2px var(--pen);
+    animation: ink-lift 0.22s ease-out forwards;
+  }
+  .ink-line span .ink-erase {
+    position: absolute;
+    bottom: 0;
+  }
+  @keyframes ink-write {
+    from {
+      transform: translateY(0.18em) scale(0.86);
+      color: var(--pen);
+    }
+  }
+  @keyframes ink-slip {
+    25% {
+      transform: translateX(-0.1em) rotate(-4deg);
+    }
+    58% {
+      transform: translateX(0.08em) rotate(3deg);
+    }
+  }
+  @keyframes ink-glow {
+    from {
+      transform: scaleX(0.5);
+      opacity: 0.8;
+    }
+    to {
+      transform: scaleX(1.4);
+      opacity: 0;
+    }
+  }
+  @keyframes ink-lift {
+    to {
+      transform: translate(0.15em, -0.6em) scale(0.45);
+      opacity: 0;
+    }
+  }
+}
+@media (forced-colors: active) {
+  .ink-field[data-painted='true'] input {
+    -webkit-text-fill-color: currentColor;
+  }
+  .ink-field .ink-line {
+    display: none;
+  }
+}

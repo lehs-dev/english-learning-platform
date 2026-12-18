@@ -1,0 +1,208 @@
+import { modules, artFor } from './lessonLabels';
+import { SkillArt } from '../../shared/ui/SkillArt';
+import { useState } from 'react';
+import { useQuery, useCommand } from '../../shared/api/useQuery';
+import { useAccount } from '../../shared/api/session';
+import { Remote, Status, List } from '../../shared/ui/Remote';
+import type { Schema } from '../../shared/api/v2';
+const names = {
+  CheckIn: 'Điểm danh',
+  Lesson: 'Bài học',
+  DailyPlan: 'Hoàn tất lịch',
+  Perfect: 'Hoàn hảo',
+  DueReview: 'Ôn đúng hạn',
+  Reversal: 'Điều chỉnh',
+};
+export function Xp() {
+  const [date, set] = useState('');
+  const data = useQuery('getXp', { query: { date: date || undefined } });
+  return (
+    <section className="sheet">
+      <h2>Điểm kinh nghiệm</h2>
+      <Remote data={data}>
+        {s => (
+          <>
+            <h1>
+              {s.totalXp} XP · {s.label}
+            </h1>
+            <label>
+              Ngày nhận điểm
+              <input
+                type="date"
+                value={date || s.studyDate}
+                onChange={e => set(e.target.value)}
+              />
+            </label>
+            {s.entries.length ? (
+              s.entries.map(g => (
+                <p
+                  className="bar"
+                  key={g.eventId}
+                >
+                  {names[g.kind]}
+                  <b>
+                    {g.points > 0 ? '+' : ''}
+                    {g.points} XP
+                  </b>
+                </p>
+              ))
+            ) : (
+              <p>Ngày này chưa có điểm.</p>
+            )}
+          </>
+        )}
+      </Remote>
+    </section>
+  );
+}
+const timing = {
+  Today: 'Hôm nay',
+  Early: 'Đã học trước',
+  Overdue: 'Học bù',
+  Upcoming: 'Học trước',
+  OnTime: 'Đã xong',
+  Late: 'Đã học bù',
+  Cancelled: 'Đã thay',
+  Exempt: 'Được miễn',
+};
+export function nextTask(tasks: Schema['Task'][] = []) {
+  return tasks
+    .filter(
+      t => !t.completedAttemptId && !['Cancelled', 'Exempt'].includes(t.timing)
+    )
+    .sort((a, b) => a.sortNo - b.sortNo)[0];
+}
+export function taskLink(t: Schema['Task'], lesson?: Schema['LessonCard']) {
+  return (
+    '#/study/' +
+    t.lessonId +
+    '?task=' +
+    t.studyTaskId +
+    (lesson ? '&mode=' + lesson.defaultMode : '')
+  );
+}
+export function Task({
+  task: t,
+  next = false,
+  lesson,
+}: {
+  task: Schema['Task'];
+  next?: boolean;
+  lesson?: Schema['LessonCard'];
+}) {
+  const { can } = useAccount();
+  return (
+    <article
+      className="task-line slip"
+      data-next={next}
+    >
+      <SkillArt
+        kind={
+          t.completedAttemptId
+            ? 'Progress'
+            : lesson
+              ? artFor(lesson.module)
+              : 'Grammar'
+        }
+      />
+      <div>
+        <small>
+          {next && <strong>Tiếp theo · </strong>}
+          {lesson
+            ? modules[lesson.module]
+            : t.studyDate + ' · ' + timing[t.timing]}{' '}
+          {t.replacesTaskId && '· Bài thay thế'}
+        </small>
+        <h2>{t.title}</h2>
+      </div>
+      <small>{t.budgetMinutes} phút</small>
+      {t.completedAttemptId ? (
+        <a href={'#/attempt/' + t.completedAttemptId}>✓ Xem lại</a>
+      ) : (
+        can('study.learn') &&
+        !['Cancelled', 'Exempt'].includes(t.timing) && (
+          <a
+            className="action primary"
+            href={taskLink(t, lesson)}
+          >
+            Học ngay →
+          </a>
+        )
+      )}
+    </article>
+  );
+}
+export function Schedule() {
+  const [filter, set] = useState<Schema['TaskFilter']>(),
+    job = useCommand();
+  const day = useQuery('getDay', {}),
+    plan = day.value?.plan;
+  return (
+    <section className="sheet">
+      <div className="bar">
+        <h1>Lịch học</h1>
+        <a href="#/goals">Đổi mục tiêu</a>
+      </div>
+      <select
+        aria-label="Thời gian"
+        value={filter ?? ''}
+        onChange={e =>
+          set((e.target.value as Schema['TaskFilter']) || undefined)
+        }
+      >
+        <option value="">Tất cả</option>
+        {(['Overdue', 'Today', 'Upcoming', 'Early', 'Exempt'] as const).map(
+          k => (
+            <option
+              key={k}
+              value={k}
+            >
+              {timing[k]}
+            </option>
+          )
+        )}
+      </select>
+      <List
+        id="listTasks"
+        input={{ query: { filter } }}
+        header={s => (
+          <>
+            <p>
+              {s.completed}/{s.total} bài · {s.percent}%
+            </p>
+            {plan &&
+              plan.state === 'Active' &&
+              !filter &&
+              s.percent === 100 && (
+                <button
+                  disabled={job.busy}
+                  onClick={() =>
+                    job.run(
+                      'finishPlan',
+                      {
+                        path: { planId: plan.planId },
+                        body: { expectedStamp: plan.stamp },
+                      },
+                      () => {
+                        day.reload();
+                        job.notify('Đã kết thúc lộ trình.');
+                      }
+                    )
+                  }
+                >
+                  Xác nhận kết thúc lộ trình
+                </button>
+              )}
+          </>
+        )}
+        render={t => (
+          <Task
+            key={t.studyTaskId}
+            task={t}
+          />
+        )}
+      />
+      <Status job={job} />
+    </section>
+  );
+}

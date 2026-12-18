@@ -1,0 +1,330 @@
+.trial-guide {
+  width: 100%;
+  margin-top: 10px;
+}
+.trial-guide > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+.trial-guide button,
+.trial-paper .trial-toggle {
+  border: 1px solid #c6d8e5;
+  color: #255d80;
+  background: #f0f7fb;
+  border-radius: 10px;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+.trial-paper .trial-toggle {
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  font-weight: 650;
+  padding-bottom: 0;
+}
+.trial-guide button {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  transition:
+    background 0.18s,
+    transform 0.18s;
+}
+.trial-guide button:hover,
+.trial-guide button[aria-pressed='true'] {
+  border-color: #518eb4;
+  transform: translateY(-2px);
+  box-shadow: 0 3px 0 #8dbddb;
+}
+.trial-guide button[data-status='match'] {
+  background: #def4e5;
+  border-color: #5b9f80;
+  color: #235542;
+}
+.trial-guide button[data-status='revise'] {
+  background: #ffede2;
+  border-color: #d67c52;
+  color: #972b16;
+}
+.trial-guide i {
+  position: absolute;
+  right: 2px;
+  top: -8px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  width: 16px;
+  line-height: 14px;
+  font-weight: bold;
+  font-style: normal;
+  background: white;
+}
+.trial-guide b {
+  font-size: 19px;
+}
+.trial-guide > p {
+  max-width: 42ch;
+  margin: 13px auto 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4a5364;
+}
+.trial-progress i {
+  transition: width 0.25s;
+}
+.trial-paper input:focus {
+  outline: none;
+  border-color: #255b88;
+  box-shadow: 0 2px 0 #afd5e8;
+}
+.trial-feedback {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.trial-notebook {
+  min-width: 0;
+}
+.trial-actions button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+@media (max-width: 600px) {
+  .trial-paper input {
+    font-size: 16px;
+  }
+  .trial-guide button {
+    padding: 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trial-guide button,
+  .trial-progress i {
+    transition: none;
+  }
+}
+.trial-notebook > .skill-art {
+  position: absolute;
+  width: 96px;
+  right: 27px;
+  top: -37px;
+  transform: rotate(6deg);
+}
+.trial-notebook kbd {
+  font: 600 11px system-ui;
+  border: 1px solid #b4c7d4;
+  box-shadow: 0 2px #bdcdd7;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: white;
+  color: #345075;
+  margin-left: 4px;
+}
+.trial-paper input {
+  border: 1px solid #b7c7ce;
+  border-radius: 12px;
+  font-size: 17px;
+  width: min(430px, 100%);
+  background: white;
+}
+.trial-feedback[data-feedback='retry'] {
+  color: #883826;
+}
+.trial-feedback[data-feedback='correct'] {
+  color: #185d4a;
+}
+.trial-actions button {
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.trial-actions button:enabled:hover {
+  box-shadow: 0 2px 0 #649ba6;
+}
+.trial-paper .trial-language {
+  color: #516569;
+  font-size: 11px;
+}
+.trial-guide > p b {
+  font-size: inherit;
+}
+@media (max-width: 660px) {
+  .trial-notebook > .skill-art {
+    width: 74px;
+    top: -28px;
+  }
+  .trial-notebook kbd {
+    display: none;
+  }
+  .trial-notebook {
+    padding: 20px 10px 12px 16px;
+  }
+  .trial-actions {
+    gap: 5px;
+  }
+  .trial-actions button {
+    padding: 6px;
+    font-size: 12px;
+    min-height: 42px;
+  }
+  .trial-paper {
+    padding: 16px 10px;
+  }
+  .trial-guide button small {
+    font-size: 10px;
+  }
+  .trial-heading small {
+    font-size: 11px;
+  }
+}
+.trial-notebook:has([data-feedback='correct']) .trial-paper input {
+  color: #1d624c;
+  border-color: #409b75;
+  background: #f3fcf5;
+  box-shadow: 0 0 0 3px #dff2e7;
+}
+.trial-notebook:has([data-feedback='retry']) .trial-paper input {
+  color: #833e22;
+  border-color: #cc7b52;
+  background: #fff8f3;
+  box-shadow: 0 0 0 3px #fbe7da;
+}
+.trial-notebook:has([data-feedback='correct']) .trial-submit {
+  background: #146954;
+  border-color: #146954;
+}
+.trial-notebook:has([data-feedback='correct']) .trial-progress i {
+  background: #289975;
+}
+.trial-notebook .trial-end {
+  padding: 32px 20px;
+}
+.trial-end .skill-art {
+  width: 124px;
+}
+.trial-end p {
+  font-weight: 600;
+  color: #325c54;
+}
+.trial-notebook .trial-feedback .study-diff {
+  margin-top: 9px;
+}
+.trial-paper .trial-guide button[data-status='partial'] {
+  border-color: #dbac49;
+  background: #fff7dc;
+  color: #765014;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .estudy-landing .highlight-estudy {
+    background-repeat: no-repeat;
+    animation: ink-sweep 0.46s 0.25s cubic-bezier(0.25, 0.7, 0.23, 1) backwards;
+  }
+  @keyframes ink-sweep {
+    from {
+      background-size: 0% 100%;
+    }
+    to {
+      background-size: 100% 100%;
+    }
+  }
+  .trial-notebook > .skill-art {
+    animation: train-arrive 0.66s 0.12s cubic-bezier(0.2, 0.8, 0.22, 1)
+      backwards;
+  }
+  @keyframes train-arrive {
+    from {
+      opacity: 0;
+      transform: translate(-38px, -4px) rotate(1deg);
+    }
+    65% {
+      opacity: 1;
+      transform: translate(3px, 0) rotate(7deg);
+    }
+  }
+  .trial-notebook .trial-paper,
+  .trial-notebook .trial-end {
+    animation: trial-in 0.28s cubic-bezier(0.19, 0.86, 0.3, 1);
+  }
+  @keyframes trial-in {
+    from {
+      transform: translateX(9px);
+      opacity: 0.45;
+    }
+  }
+  .trial-guide button[data-status='match'] i {
+    animation: trial-check 0.27s cubic-bezier(0.15, 0.8, 0.32, 1.5);
+  }
+  @keyframes trial-check {
+    from {
+      transform: scale(0.4) rotate(-22deg);
+      opacity: 0.15;
+    }
+  }
+  .trial-guide button[data-status='revise'] i {
+    animation: trial-revise 0.2s ease-out;
+  }
+  .trial-notebook:has([data-feedback='retry']) .trial-paper .ink-field {
+    animation: trial-revise 0.26s ease-out;
+  }
+  @keyframes trial-revise {
+    25% {
+      transform: translateX(-4px);
+    }
+    60% {
+      transform: translateX(3px);
+    }
+  }
+  .trial-notebook
+    .trial-feedback[data-feedback]:not([data-feedback=''])
+    > :is(strong, .try-again),
+  .trial-notebook .study-diff,
+  .trial-notebook .trial-feedback p {
+    animation: response-in 0.21s ease-out;
+  }
+  @keyframes response-in {
+    from {
+      transform: translateY(4px);
+      opacity: 0.25;
+    }
+  }
+  .trial-notebook:has([data-feedback='correct']) > .skill-art .skill-drawing {
+    animation: train-step 0.48s ease-out;
+  }
+  @keyframes train-step {
+    28% {
+      transform: translateX(-7px);
+    }
+    64% {
+      transform: translateX(5px);
+    }
+  }
+  .trial-end .skill-art {
+    transform-origin: 50% 85%;
+    animation: award-in 0.48s cubic-bezier(0.18, 0.88, 0.27, 1.26);
+  }
+  @keyframes award-in {
+    from {
+      transform: rotate(-12deg) scale(0.61);
+      opacity: 0;
+    }
+  }
+  .trial-actions button,
+  .trial-paper input {
+    transition:
+      background-color 0.18s,
+      box-shadow 0.18s,
+      border-color 0.18s,
+      transform 0.18s;
+  }
+  .trial-actions .trial-submit:enabled:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      0 3px #194d48,
+      0 6px 12px -5px #23695b80;
+  }
+  .trial-actions .trial-submit:enabled:active {
+    transform: translateY(1px);
+    box-shadow: none;
+  }
+}
