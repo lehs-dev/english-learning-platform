@@ -83,7 +83,8 @@ try {
   vite = await createServer({
     mode: 'development',
     server: {
-      watch: null,
+      hmr: false,
+      watch: { ignored: ['**/*'] },
       host,
       port: 5198,
       strictPort: true,

@@ -819,7 +819,34 @@ function Roster({ classId }: { classId: string }) {
       key={rev}
     >
       <Status job={job} />
-      {removed && (
+      {import.meta.env.MODE !== 'mock' && (
+        <section className="paper">
+          <h2>Học viên đã loại</h2>
+          <List
+            id="listRemovedLearners"
+            input={{ path: { classId } }}
+            empty="Chưa có học viên bị loại."
+            render={r => (
+              <div
+                className="bar"
+                key={r.learnerId}
+              >
+                <b>{r.displayName}</b>
+                <button
+                  disabled={job.busy}
+                  onClick={() => decide(r.learnerId, r.stamp, 'AllowRejoin')}
+                >
+                  Cho phép ghi danh lại
+                </button>
+              </div>
+            )}
+          />
+          <small>
+            Học viên cần ghi danh lại để tiếp tục từ tiến độ đã lưu.
+          </small>
+        </section>
+      )}
+      {import.meta.env.MODE === 'mock' && removed && (
         <button
           onClick={() =>
             decide(removed.learnerId, removed.stamp, 'AllowRejoin')

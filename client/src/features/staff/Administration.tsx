@@ -345,6 +345,30 @@ const reviewLabels: Record<Schema['ReviewState'], string> = {
   Approved: 'Đã duyệt',
   Returned: 'Yêu cầu sửa',
 };
+function ReviewProfile({ classId }: { classId: string }) {
+  const details = useQuery('getClassReviewDetail', { path: { classId } });
+  return (
+    <Remote data={details}>
+      {d => (
+        <div className="paper sky">
+          <h3>{d.title}</h3>
+          <p>
+            {d.teacherName} · {d.topicName} · {d.minLevel} → {d.maxLevel}
+          </p>
+          <p>{d.description}</p>
+          <small>
+            {d.lessons} bài ·{' '}
+            {d.joinMode === 'Direct'
+              ? 'Vào trực tiếp'
+              : d.joinMode === 'Code'
+                ? 'Cần mã lớp'
+                : 'Cần duyệt'}
+          </small>
+        </div>
+      )}
+    </Remote>
+  );
+}
 function Approvals({ teachers }: { teachers: boolean }) {
   const { can } = useAccount();
   const job = useCommand(),
@@ -552,6 +576,9 @@ function Approvals({ teachers }: { teachers: boolean }) {
                     {reviewLabels[r.outcome]}
                   </span>
                 </div>
+                {import.meta.env.MODE !== 'mock' && (
+                  <ReviewProfile classId={r.classId} />
+                )}
                 {r.reason && <p>{r.reason}</p>}
                 {adminPages(can).classroom && (
                   <a href={'#/classroom/' + r.classId}>Xem bài trong lớp →</a>

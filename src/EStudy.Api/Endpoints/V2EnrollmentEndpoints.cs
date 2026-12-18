@@ -497,14 +497,45 @@ internal static class V2EnrollmentEndpoints
         V2Call.Map(api, "listClassLearners", c => Roster(c, false));
     }
 
-    private static async Task<object?> Roster(V2Call c, bool pending)
+    internal static void MapReviewTools(RouteGroupBuilder api)
+    {
+        V2Call.Map(api, "listRemovedLearners", c => Roster(c, false, true));
+        V2Call.Map(api, "getClassReviewDetail", async c =>
+        {
+            var row = await Load(c);
+            var d = await Details(c, row, true);
+            return new[]
+            {
+                "title",
+                "teacherName",
+                "description",
+                "topicName",
+                "minLevel",
+                "maxLevel",
+                "joinMode",
+                "lessons",
+            }.ToDictionary(k => k, k => d[k]);
+        });
+    }
+
+    private static async Task<object?> Roster(
+        V2Call c,
+        bool pending,
+        bool removed = false
+    )
     {
         await Load(c, true);
         await D(c).RosterAsync(c.Actor, Id(c), c.Ct);
         var items = new List<object>();
         foreach (
             var row in (await Q(c).AdmissionsAsync(null, Id(c), c.Ct)).Where(
-                x => x.State == (pending ? "Pending" : "Active")
+                x =>
+                    x.State
+                    == (
+                        removed ? "Removed"
+                        : pending ? "Pending"
+                        : "Active"
+                    )
             )
         )
         {
@@ -519,7 +550,16 @@ internal static class V2EnrollmentEndpoints
                 )
             )
                 continue;
-            if (pending)
+            if (removed)
+                items.Add(
+                    new
+                    {
+                        row.LearnerId,
+                        p.DisplayName,
+                        row.Stamp,
+                    }
+                );
+            else if (pending)
                 items.Add(
                     new
                     {

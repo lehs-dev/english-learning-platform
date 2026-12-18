@@ -11,6 +11,25 @@ export async function firstLesson({
   letters,
   seen,
 }) {
+  const extra = async (ctx, path, data, status = 200) => {
+    const url = origin + '/api/v3/' + path;
+    const token = (
+      await (await ctx.request.get(origin + '/api/v2/auth/csrf')).json()
+    ).token;
+    const r =
+      data === undefined
+        ? await ctx.request.get(url)
+        : await ctx.request.post(url, {
+            data,
+            headers: { 'X-CSRF-TOKEN': token, 'Idempotency-Key': randomUUID() },
+          });
+    assert.equal(
+      r.status(),
+      status,
+      path + ' ' + (await r.text()).slice(0, 150)
+    );
+    return r.json();
+  };
   const violations = [];
   const admin = await browser.newContext(),
     other = await browser.newContext();
@@ -775,6 +794,16 @@ export async function firstLesson({
     201
   );
   const pc = 'teacher/classes/' + info.classId;
+  assert.equal(
+    (await extra(admin, 'admin/classes/' + info.classId + '/profile')).title,
+    info.title
+  );
+  await extra(
+    page,
+    'admin/classes/' + info.classId + '/profile',
+    undefined,
+    403
+  );
   const review = await teach(
     pc + '/submissions',
     { expectedStamp: info.stamp },
@@ -947,6 +976,10 @@ export async function firstLesson({
     reason: 'Pause access',
   });
   await learn(session, undefined, 404);
+  assert.equal(
+    (await extra(teacher, pc + '/removed')).items[0].stamp,
+    removed.stamp
+  );
   await teach(decisions, {
     action: 'AllowRejoin',
     expectedStamp: removed.stamp,

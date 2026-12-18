@@ -1,5 +1,21 @@
 // Generated from EStudy.Api.v3.json. Do not edit.
 export interface paths {
+  '/api/v3/admin/classes/{classId}/profile': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['getClassReviewDetail'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v3/me/setup': {
     parameters: {
       query?: never;
@@ -32,6 +48,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v3/teacher/classes/{classId}/removed': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['listRemovedLearners'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -44,6 +76,44 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  getClassReviewDetail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        classId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            description: string;
+            joinMode: string;
+            lessons: number;
+            maxLevel: string;
+            minLevel: string;
+            teacherName: string;
+            title: string;
+            topicName: string;
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
   getLearningSetup: {
     parameters: {
       query?: never;
@@ -185,6 +255,44 @@ export interface operations {
         content: {
           'application/json': {
             saved: boolean;
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listRemovedLearners: {
+    parameters: {
+      query?: {
+        cursor?: string;
+      };
+      header?: never;
+      path: {
+        classId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: {
+              displayName: string;
+              learnerId: string;
+              stamp: string;
+            }[];
+            nextCursor: string | null;
           };
         };
       };
