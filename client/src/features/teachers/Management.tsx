@@ -194,7 +194,13 @@ export function Teaching({
                     classId={current?.classId}
                   />
                   {current ? (
-                    <LessonDiscussions classId={current.classId} />
+                    ['Open', 'Closed'].includes(current.effectiveState) ? (
+                      <LessonDiscussions classId={current.classId} />
+                    ) : (
+                      <p>
+                        Thảo luận không khả dụng ở trạng thái hiện tại của lớp.
+                      </p>
+                    )
                   ) : (
                     <section className="paper sky">
                       <h2>Trao đổi theo lớp</h2>
@@ -519,6 +525,12 @@ function ClassForm({
   const job = useCommand();
   return (
     <form
+      onInput={e => {
+        e.currentTarget.querySelector('textarea')?.setCustomValidity('');
+        e.currentTarget
+          .querySelector<HTMLSelectElement>('select[name=max]')
+          ?.setCustomValidity('');
+      }}
       onSubmit={e => {
         const get = fields(e),
           body = {
@@ -530,6 +542,17 @@ function ClassForm({
             joinMode: get('mode') as Schema['JoinMode'],
           };
         const form = e.currentTarget;
+        const description = form.querySelector('textarea')!;
+        const max = form.querySelector<HTMLSelectElement>('select[name=max]')!;
+        description.setCustomValidity(
+          body.description.trim() ? '' : 'Hãy nhập giới thiệu lớp.'
+        );
+        max.setCustomValidity(
+          levels.indexOf(body.maxLevel) < levels.indexOf(body.minLevel)
+            ? 'Trình độ kết thúc phải từ ' + body.minLevel + ' trở lên.'
+            : ''
+        );
+        if (!form.reportValidity()) return;
         if (c)
           job.run(
             'patchClass',
@@ -551,6 +574,8 @@ function ClassForm({
         <input
           required
           name="title"
+          maxLength={180}
+          pattern=".*\S.*"
           defaultValue={c?.title}
         />
       </label>
@@ -558,6 +583,8 @@ function ClassForm({
         Giới thiệu
         <textarea
           name="description"
+          required
+          maxLength={1200}
           defaultValue={c?.description}
         />
       </label>
@@ -624,6 +651,8 @@ function Course({
   const path = { classId: c.classId },
     body = { expectedStamp: c.stamp },
     manage = can('class.manage.own'),
+    editable =
+      manage && !['Hidden', 'Archived', 'Pending'].includes(c.effectiveState),
     open = ['Open', 'Closed'].includes(c.effectiveState);
   const studio = can('lesson.edit.own') || can('lesson.publish.own');
   useVisibleRefresh(
@@ -650,7 +679,7 @@ function Course({
         >
           Tổng quan
         </a>
-        {manage && (
+        {editable && (
           <a
             href={root + '/edit'}
             aria-current={tab === 'edit' ? 'page' : undefined}
@@ -671,7 +700,7 @@ function Course({
       </Heading>
       {tab === 'studio' && studio ? (
         <Studio course={c} />
-      ) : tab === 'edit' && manage ? (
+      ) : tab === 'edit' && editable ? (
         <section className="paper taped">
           <h2>Chỉnh sửa lớp học</h2>
           <ClassForm
@@ -806,18 +835,20 @@ function Course({
                   Lưu trữ
                 </button>
               )}
-              {manage && c.joinMode === 'Code' && (
-                <button
-                  onClick={() =>
-                    job.run('issueClassCode', { path, body }, r => {
-                      alert('Mã vào lớp · ' + r.code);
-                      reload();
-                    })
-                  }
-                >
-                  Cấp mã mới
-                </button>
-              )}
+              {manage &&
+                !['Hidden', 'Archived'].includes(c.effectiveState) &&
+                c.joinMode === 'Code' && (
+                  <button
+                    onClick={() =>
+                      job.run('issueClassCode', { path, body }, r => {
+                        alert('Mã vào lớp · ' + r.code);
+                        reload();
+                      })
+                    }
+                  >
+                    Cấp mã mới
+                  </button>
+                )}
             </div>
           </section>
           {open && <LessonDiscussions classId={c.classId} />}

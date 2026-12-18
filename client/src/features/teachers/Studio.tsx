@@ -106,13 +106,17 @@ export function Studio({
     editor = useRef<HTMLDivElement>(null),
     [blockedRevision, refreshList] = useState(0),
     [rev, refresh] = useState(0);
-  const edit = can(
-      course
-        ? 'lesson.edit.own'
-        : classId
-          ? 'lesson.edit.all'
-          : 'selfstudy.edit'
-    ),
+  const readOnlyClass =
+    !!course && ['Archived', 'Hidden'].includes(course.effectiveState);
+  const edit =
+      !readOnlyClass &&
+      can(
+        course
+          ? 'lesson.edit.own'
+          : classId
+            ? 'lesson.edit.all'
+            : 'selfstudy.edit'
+      ),
     publish = can(
       course
         ? 'lesson.publish.own'
@@ -207,6 +211,9 @@ export function Studio({
         )}
       </header>
       <Status job={job} />
+      {readOnlyClass && (
+        <p>Lớp đã ẩn hoặc lưu trữ. Bạn chỉ có thể xem lại học liệu.</p>
+      )}
       {selected && (
         <div
           className="studio-editor"
@@ -215,8 +222,9 @@ export function Studio({
           <Editor
             key={selected.lessonId + ':' + rev}
             lesson={selected}
-            edit={edit}
+            edit={edit && (!course || selected.visibility === 'Active')}
             publish={
+              (!course || selected.visibility === 'Active') &&
               publish &&
               (!course || ['Open', 'Closed'].includes(course.effectiveState))
             }
@@ -379,7 +387,10 @@ export function Studio({
                 </button>
               ))}
             {classId &&
-              (course || can('comment.moderate.all')) &&
+              l.visibility === 'Active' &&
+              (course
+                ? ['Open', 'Closed'].includes(course.effectiveState)
+                : can('comment.moderate.all')) &&
               l.liveVersionId && (
                 <a href={'#/comments/' + classId + '/' + l.lessonId}>
                   Thảo luận
@@ -870,14 +881,19 @@ function BlockEditor({
   if (b.kind === 'Document') {
     const format = (prefix: string, end = '') => {
       const el = ref.current!;
-      el.setRangeText(
-        prefix + el.value.slice(el.selectionStart, el.selectionEnd) + end,
-        el.selectionStart,
-        el.selectionEnd,
-        'select'
-      );
+      const { selectionStart: start, selectionEnd: stop, value } = el;
+      const selected = value.slice(start, stop);
+      const lineBreak =
+        !end && start > 0 && value[start - 1] !== '\n' ? '\n' : '';
+      const text =
+        prefix === '- ' ? selected.replace(/\n(?=.)/g, '\n- ') : selected;
+      const before = lineBreak + prefix;
+      el.setRangeText(before + text + end, start, stop, 'end');
       change({ ...b, markdown: el.value });
       el.focus();
+      // With no selection the next keystroke belongs inside the formatting.
+      const cursor = start + before.length + text.length;
+      el.setSelectionRange(cursor, cursor);
     };
     return (
       <>
