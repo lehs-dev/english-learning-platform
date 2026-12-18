@@ -135,7 +135,10 @@ internal static class V2StudioEndpoints
                         c.Ref("extendsPathId"),
                         c.Optional("accent")
                     ),
-                    c.Ct
+                    c.Ct,
+                    c.IfMatch == null
+                        ? null
+                        : Convert.FromBase64String(c.IfMatch.Trim('"'))
                 );
             c.Status = 201;
             if (path.Kind == "Vocabulary")

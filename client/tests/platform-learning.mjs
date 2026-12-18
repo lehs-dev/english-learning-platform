@@ -198,6 +198,9 @@ export async function firstLesson({
     },
     201
   );
+  const inbox = await extra(admin, 'admin/path-drafts');
+  assert.equal(inbox.items[0].pathId, path.pathId);
+  assert.equal(inbox.items[0].groups[0].items[0].lessonId, lessonId);
   await staff('admin/paths/' + path.pathId + '/publish', {
     pathKey: path.pathKey,
     expectedStamp: path.stamp,

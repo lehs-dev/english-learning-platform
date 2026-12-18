@@ -25,11 +25,13 @@ type Body<O extends Operation> = V2Operations[O] extends {
       ? { body: Omit<F, 'file'> & { file: File } }
       : never
   : { body?: never };
-type Match<O extends Operation> = V2Operations[O]['parameters'] extends {
-  header: { 'If-Match': string };
-}
-  ? { stamp: string }
-  : { stamp?: never };
+type Match<O extends Operation> = O extends 'createPathVersion'
+  ? { stamp?: string }
+  : V2Operations[O]['parameters'] extends {
+        header: { 'If-Match': string };
+      }
+    ? { stamp: string }
+    : { stamp?: never };
 export type Input<O extends Operation> = Param<O, 'path'> &
   Param<O, 'query'> &
   Body<O> &

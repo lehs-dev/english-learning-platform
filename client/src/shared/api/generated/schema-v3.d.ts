@@ -16,6 +16,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v3/admin/editorial-topics': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['listEditorialTopics'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v3/admin/path-drafts': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['listPathDrafts'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v3/me/setup': {
     parameters: {
       query?: never;
@@ -102,6 +134,99 @@ export interface operations {
             teacherName: string;
             title: string;
             topicName: string;
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listEditorialTopics: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: {
+              title: string;
+              topicId: string;
+            }[];
+          };
+        };
+      };
+      /** @description Problem details */
+      default: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+    };
+  };
+  listPathDrafts: {
+    parameters: {
+      query?: {
+        cursor?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Success */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            items: {
+              accent: string | null;
+              code: string;
+              extendsPathId: string | null;
+              groups: {
+                cefr: string | null;
+                items: {
+                  dayHint: number | null;
+                  lessonId: string;
+                }[];
+                skill: string | null;
+                title: string;
+                topicId: string | null;
+              }[];
+              kind: string;
+              maxLevel: string;
+              minLevel: string;
+              pathId: string;
+              pathKey: string;
+              stamp: string;
+              title: string;
+              topicId: string | null;
+              versionNo: number;
+              vocabulary: {
+                lessonIds: string[];
+                level: string;
+                topicIds: string[];
+                wordId: string;
+              }[];
+            }[];
+            nextCursor: string | null;
           };
         };
       };

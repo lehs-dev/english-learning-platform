@@ -4,6 +4,7 @@ namespace EStudy.Application.Catalog;
 
 public interface ILearningPathStore
 {
+    Task<List<LearningPathVersion>> DraftsAsync(CancellationToken ct);
     Task<LearningPathVersion?> LatestAsync(Guid key, CancellationToken ct);
     Task<LearningPathVersion?> LiveAsync(Guid key, CancellationToken ct);
     Task<LearningPathVersion?> FindAsync(

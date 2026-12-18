@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { fields, Remote, Status, List } from '../../shared/ui/Remote';
 import { useAccount } from '../../shared/api/session';
-import type { Schema } from '../../shared/api/v2';
+import type { Schema, Result } from '../../shared/api/v2';
 import { levels } from '../learner/Library';
 const ids = (s: string) => s.split(/[,\s]+/).filter(Boolean);
 function Level({
@@ -286,8 +286,8 @@ const skills: Record<Schema['Skill'], string> = {
   Video: 'Video',
   Mixed: 'Tổng hợp',
 };
-function GroupLessons({ name }: { name: string }) {
-  const [text, set] = useState('');
+function GroupLessons({ name, initial }: { name: string; initial?: string }) {
+  const [text, set] = useState(initial ?? '');
   const [selecting, show] = useState(false);
   const [q, search] = useState('');
   const selected = ids(text);
@@ -368,11 +368,120 @@ export function Publishing() {
     [path, set] = useState<Schema['PathVersion']>(),
     [groups, arrange] = useState(['first']),
     [kind, choose] = useState<Schema['PathKind']>('Level');
+  const real = import.meta.env.MODE !== 'mock';
+  const [selected, open] =
+    useState<Result<'listPathDrafts'>['items'][number]>();
+  const [revision, reload] = useState(0);
+  const topics = useQuery(
+    'listEditorialTopics',
+    real && can('selfstudy.edit') ? {} : null
+  );
+  const selectedGroup = (key: string) => selected?.groups[Number(key)];
+  function saved(row: Schema['PathVersion']) {
+    set(row);
+    reload(x => x + 1);
+    open(undefined);
+    arrange(['first']);
+    choose('Level');
+  }
   return (
     <>
       <Status job={job} />
+      {real && (
+        <section className="paper graph">
+          <h2>Bản nháp lộ trình</h2>
+          <List
+            key={revision}
+            id="listPathDrafts"
+            input={{}}
+            empty="Chưa có bản nháp."
+            render={d => (
+              <article
+                className="slip"
+                key={d.pathId}
+              >
+                <div className="bar">
+                  <b>
+                    {d.title} · {d.minLevel} → {d.maxLevel}
+                  </b>
+                  <small>
+                    Bản {d.versionNo} · {d.groups.length} nhóm
+                  </small>
+                  {can('selfstudy.edit') && (
+                    <button
+                      onClick={() => {
+                        open(d);
+                        choose(d.kind as Schema['PathKind']);
+                        arrange(d.groups.map((_, i) => String(i)));
+                      }}
+                    >
+                      Sửa bản nháp
+                    </button>
+                  )}
+                  {can('selfstudy.publish') && (
+                    <button
+                      disabled={job.busy}
+                      className="primary"
+                      onClick={() => {
+                        if (confirm('Xuất bản ' + d.title + '?'))
+                          job.run(
+                            'publishPath',
+                            {
+                              path: { pathId: d.pathId },
+                              body: {
+                                pathKey: d.pathKey,
+                                expectedStamp: d.stamp,
+                              },
+                            },
+                            saved
+                          );
+                      }}
+                    >
+                      Xuất bản
+                    </button>
+                  )}
+                </div>
+                <details>
+                  <summary>Nội dung bản nháp</summary>
+                  {d.groups.map((g, i) => (
+                    <p key={i}>
+                      {i + 1}. {g.title} · {g.cefr} ·{' '}
+                      {g.items.map(r => '#' + r.lessonId).join(', ')}
+                    </p>
+                  ))}
+                </details>
+              </article>
+            )}
+          />
+        </section>
+      )}
+      {selected && (
+        <div className="bar">
+          <h2>Đang sửa {selected.title}</h2>
+          <button
+            onClick={() => {
+              open(undefined);
+              arrange(['first']);
+              choose('Level');
+            }}
+          >
+            Tạo mới
+          </button>
+        </div>
+      )}
+      <datalist id="editorial-topics">
+        {topics.value?.items.map(t => (
+          <option
+            value={t.topicId}
+            key={t.topicId}
+          >
+            {t.title}
+          </option>
+        ))}
+      </datalist>
       {can('selfstudy.edit') && (
         <form
+          key={selected?.pathId ?? revision}
           onSubmit={e => {
             const get = fields(e);
             const vocabularyItems =
@@ -395,6 +504,7 @@ export function Publishing() {
             job.run(
               'createPathVersion',
               {
+                stamp: selected?.stamp,
                 body: {
                   title: get('title'),
                   code: get('code'),
@@ -415,12 +525,16 @@ export function Publishing() {
                     topicId: get('topic-' + key) || undefined,
                     items: ids(get('lessons-' + key)).map(lessonId => ({
                       lessonId,
+                      dayHint:
+                        selectedGroup(key)?.items.find(
+                          r => r.lessonId === lessonId
+                        )?.dayHint ?? undefined,
                     })),
                   })),
                   vocabularyItems,
                 },
               },
-              set
+              saved
             );
           }}
         >
@@ -428,6 +542,7 @@ export function Publishing() {
             Tên lộ trình
             <input
               name="title"
+              defaultValue={selected?.title ?? undefined}
               required
             />
           </label>
@@ -435,12 +550,16 @@ export function Publishing() {
             Mã lộ trình
             <input
               name="code"
+              defaultValue={selected?.code ?? undefined}
               required
             />
           </label>
           <label>
             Khóa lộ trình cũ nếu tạo phiên bản mới
-            <input name="key" />
+            <input
+              name="key"
+              defaultValue={selected?.pathKey ?? undefined}
+            />
           </label>
           <select
             aria-label="Loại lộ trình"
@@ -477,12 +596,13 @@ export function Publishing() {
           <div className="bar">
             <Level
               name="min"
+              value={selected?.minLevel ?? undefined}
               label="Từ"
             />
             <Level
               name="max"
               label="Đến"
-              value="B1"
+              value={selected?.maxLevel ?? 'B1'}
             />
           </div>
           <div className="bar">
@@ -490,6 +610,8 @@ export function Publishing() {
               Mã chủ đề (nếu có)
               <input
                 name="topic"
+                list="editorial-topics"
+                defaultValue={selected?.topicId ?? undefined}
                 pattern="[1-9][0-9]{0,18}"
               />
             </label>
@@ -497,12 +619,16 @@ export function Publishing() {
               Mở rộng từ lộ trình (nếu có)
               <input
                 name="extends"
+                defaultValue={selected?.extendsPathId ?? undefined}
                 pattern="[1-9][0-9]{0,18}"
               />
             </label>
             <label>
               Giọng đọc
-              <select name="accent">
+              <select
+                name="accent"
+                defaultValue={selected?.accent ?? undefined}
+              >
                 <option value="">Không giới hạn</option>
                 <option value="US">Anh – Mỹ</option>
                 <option value="UK">Anh – Anh</option>
@@ -543,12 +669,16 @@ export function Publishing() {
                 <input
                   required
                   name={'group-' + key}
+                  defaultValue={selectedGroup(key)?.title ?? undefined}
                 />
               </label>
               <div className="bar">
                 <label>
                   Trình độ
-                  <select name={'level-' + key}>
+                  <select
+                    name={'level-' + key}
+                    defaultValue={selectedGroup(key)?.cefr ?? undefined}
+                  >
                     <option value="">Tất cả</option>
                     {levels.map(l => (
                       <option key={l}>{l}</option>
@@ -557,7 +687,10 @@ export function Publishing() {
                 </label>
                 <label>
                   Kỹ năng
-                  <select name={'skill-' + key}>
+                  <select
+                    name={'skill-' + key}
+                    defaultValue={selectedGroup(key)?.skill ?? undefined}
+                  >
                     <option value="">Tất cả</option>
                     {Object.entries(skills).map(([k, v]) => (
                       <option
@@ -573,11 +706,18 @@ export function Publishing() {
                   Mã chủ đề của nhóm
                   <input
                     name={'topic-' + key}
+                    list="editorial-topics"
+                    defaultValue={selectedGroup(key)?.topicId ?? undefined}
                     pattern="[1-9][0-9]{0,18}"
                   />
                 </label>
               </div>
-              <GroupLessons name={'lessons-' + key} />
+              <GroupLessons
+                initial={selectedGroup(key)
+                  ?.items.map(i => i.lessonId)
+                  .join(', ')}
+                name={'lessons-' + key}
+              />
             </section>
           ))}
           <button
@@ -591,6 +731,16 @@ export function Publishing() {
               Mỗi dòng một mục đã duyệt · mã từ | cấp | mã chủ đề | mã bài
               <textarea
                 name="items"
+                defaultValue={selected?.vocabulary
+                  .map(v =>
+                    [
+                      v.wordId,
+                      v.level,
+                      v.topicIds.join(','),
+                      v.lessonIds.join(','),
+                    ].join(' | ')
+                  )
+                  .join('\n')}
                 required
               />
             </label>
@@ -610,10 +760,17 @@ export function Publishing() {
             }[path.state]
           }
           <br />
-          Mã phiên bản #{path.pathId} · Khóa {path.pathKey} · Stamp {path.stamp}
+          {real ? (
+            'Danh sách đã cập nhật.'
+          ) : (
+            <>
+              Mã phiên bản #{path.pathId} · Khóa {path.pathKey} · Stamp{' '}
+              {path.stamp}
+            </>
+          )}
         </p>
       )}
-      {can('selfstudy.publish') && path?.state !== 'Live' && (
+      {!real && can('selfstudy.publish') && path?.state !== 'Live' && (
         <form
           key={path?.stamp}
           onSubmit={e => {
@@ -624,7 +781,7 @@ export function Publishing() {
                 path: { pathId: get('id') },
                 body: { pathKey: get('key'), expectedStamp: get('stamp') },
               },
-              set
+              saved
             );
           }}
         >

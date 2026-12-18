@@ -8,6 +8,7 @@ internal static class LearningEndpoints
     internal static void Map(RouteGroupBuilder api)
     {
         V2EnrollmentEndpoints.MapReviewTools(api);
+        EditorialEndpoints.Map(api);
         V2Call.Map(api, "getStudySettings", async c =>
         {
             var p = await c.Get<AccountService>()
