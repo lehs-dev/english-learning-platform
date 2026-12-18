@@ -64,9 +64,18 @@ internal static class V2AttemptEndpoints
                 v.Mode,
                 v.Intent,
                 retryOfId = Str(v.RetryOfId),
-                enrollmentId = (string?)null,
+                enrollmentId = Str(
+                    await c.Get<EStudy.Application.Classroom.IEnrollmentQueries>()
+                        .AttemptEnrollmentAsync(
+                            c.Actor,
+                            v.Attempt.AttemptId,
+                            c.Ct
+                        )
+                ),
                 studyTaskId = Str(v.StudyTaskId),
-                v.CompletionRule,
+                completionRule = v.CompletionRule == "SelfPaced"
+                    ? "Manual"
+                    : v.CompletionRule,
                 countsForStudy = v.CountsForStudy && v.Intent != "Practice",
                 endedAt = Utc(v.EndedAt),
                 blocks = v.Blocks.Select(b => new
@@ -75,9 +84,9 @@ internal static class V2AttemptEndpoints
                     b.SortNo,
                     b.Kind,
                     b.Required,
-                    b.TextEn,
+                    textEn = b.Kind == "Document" ? null : b.TextEn,
                     b.TextVi,
-                    markdown = b.Kind == "Text" ? b.TextEn : null,
+                    markdown = b.Kind == "Document" ? b.TextEn : null,
                     assetId = Str(b.AssetId),
                     senseId = Str(b.SenseId),
                     soundId = Str(b.SoundId),
@@ -159,7 +168,7 @@ internal static class V2AttemptEndpoints
                     .Select(r => new
                     {
                         lessonId = Str(r.LessonId),
-                        enrollmentId = (string?)null,
+                        enrollmentId = Str(r.EnrollmentId),
                         firstCompletedAt = Utc(r.FirstCompletedAt),
                         lastAttemptId = Str(r.LastAttemptId),
                         lastActivityAt = Utc(r.LastActivityAt),
@@ -227,7 +236,7 @@ internal static class V2AttemptEndpoints
             r.ScorePct,
             r.XpAwarded,
             feedback = kind == "Reveal" ? null : r.Feedback,
-            solution = kind == "Reveal" ? r.Feedback : null,
+            solution = kind == "Reveal" ? r.Feedback : r.Solution,
             r.IsCorrect,
             completedTaskId = Str(task),
             grants = grants.Select(Entry),

@@ -75,7 +75,7 @@ internal static class V2PlanningEndpoints
                 ? Date(date)
                 : c.Command.Today;
             var summary = await c.Get<XpService>().LevelAsync(c.Actor, c.Ct);
-            var levelNo = 1 + summary.TotalXp / 200;
+            var levelNo = XpAward.AccountLevel(summary.TotalXp);
             return new
             {
                 studyDate,
@@ -125,7 +125,9 @@ internal static class V2PlanningEndpoints
                 )
         );
         V2Call.Map(api, "reverseXp", async c =>
-            Entry(
+        {
+            c.Status = 201;
+            return Entry(
                 await c.Get<XpService>()
                     .ReverseAsync(
                         c.Actor,
@@ -134,8 +136,8 @@ internal static class V2PlanningEndpoints
                         c.Text("reason"),
                         c.Ct
                     )
-            )
-        );
+            );
+        });
     }
 
     internal static Task<IReadOnlyList<XpAward>> History(

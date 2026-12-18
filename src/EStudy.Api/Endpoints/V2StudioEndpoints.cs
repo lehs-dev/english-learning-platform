@@ -92,7 +92,10 @@ internal static class V2StudioEndpoints
         });
         V2Call.Map(api, "createPathVersion", async c =>
         {
-            if (c.Body.TryGetProperty("vocabularyItems", out _))
+            if (
+                c.Body.TryGetProperty("vocabularyItems", out var assignments)
+                != (c.Text("kind") == "Vocabulary")
+            )
                 throw Invalid();
             var groups = c
                 .Body.GetProperty("groups")
@@ -135,7 +138,19 @@ internal static class V2StudioEndpoints
                     c.Ct
                 );
             c.Status = 201;
-            return PathVersion(path, groups.Sum(g => g.Items.Count));
+            if (path.Kind == "Vocabulary")
+                await c.Get<VocabularyPublisher>()
+                    .ValidateAsync(
+                        path.Id,
+                        V2VocabularyEndpoints.Input(assignments),
+                        true,
+                        c.Ct
+                    );
+            return PathVersion(
+                path,
+                groups.Sum(g => g.Items.Count),
+                await V2VocabularyEndpoints.Stats(c, path.Id)
+            );
         });
         V2Call.Map(api, "publishPath", async c =>
         {
@@ -147,9 +162,21 @@ internal static class V2StudioEndpoints
                     c.Stamp,
                     c.Ct
                 );
+            if (p.Kind == "Vocabulary")
+                await c.Get<VocabularyPublisher>()
+                    .ValidateAsync(
+                        p.Id,
+                        await c.Get<IVocabularyQueries>()
+                            .LinksAsync(p.Id, c.Ct),
+                        false,
+                        c.Ct
+                    );
             return PathVersion(
                 p,
-                (await c.Get<ILearningPathStore>().ItemsAsync(p.Id, c.Ct)).Count
+                (
+                    await c.Get<ILearningPathStore>().ItemsAsync(p.Id, c.Ct)
+                ).Count,
+                await V2VocabularyEndpoints.Stats(c, p.Id)
             );
         });
         V2Call.Map(api, "createTopic", async c =>
@@ -222,7 +249,11 @@ internal static class V2StudioEndpoints
             v.Stamp,
         };
 
-    private static object PathVersion(LearningPathVersion p, int lessonCount) =>
+    private static object PathVersion(
+        LearningPathVersion p,
+        int lessonCount,
+        object? vocabulary
+    ) =>
         new
         {
             pathId = Str(p.Id),
@@ -235,7 +266,7 @@ internal static class V2StudioEndpoints
             topicId = Str(p.TopicId),
             p.Accent,
             lessonCount,
-            vocabulary = (object?)null,
+            vocabulary,
             p.State,
             publishedAt = Utc(p.PublishedAt),
             p.Stamp,
@@ -252,11 +283,10 @@ internal static class V2StudioEndpoints
                     b.TryGetProperty(n, out var v) ? v.GetString() : null;
                 long? IdField(string n) => S(n) is { } s ? Parse(s) : null;
                 var kind = S("kind")!;
-                if (kind == "Document")
-                    throw Invalid();
+
                 return new BlockDraft(
                     kind,
-                    S("textEn"),
+                    kind == "Document" ? S("markdown") : S("textEn"),
                     S("textVi"),
                     IdField("assetId"),
                     b.TryGetProperty("choices", out var choices)
