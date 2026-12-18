@@ -46,8 +46,10 @@ def main():
                         help="Run the .NET application tests against a fresh 1.2 database")
     parser.add_argument("--http", action="store_true",
                         help="Exercise the React client and PlatformV2 host on disposable SQL Server")
+    parser.add_argument("--upgrade", action="store_true",
+                        help="Run the HTTP upgrade twice against a populated legacy database")
     args = parser.parse_args()
-    platform = args.platform or args.http
+    platform = args.platform or args.http or args.upgrade
     network = ["-p", "127.0.0.1::1433"] if platform else ["--network", "none"]
     password = secrets.token_urlsafe(32) + "9t!X"
     container = docker(
@@ -82,6 +84,23 @@ def main():
             connection = (f"Server=127.0.0.1,{port};Database=EStudyCheck;User Id=sa;"
                           f"Password={password};Encrypt=True;TrustServerCertificate=True")
             api = HERE.parents[1] / "src/EStudy.Api/bin/Release/net10.0/EStudy.Api.dll"
+            if args.upgrade:
+                execute("CREATE DATABASE EStudyLegacy", "master")
+                execute(SCHEMA.read_text(encoding="utf-8-sig"), "EStudyLegacy")
+                http = HERE.parents[1] / "src/EStudy.Infrastructure/Persistence/Platform/Http.sql"
+                execute(http.read_text(encoding="utf-8-sig"), "EStudyLegacy")
+                execute((HERE / "platform-before-upgrade.sql").read_text(), "EStudyLegacy")
+                for _ in range(2):
+                    subprocess.run(["dotnet", str(api), "--upgrade-platform"], env={
+                        **os.environ, "ASPNETCORE_ENVIRONMENT": "Development",
+                        "DOTNET_ENVIRONMENT": "Development",
+                        "ConnectionStrings__PlatformDb": connection.replace("Database=EStudyCheck;", "Database=EStudyLegacy;"),
+                        "Logging__LogLevel__Default": "Warning",
+                    }, check=True, timeout=60)
+                    execute((HERE / "platform-after-upgrade.sql").read_text(), "EStudyLegacy")
+                print("PASS repeated populated HTTP upgrade, independent cards and original XP", flush=True)
+                if not args.http and not args.platform:
+                    return
             execute("CREATE DATABASE EStudyCli", "master")
             bootstrap_password = secrets.token_urlsafe(32) + "9t!X"
             for command in ("--init-platform", "--upgrade-platform", "--bootstrap-platform-admin"):
