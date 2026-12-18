@@ -103,6 +103,7 @@ try {
         await trial.press('Enter');
       }
       await visible('6 đúng');
+      await shot('guest-finished');
       await click('Chơi lại');
       await fits();
       await page
@@ -118,7 +119,60 @@ try {
       await page.goto(origin);
       await visible('Không cần tài khoản');
       assert(!calls.some(r => r.method() !== 'GET'));
+      const dialog = page.getByRole('dialog');
+      const login = page.locator('.landing51-header .land-outline');
+      await trial.fill('test in progress');
+      await page.evaluate(() => window.scrollTo(0, 350));
+      const scroll = await page.evaluate(() => scrollY);
+      await login.click();
+      await dialog.getByRole('heading', { name: 'Đăng nhập' }).waitFor();
+      assert.equal(
+        await page.evaluate(() => document.activeElement.name),
+        'email'
+      );
+      const unavailable = dialog.getByRole('button', { name: /Google/ });
+      assert(await unavailable.isDisabled());
+      assert.equal(await dialog.locator('a[href*="google"]').count(), 0);
+      await fill('Email', 'trial@example.test');
+      await dialog.locator('input[name=password]').focus();
+      await shot('private');
+      await dialog.getByRole('link', { name: 'Quên mật khẩu?' }).click();
+      await dialog.getByRole('heading', { name: 'Quên mật khẩu' }).waitFor();
+      assert.equal(
+        await dialog.locator('input[name=email]').inputValue(),
+        'trial@example.test'
+      );
+      await shot('forgot');
+      await dialog.getByRole('link', { name: 'Đăng nhập' }).click();
+      await fill('Mật khẩu', 'local test');
+      await dialog.getByRole('link', { name: 'Đăng ký' }).click();
+      await dialog.getByRole('heading', { name: 'Tạo tài khoản' }).waitFor();
+      assert.equal(
+        await dialog.locator('input[name=password]').inputValue(),
+        ''
+      );
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      assert.equal(await trial.inputValue(), 'test in progress');
+      assert(await login.evaluate(el => document.activeElement === el));
+      assert.equal(await page.evaluate(() => scrollY), scroll);
+      await trial.clear();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await login.click();
+      await dialog.getByRole('button', { name: 'Đóng' }).click();
+      await dialog.waitFor({ state: 'hidden' });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await login.click();
+      await dialog.waitFor();
+      assert.equal(
+        await dialog.evaluate(el => el.getAnimations({ subtree: true }).length),
+        0
+      );
+      await page.mouse.click(4, 4);
+      await dialog.waitFor({ state: 'hidden' });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
       await click('Đăng ký');
+      await dialog.getByRole('heading', { name: 'Tạo tài khoản' }).waitFor();
       const u = example('A02', 'firstLesson', 0);
       await shot('register');
       await fill('Tên hiển thị', u.displayName);
@@ -143,6 +197,8 @@ try {
       await fill('Email', u.email);
       await fill('Mật khẩu', u.password);
       await click('Tạo tài khoản');
+      await dialog.getByText('Mở hộp thư thử nghiệm').waitFor();
+      await shot('verify');
       await page.getByText('Mở hộp thư thử nghiệm').click();
       await page.getByText('Mở liên kết EStudy').click();
       await click('Xác nhận email');
@@ -156,7 +212,9 @@ try {
       await click('Ẩn mật khẩu');
       await fill('Email', u.email);
       await fill('Mật khẩu', u.password);
-      await click('Đăng nhập');
+      await dialog
+        .getByRole('button', { name: 'Đăng nhập', exact: true })
+        .click();
       await visible('Trình độ hiện tại');
       await shot('goals');
       assert.equal(await page.locator('select').count(), 3);

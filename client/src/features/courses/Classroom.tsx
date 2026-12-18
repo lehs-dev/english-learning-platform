@@ -17,7 +17,9 @@ export function Welcome() {
   const catalog = useQuery('listClasses', { query: { limit: 4 } });
   return (
     <LandingPage
-      open={(mode: string) => go('/' + mode)}
+      open={(mode: string) => {
+        location.hash = '/' + mode;
+      }}
       catalog={
         catalog.value?.items.map(c => ({
           id: c.classId,

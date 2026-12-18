@@ -24,7 +24,8 @@ import {
 import { useCommand } from '../shared/api/useQuery';
 import { Status } from '../shared/ui/Remote';
 import { Welcome, Directory, Comments } from '../features/courses/Classroom';
-import { Access, consumeLink } from '../features/auth/Access';
+import { Access, accessMode, consumeLink } from '../features/auth/Access';
+import { AccessDialog } from '../features/auth/AccessDialog';
 import { Goals } from '../features/onboarding/Goals';
 import { Today } from '../features/learner/Today';
 import { Schedule, Xp } from '../features/learner/Plan';
@@ -111,7 +112,9 @@ function Shell({ token }: { token: string }) {
   const { user, can, refresh } = useAccount(),
     job = useCommand();
   const unread = useEvents();
-  const { parts, query, route } = useHashRoute(),
+  const { parts, query, route, overlay, dismiss } = useHashRoute(
+      user ? undefined : accessMode
+    ),
     [page = '', id, sub] = parts;
   const params = new URLSearchParams(query);
   const learn = user?.nextStep === 'Learn',
@@ -132,7 +135,20 @@ function Shell({ token }: { token: string }) {
     Object.assign(nav, { friends: 'Bạn bè', chat: 'Tin nhắn' });
   if (user && !user.onboardingRequired && user.emailVerified)
     nav.notifications = 'Thông báo';
-  if (!user && !page) return <Welcome />;
+  const popup = overlay && (
+    <AccessDialog
+      mode={overlay}
+      token={token}
+      dismiss={dismiss}
+    />
+  );
+  if (!user && !page)
+    return (
+      <>
+        <Welcome />
+        {popup}
+      </>
+    );
   function screen() {
     if (page === 'reset' || page === 'confirm')
       return (
@@ -262,20 +278,10 @@ function Shell({ token }: { token: string }) {
     }
     if (!user)
       return (
-        <Access
+        <AccessDialog
           token={token}
-          mode={
-            [
-              'register',
-              'login',
-              'forgot',
-              'verify',
-              'google',
-              'link',
-            ].includes(page)
-              ? page
-              : 'login'
-          }
+          mode="login"
+          dismiss={() => location.replace('#/')}
         />
       );
     return <p role="alert">Không có quyền truy cập.</p>;
@@ -403,6 +409,7 @@ function Shell({ token }: { token: string }) {
         )}
         <main key={route}>{screen()}</main>
       </div>
+      {popup}
     </div>
   );
 }

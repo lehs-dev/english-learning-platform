@@ -4,7 +4,8 @@ import { clearSession, request, urlFor } from '../../shared/api/v2';
 import { useAccount } from '../../shared/api/session';
 import { go } from '../../shared/navigation/useHashRoute';
 import { Status, fields } from '../../shared/ui/Remote';
-import { SkillArt } from '../../shared/ui/SkillArt';
+import { Brand } from '../../shared/ui/Brand';
+import { AccessOwl, AccessIcon } from './AccessArt';
 
 export function consumeLink() {
   const mode: Record<string, string> = {
@@ -35,8 +36,26 @@ const labels: Record<string, string> = {
   link: 'Xác minh tài khoản cũ',
   google: 'Đăng ký với Google',
 };
-export function Access({ mode, token }: { mode: string; token: string }) {
-  const [email, set] = useState(''),
+export function accessMode(route: string) {
+  const page = route.split('?')[0].slice(1);
+  return Object.hasOwn(labels, page) ? page : '';
+}
+const googleEnabled = import.meta.env.VITE_GOOGLE_SIGN_IN === 'true';
+type Props = {
+  mode: string;
+  token: string;
+  initialEmail?: string;
+  rememberEmail?: (value: string) => void;
+  onDismiss?: () => void;
+};
+export function Access({
+  mode,
+  token,
+  onDismiss,
+  initialEmail = '',
+  rememberEmail,
+}: Props) {
+  const [email, set] = useState(initialEmail),
     [sent, mark] = useState(false);
   const { refresh } = useAccount();
   const job = useCommand();
@@ -50,35 +69,49 @@ export function Access({ mode, token }: { mode: string; token: string }) {
     go('/');
     refresh();
   }
+  function switchTo(path: string) {
+    if (onDismiss) location.replace('#/' + path);
+    else go('/' + path);
+  }
+  function changeView(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (!onDismiss || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    e.preventDefault();
+    if (!job.busy) switchTo(e.currentTarget.hash.slice(2));
+  }
+  function errorFor(name: string) {
+    return (
+      issue?.name === name && (
+        <p
+          id="entry-error"
+          role="alert"
+        >
+          {issue.message}
+        </p>
+      )
+    );
+  }
   return (
     <section
-      className={'paper taped access-card ' + (created ? 'lilac' : 'sky')}
+      className={'paper access-card ' + (created ? 'lilac' : 'aqua')}
+      aria-busy={job.busy}
     >
-      <div className="bar access-title">
-        <div>
-          <small>
-            {created
-              ? 'Bắt đầu cùng EStudy'
-              : signin
-                ? 'Chào mừng bạn trở lại'
-                : 'Tài khoản EStudy'}
-          </small>
-          <h1>{labels[mode]}</h1>
-        </div>
-        <SkillArt kind={created ? 'Roadmap' : mail ? 'Messages' : 'Reading'} />
+      <div className="access-title">
+        <Brand />
+        <h1 id="access-heading">{labels[mode]}</h1>
+        <AccessOwl />
+        {onDismiss && (
+          <button
+            className="access-close"
+            type="button"
+            aria-label="Đóng"
+            disabled={job.busy}
+            onClick={onDismiss}
+          >
+            <AccessIcon kind="close" />
+          </button>
+        )}
       </div>
       <div className="access-fields">
-        {entry && (
-          <>
-            <a
-              className="action oauth"
-              href={urlFor('startGoogleSignIn')}
-            >
-              <span aria-hidden="true">G</span> Tiếp tục với Google
-            </a>
-            <div className="or-line">hoặc dùng email</div>
-          </>
-        )}
         {mode === 'link' && (
           <p>Đăng nhập bằng email và mật khẩu cũ để liên kết Google.</p>
         )}
@@ -98,8 +131,9 @@ export function Access({ mode, token }: { mode: string; token: string }) {
           )}
         <form
           noValidate
-          onInput={() => {
-            if (issue) warn(undefined);
+          onInput={e => {
+            if (issue?.name === (e.target as HTMLInputElement).name)
+              warn(undefined);
           }}
           onSubmit={e => {
             e.preventDefault();
@@ -127,7 +161,7 @@ export function Access({ mode, token }: { mode: string; token: string }) {
               };
             if (mode === 'register')
               job.run('register', { body: { ...name, email, password } }, () =>
-                go('/verify')
+                switchTo('verify')
               );
             if (signin)
               job.run('login', { body: { email, password } }, async () => {
@@ -148,89 +182,115 @@ export function Access({ mode, token }: { mode: string; token: string }) {
               );
             if (mode === 'confirm')
               job.run('confirmEmail', { body: { token } }, () => {
-                go('/login');
+                switchTo('login');
                 refresh();
               });
             if (mode === 'reset')
               job.run('resetPassword', { body: { token, password } }, () => {
-                go('/login');
+                switchTo('login');
                 refresh();
               });
             if (mode === 'google')
               job.run('registerGoogle', { body: name }, r => {
-                if (r.nextStep === 'VerifyEmail') go('/verify');
+                if (r.nextStep === 'VerifyEmail') switchTo('verify');
                 else finish();
               });
           }}
         >
           {created && (
             <>
-              <label>
-                Tên hiển thị
-                <input
-                  name="name"
-                  aria-invalid={issue?.name === 'name'}
-                  aria-describedby={
-                    issue?.name === 'name' ? 'entry-error' : undefined
-                  }
-                  maxLength={100}
-                  pattern=".*\S.*"
-                  placeholder="Tên của bạn"
-                  required
-                  autoComplete="name"
-                />
-              </label>
-              <label>
-                Tên tìm bạn cố định
-                <input
-                  name="handle"
-                  aria-invalid={issue?.name === 'handle'}
-                  aria-describedby={
-                    issue?.name === 'handle'
-                      ? 'handle-note entry-error'
-                      : 'handle-note'
-                  }
-                  autoCapitalize="none"
-                  autoComplete="off"
-                  required
-                  minLength={3}
-                  maxLength={41}
-                  pattern="@?[^@\s]{3,40}"
-                  placeholder="@linh"
-                />
-              </label>
-              <small id="handle-note">
-                Bạn bè tìm bạn bằng tên này. Chọn 3–40 ký tự, không có khoảng
-                trắng.
-              </small>
+              <div>
+                <label htmlFor="entry-name">Tên hiển thị</label>
+                <div className="access-input">
+                  <AccessIcon kind="name" />
+                  <input
+                    id="entry-name"
+                    name="name"
+                    aria-invalid={issue?.name === 'name'}
+                    aria-describedby={
+                      issue?.name === 'name' ? 'entry-error' : undefined
+                    }
+                    maxLength={100}
+                    pattern=".*\S.*"
+                    placeholder="Tên của bạn"
+                    required
+                    autoComplete="name"
+                  />
+                </div>
+                {errorFor('name')}
+              </div>
+              <div>
+                <label htmlFor="entry-handle">Tên tìm bạn cố định</label>
+                <div className="access-input">
+                  <AccessIcon kind="handle" />
+                  <input
+                    id="entry-handle"
+                    name="handle"
+                    aria-invalid={issue?.name === 'handle'}
+                    aria-describedby={
+                      issue?.name === 'handle'
+                        ? 'handle-note entry-error'
+                        : 'handle-note'
+                    }
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    required
+                    minLength={3}
+                    maxLength={41}
+                    pattern="@?[^@\s]{3,40}"
+                    placeholder="linh"
+                  />
+                </div>
+                {errorFor('handle')}
+                <small id="handle-note">
+                  Dùng 3–40 ký tự liền nhau. Tên này không thể đổi.
+                </small>
+              </div>
             </>
           )}
           {(signin || mail || mode === 'register') && (
-            <label>
-              Email
-              <input
-                type="email"
-                maxLength={256}
-                name="email"
-                aria-invalid={issue?.name === 'email'}
-                aria-describedby={
-                  issue?.name === 'email' ? 'entry-error' : undefined
-                }
-                placeholder="ban@example.com"
-                value={email}
-                required
-                onChange={e => set(e.target.value.trim())}
-                autoComplete="email"
-              />
-            </label>
+            <div>
+              <label htmlFor="entry-email">Email</label>
+              <div className="access-input">
+                <AccessIcon kind="email" />
+                <input
+                  id="entry-email"
+                  type="email"
+                  maxLength={256}
+                  name="email"
+                  aria-invalid={issue?.name === 'email'}
+                  aria-describedby={
+                    issue?.name === 'email' ? 'entry-error' : undefined
+                  }
+                  placeholder="ban@example.com"
+                  value={email}
+                  required
+                  onChange={e => {
+                    const next = e.target.value.trim();
+                    set(next);
+                    rememberEmail?.(next);
+                  }}
+                  autoComplete="email"
+                />
+              </div>
+              {errorFor('email')}
+            </div>
           )}
           {(mode === 'register' || signin || mode === 'reset') && (
             <div className="access-password">
               <div className="bar">
                 <label htmlFor="entry-password">Mật khẩu</label>
-                {signin && <a href="#/forgot">Quên mật khẩu?</a>}
+                {signin && (
+                  <a
+                    href="#/forgot"
+                    onClick={changeView}
+                  >
+                    Quên mật khẩu?
+                  </a>
+                )}
               </div>
-              <div>
+              <div className="access-input">
+                <AccessIcon kind="password" />
                 <input
                   id="entry-password"
                   name="password"
@@ -248,18 +308,11 @@ export function Access({ mode, token }: { mode: string; token: string }) {
                   aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
                   onClick={() => toggle(!visible)}
                 >
-                  {visible ? 'Ẩn' : 'Hiện'}
+                  <AccessIcon kind={visible ? 'hide' : 'eye'} />
                 </button>
               </div>
+              {errorFor('password')}
             </div>
-          )}
-          {issue && (
-            <p
-              id="entry-error"
-              role="alert"
-            >
-              {issue.message}
-            </p>
           )}
           <Status job={job} />
           <button
@@ -267,16 +320,57 @@ export function Access({ mode, token }: { mode: string; token: string }) {
             disabled={job.busy}
           >
             {mail ? 'Gửi liên kết' : labels[mode]}
+            {job.busy ? (
+              <i
+                className="access-loader"
+                aria-hidden="true"
+              />
+            ) : (
+              <AccessIcon kind="next" />
+            )}
           </button>
         </form>
+        {entry && (
+          <>
+            <div className="or-line">hoặc</div>
+            {googleEnabled ? (
+              <a
+                className="action oauth"
+                href={urlFor('startGoogleSignIn')}
+              >
+                <span aria-hidden="true">G</span> Tiếp tục với Google
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="oauth"
+                disabled
+              >
+                <span aria-hidden="true">G</span> Tiếp tục với Google{' '}
+                <small>Sắp có</small>
+              </button>
+            )}
+          </>
+        )}
         {mode === 'login' ? (
           <p className="access-switch">
-            Chưa có tài khoản? <a href="#/register">Đăng ký</a>
+            Chưa có tài khoản?{' '}
+            <a
+              href="#/register"
+              onClick={changeView}
+            >
+              Đăng ký
+            </a>
           </p>
         ) : (
           <p className="access-switch">
             {created ? 'Đã có tài khoản? ' : ''}
-            <a href="#/login">Đăng nhập</a>
+            <a
+              href="#/login"
+              onClick={changeView}
+            >
+              Đăng nhập
+            </a>
           </p>
         )}
       </div>

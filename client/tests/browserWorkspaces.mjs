@@ -54,7 +54,10 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await open('login');
     await fill('Email', name + '@example.test');
     await fill('Mật khẩu', samples.password);
-    await button('Đăng nhập');
+    await p
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Đăng nhập', exact: true })
+      .click();
     await visible('Đăng xuất');
     return { p, open, button, visible, fill, fits, shot };
   }
@@ -649,7 +652,10 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await second.open('login');
     await second.fill('Email', 'learner@example.test');
     await second.fill('Mật khẩu', samples.password);
-    await second.button('Đăng nhập');
+    await second.p
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Đăng nhập', exact: true })
+      .click();
     await second.visible('Tổng quan giảng dạy');
     assert.equal(
       await second.p.getByText('Tự học', { exact: true }).count(),

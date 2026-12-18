@@ -1,75 +1,234 @@
-.desk:has(.access-card) > header > .bar {
-  display: none;
+html:has(.access-modal[open]) {
+  overflow: hidden;
 }
-.desk:has(.access-card) > header {
+.desk.access-modal {
+  padding: 0;
+  width: min(474px, calc(100% - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 40px);
+  background: #fffdf8;
   border: 0;
-  margin: 0 auto;
-  max-width: 480px;
-  justify-content: center;
+  border-radius: 25px;
+  box-shadow:
+    0 1px 0 1px #ffffff65,
+    0 5px #ddd7ca,
+    0 20px 75px -12px #0a211f63;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.access-modal::backdrop {
+  background: rgb(24 43 46 / 44%);
+  backdrop-filter: blur(7px) saturate(0.8);
 }
 .desk .access-card {
+  --pad: 32px;
+  --ink: #222e35;
   width: 100%;
-  max-width: 472px;
-  margin: 0 auto;
-  padding: 10px;
-  gap: 4px;
+  max-width: 474px;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
   font-size: 14px;
+  background: #fffdf8;
+  border: 0;
+  border-radius: 23px;
+}
+.access-modal .access-card {
+  box-shadow: none;
 }
 .access-title {
-  padding: 10px 16px;
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(115deg, #fffc 0%, transparent 90%),
+    radial-gradient(#49416320 0.9px, transparent 1px) 0 0/12px 12px,
+    var(--stock);
+  padding: 24px 145px 21px var(--pad);
+  border-bottom: 1px dashed #45505836;
 }
-.desk .access-title .skill-art {
-  width: 76px;
-  height: 60px;
+.access-title:before {
+  content: '';
+  left: var(--pad);
+  top: -5px;
+  position: absolute;
+  width: 65px;
+  height: 15px;
+  opacity: 0.75;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 6px, #fff9 7px), var(--edge);
+  transform: rotate(-4deg);
+}
+.access-title .estudy-brand {
+  font-size: 19px;
+  letter-spacing: -0.8px;
+  gap: 3px;
+}
+.access-title .estudy-mark {
+  scale: 0.76;
+  transform-origin: left;
+  margin-right: -5px;
 }
 .desk .access-title h1 {
-  font-size: 26px;
-  margin-top: 3px;
+  font-size: 30px;
+  letter-spacing: -1px;
+  line-height: 1.2;
+  margin-top: 6px;
 }
-.desk .access-card .access-fields {
-  background: #fffdf8;
-  border: 1px solid #614c301c;
-  border-radius: 13px;
-  padding: clamp(14px, 3vw, 24px);
+.access-owl {
+  position: absolute;
+  width: 154px;
+  bottom: 3px;
+  right: 39px;
+  overflow: visible;
+  pointer-events: none;
 }
-.desk .access-card :is(form, .access-fields) {
+.access-owl .owl-wing {
+  transform-origin: 45px 85px;
+}
+.access-card:has(#entry-password[type='password']:focus) .owl-wing {
+  transform: translate(19px, -30px) rotate(-18deg);
+}
+.desk .access-title .access-close,
+.desk .access-input button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  min-height: 0;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border-radius: 50%;
+  color: #566568;
+}
+.desk .access-title .access-close {
+  right: 13px;
+  top: 13px;
+  background: #fffaf0b3;
+  border: 1px solid #18281f14;
+}
+.desk .access-fields {
+  padding: 23px var(--pad) 24px;
   display: flex;
   flex-direction: column;
   gap: 13px;
 }
-.desk .access-card form {
-  gap: 12px;
+.desk .access-fields form {
+  gap: 15px;
 }
-.desk .access-card label {
+.desk .access-fields label {
   font-size: 13px;
-  gap: 4px;
+  font-weight: 650;
 }
-.desk .access-card input {
+.desk .access-card .access-input {
+  position: relative;
+  margin-top: 5px;
+}
+.desk .access-input > svg {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  left: 14px;
+  pointer-events: none;
+  color: #748183;
+}
+.desk .access-input input {
+  padding: 11px 14px 11px 43px;
   width: 100%;
+  min-height: 46px;
+  background: #fff;
+  color: #222e35;
   font-size: 15px;
-  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #d4d6d1;
+  box-shadow: 0 1px 2px #24373008;
 }
-.desk .access-card input:focus {
+.desk .access-input input::placeholder {
+  color: #747e83;
+}
+.desk .access-input input:focus {
   outline: none;
-  box-shadow: 0 0 0 3px #cce6ff;
-  border-color: #5480a4;
+  border-color: #2b8576;
+  box-shadow: 0 0 0 3px #d7ede5;
 }
-.desk .access-card input[aria-invalid='true'] {
-  border-color: #b74022;
-  box-shadow: 0 0 0 3px #ffded3;
+.desk .access-input:focus-within > svg {
+  color: #1c7767;
 }
-.desk .access-card .primary {
-  background: #205c50;
-  color: white;
-  box-shadow: 0 3px #133c32;
-  border-color: #1b5449;
-  margin-top: 3px;
+.desk .access-input input[aria-invalid='true'] {
+  border-color: #bb5643;
+  box-shadow: 0 0 0 3px #fbe4dd;
+}
+.desk .access-card #entry-error {
+  background: none;
+  padding: 0;
+  margin: 7px 0 0;
+  border: 0;
+  color: #a72f20;
+  font-size: 12px;
+}
+.desk .access-card #handle-note {
+  display: block;
+  font-size: 12px;
+  color: #596568;
+  margin-top: 6px;
+}
+.desk .access-card #entry-error + #handle-note {
+  display: none;
+}
+.desk .access-card #entry-password {
+  padding-right: 48px;
+}
+.desk .access-input button {
+  top: calc(50% - 18px);
+  right: 5px;
+}
+.desk .access-input button:hover,
+.desk .access-title .access-close:hover {
+  background: #eef5ee;
+  color: #163831;
+}
+.desk .access-card a:not(.oauth) {
+  color: #116152;
+  font-weight: 700;
+}
+.access-password a {
+  font-size: 12px;
+}
+.desk .access-fields .primary {
+  font-size: 15px;
+  color: #fff;
+  min-height: 47px;
+  gap: 10px;
+  background: #1d6b5b;
+  border-color: #155746;
+  box-shadow:
+    0 3px #10493b,
+    0 6px 14px -7px #17514580;
+  margin: 3px 0;
+  border-radius: 12px;
+}
+.desk .access-fields .primary:hover {
+  background: #17705d;
+}
+.desk .access-fields .primary:active {
+  box-shadow: 0 1px #0e4739;
+  transform: translateY(2px);
+}
+.access-loader {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #fff6;
+  border-top-color: white;
+  border-radius: 50%;
 }
 .access-card .or-line {
   display: flex;
+  gap: 13px;
   align-items: center;
-  gap: 12px;
-  color: #5c5968;
+  color: #67716d;
   font-size: 12px;
 }
 .access-card .or-line:before,
@@ -77,64 +236,193 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: #dedacf;
+  background: #e3e2db;
 }
 .desk .access-card .oauth {
-  gap: 12px;
-  background: white;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 600;
+  border-radius: 12px;
+  background: #fff;
+  color: #374444;
+  border-color: #d4d6d1;
+}
+.desk .access-card .oauth:disabled {
+  color: #687172;
+  opacity: 1;
+  background: #f6f5f0;
+  box-shadow: none;
+  border-color: #e7e4dd;
 }
 .access-card .oauth span {
-  font-size: 20px;
+  font-size: 19px;
+  font-weight: 850;
   line-height: 1;
-  color: #2a6bd8;
-  font-weight: 900;
+}
+.desk .access-card .oauth small {
+  color: #55615d;
+  background: #e6e8e2;
+  font-size: 11px;
+  border-radius: 7px;
+  padding: 2px 7px;
 }
 .desk .access-switch {
   text-align: center;
+  color: #596463;
   font-size: 13px;
+  margin-top: 3px;
 }
-.desk .access-card a:not(.oauth) {
-  color: #20584c;
+.desk .access-switch a {
+  margin-left: 3px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.access-password .bar {
-  margin-bottom: 4px;
-  font-size: 12px;
-}
-.access-password > div:last-child {
-  position: relative;
-}
-.desk .access-password > div input {
-  padding-right: 64px;
-}
-.desk .access-password button {
-  position: absolute;
-  inset: 4px 4px 4px auto;
-  font-size: 12px;
-  box-shadow: none;
-  border: 0;
-  min-height: 0;
-  background: #eef2ef;
-  color: #235046;
-}
-.access-card #handle-note {
-  margin-top: -6px;
-  font-size: 12px;
-}
-.desk .access-card button:active {
-  transform: translateY(2px);
-  box-shadow: none;
-}
-@media (max-width: 600px) {
-  .desk .access-card input {
-    font-size: 16px;
+@media (max-width: 520px), (max-height: 740px) {
+  .desk.access-modal {
+    max-height: calc(100dvh - 26px);
+    border-radius: 20px;
+    width: min(448px, calc(100% - 24px));
   }
-  .desk .access-title .skill-art {
-    width: 46px;
-    height: 44px;
+  .desk .access-card {
+    --pad: 21px;
+    border-radius: 19px;
+  }
+  .access-title {
+    padding-block: 20px 16px;
+    padding-right: 128px;
+  }
+  .desk .access-title h1 {
+    font-size: 25px;
+    margin-top: 3px;
+  }
+  .access-owl {
+    right: 33px;
+    width: 120px;
+  }
+  .desk .access-title .access-close {
+    right: 9px;
+    top: 9px;
+  }
+  .desk .access-fields {
+    gap: 11px;
+    padding-block: 18px;
+  }
+  .desk .access-fields form {
+    gap: 12px;
+  }
+  .desk .access-fields input {
+    font-size: 16px;
+    min-height: 44px;
+    padding-block: 9px;
+  }
+  .desk .access-card #handle-note {
+    font-size: 11.5px;
+  }
+}
+@media (max-width: 370px) {
+  .access-title {
+    padding-right: 105px;
+  }
+  .access-owl {
+    width: 95px;
+    right: 23px;
   }
   .desk .access-title h1 {
     font-size: 22px;
+  }
+  .desk .access-card {
+    --pad: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .access-modal[open] {
+    animation: access-open 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .access-modal[open]::backdrop {
+    animation: shade-in 0.24s ease-out;
+  }
+  .access-modal[open][data-closing='true'] {
+    animation: access-exit 0.15s ease-in forwards;
+    pointer-events: none;
+  }
+  .access-modal[open][data-closing='true']::backdrop {
+    animation: shade-in 0.15s ease-in reverse forwards;
+  }
+  .access-card .access-fields,
+  .access-title h1 {
+    animation: access-content 0.3s 0.04s ease-out backwards;
+  }
+  .access-owl {
+    transform-origin: center bottom;
+    animation: owl-arrive 0.5s cubic-bezier(0.18, 0.84, 0.36, 1.2);
+  }
+  .access-owl .owl-wing {
+    transition: transform 0.28s cubic-bezier(0.24, 0.84, 0.36, 1.18);
+  }
+  .access-owl .owl-sparks {
+    animation: access-content 0.34s 0.18s ease-out backwards;
+  }
+  .desk .access-input input,
+  .desk .access-card button,
+  .desk .access-card button svg {
+    transition:
+      box-shadow 0.18s,
+      border-color 0.18s,
+      background-color 0.18s,
+      transform 0.18s;
+  }
+  .desk .access-fields .primary:hover svg {
+    transform: translateX(4px);
+  }
+  .desk .access-title .access-close:hover svg {
+    transform: rotate(12deg);
+  }
+  .access-card .access-input:has(input[aria-invalid='true']) {
+    animation: entry-nudge 0.26s ease-out;
+  }
+  .access-loader {
+    animation: access-wait 0.7s linear infinite;
+  }
+  @keyframes access-open {
+    from {
+      opacity: 0;
+      transform: translateY(18px) scale(0.955);
+    }
+  }
+  @keyframes access-exit {
+    to {
+      opacity: 0;
+      transform: translateY(10px) scale(0.975);
+    }
+  }
+  @keyframes shade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes access-content {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+  }
+  @keyframes entry-nudge {
+    25% {
+      transform: translateX(-4px);
+    }
+    60% {
+      transform: translateX(3px);
+    }
+  }
+  @keyframes owl-arrive {
+    from {
+      opacity: 0.2;
+      transform: translateY(9px) scale(0.82) rotate(7deg);
+    }
+  }
+  @keyframes access-wait {
+    to {
+      transform: rotate(1turn);
+    }
   }
 }
