@@ -152,6 +152,22 @@ export async function workspaces({ browser, page, width, origin, stream }) {
           });
         assert(duration > 0 && Number.isFinite(duration));
       }
+      if (route === 'reading') {
+        await button('A2');
+        await p
+          .getByLabel('Chủ đề', { exact: true })
+          .selectOption({ label: 'Du lịch' });
+        await visible('Du lịch · Câu 3');
+        await button('Dịch ngẫu nhiên');
+        await p.getByLabel('Câu trả lời', { exact: true }).waitFor();
+        await p
+          .getByText(
+            /Nhà ga ở đâu\?|Tôi muốn một vé khứ hồi\.|Bữa sáng có được bao gồm không\?/
+          )
+          .first()
+          .waitFor();
+        await fits();
+      }
       if (route === 'videos') {
         await p.getByLabel('Độ khó', { exact: true }).selectOption('3');
         await visible('Cuộc họp đầu tuần');

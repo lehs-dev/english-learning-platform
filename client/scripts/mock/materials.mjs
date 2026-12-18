@@ -103,13 +103,16 @@ export function materials(db, word) {
         path(p.title, guided ? 'Guided' : 'Topic', p.level, [l], id),
       ]);
     if (!guided)
-      lesson(
-        'Sentence',
-        p.title,
-        p.level,
-        id,
-        ['ViEn', 'EnVi'],
-        blocks.map(b => ({ ...b, kind: 'Translation' }))
+      blocks.forEach((block, index) =>
+        lesson(
+          'Sentence',
+          p.title + ' · Câu ' + (index + 1),
+          p.level,
+          id,
+          ['ViEn', 'EnVi'],
+          [{ ...block, kind: 'Translation' }],
+          2
+        )
       );
   }
   const grammar = [],
