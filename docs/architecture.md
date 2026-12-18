@@ -1,6 +1,6 @@
 # Kiến trúc EStudy
 
-Tài liệu này mô tả cấu trúc đang dùng và cách phát triển tiếp. Các quy tắc có thể kiểm tra bằng máy nằm trong `architecture-policy.json` và `scripts/check-architecture.py`; hợp đồng HTTP nằm trong OpenAPI được sinh từ code. Khi tài liệu và code khác nhau, phải kiểm tra đường gọi thực tế rồi cập nhật cả hai.
+Tài liệu này mô tả cấu trúc đang dùng và cách phát triển tiếp. Các quy tắc có thể kiểm tra bằng máy nằm trong `architecture-policy.json` và `scripts/check-architecture.py`; v1 sinh OpenAPI từ code. V2 triển khai theo [hợp đồng đã đóng băng](../contracts/EStudy.Api.v2.md). Khi tài liệu và code khác nhau, phải kiểm tra đường gọi thực tế rồi cập nhật cả hai.
 
 ## Hướng phụ thuộc
 
@@ -94,6 +94,8 @@ Cây cũ không được giữ song song “để tham khảo”; Git giữ lị
 
 `contracts/EStudy.Api.json` được sinh từ các endpoint thật bằng công cụ .NET OpenAPI. `client/scripts/generate-contracts.mjs` dùng phiên bản `openapi-typescript` đã khóa để sinh `shared/api/generated/schema.d.ts`.
 
+V2 dùng `contracts/EStudy.Api.v2.json` và `contracts/EStudy.Api.v2.md` làm chuẩn chung. Không ghi đè hai tệp này từ build .NET. `client/scripts/generate-contracts-v2.mjs` kiểm tra SHA-256 của hợp đồng và sinh `shared/api/generated/schema-v2.d.ts`. Kiểm tra v2 riêng bằng `npm --prefix client run contracts:v2:check`. Giữ client HTTP v1 tách biệt với cookie phiên, CSRF và biên nhận v2.
+
 Frontend khai báo alias theo ngữ cảnh hoặc dùng `Pick` từ schema sinh sẵn; state cục bộ của UI vẫn do frontend sở hữu. Không tạo một thư mục hàng chục file chép tay từng response của backend. Không sửa file generated.
 
 Trả về `object`/JSON tùy ý làm OpenAPI không mô tả được cấu trúc. Khi chỉnh một endpoint như vậy, thêm response cụ thể và metadata đúng với status/nullability trước khi sử dụng type sinh tự động. Schema sinh được không tự chứng minh mọi JSX caller hay mọi payload động đã an toàn kiểu.
@@ -106,7 +108,13 @@ Seed/reset là thao tác riêng. Build và sinh contract dùng mock host, không
 
 Các clip, transcript và JSON hiện là fixture nhỏ, có thể dùng offline. Không đổi byte transcript/clip chỉ để đổi tên; checksum và manifest là hợp đồng. Tài nguyên tải lên đi qua media storage hiện có. Khi bổ sung tập media lớn, chọn object storage hoặc Git LFS cùng quy trình upload và tải trong CI; không chỉ thêm thuộc tính LFS làm mất khả năng tải nội dung.
 
-Migration development cũ đã được gom về baseline tạo database mới. Quy tắc, giới hạn tương thích và bằng chứng so sánh model nằm trong [database.md](database.md).
+Host HTTP hiện tại dùng migration `InitialSchema` của `StudyDbContext`. [Domain 1.2](README-1.2.md) dùng `AddPlatform`, `PlatformDbContext` và SQL khởi tạo riêng cho database trống. Lệnh Development trong `Hosting/PlatformCommands.cs` và bộ tích hợp `EStudy.Platform.Tests` sử dụng cùng cấu hình DI. Hai cấu hình Identity không đăng ký chung. Không có bước chuyển dữ liệu demo cũ.
+
+Trong 1.2, `Identity/Profiles` quản lý quyền hiện hành, `Classroom` quản lý lớp và ghi danh, `Catalog` quản lý nội dung có phiên bản. `Learning/Attempts` dùng chung cho tự học và bài lớp. `Engagement/Planning` xét nhiệm vụ và XP trong giao dịch của lượt học, điểm danh hoặc ôn thẻ. `Retention/Lexicon`, `Retention/Cards` và `Social` quản lý từ vựng, lịch ôn và hội thoại. SQL sở hữu tính toàn vẹn tham chiếu, còn các quyết định nghiệp vụ nằm ở Domain và Application.
+
+Trong 1.2, `StudyModePolicy` chọn chế độ theo module, nội dung và mục đích. `LearningAttempt` ghim phiên bản và nhiệm vụ được chọn. Application lấy khóa `learner:{id}`, kiểm tra quyền, rồi khóa lớp nếu có và khóa bài. Lượt lớp dùng Manual và chỉ ghi tiến độ thực tế, trạng thái và biên nhận. Lượt tự học đủ điều kiện lưu Completed trước khi gắn tối đa một việc và xét XP. Điểm danh dùng chung khóa học viên. Mọi bước ghi của một lệnh cùng commit hoặc rollback.
+
+`PlanningService` và `ClassroomDirectory` trả tiến độ từ projection theo quyền hiện hành. Infrastructure dùng các view SQL cùng lịch sử lượt học, không lưu bản sao phần trăm hoặc thời điểm hoàn thành nhiệm vụ. Xem [hợp đồng cho màn hình học](README-1.2.md#hợp-đồng-cho-màn-hình-học).
 
 ## Kiểm soát thay đổi
 

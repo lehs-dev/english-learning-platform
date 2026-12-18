@@ -37,12 +37,13 @@ public sealed record XpReversal
     {
         var expected = kind switch
         {
-            XpGrantKind.LessonCompleted => 20,
-            XpGrantKind.LessonPerfect => 10,
-            XpGrantKind.DueReview or XpGrantKind.SelfStudyReview => 2,
-            XpGrantKind.SelfStudyCompleted => 20,
-            XpGrantKind.DailyGoal => 15,
-            XpGrantKind.SectionCompleted => 50,
+            XpGrantKind.LessonCompleted => XpPoints.Lesson,
+            XpGrantKind.LessonPerfect => XpPoints.Perfect,
+            XpGrantKind.DueReview or XpGrantKind.SelfStudyReview =>
+                XpPoints.DueReview,
+            XpGrantKind.SelfStudyCompleted => XpPoints.Lesson,
+            XpGrantKind.DailyGoal => DailyXpPolicy.Points,
+            XpGrantKind.SectionCompleted => XpPoints.Section,
             _ => 0,
         };
         if (

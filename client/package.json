@@ -11,8 +11,10 @@
     "format": "prettier --write \"src/**/*.{js,mjs,jsx,ts,tsx,css}\" scripts tests index.html vite.config.ts ../scripts/*.mjs",
     "format:check": "prettier --check \"src/**/*.{js,mjs,jsx,ts,tsx,css}\" scripts tests index.html vite.config.ts ../scripts/*.mjs",
     "typecheck": "tsc --noEmit",
-    "contracts:generate": "node scripts/generate-contracts.mjs",
-    "contracts:check": "node scripts/generate-contracts.mjs --check",
+    "contracts:v2:generate": "node scripts/generate-contracts-v2.mjs",
+    "contracts:generate": "node scripts/generate-contracts.mjs && npm run contracts:v2:generate",
+    "contracts:v2:check": "node scripts/generate-contracts-v2.mjs --check",
+    "contracts:check": "node scripts/generate-contracts.mjs --check && npm run contracts:v2:check",
     "architecture:check": "node scripts/check-module-graph.mjs"
   },
   "dependencies": {

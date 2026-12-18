@@ -4,4 +4,5 @@
   <Project Path="src/EStudy.Infrastructure/EStudy.Infrastructure.csproj" />
   <Project Path="src/EStudy.Api/EStudy.Api.csproj" />
   <Project Path="tests/EStudy.Core.Tests/EStudy.Core.Tests.csproj" />
+  <Project Path="tests/EStudy.Platform.Tests/EStudy.Platform.Tests.csproj" />
 </Solution>

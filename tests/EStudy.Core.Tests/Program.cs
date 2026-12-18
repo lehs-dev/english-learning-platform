@@ -1,3 +1,4 @@
+using EStudy.Core.Tests;
 using EStudy.Core.Tests.Analytics;
 using EStudy.Core.Tests.Content;
 using EStudy.Core.Tests.Discussions;
@@ -40,6 +41,9 @@ failures += await ScoringPolicyCharacterizationTests.RunAsync();
 failures += await AnalyticsCharacterizationTests.RunAsync();
 failures += await WorkspaceReportTests.RunAsync();
 failures += await StudyDayCharacterizationTests.RunAsync();
+failures += await DailyXpPolicyTests.RunAsync();
+failures += await PlatformDomainTests.RunAsync();
+failures += await StudyModeTests.RunAsync();
 failures += await EngagementModerationCharacterizationTests.RunAsync();
 failures += await VocabularyReviewCommitCharacterizationTests.RunAsync();
 failures += await CourseAuthoringCharacterizationTests.RunAsync();

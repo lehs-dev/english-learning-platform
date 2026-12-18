@@ -4,7 +4,7 @@ Nền tảng học tiếng Anh với React, ASP.NET Core 10 và SQL Server. Host
 
 ## Bắt đầu đọc mã nguồn
 
-Đọc [kiến trúc và quy ước](docs/architecture.md) để biết ranh giới các tầng, cách tìm một chức năng và cách thay đổi hợp đồng API. Đọc [database](docs/database.md) trước khi tạo hoặc thay đổi schema.
+Đọc [kiến trúc và quy ước](docs/architecture.md) để biết ranh giới các tầng, cách tìm một chức năng và cách thay đổi hợp đồng API. Demo HTTP hiện dùng EF Core và `InitialSchema`. [Domain EStudy 1.2](docs/README-1.2.md) có dịch vụ C#, ánh xạ EF, lệnh khởi tạo và kiểm thử riêng trên SQL Server.
 
 | Vị trí | Trách nhiệm |
 | --- | --- |
@@ -17,7 +17,8 @@ Nền tảng học tiếng Anh với React, ASP.NET Core 10 và SQL Server. Host
 | `client/src/features` | Giao diện theo tính năng; tự học nằm trong `self-study/` |
 | `client/src/shared` | Thành phần dùng chung, HTTP client và contract sinh từ OpenAPI |
 | `client/src/styles` | CSS đặt tên theo mục đích |
-| `contracts/EStudy.Api.json` | OpenAPI sinh từ chính endpoint của backend |
+| `contracts/EStudy.Api.json` | OpenAPI v1 sinh từ endpoint của backend |
+| [contracts/EStudy.Api.v2.json](contracts/EStudy.Api.v2.json) | OpenAPI v2.0.0 đóng băng trước triển khai, kèm [quy tắc và ca nghiệm thu](contracts/EStudy.Api.v2.md) |
 
 ## Chạy cục bộ
 
@@ -67,7 +68,15 @@ Mở [localhost:5173](http://localhost:5173/). Vite chuyển tiếp API đến [
 
 Cấu hình trên chọn `Application__Mode=LocalDemo` và database `EStudyDemo`. Profile `http` của API chọn môi trường `Development`. Các biến tài khoản có tiền tố `LocalDemo__`, ví dụ `LocalDemo__StudentEmail`.
 
-Migration `InitialSchema` dành cho database mới. Lệnh `--reset-demo` xóa và tạo lại database demo. Chi tiết và cách kiểm tra SQL nằm trong [hướng dẫn database](docs/database.md). Build, kiểm tra model và sinh OpenAPI không yêu cầu SQL Server đang chạy.
+Migration `InitialSchema` dành cho database mới. Lệnh `--reset-demo` xóa và tạo lại database demo. Tệp `docs/EStudy-1.2.sql` chỉ dùng với database trống riêng. Không chạy script này trên `EStudyDemo`. Build, kiểm tra model và sinh OpenAPI không yêu cầu SQL Server đang chạy.
+
+Kiểm tra Domain 1.2 bằng Docker sau khi build solution ở cấu hình Release. Hai lệnh dưới tạo và dọn SQL Server tạm, không đụng tới dữ liệu demo.
+
+```bash
+dotnet build EStudy.slnx -c Release
+python3 -B tests/sql/check_schema.py
+python3 -B tests/sql/check_schema.py --platform
+```
 
 ## Kiểm tra thay đổi
 
@@ -77,10 +86,10 @@ Các lệnh sau tương ứng với các cổng kiểm tra trong CI:
 dotnet tool restore
 python3 scripts/check-architecture.py
 python3 -m unittest discover -s tests/architecture -v
-dotnet csharpier check src tests/EStudy.Core.Tests
+dotnet csharpier check src tests/EStudy.Core.Tests tests/EStudy.Platform.Tests
 dotnet build EStudy.slnx -c Release -p:OpenApiGenerateDocumentsOnBuild=true
 dotnet run --project tests/EStudy.Core.Tests -c Release --no-build
-dotnet ef migrations has-pending-model-changes --project src/EStudy.Infrastructure --startup-project src/EStudy.Api -c Release --no-build
+dotnet ef migrations has-pending-model-changes --context StudyDbContext --project src/EStudy.Infrastructure --startup-project src/EStudy.Api --configuration Release --no-build
 npm --prefix client ci
 npm --prefix client run architecture:check
 npm --prefix client run contracts:check
@@ -95,7 +104,9 @@ npm --prefix client run build
 
 ## Cập nhật hợp đồng API
 
-Sau khi thay đổi request/response/endpoint:
+V2 dùng chung đặc tả đã đóng băng. Chạy `npm --prefix client run contracts:check` để kiểm tra cả hai phiên bản. Kiểu v2 sinh ở `client/src/shared/api/generated/schema-v2.d.ts`. Đặc tả v2 không xác nhận các endpoint đã chạy.
+
+Sau khi thay đổi request/response/endpoint v1, chạy các lệnh sau.
 
 ```bash
 dotnet build src/EStudy.Api -c Release -p:OpenApiGenerateDocumentsOnBuild=true
@@ -110,7 +121,7 @@ Commit cùng lúc schema và TypeScript được sinh. Không sửa tay `client/
 CSharpier và Prettier là nguồn quy tắc định dạng. Migration do EF sinh được loại khỏi CSharpier.
 
 ```bash
-dotnet csharpier format src tests/EStudy.Core.Tests
+dotnet csharpier format src tests/EStudy.Core.Tests tests/EStudy.Platform.Tests
 npm --prefix client run format
 ```
 
