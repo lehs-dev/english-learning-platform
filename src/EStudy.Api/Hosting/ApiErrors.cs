@@ -6,7 +6,10 @@ internal static class ApiErrors
     internal static Task HandleAsync(HttpContext context)
     {
         var error = context.Features.Get<IExceptionHandlerFeature>()?.Error;
-        if (context.Request.Path.StartsWithSegments("/api/v2"))
+        if (
+            context.Request.Path.StartsWithSegments("/api/v2")
+            || context.Request.Path.StartsWithSegments("/api/v3")
+        )
         {
             if (error is UseCaseException v2)
                 return V2Call

@@ -1,4 +1,11 @@
-import type { V2Components, V2Operations, V2Paths } from './client.ts';
+import type {
+  V2Components,
+  V2Operations as Frozen,
+  V2Paths as Paths,
+} from './client.ts';
+import type { operations, paths } from './generated/schema-v3';
+type V2Operations = Frozen & operations;
+type V2Paths = Paths & paths;
 export type Schema = V2Components['schemas'];
 export type Operation = keyof V2Operations;
 declare const __ROUTES__: Record<

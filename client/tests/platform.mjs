@@ -82,7 +82,13 @@ try {
   assert(target, 'PlatformV2 did not start');
   vite = await createServer({
     mode: 'development',
-    server: { host, port: 5198, strictPort: true, proxy: { '/api': target } },
+    server: {
+      watch: null,
+      host,
+      port: 5198,
+      strictPort: true,
+      proxy: { '/api': target },
+    },
   });
   await vite.listen();
   browser = await chromium.launch();

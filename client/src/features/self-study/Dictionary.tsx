@@ -201,7 +201,7 @@ const summary = (w: Schema['WordSummary'], onClick?: () => void) => (
 function Pronunciation() {
   const { user } = useAccount();
   const prefs = useQuery(
-    'getPreferences',
+    import.meta.env.MODE === 'mock' ? 'getPreferences' : 'getStudySettings',
     user?.nextStep === 'Learn' ? {} : null
   );
   const [choice, swap] = useState<Schema['Accent']>(),

@@ -1,0 +1,106 @@
+using EStudy.Application.Common;
+using EStudy.Application.Engagement.Planning;
+using EStudy.Application.Identity.Profiles;
+using static V2Call;
+
+internal static class LearningEndpoints
+{
+    internal static void Map(RouteGroupBuilder api)
+    {
+        V2Call.Map(api, "getStudySettings", async c =>
+        {
+            var p = await c.Get<AccountService>()
+                .PreferencesAsync(c.Actor, c.Ct)
+                ?? throw Missing();
+            return new
+            {
+                preferences = new
+                {
+                    currentLevel = p.CurrentLevel.HasValue
+                        ? Level(p.CurrentLevel.Value)
+                        : null,
+                    targetLevel = p.TargetLevel.HasValue
+                        ? Level(p.TargetLevel.Value)
+                        : null,
+                    p.MinutesPerDay,
+                    p.Accent,
+                    p.InRanking,
+                    p.AllowFriendRequests,
+                    p.Stamp,
+                },
+            };
+        });
+        V2Call.Map(api, "saveStudySettings", async c =>
+        {
+            var service = c.Get<AccountService>();
+            var p = await service.PreferencesAsync(c.Actor, c.Ct)
+                ?? throw Missing();
+            await service.SetPreferencesAsync(
+                c.Actor,
+                new(
+                    p.CurrentLevel,
+                    p.TargetLevel,
+                    p.MinutesPerDay,
+                    p.TimeZoneId,
+                    c.Text("accent"),
+                    p.Goal,
+                    c.Flag("inRanking")!.Value,
+                    c.Flag("allowFriendRequests")!.Value
+                ),
+                c.Stamp,
+                c.Ct
+            );
+            return new { saved = true };
+        });
+        V2Call.Map(api, "getLearningSetup", async c =>
+        {
+            var options = await c.Get<PlanningService>()
+                .AvailableAsync(c.Actor, c.Ct);
+            return new
+            {
+                beginnerTargets = (
+                    options.GetValueOrDefault((byte)0) ?? []
+                ).Select(Level),
+                free = !c.Command.User.Onboarded,
+            };
+        });
+        V2Call.Map(api, "completeLearningSetup", async c =>
+        {
+            if (c.Text("mode") == "Free")
+            {
+                if (c.Command.User.Onboarded)
+                    throw new UseCaseException(
+                        409,
+                        "resource.changed",
+                        "Profile already exists."
+                    );
+                var minutes = (
+                    await c.Get<IPlanningStore>().SettingsAsync(c.Ct)
+                ).MinutesPerDayOptions.Min();
+                await c.Get<AccountService>()
+                    .SetPreferencesAsync(
+                        c.Actor,
+                        new(null, null, minutes),
+                        null,
+                        c.Ct
+                    );
+            }
+            else
+            {
+                var minutes = c.Int("minutesPerDay") ?? throw Invalid();
+                if (minutes is < 5 or > 480)
+                    throw Invalid();
+                await c.Get<PlanningService>()
+                    .SetupAsync(
+                        c.Actor,
+                        0,
+                        Number(c.Text("targetLevel")),
+                        (short)minutes,
+                        c.Optional("expectedStamp") == null ? null : c.Stamp,
+                        c.Ct
+                    );
+            }
+            return new { saved = true };
+        });
+    }
+}

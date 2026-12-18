@@ -247,12 +247,12 @@ internal static class V2IdentityEndpoints
     private sealed record ResetInput(string Token, string Password);
 
     private static object? Preferences(LearnerProfile? p) =>
-        p == null
+        p?.CurrentLevel == null || p.TargetLevel == null
             ? null
             : new
             {
-                currentLevel = V2Call.Level(p.CurrentLevel),
-                targetLevel = V2Call.Level(p.TargetLevel),
+                currentLevel = V2Call.Level(p.CurrentLevel.Value),
+                targetLevel = V2Call.Level(p.TargetLevel.Value),
                 p.MinutesPerDay,
                 p.Accent,
                 utcOffset = "+07:00",

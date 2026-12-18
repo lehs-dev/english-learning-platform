@@ -1,0 +1,321 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EStudy learning lifecycle",
+    "version": "3.0.0"
+  },
+  "paths": {
+    "/api/v3/me/setup": {
+      "get": {
+        "operationId": "getLearningSetup",
+        "x-access": "verified",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "beginnerTargets": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 10000
+                      },
+                      "maxItems": 1000
+                    },
+                    "free": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "beginnerTargets",
+                    "free"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details"
+          }
+        }
+      },
+      "post": {
+        "operationId": "completeLearningSetup",
+        "x-access": "verified",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saved": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "saved"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "Free",
+                      "Beginner"
+                    ]
+                  },
+                  "targetLevel": {
+                    "type": "string",
+                    "enum": [
+                      "A1",
+                      "A2",
+                      "B1",
+                      "B2",
+                      "C1",
+                      "C2"
+                    ]
+                  },
+                  "minutesPerDay": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "expectedStamp": {
+                    "type": "string",
+                    "maxLength": 10000
+                  }
+                },
+                "required": [
+                  "mode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v3/me/study-settings": {
+      "get": {
+        "operationId": "getStudySettings",
+        "x-access": "learner",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "preferences": {
+                      "type": "object",
+                      "properties": {
+                        "currentLevel": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 10000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "targetLevel": {
+                          "oneOf": [
+                            {
+                              "type": "string",
+                              "maxLength": 10000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "minutesPerDay": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "accent": {
+                          "type": "string",
+                          "enum": [
+                            "US",
+                            "UK"
+                          ]
+                        },
+                        "inRanking": {
+                          "type": "boolean"
+                        },
+                        "allowFriendRequests": {
+                          "type": "boolean"
+                        },
+                        "stamp": {
+                          "type": "string",
+                          "maxLength": 10000
+                        }
+                      },
+                      "required": [
+                        "currentLevel",
+                        "targetLevel",
+                        "minutesPerDay",
+                        "accent",
+                        "inRanking",
+                        "allowFriendRequests",
+                        "stamp"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "preferences"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details"
+          }
+        }
+      },
+      "post": {
+        "operationId": "saveStudySettings",
+        "x-access": "learner",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "saved": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "saved"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accent": {
+                    "type": "string",
+                    "enum": [
+                      "US",
+                      "UK"
+                    ]
+                  },
+                  "inRanking": {
+                    "type": "boolean"
+                  },
+                  "allowFriendRequests": {
+                    "type": "boolean"
+                  },
+                  "expectedStamp": {
+                    "type": "string",
+                    "maxLength": 10000
+                  }
+                },
+                "required": [
+                  "accent",
+                  "inRanking",
+                  "allowFriendRequests",
+                  "expectedStamp"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "Session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "EStudy.Session"
+      }
+    }
+  },
+  "security": [
+    {
+      "Session": []
+    }
+  ]
+}

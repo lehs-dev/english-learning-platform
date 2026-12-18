@@ -441,7 +441,10 @@ export function Ranking() {
 export function Profile() {
   const { user: u, refresh } = useAccount(),
     job = useCommand();
-  const data = useQuery('getPreferences', u?.nextStep === 'Learn' ? {} : null);
+  const data = useQuery(
+    import.meta.env.MODE === 'mock' ? 'getPreferences' : 'getStudySettings',
+    u?.nextStep === 'Learn' ? {} : null
+  );
   if (!u) return null;
   return (
     <>
@@ -532,7 +535,9 @@ export function Profile() {
                 onSubmit={e => {
                   const get = fields(e);
                   job.run(
-                    'patchPreferences',
+                    import.meta.env.MODE === 'mock'
+                      ? 'patchPreferences'
+                      : 'saveStudySettings',
                     {
                       body: {
                         accent: get('accent') as Schema['Accent'],
@@ -562,8 +567,14 @@ export function Profile() {
                     </a>
                   </div>
                   <div className="slip">
-                    {p.currentLevel} → {p.targetLevel}　·　{p.minutesPerDay}{' '}
-                    phút mỗi ngày
+                    {p.targetLevel
+                      ? (p.currentLevel ?? 'Bắt đầu từ đầu') +
+                        ' → ' +
+                        p.targetLevel +
+                        ' · ' +
+                        p.minutesPerDay +
+                        ' phút mỗi ngày'
+                      : 'Tự học tự do'}
                   </div>
                 </section>
                 <section className="paper sky">

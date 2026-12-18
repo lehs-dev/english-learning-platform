@@ -157,7 +157,12 @@ internal sealed class V2Call(HttpContext context, PlatformCommand command)
         Func<V2Call, CommandReceipt, Task>? replay = null
     )
     {
-        var (method, path, spec) = V2Contract.Routes[name];
+        var (method, path, spec) = V2Contract.Routes.TryGetValue(
+            name,
+            out var route
+        )
+            ? route
+            : V2Contract.Extensions[name];
         api.MapMethods(
                 path,
                 [method],

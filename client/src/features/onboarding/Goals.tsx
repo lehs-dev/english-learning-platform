@@ -10,6 +10,15 @@ export function Goals() {
     change = user?.nextStep === 'Learn';
   const day = useQuery('getDay', change ? {} : null),
     options = useQuery('getPlanningOptions', {});
+  const setup = useQuery(
+    'getLearningSetup',
+    import.meta.env.MODE === 'mock' ? null : {}
+  );
+  const [beginner, begin] = useState(false);
+  const complete = () => {
+    if (!location.hash.startsWith('#/khoa-hoc/')) go('/');
+    refresh();
+  };
   const job = useCommand(),
     [level, set] = useState<Schema['Level']>();
   return (
@@ -32,7 +41,7 @@ export function Goals() {
       )}
       <Remote data={options}>
         {o => {
-          if (!o.currentLevels.length)
+          if (!o.currentLevels.length && !setup.value?.beginnerTargets.length)
             return (
               <p role="status">
                 Chưa có lộ trình được phát hành. Vui lòng quay lại sau.
@@ -43,10 +52,26 @@ export function Goals() {
             level ??
             o.currentLevels.find(l => l === current?.startLevel) ??
             o.currentLevels[0];
+          const first = beginner || !o.currentLevels.length;
           return (
             <form
               onSubmit={e => {
                 const get = fields(e);
+                if (first) {
+                  void job.run(
+                    'completeLearningSetup',
+                    {
+                      body: {
+                        mode: 'Beginner',
+                        targetLevel: get('target') as Schema['Level'],
+                        minutesPerDay: Number(get('minutes')),
+                        expectedStamp: current?.stamp,
+                      },
+                    },
+                    complete
+                  );
+                  return;
+                }
                 job.run(
                   'createPlan',
                   {
@@ -59,10 +84,7 @@ export function Goals() {
                       )?.stamp,
                     },
                   },
-                  () => {
-                    go('/');
-                    refresh();
-                  }
+                  complete
                 );
               }}
             >
@@ -70,9 +92,16 @@ export function Goals() {
                 Trình độ hiện tại
                 <select
                   required
-                  value={currentLevel}
-                  onChange={e => set(e.target.value as Schema['Level'])}
+                  value={first ? 'Beginner' : currentLevel}
+                  onChange={e => {
+                    begin(e.target.value === 'Beginner');
+                    if (e.target.value !== 'Beginner')
+                      set(e.target.value as Schema['Level']);
+                  }}
                 >
+                  {!!setup.value?.beginnerTargets.length && (
+                    <option value="Beginner">Bắt đầu từ đầu · học từ A1</option>
+                  )}
                   {o.currentLevels.map(l => (
                     <option key={l}>{l}</option>
                   ))}
@@ -82,11 +111,14 @@ export function Goals() {
                 Trình độ mục tiêu
                 <select
                   defaultValue={current?.goalLevel}
-                  key={currentLevel + (current?.planId ?? '')}
+                  key={String(first) + currentLevel + (current?.planId ?? '')}
                   required
                   name="target"
                 >
-                  {o.targetsByLevel[currentLevel]?.map(l => (
+                  {(first
+                    ? setup.value?.beginnerTargets
+                    : o.targetsByLevel[currentLevel]
+                  )?.map(l => (
                     <option key={l}>{l}</option>
                   ))}
                 </select>
@@ -109,7 +141,7 @@ export function Goals() {
                   ))}
                 </select>
               </label>
-              <Status job={job} />
+
               <button
                 className="primary"
                 disabled={job.busy || (change && !day.value)}
@@ -120,6 +152,28 @@ export function Goals() {
           );
         }}
       </Remote>
+      <Status job={job} />
+      {setup.value?.free && (
+        <div className="slip">
+          <p>
+            Bạn có thể xem kho bài hoặc vào lớp trước, rồi lập lịch sau trong
+            Cài đặt.
+          </p>
+          <button
+            disabled={job.busy}
+            onClick={() =>
+              job.run(
+                'completeLearningSetup',
+                { body: { mode: 'Free' } },
+                complete
+              )
+            }
+          >
+            Học tự do, lập lịch sau
+          </button>
+        </div>
+      )}
+      {change && <a href="#/lessons">Xem kho bài để tự học →</a>}
     </section>
   );
 }

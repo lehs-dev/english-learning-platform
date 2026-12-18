@@ -32,7 +32,10 @@ internal static class ApiFilters
             }
             catch (AntiforgeryValidationException)
             {
-                if (http.Request.Path.StartsWithSegments("/api/v2"))
+                if (
+                    http.Request.Path.StartsWithSegments("/api/v2")
+                    || http.Request.Path.StartsWithSegments("/api/v3")
+                )
                     return V2Call.Problem(
                         http,
                         403,

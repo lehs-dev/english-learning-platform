@@ -7,7 +7,10 @@ import { Remote } from '../../shared/ui/Remote';
 
 // V05 is an optional pronunciation guide. The sample itself stays pinned to the attempt.
 export function SoundGuide({ soundId }: { soundId: string }) {
-  const preferences = useQuery('getPreferences', {});
+  const preferences = useQuery(
+    import.meta.env.MODE === 'mock' ? 'getPreferences' : 'getStudySettings',
+    {}
+  );
   const sounds = useQuery(
     'listSounds',
     preferences.loading

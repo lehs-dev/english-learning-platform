@@ -26,7 +26,8 @@ internal static class V2DiscoveryEndpoints
             var plans = call.Get<PlanningService>();
             var ct = call.Ct;
 
-            var targets = await plans.TargetsAsync(ct);
+            var targets = await plans.AvailableAsync(call.Actor, ct);
+            targets.Remove(0);
             return new
             {
                 currentLevels = targets.Keys.Select(level => Levels[level - 1]),
