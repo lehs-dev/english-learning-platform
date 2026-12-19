@@ -4,6 +4,11 @@ namespace EStudy.Application.Classroom;
 
 public interface IClassroomStore
 {
+    Task<ClassMaterialCounts> MaterialAsync(
+        long classId,
+        bool publishedOnly,
+        CancellationToken ct
+    );
     Task<TeachingClass?> FindAsync(long id, CancellationToken ct);
     Task<ClassReview?> CurrentAsync(long classId, CancellationToken ct);
     Task<ClassEnrollment?> EnrollmentAsync(

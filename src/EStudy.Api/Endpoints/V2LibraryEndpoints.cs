@@ -42,9 +42,16 @@ internal static class V2LibraryEndpoints
                     editor.Permissions.Contains("lesson.read.all"),
                     c.Ct
                 );
+            // The admin self-study catalog and path picker omit classId.
+            // Keep an explicit Class filter and a teacher's own list available.
+            var selfStudy =
+                editor.Permissions.Contains("admin.access")
+                && c.Query("classId") == null
+                && c.Query("module") != "Class";
             return c.Page(
                 rows.Where(x =>
-                        Match(c, "module", x.Lesson.Module)
+                        (!selfStudy || x.Lesson.ClassId == null)
+                        && Match(c, "module", x.Lesson.Module)
                         && Match(c, "classId", Str(x.Lesson.ClassId))
                         && Match(c, "visibility", x.Lesson.Visibility)
                         && Search(c, x.Draft?.Title ?? x.Live?.Title)

@@ -103,6 +103,116 @@ internal static class V2VocabularyEndpoints
         };
     }
 
+    internal static void MapEditorial(RouteGroupBuilder api)
+    {
+        V2Call.Map(api, "reviewVocabularySource", async c =>
+        {
+            var review = await c.Get<VocabularyPublisher>()
+                .ReviewAsync(
+                    c.Id("importId"),
+                    c.Query("q") ?? "",
+                    c.Query("level") ?? "",
+                    c.Ct
+                );
+            var rows = review.Rows;
+            var (items, nextCursor) = c.Slice(
+                review.Filtered.Where(r =>
+                    c.Query("state") switch
+                    {
+                        null => true,
+                        "Ready" => r.State == "Pending"
+                            && !review.Issues.ContainsKey(r.Id),
+                        "NeedsReview" => review.Issues.ContainsKey(r.Id),
+                        var state => r.State == state,
+                    }
+                )
+            );
+            return new
+            {
+                readyRows = review.Ready.Length,
+                newEntries = review.Ready.Count(r => r.WordId == null),
+                needsReviewRows = review.Issues.Count,
+                reviewStamp = Convert.ToBase64String(review.Stamp),
+                totalRows = rows.Count,
+                approvedRows = rows.Count(x => x.State == "Approved"),
+                rejectedRows = rows.Count(x => x.State == "Rejected"),
+                collection = rows.FirstOrDefault()?.Collection
+                    ?? throw Missing(),
+                items = items.Select(x =>
+                {
+                    var source =
+                        x.Source == null
+                            ? null
+                            : JsonSerializer.Deserialize<ImportLine>(x.Source);
+                    return new
+                    {
+                        rowId = Str(x.Id),
+                        sourceLabel = x.Label,
+                        partOfSpeech = x.Part,
+                        wordId = Str(x.WordId),
+                        x.Level,
+                        x.State,
+                        x.Stamp,
+                        issues = review.Issues.GetValueOrDefault(x.Id) ?? [],
+                        sourceNumber = source?.SourceNumber,
+                        originalPart = source?.OriginalPart,
+                        ipaUs = source?.IpaUs,
+                        meaningVi = source?.MeaningVi,
+                        exampleEn = source?.ExampleEn,
+                        exampleVi = source?.ExampleVi,
+                        note = source?.Note,
+                        topicIds = JsonSerializer
+                            .Deserialize<long[]>(x.Topics)!
+                            .Select(t => Str(t)),
+                    };
+                }),
+                nextCursor,
+            };
+        });
+        V2Call.Map(
+            api,
+            "approveVocabularyBatch",
+            async c =>
+            {
+                var result = await c.Get<VocabularyPublisher>()
+                    .ApproveReadyAsync(
+                        c.Actor,
+                        c.Id("importId"),
+                        c.Ref("topicId") ?? throw Invalid(),
+                        c.Text("q"),
+                        c.Text("level"),
+                        c.Stamp,
+                        c.Ct
+                    );
+                return new
+                {
+                    approvedRows = result.Approved,
+                    createdEntries = result.Created,
+                };
+            },
+            (c, _) =>
+                c.Get<EStudy.Application.Common.IPlatformSession>()
+                    .RequireAsync(c.Actor, "selfstudy.edit", c.Ct)
+        );
+        V2Call.Map(api, "publishVocabularyEntry", async c =>
+        {
+            var saved = await c.Get<VocabularyPublisher>()
+                .PublishEntryAsync(
+                    c.Actor,
+                    c.Id("importId"),
+                    c.Id("rowId"),
+                    c.Stamp,
+                    c.Get<LexiconService>(),
+                    c.Ct
+                );
+            return new
+            {
+                wordId = Str(saved.WordId),
+                senseId = Str(saved.SenseId),
+            };
+        });
+    }
+
     internal static void Map(RouteGroupBuilder api)
     {
         V2Call.Map(api, "importVocabulary", async c =>

@@ -9,6 +9,7 @@ public sealed class VocabularyPublisher(
     IPlatformSession session,
     ILexiconStore words,
     ICatalogStore catalog,
+    TimeProvider clock,
     ILearningPathStore paths
 )
 {
@@ -18,7 +19,28 @@ public sealed class VocabularyPublisher(
         CancellationToken ct
     )
     {
-        var lines = rows.Parse(file);
+        var lines = rows.Parse(file)
+            .Select(x =>
+                x with
+                {
+                    Part = x.Part.ToLowerInvariant() switch
+                    {
+                        "n." or "noun." => "noun",
+                        "v." => "verb",
+                        "adj." => "adjective",
+                        "adv." => "adverb",
+                        "pron." => "pronoun",
+                        "prep." => "preposition",
+                        "det." => "determiner",
+                        "conj." => "conjunction",
+                        "exclam." => "exclamation",
+                        "modal v." => "modal verb",
+                        "auxiliary v." => "auxiliary verb",
+                        _ => x.Part,
+                    },
+                }
+            )
+            .ToList();
         if (
             collection is not ("Oxford3000" or "Oxford5000")
             || lines.Count is 0 or > 20000
@@ -29,7 +51,142 @@ public sealed class VocabularyPublisher(
             )
         )
             throw Invalid();
+        await session.LockAsync("catalog:vocabulary", ct);
         return await rows.InsertAsync(collection, lines, ct);
+    }
+
+    // A dictionary publication and its source link share the HTTP command transaction.
+    // The row is still Pending until the editor separately approves a topic mapping.
+    public async Task<(long WordId, long SenseId)> PublishEntryAsync(
+        Guid actor,
+        long batch,
+        long row,
+        byte[] stamp,
+        LexiconService lexicon,
+        CancellationToken ct
+    )
+    {
+        await session.RequireAsync(actor, "selfstudy.edit", ct);
+        await session.RequireAsync(actor, "selfstudy.publish", ct);
+        await session.LockAsync("catalog:vocabulary", ct);
+        var item = await rows.RowAsync(batch, row, ct) ?? throw Invalid();
+        PlatformConcurrency.Check(item.Stamp, stamp);
+        if (
+            item.WordId != null
+            || item.State != "Pending"
+            || item.Source == null
+        )
+            throw Invalid();
+        var source = JsonSerializer.Deserialize<ImportLine>(item.Source)
+            ?? throw Invalid();
+        if (string.IsNullOrWhiteSpace(source.MeaningVi))
+            throw Invalid();
+        var entry = await lexicon.CreateEntryAsync(
+            actor,
+            item.Label,
+            item.Part,
+            1,
+            ct
+        );
+        await lexicon.EditAsync(
+            actor,
+            entry.Id,
+            entry.Stamp,
+            new(
+                null,
+                null,
+                null,
+                null,
+                $"{item.Collection} #{batch}/{row}",
+                null,
+                source.IpaUs,
+                null,
+                null
+            ),
+            ct
+        );
+        var level = (byte)(
+            Array.IndexOf(
+                new[] { "A1", "A2", "B1", "B2", "C1", "C2" },
+                item.Level
+            ) + 1
+        );
+        var sense = await lexicon.AddSenseAsync(
+            actor,
+            entry.Id,
+            1,
+            level,
+            source.MeaningVi,
+            ct
+        );
+        if (!string.IsNullOrWhiteSpace(source.ExampleEn))
+            await lexicon.AddUsageAsync(
+                actor,
+                entry.Id,
+                sense.Id,
+                "Example",
+                source.ExampleEn,
+                source.ExampleVi,
+                1,
+                null,
+                ct
+            );
+        await lexicon.PublishAsync(actor, entry.Id, entry.Stamp, ct);
+        await rows.MatchAsync(row, entry.Id, stamp, ct);
+        return (entry.Id, sense.Id);
+    }
+
+    public async Task<VocabularyReview> ReviewAsync(
+        long batch,
+        string term,
+        string level,
+        CancellationToken ct
+    )
+    {
+        var all = await rows.LoadAsync(batch, ct);
+        if (all.Count == 0)
+            throw new UseCaseException(
+                404,
+                "content.not_found",
+                "Unknown import."
+            );
+        var matches = await rows.MatchesAsync(batch, ct);
+        return new VocabularyReview(all, matches, term.Trim(), level);
+    }
+
+    public async Task<(int Approved, int Created)> ApproveReadyAsync(
+        Guid actor,
+        long batch,
+        long topic,
+        string term,
+        string level,
+        byte[] expectedStamp,
+        CancellationToken ct
+    )
+    {
+        await using var tx = await session.BeginAsync(ct);
+        await session.RequireAsync(actor, "selfstudy.edit", ct);
+        await session.RequireAsync(actor, "selfstudy.publish", ct);
+        await session.LockAsync("catalog:vocabulary", ct);
+        if (await catalog.TopicAsync(topic, ct) == null)
+            throw Invalid();
+        var preview = await ReviewAsync(batch, term, level, ct);
+        PlatformConcurrency.Check(preview.Stamp, expectedStamp);
+        if (preview.Ready.Length == 0)
+            throw Invalid();
+        var created = preview.Ready.Count(x => x.WordId == null);
+        await rows.InsertApprovedAsync(actor, batch, topic, preview.Ready, ct);
+        session.Audit(
+            actor,
+            "vocabulary.approve_batch",
+            "VocabularyImport",
+            batch.ToString(),
+            $"topic={topic}, approved={preview.Ready.Length}, created={created}",
+            clock.GetUtcNow().UtcDateTime
+        );
+        await session.SaveAsync(ct);
+        await tx.CommitAsync(ct);
+        return (preview.Ready.Length, created);
     }
 
     public async Task<ImportedWord> DecideAsync(
@@ -43,9 +200,7 @@ public sealed class VocabularyPublisher(
     )
     {
         await session.LockAsync("catalog:vocabulary", ct);
-        var old = (await rows.LoadAsync(batch, ct)).SingleOrDefault(x =>
-            x.Id == row
-        ) ?? throw Invalid();
+        var old = await rows.RowAsync(batch, row, ct) ?? throw Invalid();
         PlatformConcurrency.Check(old.Stamp, stamp);
         if (word.HasValue)
         {
@@ -72,7 +227,7 @@ public sealed class VocabularyPublisher(
             stamp,
             ct
         );
-        return (await rows.LoadAsync(batch, ct)).Single(x => x.Id == row);
+        return await rows.RowAsync(batch, row, ct) ?? throw Invalid();
     }
 
     public async Task ValidateAsync(

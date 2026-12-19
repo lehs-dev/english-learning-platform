@@ -1,3 +1,5 @@
+import { go } from '../../shared/navigation/useHashRoute';
+import { SourceReview } from './SourceReview';
 import { useState } from 'react';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { fields, Remote, Status, List } from '../../shared/ui/Remote';
@@ -143,9 +145,9 @@ export function Settings() {
     </>
   );
 }
-export function Imports() {
+export function Imports({ importId = '' }: { importId?: string }) {
   const job = useCommand(),
-    [importId, set] = useState(''),
+    [source, selectSource] = useState<Schema['Collection']>('Oxford5000'),
     [rev, change] = useState(0);
   return (
     <>
@@ -155,13 +157,17 @@ export function Imports() {
             collection = fields(e)('collection') as Schema['Collection'];
           if (file instanceof File)
             job.run('importVocabulary', { body: { file, collection } }, r =>
-              set(r.importId)
+              go('/imports/' + r.importId)
             );
         }}
       >
         <label>
           Danh sách nguồn
-          <select name="collection">
+          <select
+            name="collection"
+            value={source}
+            onChange={e => selectSource(e.target.value as Schema['Collection'])}
+          >
             <option>Oxford3000</option>
             <option>Oxford5000</option>
           </select>
@@ -171,29 +177,55 @@ export function Imports() {
           <input
             type="file"
             name="file"
+            onChange={e => {
+              const name = e.target.files?.[0]?.name ?? '';
+              if (/oxford[ _-]*5000/i.test(name)) selectSource('Oxford5000');
+              else if (/oxford[ _-]*3000/i.test(name))
+                selectSource('Oxford3000');
+            }}
             required
             accept=".xlsx"
           />
         </label>
-        <button disabled={job.busy}>Nhập danh sách</button>
+        <p>
+          Trang tính đầu tiên · A–I gồm STT, từ, IPA Mỹ, loại từ, CEFR, nghĩa
+          Việt, ví dụ, bản dịch và ghi chú. Nhập riêng từng bộ. Học viên chỉ
+          thấy nội dung đã phát hành.
+        </p>
+        <button disabled={job.busy}>
+          {job.busy ? 'Đang nhập…' : 'Nhập danh sách'}
+        </button>
       </form>
       <form
         className="bar"
         onSubmit={e => {
-          set(fields(e)('id'));
-          change(rev + 1);
+          const batch = fields(e)('id');
+          if (batch === importId) change(rev + 1);
+          else go('/imports/' + batch);
         }}
       >
         <input
           required
           name="id"
+          inputMode="numeric"
+          pattern="[1-9][0-9]*"
+          defaultValue={importId}
           aria-label="Mã đợt nhập"
           placeholder="Mã đợt nhập"
         />
-        <button>Mở đợt nhập</button>
+        <button disabled={job.busy}>Mở đợt nhập</button>
       </form>
       <Status job={job} />
       {importId && (
+        <small>Lưu đường dẫn này để tiếp tục duyệt đợt #{importId}.</small>
+      )}
+      {importId && import.meta.env.MODE !== 'mock' && (
+        <SourceReview
+          key={importId + ':' + rev}
+          importId={importId}
+        />
+      )}
+      {importId && import.meta.env.MODE === 'mock' && (
         <List
           key={rev}
           id="getVocabularyImport"
@@ -372,12 +404,14 @@ export function Publishing() {
   const [selected, open] =
     useState<Result<'listPathDrafts'>['items'][number]>();
   const [revision, reload] = useState(0);
+  const [confirming, confirmPath] = useState<string>();
   const topics = useQuery(
     'listEditorialTopics',
     real && can('selfstudy.edit') ? {} : null
   );
   const selectedGroup = (key: string) => selected?.groups[Number(key)];
   function saved(row: Schema['PathVersion']) {
+    confirmPath(undefined);
     set(row);
     reload(x => x + 1);
     open(undefined);
@@ -423,7 +457,8 @@ export function Publishing() {
                       disabled={job.busy}
                       className="primary"
                       onClick={() => {
-                        if (confirm('Xuất bản ' + d.title + '?'))
+                        if (confirming !== d.stamp) confirmPath(d.stamp);
+                        else
                           job.run(
                             'publishPath',
                             {
@@ -437,10 +472,26 @@ export function Publishing() {
                           );
                       }}
                     >
-                      Xuất bản
+                      {confirming === d.stamp
+                        ? 'Xác nhận xuất bản ' + d.title
+                        : 'Xuất bản'}
                     </button>
                   )}
                 </div>
+                {confirming === d.stamp && (
+                  <div
+                    className="bar"
+                    role="status"
+                  >
+                    Phiên bản này sẽ được phát hành cho học viên.{' '}
+                    <button
+                      disabled={job.busy}
+                      onClick={() => confirmPath(undefined)}
+                    >
+                      Hủy
+                    </button>
+                  </div>
+                )}
                 <details>
                   <summary>Nội dung bản nháp</summary>
                   {d.groups.map((g, i) => (

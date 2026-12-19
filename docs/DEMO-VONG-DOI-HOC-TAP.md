@@ -33,6 +33,20 @@ Bộ ảnh kiến thức và gợi ý có các chiều rộng 390, 1280, 1892. �
 5. Mở **Kiến thức của tôi**. Lịch chính chiếm 10 phút, còn 20 phút cho ôn thêm. Thử **Để hôm khác** rồi mở **Xem căn cứ và luyện thêm**. Chọn *Chọn đúng dạng động từ* để làm trắc nghiệm, sau đó *Kể về một ngày của bạn* để dịch. Hai bài luyện tùy chọn này không cộng XP. Có thể mở từ kho bài nếu muốn học chính thức.
 6. Vào **Lịch học** và xác nhận kết thúc. Tổng kết chỉ hiện kết quả kiểm tra của chặng gần nhất. Nếu còn thiếu mẫu, làm thêm bài kiểm tra ở ngữ cảnh khác hoặc ôn duy trì. Trình độ CEFR chỉ đổi khi người học chọn.
 
+### Thêm học liệu cho các màn tự học
+
+Dùng trên database demo riêng có Admin mặc định `admin` và từ điển trống. Từ thư mục gốc, đặt `SQL_CONTAINER`, `DEMO_DB`, `SQLCMDPASSWORD` của SQL Server demo và hai biến Admin ở bước 2. Chạy một lần sau khi API và Vite đã sẵn sàng.
+
+```sh
+node client/scripts/demo-reference.mjs | docker exec -i -e SQLCMDPASSWORD "$SQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d "$DEMO_DB" -b -f 65001
+node client/scripts/daily-routines.mjs --library
+unset PlatformAdmin__Password SQLCMDPASSWORD
+```
+
+- SQL thêm từ điển mẫu, họ từ *write*, dạng bất quy tắc, tiền tố, hậu tố và hai âm /ɪ/, /iː/ ở mỗi bảng IPA. Có bản thu từ mẫu giọng Mỹ. Bảng Anh–Anh chỉ có hướng dẫn chữ.
+- Lệnh `--library` dùng Studio qua API để tạo chủ đề *Một ngày ở trường* và 7 bài A1. Có gõ từ, cụm, câu và nghe chép, thẻ *ship/sheep*, ngữ pháp *is/are*, phân biệt âm, thư, báo song ngữ và video *Chào bạn mới* kèm câu hỏi. Video EStudy dùng ba đoạn âm thanh có sẵn của dự án.
+- Kiểm tra Studio nếu quá trình bị ngắt. Lệnh này độc lập với 4 bài và 2 lộ trình ở bước 2. Các lệnh chuẩn bị học liệu không tạo lượt học hoặc cấp XP. File Excel được Admin nhập riêng theo hướng dẫn bên dưới.
+
 ### Đối chiếu điểm
 
 | Tình huống độc lập, tài khoản mới | XP |
@@ -59,3 +73,21 @@ Bộ ảnh kiến thức và gợi ý có các chiều rộng 390, 1280, 1892. �
 - **Mức độ** theo từng kỹ năng. Thành thạo cần ba lần đúng độc lập liên tiếp trên ít nhất hai ngày và hai bài. Khoảng ôn thử nghiệm là 1, 3, 7, 14 ngày. Tối đa ba gợi ý mỗi ngày dựa trên phần thời lượng ngoài lịch chính. Đây là thời lượng ước tính của bài. Lịch ngày mai có thể đổi theo kết quả mới.
 - **Đánh giá** dùng bài Test đã xuất bản và phiên bản được ghim trong từng lượt. Mỗi câu lấy kết quả mới nhất của chặng. Cần kiểm tra hết mục tiêu, tối thiểu ba câu chấm được trong hai bài để đưa ra tổng hợp. Chưa có đề tổng hợp trộn câu từ nhiều bài hoặc tự động nối nhiều chặng.
 - **Phạm vi kiểm thử** dùng Chromium, SMTP cục bộ, một tiến trình API và SQL Server tạm. Google tắt, không yêu cầu khóa API ngoài. Không có kiểm chứng trên điện thoại vật lý, dữ liệu sản xuất hoặc nhiều máy chủ.
+
+## Nhập Excel từ màn hình quản trị
+
+Sau khi nâng cấp SQL đến 015, vào **Nhập Oxford**, chọn đúng bộ và tệp XLSX. Trang tính thứ nhất có các cột A–I theo [hợp đồng](../contracts/EStudy.Api.v2.md). Lưu đường dẫn `#/imports/<mã đợt>` hoặc mở lại bằng mã đợt nhập. Tải lại trang vẫn giữ đúng đợt đang duyệt. M27 giữ dữ liệu nguồn, chuẩn hóa từ loại để ghép từ điển, không tự duyệt. Đợt cũ không có nghĩa và ví dụ nguồn cần nhập lại nếu muốn xem các cột này.
+
+### Duyệt hàng loạt
+
+1. Tạo chủ đề ở **Chủ đề và lịch** nếu chưa có. Mở đợt nhập, lọc theo từ khóa hoặc cấp độ rồi chọn **Sẵn sàng**. Để trống cả hai bộ lọc nếu muốn xét toàn bộ đợt. Số dòng trên nút bao gồm tất cả các trang.
+2. Chọn chủ đề dùng chung cho nhóm này. Bấm **Duyệt hàng loạt**, kiểm tra số dòng, số từ mới và chủ đề rồi bấm **Xác nhận duyệt và xuất bản**. Hủy ở bước này không ghi dữ liệu. Chỉ xác nhận nếu đã kiểm tra chất lượng nội dung. Dữ liệu đủ trường vẫn có thể sai nghĩa.
+3. Hệ thống công khai các mục từ mới, giữ nguyên các mục đã ghép hợp lệ và duyệt liên kết chủ đề trong cùng một giao dịch. Dòng đã duyệt hoặc từ chối không bị ghi đè. Lộ trình và bài học vẫn cần biên soạn, phát hành riêng. Nhật ký có hành động `vocabulary.approve_batch`.
+4. **Cần xử lý** giữ các dòng thiếu IPA Mỹ, nghĩa tiếng Việt, ví dụ tiếng Anh hoặc bản dịch, có ghi chú biên tập, vượt độ dài, trùng cặp từ và từ loại hoặc cần đối chiếu từ điển. Mỗi dòng có thể có nhiều lý do nhưng chỉ được đếm một lần. Các dòng này vẫn chờ Admin duyệt riêng.
+
+### Duyệt từng mục và đưa vào lộ trình
+
+1. Tạo chủ đề ở **Chủ đề và lịch**. Mở lại đợt nhập, lọc theo từ, cấp và trạng thái. V3 `reviewVocabularySource` cho phép người biên tập xem IPA Mỹ, nghĩa, ví dụ, bản dịch và ghi chú.
+2. Kiểm tra nội dung. Nếu chưa có từ, người có cả quyền biên tập và xuất bản bấm **Xuất bản mục từ vào từ điển** (V3 `publishVocabularyEntry`). Thao tác này công khai nghĩa và ví dụ nhưng chưa duyệt dòng vào lộ trình. Nếu thiếu nghĩa, ghép mã từ phù hợp đã có hoặc từ chối. Không dùng số thứ tự Excel thay cho mã từ.
+3. Chọn chủ đề, kiểm tra mã từ và bấm **Duyệt mục**. Trong **Học liệu**, tạo bài Từ vựng, thêm thẻ rồi chọn nghĩa từ từ điển. Lưu, xuất bản và ghi mã bài.
+4. Tại **Lộ trình**, chọn Từ vựng. Thêm bài vào nhóm và điền từng dòng theo mẫu `mã từ|cấp|mã chủ đề|mã bài`. Tạo phiên bản, xem lại rồi xác nhận xuất bản. Học viên xem bộ từ qua Kho bài học → Oxford 3000 / 5000. Số từ của lộ trình chỉ phản ánh những mục đã duyệt và gắn với bài.

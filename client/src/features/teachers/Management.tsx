@@ -6,6 +6,7 @@ import { ClassCard, ClassFacts, classStates } from '../../shared/ui/ClassCard';
 import { Avatar, Heading, Metric, Blank } from '../../shared/ui/WorkspaceUI';
 import { Search } from '../../shared/ui/Remote';
 import { useState, useCallback } from 'react';
+import { useVisibleRefresh } from '../../shared/api/useVisibleRefresh';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { List, Remote, Status, fields } from '../../shared/ui/Remote';
 import { useAccount } from '../../shared/api/session';
@@ -17,6 +18,10 @@ export function Apply() {
   const data = useQuery('getTeacherApplication', {}),
     job = useCommand(),
     [images, set] = useState<string[]>([]);
+  useVisibleRefresh(
+    data.reload,
+    data.value?.application?.state === 'Pending' && !job.busy
+  );
   return (
     <section className="paper lilac taped">
       <a href="#/profile">← Cài đặt</a>
@@ -66,7 +71,10 @@ export function Apply() {
                         expectedStamp: a?.stamp ?? null,
                       },
                     },
-                    data.reload
+                    () => {
+                      set([]);
+                      data.reload();
+                    }
                   );
                 }}
               >
@@ -92,8 +100,8 @@ export function Apply() {
                   done={id => set(prev => [...prev, id])}
                 />
                 <p>
-                  Đã tải {images.length} ảnh bằng cấp. Khi được duyệt, tài khoản
-                  chuyển hẳn sang giảng viên.
+                  Đã tải {images.length} ảnh bằng cấp. Khi được duyệt, bạn có
+                  thể chuyển giữa giảng dạy và tự học trong Cài đặt.
                 </p>
                 <button disabled={!images.length || job.busy}>Gửi hồ sơ</button>
               </form>
@@ -121,6 +129,7 @@ export function Teaching({
     page === 'manage' ? null : {}
   );
   useClassReviews(dashboard.reload);
+  useVisibleRefresh(dashboard.reload, page === 'questions' || !page);
   if (page === 'manage')
     return (
       <Classes
@@ -185,7 +194,13 @@ export function Teaching({
                     classId={current?.classId}
                   />
                   {current ? (
-                    <LessonDiscussions classId={current.classId} />
+                    ['Open', 'Closed'].includes(current.effectiveState) ? (
+                      <LessonDiscussions classId={current.classId} />
+                    ) : (
+                      <p>
+                        Thảo luận không khả dụng ở trạng thái hiện tại của lớp.
+                      </p>
+                    )
                   ) : (
                     <section className="paper sky">
                       <h2>Trao đổi theo lớp</h2>
@@ -510,6 +525,12 @@ function ClassForm({
   const job = useCommand();
   return (
     <form
+      onInput={e => {
+        e.currentTarget.querySelector('textarea')?.setCustomValidity('');
+        e.currentTarget
+          .querySelector<HTMLSelectElement>('select[name=max]')
+          ?.setCustomValidity('');
+      }}
       onSubmit={e => {
         const get = fields(e),
           body = {
@@ -521,6 +542,17 @@ function ClassForm({
             joinMode: get('mode') as Schema['JoinMode'],
           };
         const form = e.currentTarget;
+        const description = form.querySelector('textarea')!;
+        const max = form.querySelector<HTMLSelectElement>('select[name=max]')!;
+        description.setCustomValidity(
+          body.description.trim() ? '' : 'Hãy nhập giới thiệu lớp.'
+        );
+        max.setCustomValidity(
+          levels.indexOf(body.maxLevel) < levels.indexOf(body.minLevel)
+            ? 'Trình độ kết thúc phải từ ' + body.minLevel + ' trở lên.'
+            : ''
+        );
+        if (!form.reportValidity()) return;
         if (c)
           job.run(
             'patchClass',
@@ -542,6 +574,8 @@ function ClassForm({
         <input
           required
           name="title"
+          maxLength={180}
+          pattern=".*\S.*"
           defaultValue={c?.title}
         />
       </label>
@@ -549,6 +583,8 @@ function ClassForm({
         Giới thiệu
         <textarea
           name="description"
+          required
+          maxLength={1200}
           defaultValue={c?.description}
         />
       </label>
@@ -615,8 +651,14 @@ function Course({
   const path = { classId: c.classId },
     body = { expectedStamp: c.stamp },
     manage = can('class.manage.own'),
+    editable =
+      manage && !['Hidden', 'Archived', 'Pending'].includes(c.effectiveState),
     open = ['Open', 'Closed'].includes(c.effectiveState);
   const studio = can('lesson.edit.own') || can('lesson.publish.own');
+  useVisibleRefresh(
+    reload,
+    !tab && c.effectiveState !== 'Archived' && !job.busy
+  );
   const root = '#/manage/' + c.classId;
   return (
     <>
@@ -637,7 +679,7 @@ function Course({
         >
           Tổng quan
         </a>
-        {manage && (
+        {editable && (
           <a
             href={root + '/edit'}
             aria-current={tab === 'edit' ? 'page' : undefined}
@@ -658,7 +700,7 @@ function Course({
       </Heading>
       {tab === 'studio' && studio ? (
         <Studio course={c} />
-      ) : tab === 'edit' && manage ? (
+      ) : tab === 'edit' && editable ? (
         <section className="paper taped">
           <h2>Chỉnh sửa lớp học</h2>
           <ClassForm
@@ -721,18 +763,38 @@ function Course({
             {c.currentReview?.outcome === 'Approved' &&
               c.effectiveState === 'Closed' && (
                 <p className="slip">
-                  Lớp đã được duyệt. Mở đăng ký khi bạn sẵn sàng nhận học viên.
+                  {c.lessons ? (
+                    'Lớp đã được duyệt. Mở đăng ký khi bạn sẵn sàng nhận học viên.'
+                  ) : (
+                    <>
+                      Lớp đã được duyệt.{' '}
+                      <a href={root + '/studio'}>Xuất bản bài đầu tiên</a> để mở
+                      đăng ký.
+                    </>
+                  )}
                 </p>
               )}
             {c.currentReview?.reason && (
               <p className="slip">{c.currentReview.reason}</p>
             )}
             <div className="bar">
+              {studio && ['Returned', 'Draft'].includes(c.effectiveState) && (
+                <p>
+                  Trước khi gửi duyệt, hãy{' '}
+                  <a href={root + '/studio'}>lưu ít nhất một bài hoàn chỉnh</a>.
+                </p>
+              )}
               {can('class.submit.own') &&
                 ['Returned', 'Draft'].includes(c.effectiveState) && (
                   <button
                     onClick={() =>
-                      job.run('submitClass', { path, body }, reload)
+                      job.run('submitClass', { path, body }, reload, e => {
+                        if (e.code !== 'resource.invalid_state') return false;
+                        job.notify(
+                          'Kiểm tra lại bản nháp. Lớp cần ít nhất một bài hợp lệ để gửi duyệt.'
+                        );
+                        return true;
+                      })
                     }
                   >
                     Gửi duyệt
@@ -740,6 +802,7 @@ function Course({
                 )}
               {manage && open && (
                 <button
+                  disabled={job.busy || (c.gate !== 'Open' && !c.lessons)}
                   onClick={() =>
                     job.run(
                       'setClassGate',
@@ -772,18 +835,20 @@ function Course({
                   Lưu trữ
                 </button>
               )}
-              {manage && c.joinMode === 'Code' && (
-                <button
-                  onClick={() =>
-                    job.run('issueClassCode', { path, body }, r => {
-                      alert('Mã vào lớp · ' + r.code);
-                      reload();
-                    })
-                  }
-                >
-                  Cấp mã mới
-                </button>
-              )}
+              {manage &&
+                !['Hidden', 'Archived'].includes(c.effectiveState) &&
+                c.joinMode === 'Code' && (
+                  <button
+                    onClick={() =>
+                      job.run('issueClassCode', { path, body }, r => {
+                        alert('Mã vào lớp · ' + r.code);
+                        reload();
+                      })
+                    }
+                  >
+                    Cấp mã mới
+                  </button>
+                )}
             </div>
           </section>
           {open && <LessonDiscussions classId={c.classId} />}
@@ -862,6 +927,7 @@ function Roster({ classId }: { classId: string }) {
         </h2>
         <List
           id="listEnrollmentRequests"
+          refreshWhileVisible
           empty="Không có yêu cầu đang chờ."
           input={{ path: { classId } }}
           render={r => (
@@ -893,6 +959,7 @@ function Roster({ classId }: { classId: string }) {
         </div>
         <List
           id="listClassLearners"
+          refreshWhileVisible
           empty="Chưa có học viên phù hợp."
           input={{ path: { classId }, query: { q } }}
           render={r => (

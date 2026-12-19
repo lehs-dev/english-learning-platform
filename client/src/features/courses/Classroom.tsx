@@ -7,6 +7,7 @@ import {
 import { SkillArt } from '../../shared/ui/SkillArt';
 import { levels } from '../learner/Library';
 import { useState } from 'react';
+import { useVisibleRefresh } from '../../shared/api/useVisibleRefresh';
 import { useQuery, useCommand } from '../../shared/api/useQuery';
 import { useAccount } from '../../shared/api/session';
 import { Remote, Status, List, Search, fields } from '../../shared/ui/Remote';
@@ -147,6 +148,7 @@ export function Directory({ page, id }: { page: string; id?: string }) {
         <div className="directory-grid">
           <List
             id="listEnrollments"
+            refreshWhileVisible
             input={{}}
             empty="Bạn chưa ghi danh lớp nào."
             render={e => (
@@ -233,6 +235,10 @@ function Detail({ classId }: { classId: string }) {
     job = useCommand(),
     { user, can, refresh } = useAccount(),
     [leaving, set] = useState(false);
+  useVisibleRefresh(
+    data.reload,
+    !!data.value?.enrollment && !job.busy && !leaving
+  );
   const progress = useQuery(
     'getClassProgress',
     data.value?.allowedActions.includes('Study') ? { path } : null
@@ -362,7 +368,14 @@ function Detail({ classId }: { classId: string }) {
                     <p>Giảng viên chưa xuất bản bài nào.</p>
                   )}
                   {p.latestLessonId && can('study.learn') && (
-                    <a href={lesson(p.latestLessonId)}>Tiếp tục →</a>
+                    <a href={lesson(p.latestLessonId)}>
+                      {p.lessons.some(
+                        l =>
+                          l.lessonId === p.latestLessonId && l.firstCompletedAt
+                      )
+                        ? 'Học lại bài gần nhất →'
+                        : 'Tiếp tục →'}
+                    </a>
                   )}
                   {p.lessons.map(l => (
                     <article
@@ -404,22 +417,25 @@ function Detail({ classId }: { classId: string }) {
               <List
                 id="listClasses"
                 input={{ query: { teacherId: c.teacherId, limit: 6 } }}
-                render={l => (
-                  <a
-                    className="slip bar"
-                    key={l.classId}
-                    href={'#/khoa-hoc/' + l.classId}
-                  >
-                    <b>
-                      {l.title}
-                      {l.classId === classId && ' · Đang xem'}
-                    </b>
-                    <small>
-                      {l.learners} học viên · {l.lectures} bài giảng ·{' '}
-                      {l.videos} video · {l.questions} câu hỏi
-                    </small>
-                  </a>
-                )}
+                render={item => {
+                  const l = item.classId === classId ? c : item;
+                  return (
+                    <a
+                      className="slip bar"
+                      key={l.classId}
+                      href={'#/khoa-hoc/' + l.classId}
+                    >
+                      <b>
+                        {l.title}
+                        {l.classId === classId && ' · Đang xem'}
+                      </b>
+                      <small>
+                        {l.learners} học viên · {l.lectures} bài giảng ·{' '}
+                        {l.videos} video · {l.questions} câu hỏi
+                      </small>
+                    </a>
+                  );
+                }}
               />
             </section>
           </>
@@ -520,6 +536,7 @@ export function Comments({
       <List
         key={rev}
         id="listComments"
+        refreshWhileVisible={!job.busy}
         empty="Chưa có trao đổi nào trong bài học này."
         input={{ path }}
         render={c => {
@@ -540,7 +557,7 @@ export function Comments({
                   </b>
                   <small>
                     {new Date(c.createdAt).toLocaleString('vi')}
-                    {c.editedAt && ' · Đã sửa'}
+                    {c.state === 'Visible' && c.editedAt && ' · Đã sửa'}
                   </small>
                 </div>
               </div>

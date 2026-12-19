@@ -9,6 +9,7 @@ internal static class LearningEndpoints
     {
         V2EnrollmentEndpoints.MapReviewTools(api);
         EditorialEndpoints.Map(api);
+        V2VocabularyEndpoints.MapEditorial(api);
         V2Call.Map(api, "getWorkspaceOptions", async c => new
         {
             alternative = await c.Get<WorkspaceService>()

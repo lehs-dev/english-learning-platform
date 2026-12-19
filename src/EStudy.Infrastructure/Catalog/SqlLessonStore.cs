@@ -7,6 +7,15 @@ namespace EStudy.Infrastructure.Catalog;
 
 internal sealed class SqlLessonStore(PlatformDbContext db) : ILessonStore
 {
+    public async Task<int> LastPositionAsync(
+        long classId,
+        CancellationToken ct
+    ) =>
+        await db.Set<Lesson>()
+            .Where(l => l.ClassId == classId)
+            .MaxAsync(l => l.SortNo, ct)
+        ?? 0;
+
     public Task<long?> ClassIdAsync(long lessonId, CancellationToken ct) =>
         db.Set<Lesson>()
             .Where(l => l.Id == lessonId)

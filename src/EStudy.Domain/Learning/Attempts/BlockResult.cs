@@ -69,7 +69,8 @@ public sealed class BlockResult
                 DraftText = text;
                 break;
             case "Hint"
-                when !string.IsNullOrWhiteSpace(block.Hint) && !DoneAt.HasValue:
+                when !string.IsNullOrWhiteSpace(block.StudyHint)
+                    && !DoneAt.HasValue:
                 HintUsed = true;
                 break;
             case "Reveal" when block.IsScored && !DoneAt.HasValue:

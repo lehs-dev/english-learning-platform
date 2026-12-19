@@ -4,6 +4,7 @@ namespace EStudy.Application.Catalog;
 
 public interface ILessonStore
 {
+    Task<int> LastPositionAsync(long classId, CancellationToken ct);
     Task<long?> ClassIdAsync(long lessonId, CancellationToken ct);
     Task<Lesson?> LessonAsync(long id, CancellationToken ct);
     Task<LessonVersion?> VersionAsync(

@@ -219,11 +219,11 @@ export async function workspaces({ browser, page, width, origin, stream }) {
       .waitFor();
     await button('Dừng ghi');
     const recording = p.locator('audio[src^="blob:"]');
-    await recording.evaluate(a => a.play());
+    await recording.press('Space');
     await p.waitForFunction(
       () => document.querySelector('audio[src^="blob:"]')?.currentTime > 0
     );
-    await recording.evaluate(a => a.pause());
+    await recording.press('Space');
     p.off('request', recordRequest);
     await compareLayouts(p, 'recorded', fits);
     assert.deepEqual(sent, []);
@@ -234,8 +234,11 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     });
     await button('Ghi âm trên máy');
     await visible('Không mở được micro');
+    assert.equal(await recording.count(), 1);
     assert.equal(await p.locator('audio[src*="assets"]').count(), 1);
+    const released = p.waitForResponse('**/me/study-device/release');
     await button('Kết thúc phiên học trên máy');
+    assert.equal((await released).status(), 204);
     await p.waitForURL('**/#/');
     await open('dictionary');
     await visible('He set his bag');
@@ -472,6 +475,27 @@ export async function workspaces({ browser, page, width, origin, stream }) {
     await admin.button('Tìm');
     await admin.visible('Mạo từ (a, an, the)');
     await admin.fits();
+    await admin.button('Ẩn bài');
+    await admin.fill('Lý do thay đổi hiển thị', 'Kiểm tra nội dung');
+    await admin.button('Xác nhận ẩn');
+    await admin.button('Hiện bài');
+    await admin.fill('Lý do thay đổi hiển thị', 'Đã kiểm tra');
+    await admin.button('Xác nhận hiện');
+    await admin.visible('Ẩn bài');
+    await admin.p
+      .getByLabel('Kỹ năng', { exact: true })
+      .selectOption('Passage');
+    await admin.button('Tạo bài học');
+    await admin.fill('Tiêu đề', 'Dịch đoạn văn');
+    await admin.button('+ Dịch');
+    const rule = admin.p.getByLabel('Hoàn thành', { exact: true });
+    assert.equal(await rule.inputValue(), 'AllRequired');
+    assert(await rule.locator('option[value=Manual]').isDisabled());
+    await admin.fill('Tiếng Anh', 'I read books.');
+    await admin.fill('Tiếng Việt', 'Tôi đọc sách.');
+    await admin.button('Lưu bản nháp');
+    await admin.button('Xuất bản');
+    await admin.visible('Chặn phiên bản');
     await admin.open('classroom');
     await admin.fill('Mã lớp', '12');
     await admin.button('Mở lớp');

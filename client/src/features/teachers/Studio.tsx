@@ -20,13 +20,17 @@ export function Upload({
 }) {
   const job = useCommand(),
     [asset, set] = useState<Schema['Asset']>();
+  const latest = useRef(done);
+  useEffect(() => {
+    latest.current = done;
+  }, [done]);
   const data = useQuery(
     'getAssetStatus',
     asset?.state === 'Pending' ? { path: { assetId: asset.assetId } } : null
   );
   function receive(a: Schema['Asset']) {
     set(a);
-    if (a.state === 'Ready') done(a.assetId);
+    if (a.state === 'Ready') latest.current(a.assetId);
   }
   useEffect(() => {
     if (!data.value) return;
@@ -44,15 +48,18 @@ export function Upload({
         <input
           type="file"
           accept={kind.toLowerCase() + '/*'}
-          disabled={job.busy}
+          disabled={job.busy || (asset?.state === 'Pending' && !data.error)}
           onChange={e => {
             const file = e.target.files?.[0];
-            if (file)
+            if (file) {
+              set(undefined);
+              e.target.value = '';
               job.run(
                 'uploadAsset',
                 { body: { file, kind, purpose } },
                 receive
               );
+            }
           }}
         />
       </label>
@@ -92,18 +99,24 @@ export function Studio({
   const { can } = useAccount(),
     job = useCommand(),
     [selected, set] = useState<Lesson>(),
+    [changing, changeVisibility] = useState<string>(),
     [q, search] = useState(''),
     [module, filter] = useState<Schema['Module']>(),
     [visibility, display] = useState<Schema['Visibility']>(),
     editor = useRef<HTMLDivElement>(null),
+    [blockedRevision, refreshList] = useState(0),
     [rev, refresh] = useState(0);
-  const edit = can(
-      course
-        ? 'lesson.edit.own'
-        : classId
-          ? 'lesson.edit.all'
-          : 'selfstudy.edit'
-    ),
+  const readOnlyClass =
+    !!course && ['Archived', 'Hidden'].includes(course.effectiveState);
+  const edit =
+      !readOnlyClass &&
+      can(
+        course
+          ? 'lesson.edit.own'
+          : classId
+            ? 'lesson.edit.all'
+            : 'selfstudy.edit'
+      ),
     publish = can(
       course
         ? 'lesson.publish.own'
@@ -138,9 +151,7 @@ export function Studio({
                         module: 'Class',
                         classId,
                         sectionKey: get('section') || undefined,
-                        sortNo: course
-                          ? course.lessons + 1
-                          : Number(get('order')),
+                        sortNo: course ? undefined : Number(get('order')),
                       }
                     : { module: get('module') as Schema['Module'] },
                 },
@@ -200,20 +211,25 @@ export function Studio({
         )}
       </header>
       <Status job={job} />
+      {readOnlyClass && (
+        <p>Lớp đã ẩn hoặc lưu trữ. Bạn chỉ có thể xem lại học liệu.</p>
+      )}
       {selected && (
         <div
           className="studio-editor"
           ref={editor}
         >
           <Editor
-            key={selected.lessonId + rev}
+            key={selected.lessonId + ':' + rev}
             lesson={selected}
-            edit={edit}
+            edit={edit && (!course || selected.visibility === 'Active')}
             publish={
+              (!course || selected.visibility === 'Active') &&
               publish &&
               (!course || ['Open', 'Closed'].includes(course.effectiveState))
             }
             saved={open}
+            onBlocked={() => refreshList(v => v + 1)}
           />
         </div>
       )}
@@ -261,7 +277,7 @@ export function Studio({
         </select>
       </div>
       <List
-        key={rev}
+        key={rev + ':' + blockedRevision}
         id="listStudioLessons"
         input={{ query: { classId, q: q || undefined, module, visibility } }}
         empty="Không có bài học phù hợp."
@@ -307,38 +323,74 @@ export function Studio({
             {(edit || l.draftVersionId || l.liveVersionId) && (
               <button onClick={() => set(l)}>Mở bài</button>
             )}
-            {can('lesson.hide') && l.visibility !== 'Archived' && (
-              <button
-                disabled={job.busy}
-                onClick={() => {
-                  const reason = prompt(
-                    'Lý do thay đổi hiển thị bài học'
-                  )?.trim();
-                  if (!reason) return;
-                  job.run(
-                    'setLessonVisibility',
-                    {
-                      path: { lessonId: l.lessonId },
-                      body: {
-                        expectedStamp: l.stamp,
-                        visibility:
-                          l.visibility === 'Active' ? 'Hidden' : 'Active',
-                        reason,
+            {can('lesson.hide') &&
+              l.visibility !== 'Archived' &&
+              (changing === l.lessonId ? (
+                <form
+                  className="bar visibility-form"
+                  onSubmit={e => {
+                    const reason = fields(e)('reason').trim();
+                    if (!reason || job.busy) return;
+                    job.run(
+                      'setLessonVisibility',
+                      {
+                        path: { lessonId: l.lessonId },
+                        body: {
+                          expectedStamp: l.stamp,
+                          visibility:
+                            l.visibility === 'Active' ? 'Hidden' : 'Active',
+                          reason,
+                        },
                       },
-                    },
-                    () => {
-                      set(undefined);
-                      refresh(v => v + 1);
-                      job.notify('Đã cập nhật hiển thị.');
-                    }
-                  );
-                }}
-              >
-                {l.visibility === 'Active' ? 'Ẩn bài' : 'Hiện bài'}
-              </button>
-            )}
+                      () => {
+                        changeVisibility(undefined);
+                        set(undefined);
+                        refresh(v => v + 1);
+                        job.notify('Đã cập nhật hiển thị.');
+                      }
+                    );
+                  }}
+                >
+                  <label>
+                    Lý do thay đổi hiển thị
+                    <input
+                      name="reason"
+                      required
+                      pattern=".*\S.*"
+                      maxLength={400}
+                      autoFocus
+                    />
+                  </label>
+                  <button
+                    className="primary"
+                    disabled={job.busy}
+                  >
+                    {l.visibility === 'Active'
+                      ? 'Xác nhận ẩn'
+                      : 'Xác nhận hiện'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={job.busy}
+                    onClick={() => changeVisibility(undefined)}
+                  >
+                    Hủy
+                  </button>
+                  <Status job={job} />
+                </form>
+              ) : (
+                <button
+                  disabled={job.busy}
+                  onClick={() => changeVisibility(l.lessonId)}
+                >
+                  {l.visibility === 'Active' ? 'Ẩn bài' : 'Hiện bài'}
+                </button>
+              ))}
             {classId &&
-              (course || can('comment.moderate.all')) &&
+              l.visibility === 'Active' &&
+              (course
+                ? ['Open', 'Closed'].includes(course.effectiveState)
+                : can('comment.moderate.all')) &&
               l.liveVersionId && (
                 <a href={'#/comments/' + classId + '/' + l.lessonId}>
                   Thảo luận
@@ -350,16 +402,24 @@ export function Studio({
     </section>
   );
 }
+function requiresSubmission(block: Block) {
+  return (
+    block.required && ['Typing', 'Translation', 'Quiz'].includes(block.kind)
+  );
+}
+
 function Editor({
   lesson,
   edit,
   publish,
   saved,
+  onBlocked,
 }: {
   lesson: Lesson;
   edit: boolean;
   publish: boolean;
   saved: (l: Lesson) => void;
+  onBlocked: () => void;
 }) {
   const { can } = useAccount();
   const job = useCommand(),
@@ -374,13 +434,28 @@ function Editor({
   const base = draft ??
     data.value?.draft ?? {
       title: '',
-      minutes: 0,
+      minutes: 10,
       cefr: 'B1',
-      completionRule: 'Manual',
+      completionRule:
+        lesson.module === 'Vocab'
+          ? 'CardsOrQuiz'
+          : ['Typing', 'Sentence'].includes(lesson.module)
+            ? 'AllRequired'
+            : 'Manual',
       topicIds: [],
       blocks: [],
     };
   const blocks = base.blocks;
+  const graded = !lesson.classId && blocks.some(requiresSubmission);
+  const publicationIssue =
+    base.completionRule === 'Manual' && graded
+      ? 'Có câu bắt buộc. Chọn “Nộp đủ câu” rồi lưu lại bản nháp.'
+      : base.completionRule === 'AllRequired' && !blocks.some(b => b.required)
+        ? 'Đánh dấu ít nhất một phần bắt buộc trước khi xuất bản.'
+        : base.completionRule === 'CardsOrQuiz' &&
+            !blocks.some(b => b.kind === 'Card' || b.kind === 'Quiz')
+          ? 'Thêm thẻ từ hoặc trắc nghiệm trước khi xuất bản.'
+          : '';
   const path = { lessonId },
     expectedStamp = data.value?.version.stamp;
   function save(v: Schema['Version']) {
@@ -392,7 +467,16 @@ function Editor({
     });
   }
   function patch(p: Partial<Draft>) {
-    set({ ...base, ...p });
+    const next = { ...base, ...p };
+    if (
+      !lesson.classId &&
+      p.blocks &&
+      next.completionRule === 'Manual' &&
+      p.blocks.some(requiresSubmission)
+    ) {
+      next.completionRule = 'AllRequired';
+    }
+    set(next);
   }
   function replace(i: number, b: Block) {
     patch({ blocks: blocks.map((x, j) => (i === j ? b : x)) });
@@ -469,6 +553,32 @@ function Editor({
               onChange={e => patch({ title: e.target.value })}
             />
           </label>
+          {lesson.module === 'News' && (
+            <div className="bar">
+              <label>
+                Tên nguồn
+                <input
+                  maxLength={180}
+                  value={base.sourceName ?? ''}
+                  onChange={e =>
+                    patch({ sourceName: e.target.value || undefined })
+                  }
+                />
+              </label>
+              <label>
+                Đường dẫn nguồn
+                <input
+                  type="url"
+                  maxLength={900}
+                  pattern="https?://.+"
+                  value={base.sourceUrl ?? ''}
+                  onChange={e =>
+                    patch({ sourceUrl: e.target.value || undefined })
+                  }
+                />
+              </label>
+            </div>
+          )}
           <div className="bar">
             <label>
               Trình độ
@@ -483,17 +593,20 @@ function Editor({
                 ))}
               </select>
             </label>
+            <label>
+              Phút dự kiến
+              <input
+                type="number"
+                required
+                min="1"
+                max="32767"
+                value={base.minutes}
+                onChange={e => patch({ minutes: Number(e.target.value) })}
+              />
+            </label>
             {!lesson.classId && (
               <>
-                <label>
-                  Phút dự kiến
-                  <input
-                    type="number"
-                    min="0"
-                    value={base.minutes}
-                    onChange={e => patch({ minutes: Number(e.target.value) })}
-                  />
-                </label>
+                {' '}
                 <label>
                   Hoàn thành
                   <select
@@ -505,9 +618,20 @@ function Editor({
                       })
                     }
                   >
-                    <option value="Manual">Tự xác nhận</option>
+                    {!['Typing', 'Sentence', 'Vocab'].includes(
+                      lesson.module
+                    ) && (
+                      <option
+                        value="Manual"
+                        disabled={graded}
+                      >
+                        Tự xác nhận
+                      </option>
+                    )}
                     <option value="AllRequired">Nộp đủ câu</option>
-                    <option value="CardsOrQuiz">Thẻ hoặc trắc nghiệm</option>
+                    {lesson.module === 'Vocab' && (
+                      <option value="CardsOrQuiz">Thẻ hoặc trắc nghiệm</option>
+                    )}
                   </select>
                 </label>
                 <label>
@@ -608,6 +732,9 @@ function Editor({
           )}
         </fieldset>
         <Status job={job} />
+        {publicationIssue && blocks.length > 0 && (
+          <p role="alert">{publicationIssue}</p>
+        )}
         {conflict && (
           <>
             <p>Bản đang soạn được giữ tại đây. Đối chiếu trước khi lưu lại.</p>
@@ -669,6 +796,7 @@ function Editor({
                     },
                     () => {
                       data.reload();
+                      onBlocked();
                       job.notify('Đã chặn phiên bản.');
                     }
                   );
@@ -683,7 +811,7 @@ function Editor({
         {publish && lesson.draftVersionId && expectedStamp && (
           <button
             type="button"
-            disabled={job.busy || !!draft}
+            disabled={job.busy || !!draft || !!publicationIssue}
             onClick={() =>
               job.run(
                 'publishLesson',
@@ -731,7 +859,7 @@ function blank(kind: Block['kind']): Block {
     case 'Translation':
       return { kind, required: true, textEn: '', textVi: '', unit: 'Sentence' };
     case 'Sound':
-      return { kind, required: false, soundId: '' };
+      return { kind, required: false, soundId: '', assetId: '' };
     case 'Card':
       return { kind, required: true, senseId: '' };
     case 'Text':
@@ -753,14 +881,19 @@ function BlockEditor({
   if (b.kind === 'Document') {
     const format = (prefix: string, end = '') => {
       const el = ref.current!;
-      el.setRangeText(
-        prefix + el.value.slice(el.selectionStart, el.selectionEnd) + end,
-        el.selectionStart,
-        el.selectionEnd,
-        'select'
-      );
+      const { selectionStart: start, selectionEnd: stop, value } = el;
+      const selected = value.slice(start, stop);
+      const lineBreak =
+        !end && start > 0 && value[start - 1] !== '\n' ? '\n' : '';
+      const text =
+        prefix === '- ' ? selected.replace(/\n(?=.)/g, '\n- ') : selected;
+      const before = lineBreak + prefix;
+      el.setRangeText(before + text + end, start, stop, 'end');
       change({ ...b, markdown: el.value });
       el.focus();
+      // With no selection the next keystroke belongs inside the formatting.
+      const cursor = start + before.length + text.length;
+      el.setSelectionRange(cursor, cursor);
     };
     return (
       <>
@@ -868,6 +1001,21 @@ function BlockEditor({
             onChange={e => change({ ...b, textVi: e.target.value })}
           />
         </label>
+        {['Quiz', 'Typing', 'Translation'].includes(b.kind) && (
+          <label>
+            Gợi ý riêng (tùy chọn)
+            <input
+              maxLength={800}
+              value={b.hint ?? ''}
+              onChange={e =>
+                change({
+                  ...b,
+                  hint: e.target.value.trim() ? e.target.value : undefined,
+                })
+              }
+            />
+          </label>
+        )}
         {b.kind === 'Quiz' && (
           <>
             {b.choices.map((c, i) => (
@@ -938,6 +1086,13 @@ function BlockEditor({
             )}
           </>
         )}
+        {b.kind === 'Card' && edit && (
+          <SensePicker
+            pick={(senseId, textEn, textVi) =>
+              change({ ...b, senseId, textEn, textVi })
+            }
+          />
+        )}
         {b.kind === 'Card' && (
           <label>
             Mã nghĩa
@@ -949,15 +1104,12 @@ function BlockEditor({
           </label>
         )}
         {b.kind === 'Sound' && (
-          <label>
-            Mã âm
-            <input
-              required
-              value={b.soundId}
-              onChange={e => change({ ...b, soundId: e.target.value })}
-            />
-          </label>
+          <SoundPicker
+            value={b.soundId}
+            onPick={soundId => change({ ...b, soundId })}
+          />
         )}
+        {b.kind === 'Sound' && b.assetId && <p>Tệp #{b.assetId}</p>}
         {edit && b.kind === 'Sound' && (
           <Upload
             purpose="Pronunciation"
@@ -967,5 +1119,145 @@ function BlockEditor({
         )}
       </fieldset>
     </div>
+  );
+}
+
+function SensePicker({
+  pick,
+}: {
+  pick: (senseId: string, headword: string, meaning: string) => void;
+}) {
+  const [term, type] = useState(''),
+    [q, find] = useState(''),
+    [id, select] = useState('');
+  const matches = useQuery(
+    'searchDictionary',
+    q ? { query: { q, direction: 'EnVi', limit: 8 } } : null
+  );
+  const word = useQuery('getWord', id ? { path: { wordId: id } } : null);
+  return (
+    <details>
+      <summary>Chọn nghĩa từ từ điển</summary>
+      <div className="bar">
+        <input
+          placeholder="Tìm từ tiếng Anh"
+          aria-label="Tìm từ tiếng Anh"
+          value={term}
+          onChange={e => type(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              select('');
+              find(term.trim());
+            }
+          }}
+        />
+        <button
+          type="button"
+          disabled={!term.trim()}
+          onClick={() => {
+            select('');
+            find(term.trim());
+          }}
+        >
+          Tra từ
+        </button>
+      </div>
+      {q && (
+        <Remote data={matches}>
+          {r => (
+            <div className="bar">
+              {!r.items.length && 'Không có từ đã xuất bản.'}
+              {r.items.map(w => (
+                <button
+                  type="button"
+                  key={w.wordId}
+                  onClick={() => select(w.wordId)}
+                >
+                  {w.headword} · #{w.wordId}
+                </button>
+              ))}
+            </div>
+          )}
+        </Remote>
+      )}
+      {id && (
+        <Remote data={word}>
+          {w => (
+            <div className="stack">
+              {w.groups.flatMap(g =>
+                g.senses.map(s => (
+                  <button
+                    type="button"
+                    key={s.senseId}
+                    onClick={() => pick(s.senseId, w.headword, s.meaningVi)}
+                  >
+                    {g.partOfSpeech} · {s.meaningVi} · #{s.senseId}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </Remote>
+      )}
+    </details>
+  );
+}
+
+function SoundPicker({
+  value,
+  onPick,
+}: {
+  value: string;
+  onPick: (id: string) => void;
+}) {
+  const us = useQuery('listSounds', { query: { accent: 'US' } });
+  const uk = useQuery('listSounds', { query: { accent: 'UK' } });
+  const sounds = [...(us.value?.items ?? []), ...(uk.value?.items ?? [])];
+  return (
+    <>
+      <label>
+        Âm IPA
+        <select
+          required
+          value={value}
+          onChange={e => onPick(e.target.value)}
+        >
+          <option value="">Chọn âm và giọng</option>
+          {value && !sounds.some(s => s.soundId === value) && (
+            <option value={value}>Âm #{value}</option>
+          )}
+          {sounds.map(s => (
+            <option
+              key={s.soundId}
+              value={s.soundId}
+            >
+              {s.symbol} · {s.accent} · {s.category}
+            </option>
+          ))}
+        </select>
+      </label>
+      {(us.error || uk.error) && (
+        <button
+          type="button"
+          onClick={() => {
+            us.reload();
+            uk.reload();
+          }}
+        >
+          Tải lại bảng IPA
+        </button>
+      )}
+      {!sounds.length && !us.loading && !uk.loading && (
+        <label>
+          Mã âm
+          <input
+            required
+            value={value}
+            onChange={e => onPick(e.target.value)}
+          />
+        </label>
+      )}
+    </>
   );
 }

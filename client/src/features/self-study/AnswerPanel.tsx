@@ -87,7 +87,7 @@ export function AnswerPanel({
     ? (b.choices.find(c => String(c.choiceNo) === solution)?.label ?? solution)
     : solution;
   const correct = show ? b.isCorrect : null;
-  const hint = show ? feedback?.feedback : null;
+  const hint = show ? (feedback?.feedback ?? (!b.done ? b.hint : null)) : null;
   const explanation = show && (b.done || solution) ? b.explanation : null;
   const ready = quiz ? choice != null : !!value.trim();
   const instruction = quiz
@@ -271,7 +271,7 @@ export function AnswerPanel({
             </small>
           </div>
           <div className="bar answer-tools">
-            {!test && (
+            {!test && !b.done && (
               <>
                 <button
                   type="button"
@@ -350,7 +350,9 @@ export function AnswerPanel({
                 ? 'Đã nộp câu'
                 : correct
                   ? 'Chính xác!'
-                  : 'Chưa đúng.'}
+                  : translation
+                    ? 'Bản dịch chưa khớp đáp án mẫu.'
+                    : 'Chưa đúng.'}
             </strong>
             {!show && ' Xem kết quả sau khi hoàn thành.'}
             {correct === false && sample && (

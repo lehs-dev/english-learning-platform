@@ -38,7 +38,7 @@ export async function firstLesson({
     );
     covered.add(operation.operationId);
   };
-  const extra = async (ctx, path, data, status = 200) => {
+  const extra = async (ctx, path, data, status = 200, key = randomUUID()) => {
     const url = origin + '/api/v3/' + path;
     const token = (
       await (await ctx.request.get(origin + '/api/v2/auth/csrf')).json()
@@ -48,7 +48,7 @@ export async function firstLesson({
         ? await ctx.request.get(url)
         : await ctx.request.post(url, {
             data,
-            headers: { 'X-CSRF-TOKEN': token, 'Idempotency-Key': randomUUID() },
+            headers: { 'X-CSRF-TOKEN': token, 'Idempotency-Key': key },
           });
     assert.equal(
       r.status(),
@@ -499,6 +499,7 @@ export async function firstLesson({
   assert.deepEqual(a, b);
   assert.equal(a.completedTaskId, start.studyTaskId);
   assert.equal(a.xpAwarded, 80);
+  assert.equal((await learn(url)).attempt.xpAwarded, 80);
   assert.deepEqual(a.grants.map(g => g.points).sort(), [10, 20, 50]);
   const xp = await learn('me/xp');
   assert.equal(xp.totalXp, 95);
@@ -531,6 +532,13 @@ export async function firstLesson({
     );
     if (intent === 'Test')
       await learn(submit, { ...data, kind: 'Reveal' }, 422);
+    if (intent === 'Study') {
+      const help = await learn(submit, { ...data, kind: 'Hint' });
+      assert.ok(help.feedback);
+      assert.equal(help.solution, null);
+      data.expectedStamp = help.stamp;
+      assert.equal((await learn(item)).blocks[0].hint, help.feedback);
+    } else await learn(submit, { ...data, kind: 'Hint' }, 422);
     const wrong = await learn(submit, {
       ...data,
       kind: 'Answer',
@@ -754,6 +762,36 @@ export async function firstLesson({
     true
   );
   console.log('PASS independent deck schedules');
+  const article = await publish('Passage', 'AllRequired', [
+    {
+      kind: 'Translation',
+      unit: 'Paragraph',
+      textEn: 'At school.',
+      textVi: 'Ở trường.',
+      required: true,
+    },
+  ]);
+  const reading = await learn(
+    'attempts',
+    { lessonId: article, mode: 'Read', intent: 'Practice' },
+    201
+  );
+  const articleUrl = 'attempts/' + reading.attemptId;
+  const readView = await learn(articleUrl);
+  assert.equal(readView.countsForStudy, false);
+  assert.equal(reading.canComplete, false);
+  const readPart = await learn(articleUrl + '/actions', {
+    kind: 'Progress',
+    blockId: readView.blocks[0].blockId,
+    expectedStamp: reading.stamp,
+  });
+  assert.equal(readPart.canComplete, true);
+  const readDone = await learn(articleUrl + '/actions', {
+    kind: 'Complete',
+    expectedStamp: readPart.stamp,
+  });
+  assert.equal(readDone.xpAwarded, 0);
+  console.log('PASS reading can finish without credit for translation');
   await transfer('auth/login', { email, password });
   const conflict = await transfer('me/study-device/claim', {}, 409);
   const moved = await transfer('me/study-device/transfer', {
@@ -930,6 +968,130 @@ export async function firstLesson({
   );
   seen.add('M27');
   const base = 'admin/vocabulary-imports/' + batch.importId;
+  assert.equal(batch.totalRows, 8);
+  const oxfordSource = base + '/source?q=ticket&level=A1';
+  await extra(page, oxfordSource, undefined, 403);
+  const imported = (await extra(admin, oxfordSource)).items[0];
+  assert.equal(imported.partOfSpeech, 'noun');
+  assert.equal(imported.exampleVi, 'Một vé.');
+  assert.equal(imported.note, 'Check');
+  const reviewPage = await admin.newPage();
+  reviewPage.on('pageerror', e => console.error('Admin import', e.message));
+  try {
+    await reviewPage.goto(origin + '/#/imports');
+    await reviewPage.getByLabel('Mã đợt nhập').fill(batch.importId);
+    await reviewPage.getByRole('button', { name: 'Mở đợt nhập' }).click();
+    await reviewPage.waitForURL('**/#/imports/' + batch.importId);
+    await reviewPage.reload();
+    await reviewPage.getByText('Một vé.', { exact: true }).waitFor();
+    await reviewPage.setViewportSize({ width: 390, height: 860 });
+    await reviewPage.getByRole('button', { name: 'Cần xử lý · 5' }).click();
+    await reviewPage.getByText('Thiếu IPA Mỹ', { exact: true }).waitFor();
+    assert.equal(
+      await reviewPage.getByRole('button', { name: /Duyệt hàng loạt/ }).count(),
+      0
+    );
+    await reviewPage.getByRole('button', { name: 'Sẵn sàng · 3' }).click();
+    await reviewPage
+      .getByLabel('Chủ đề cho các dòng sẵn sàng')
+      .selectOption(topic.topicId);
+    await reviewPage
+      .getByRole('button', { name: 'Duyệt hàng loạt · 3' })
+      .click();
+    await reviewPage.getByRole('button', { name: 'Hủy', exact: true }).click();
+    await reviewPage
+      .getByRole('button', { name: 'Tất cả', exact: true })
+      .click();
+    await reviewPage.getByLabel('Tìm trong Excel').fill('ticket');
+    const reviewResponse = reviewPage.waitForResponse(
+      r => r.url().includes('/source?') && r.url().includes('q=ticket')
+    );
+    await reviewPage.getByRole('button', { name: 'Lọc danh sách' }).click();
+    assert.equal((await reviewResponse).status(), 200);
+    await reviewPage.getByText('Một vé.', { exact: true }).waitFor();
+    assert.equal(
+      await reviewPage.getByLabel('Mã đợt nhập').inputValue(),
+      batch.importId
+    );
+    console.log('PASS Admin reopens an Excel batch and filters on mobile');
+  } finally {
+    await reviewPage.close();
+  }
+  const ready = await extra(
+    admin,
+    base + '/source?state=Ready&level=A1&limit=1'
+  );
+  assert.equal(ready.readyRows, 2);
+  assert.equal(ready.items.length, 1);
+  assert.equal(ready.newEntries, 2);
+  const manual = await extra(admin, base + '/source?state=NeedsReview');
+  assert.equal(manual.needsReviewRows, 5);
+  assert(manual.items.every(r => r.issues.length && r.state === 'Pending'));
+  assert(
+    manual.items
+      .find(r => r.sourceLabel === 'gate')
+      .issues.includes('Thiếu IPA Mỹ')
+  );
+  const approval = base + '/approval';
+  const approve = {
+    q: '',
+    level: 'A1',
+    topicId: topic.topicId,
+    expectedStamp: ready.reviewStamp,
+  };
+  await extra(page, approval, approve, 403);
+  await extra(admin, approval, { ...approve, level: '' }, 409);
+  const requestKey = randomUUID();
+  const approved = await extra(admin, approval, approve, 200, requestKey);
+  assert.deepEqual(approved, { approvedRows: 2, createdEntries: 2 });
+  assert.deepEqual(
+    await extra(admin, approval, approve, 200, requestKey),
+    approved
+  );
+  await extra(admin, approval, approve, 409);
+  const remaining = await extra(admin, base + '/source?state=Ready');
+  assert.equal(remaining.readyRows, 1);
+  assert.equal(remaining.items[0].sourceLabel, 'platform');
+  assert.equal(remaining.approvedRows, 2);
+  assert.equal(remaining.needsReviewRows, 5);
+  const readyAction = {
+    ...approve,
+    level: '',
+    expectedStamp: remaining.reviewStamp,
+  };
+  const approveOnce = async () => {
+    const token = (await staff('auth/csrf')).token;
+    const res = await admin.request.post(origin + '/api/v3/' + approval, {
+      data: readyAction,
+      headers: { 'X-CSRF-TOKEN': token, 'Idempotency-Key': randomUUID() },
+    });
+    return res.status();
+  };
+  assert.deepEqual(
+    (await Promise.all([approveOnce(), approveOnce()])).sort(),
+    [200, 409]
+  );
+  const finalReview = await extra(admin, base + '/source?state=Approved');
+  assert.equal(finalReview.approvedRows, 3);
+  assert.equal(finalReview.readyRows, 0);
+  assert(
+    finalReview.items.every(r => r.topicIds.includes(topic.topicId) && r.wordId)
+  );
+  const batchWord = await learn(
+    'dictionary/words/' + finalReview.items[0].wordId
+  );
+  assert.equal(batchWord.headword, 'coach');
+  console.log(
+    'PASS batch approval across pages, exclusions, filters, replay and concurrent approvals'
+  );
+  const publishEntry = base + '/rows/' + imported.rowId + '/entry';
+  const linkedEntry = await extra(admin, publishEntry, {
+    expectedStamp: imported.stamp,
+  });
+  const afterEntry = (await extra(admin, oxfordSource)).items[0];
+  assert.equal(afterEntry.wordId, linkedEntry.wordId);
+  assert.equal(afterEntry.state, 'Pending');
+  await extra(admin, publishEntry, { expectedStamp: imported.stamp }, 409);
   const line = (await staff(base)).items[0];
   assert.equal(line.wordId, station.wordId);
   const mapping = {
@@ -989,6 +1151,83 @@ export async function firstLesson({
     undefined,
     403
   );
+  await teach(pc + '/submissions', { expectedStamp: info.stamp }, 409);
+  const section = await teach(
+    pc + '/sections',
+    { title: 'Travel', sortNo: 1 },
+    201
+  );
+  const cl = await teach(
+    'studio/lessons',
+    {
+      module: 'Class',
+      classId: info.classId,
+      sectionKey: section.sectionKey,
+      sortNo: 1,
+    },
+    201
+  );
+  const catalog = await staff('studio/lessons');
+  assert.ok(catalog.items.length && catalog.items.every(item => !item.classId));
+  const classroom = await staff('studio/lessons?classId=' + info.classId);
+  assert.ok(classroom.items.some(item => item.lessonId === cl.lessonId));
+  const wave = Buffer.alloc(16044);
+  wave.write('RIFF');
+  wave.writeUInt32LE(wave.length - 8, 4);
+  wave.write('WAVEfmt ', 8);
+  wave.writeUInt32LE(16, 16);
+  wave.writeUInt16LE(1, 20);
+  wave.writeUInt16LE(1, 22);
+  wave.writeUInt32LE(8000, 24);
+  wave.writeUInt32LE(16000, 28);
+  wave.writeUInt16LE(2, 32);
+  wave.writeUInt16LE(16, 34);
+  wave.write('data', 36);
+  wave.writeUInt32LE(16000, 40);
+  const audio = await teacher.request.post(origin + '/api/v2/studio/assets', {
+    headers: { 'X-CSRF-TOKEN': (await teach('auth/csrf')).token },
+    multipart: {
+      kind: 'Audio',
+      purpose: 'Lesson',
+      file: { name: 'clip.wav', mimeType: 'audio/wav', buffer: wave },
+    },
+  });
+  assert.equal(audio.status(), 202, await audio.text());
+  const clip = await audio.json();
+  assert.equal(clip.durationMs, 1000);
+  validate(
+    definitions.find(x => x.id === 'T16'),
+    202,
+    clip
+  );
+  seen.add('T16');
+  const material = {
+    title: 'Getting around',
+    cefr: 'A1',
+    minutes: 5,
+    completionRule: 'Manual',
+    topicIds: [],
+    blocks: [
+      { kind: 'Document', markdown: '## Read this', required: false },
+      { kind: 'Audio', assetId: clip.assetId, required: false },
+    ],
+  };
+  const initial = await teach(
+    'studio/lessons/' + cl.lessonId + '/drafts',
+    material,
+    201
+  );
+  const ver = await teach(
+    'studio/lessons/' + cl.lessonId + '/versions/' + initial.versionId,
+    { ...material, title: 'Getting around town', expectedStamp: initial.stamp },
+    200,
+    randomUUID(),
+    'PUT'
+  );
+  const preview = await teach(
+    'studio/lessons/' + cl.lessonId + '/versions/' + ver.versionId
+  );
+  assert.deepEqual(preview.draft.blocks, material.blocks);
   const review = await teach(
     pc + '/submissions',
     { expectedStamp: info.stamp },
@@ -998,6 +1237,11 @@ export async function firstLesson({
     (await staff('admin/class-reviews')).items[0].reviewId,
     review.reviewId
   );
+  const pendingClass = await extra(
+    admin,
+    'admin/classes/' + info.classId + '/profile'
+  );
+  assert.equal(pendingClass.lessons, 1, 'Count the valid draft during review');
   await staff(
     'admin/classes/' +
       info.classId +
@@ -1007,6 +1251,17 @@ export async function firstLesson({
     { expectedStamp: review.stamp, decision: 'Approve' }
   );
   const updated = (await teach('teacher/classes')).items[0];
+  await teach(
+    pc + '/gate',
+    { gate: 'Open', expectedStamp: updated.stamp },
+    409,
+    randomUUID(),
+    'PUT'
+  );
+  const live = await teach(
+    'studio/lessons/' + cl.lessonId + '/versions/' + ver.versionId + '/publish',
+    { expectedStamp: ver.stamp }
+  );
   await teach(
     pc + '/gate',
     { gate: 'Open', expectedStamp: updated.stamp },
@@ -1216,82 +1471,6 @@ export async function firstLesson({
   console.log(
     'PASS workspace switch, old session revoked, self-enrollment denied, class still public'
   );
-  const section = await teach(
-    pc + '/sections',
-    { title: 'Travel', sortNo: 1 },
-    201
-  );
-  const cl = await teach(
-    'studio/lessons',
-    {
-      module: 'Class',
-      classId: info.classId,
-      sectionKey: section.sectionKey,
-      sortNo: 1,
-    },
-    201
-  );
-  const wave = Buffer.alloc(16044);
-  wave.write('RIFF');
-  wave.writeUInt32LE(wave.length - 8, 4);
-  wave.write('WAVEfmt ', 8);
-  wave.writeUInt32LE(16, 16);
-  wave.writeUInt16LE(1, 20);
-  wave.writeUInt16LE(1, 22);
-  wave.writeUInt32LE(8000, 24);
-  wave.writeUInt32LE(16000, 28);
-  wave.writeUInt16LE(2, 32);
-  wave.writeUInt16LE(16, 34);
-  wave.write('data', 36);
-  wave.writeUInt32LE(16000, 40);
-  const audio = await teacher.request.post(origin + '/api/v2/studio/assets', {
-    headers: { 'X-CSRF-TOKEN': (await teach('auth/csrf')).token },
-    multipart: {
-      kind: 'Audio',
-      purpose: 'Lesson',
-      file: { name: 'clip.wav', mimeType: 'audio/wav', buffer: wave },
-    },
-  });
-  assert.equal(audio.status(), 202, await audio.text());
-  const clip = await audio.json();
-  assert.equal(clip.durationMs, 1000);
-  validate(
-    definitions.find(x => x.id === 'T16'),
-    202,
-    clip
-  );
-  seen.add('T16');
-  const material = {
-    title: 'Getting around',
-    cefr: 'A1',
-    minutes: 5,
-    completionRule: 'Manual',
-    topicIds: [],
-    blocks: [
-      { kind: 'Document', markdown: '## Read this', required: false },
-      { kind: 'Audio', assetId: clip.assetId, required: false },
-    ],
-  };
-  const initial = await teach(
-    'studio/lessons/' + cl.lessonId + '/drafts',
-    material,
-    201
-  );
-  const ver = await teach(
-    'studio/lessons/' + cl.lessonId + '/versions/' + initial.versionId,
-    { ...material, title: 'Getting around town', expectedStamp: initial.stamp },
-    200,
-    randomUUID(),
-    'PUT'
-  );
-  const preview = await teach(
-    'studio/lessons/' + cl.lessonId + '/versions/' + ver.versionId
-  );
-  assert.deepEqual(preview.draft.blocks, material.blocks);
-  const live = await teach(
-    'studio/lessons/' + cl.lessonId + '/versions/' + ver.versionId + '/publish',
-    { expectedStamp: ver.stamp }
-  );
   await learn('teachers');
   await learn('teachers/' + invited.userId);
   const open = 'classes/' + info.classId;
@@ -1426,6 +1605,24 @@ export async function firstLesson({
       randomUUID(),
       'PATCH'
     );
+    const intro = await teach(
+      'studio/lessons',
+      { module: 'Class', classId: created.classId },
+      201
+    );
+    assert.equal(intro.sortNo, 1);
+    const second = await teach(
+      'studio/lessons',
+      { module: 'Class', classId: created.classId },
+      201
+    );
+    assert.equal(second.sortNo, 2);
+    const base = 'studio/lessons/' + intro.lessonId;
+    const prepared = await teach(
+      base + '/drafts',
+      { ...material, blocks: [material.blocks[0]] },
+      201
+    );
     const pending = await teach(
       manage + '/submissions',
       { expectedStamp: modified.stamp },
@@ -1439,6 +1636,9 @@ export async function firstLesson({
         '/decisions',
       { expectedStamp: pending.stamp, decision: 'Approve' }
     );
+    await teach(base + '/versions/' + prepared.versionId + '/publish', {
+      expectedStamp: prepared.stamp,
+    });
     const current = async () =>
       (await teach('teacher/classes')).items.find(
         x => x.classId === created.classId

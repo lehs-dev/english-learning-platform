@@ -14,7 +14,7 @@ public sealed class PlatformCommand(
     public DateTime Utc => clock.GetUtcNow().UtcDateTime;
     public DateOnly Today => DateOnly.FromDateTime(Utc.AddHours(7));
 
-    public async Task<CommandReceipt> ExecuteAsync(
+    public Task<CommandReceipt> ExecuteAsync(
         Guid actor,
         Guid browser,
         string access,
@@ -26,71 +26,89 @@ public sealed class PlatformCommand(
         CancellationToken ct
     )
     {
-        await using var tx = await session.BeginAsync(ct);
-        Browser = browser;
-        if (access != "public" && (access != "optional" || actor != Guid.Empty))
+        // Joined study services cannot roll back an enclosing API transaction.
+        // Retry only receipted study writes, after disposal has cleared tracked entities.
+        return key.HasValue && access is "learner" or "attempt"
+            ? ReceiptRetry.RunAsync(session, ExecuteOnceAsync, ct)
+            : ExecuteOnceAsync();
+
+        async Task<CommandReceipt> ExecuteOnceAsync()
         {
-            if (actor == Guid.Empty)
-                throw new UseCaseException(
-                    401,
-                    "session.expired",
-                    "Sign in again."
-                );
-            if (key != null)
-                await session.LockAsync($"command:{actor:D}:{key:D}", ct);
-            if (access is "learner" or "attempt" or "verified" || device)
-                await session.LockAsync($"learner:{actor:D}", ct);
-            User = await identity.RequireAsync(actor, ct);
-            if (!User.EmailVerified)
-                throw new UseCaseException(
-                    403,
-                    "account.email_unverified",
-                    "Confirm your email."
-                );
-            if (access is "learner" or "attempt" or "verified")
+            await using var tx = await session.BeginAsync(ct);
+            Browser = browser;
+            if (
+                access != "public"
+                && (access != "optional" || actor != Guid.Empty)
+            )
             {
-                if (User.AccountKind != "Learner")
-                    throw Denied();
-                if (access != "verified" && !User.Onboarded)
+                if (actor == Guid.Empty)
+                    throw new UseCaseException(
+                        401,
+                        "session.expired",
+                        "Sign in again."
+                    );
+                if (key != null)
+                    await session.LockAsync($"command:{actor:D}:{key:D}", ct);
+                if (access is "learner" or "attempt" or "verified" || device)
+                    await session.LockAsync($"learner:{actor:D}", ct);
+                User = await identity.RequireAsync(actor, ct);
+                if (!User.EmailVerified)
                     throw new UseCaseException(
                         403,
-                        "learner.onboarding_required",
-                        "Set up a plan."
+                        "account.email_unverified",
+                        "Confirm your email."
                     );
-                await session.RequireAsync(actor, "study.learn", ct);
-            }
-            if (access.StartsWith("admin:", StringComparison.Ordinal))
-            {
-                if (User.AccountKind != "Admin")
+                if (access is "learner" or "attempt" or "verified")
+                {
+                    if (User.AccountKind != "Learner")
+                        throw Denied();
+                    if (access != "verified" && !User.Onboarded)
+                        throw new UseCaseException(
+                            403,
+                            "learner.onboarding_required",
+                            "Set up a plan."
+                        );
+                    await session.RequireAsync(actor, "study.learn", ct);
+                }
+                if (access.StartsWith("admin:", StringComparison.Ordinal))
+                {
+                    if (User.AccountKind != "Admin")
+                        throw Denied();
+                    await session.RequireAsync(actor, "admin.access", ct);
+                    await session.RequireAsync(actor, access[6..], ct);
+                }
+                if (access == "social")
+                    await session.RequireAsync(actor, "social.use", ct);
+                if (
+                    access is "teacher" or "owner"
+                    && User.AccountKind != "Teacher"
+                )
                     throw Denied();
-                await session.RequireAsync(actor, "admin.access", ct);
-                await session.RequireAsync(actor, access[6..], ct);
+                if (device && (await CurrentAsync(ct))?.Browser != browser)
+                    throw Denied();
             }
-            if (access == "social")
-                await session.RequireAsync(actor, "social.use", ct);
-            if (access is "teacher" or "owner" && User.AccountKind != "Teacher")
-                throw Denied();
-            if (device && (await CurrentAsync(ct))?.Browser != browser)
-                throw Denied();
-        }
-        if (key is Guid id && await store.LoadAsync(actor, id, ct) is { } old)
-        {
-            if (!old.Fingerprint.AsSpan().SequenceEqual(fingerprint))
-                throw new UseCaseException(
-                    409,
-                    "request.key_conflict",
-                    "Use a new request key."
-                );
-            if (replay != null)
-                await replay(old);
+            if (
+                key is Guid id
+                && await store.LoadAsync(actor, id, ct) is { } old
+            )
+            {
+                if (!old.Fingerprint.AsSpan().SequenceEqual(fingerprint))
+                    throw new UseCaseException(
+                        409,
+                        "request.key_conflict",
+                        "Use a new request key."
+                    );
+                if (replay != null)
+                    await replay(old);
+                await tx.CommitAsync(ct);
+                return old;
+            }
+            var result = await run();
+            if (key is Guid request)
+                await store.SaveAsync(actor, request, result, ct);
             await tx.CommitAsync(ct);
-            return old;
+            return result;
         }
-        var result = await run();
-        if (key is Guid request)
-            await store.SaveAsync(actor, request, result, ct);
-        await tx.CommitAsync(ct);
-        return result;
     }
 
     private async Task<DeviceLease?> CurrentAsync(CancellationToken ct)

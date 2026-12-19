@@ -44,17 +44,29 @@ export function useEvents() {
     });
     const seen = new Set<string>();
     let disconnected = false;
-    source.onerror = () => {
-      disconnected = true;
-      request('getSession', {})
+    const controller = new AbortController();
+    const verifySession = () => {
+      request('getSession', { signal: controller.signal })
         .then(s => {
-          if (s.userId !== user.userId || s.stamp !== user.stamp)
+          if (
+            !controller.signal.aborted &&
+            (s.userId !== user.userId ||
+              s.accountKind !== user.accountKind ||
+              s.onboardingRequired !== user.onboardingRequired ||
+              !s.emailVerified ||
+              [...s.permissions].sort().join() !==
+                [...user.permissions].sort().join())
+          )
             sessionEvents.dispatchEvent(new Event('invalidate'));
         })
         .catch(e => {
-          if ([401, 403].includes(e.status))
+          if (!controller.signal.aborted && [401, 403].includes(e.status))
             sessionEvents.dispatchEvent(new Event('invalidate'));
         });
+    };
+    source.onerror = () => {
+      disconnected = true;
+      verifySession();
     };
     source.onopen = () => {
       if (disconnected) {
@@ -79,8 +91,10 @@ export function useEvents() {
       seen.add(live.eventId);
       if (seen.size > 1000) seen.delete(seen.values().next().value!);
       if (live.kind === 'AccessChanged') {
-        source.close();
-        sessionEvents.dispatchEvent(new Event('invalidate'));
+        // SQL broadcasts lease replacement to both browsers, including the
+        // one that just acquired it. Check identity and device separately.
+        verifySession();
+        sessionEvents.dispatchEvent(new Event('device-change'));
         return;
       }
       if (
@@ -99,6 +113,7 @@ export function useEvents() {
       source.addEventListener(kind, receive as EventListener);
     events.addEventListener('read', refresh);
     return () => {
+      controller.abort();
       source.close();
       events.removeEventListener('read', refresh);
     };

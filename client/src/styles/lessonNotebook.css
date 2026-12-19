@@ -357,6 +357,10 @@
   padding: 20px 0;
   border-bottom: 1px dashed #c4baab;
 }
+.desk .read-row .read-check {
+  grid-column: 2;
+  justify-self: end;
+}
 .desk .read-row > small {
   padding-top: 10px;
   color: var(--accent);
@@ -412,6 +416,17 @@
 .desk .voice-recorder {
   background: #fff7ef;
   border-color: #ead9c9;
+}
+.desk .voice-recorder button {
+  min-width: 10.5rem;
+}
+.desk .voice-recorder .bar {
+  justify-content: flex-start;
+}
+.desk .recording-preview {
+  display: grid;
+  align-items: center;
+  min-height: 42px;
 }
 .desk .voice-recorder button:before {
   display: inline-block;

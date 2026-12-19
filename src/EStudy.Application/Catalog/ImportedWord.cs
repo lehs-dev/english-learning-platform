@@ -10,5 +10,6 @@ public sealed record ImportedWord(
     long? WordId,
     string State,
     string Topics,
+    string? Source,
     byte[] Stamp
 );

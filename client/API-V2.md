@@ -6,7 +6,7 @@ Tại 12d79ddf, main.jsx khởi động App.jsx. useSession, useRemote, CourseHu
 
 ## Mở rộng trên host PlatformV2
 
-[Hợp đồng V3](../contracts/EStudy.Api.v3.json) có 24 thao tác bổ sung. `npm run contracts:check` kiểm tra cả khai báo sinh từ V3. Mock vẫn dành cho V2. Xem [kịch bản demo](../docs/DEMO-VONG-DOI-HOC-TAP.md) và `tests/platform-learning.mjs` để chạy trên SQL Server.
+[Hợp đồng V3](../contracts/EStudy.Api.v3.json) có 27 thao tác bổ sung. `npm run contracts:check` kiểm tra cả khai báo sinh từ V3. Mock vẫn dành cho V2. Xem [kịch bản demo](../docs/DEMO-VONG-DOI-HOC-TAP.md) và `tests/platform-learning.mjs` để chạy trên SQL Server.
 
 - Thiết lập học từ đầu và học tự do dùng `getLearningSetup`, `completeLearningSetup`, `getStudySettings`, `saveStudySettings`. Khi chưa có cấp, A10 trả preferences rỗng và A11 từ chối cập nhật với HTTP 409. Giao diện HTTP dùng V3 để sửa tùy chọn.
 - Kiến thức và đánh giá dùng `getMyKnowledge`, `getMyKnowledgeDetail`, `listStudyRecommendations`, `dismissStudyRecommendation`, `getPlanAssessment`. Các liên kết luyện thêm và kiểm tra vẫn mở L01 rồi đọc L02 và gửi L03.
@@ -69,8 +69,10 @@ Trên database mới, Admin tạo và phát hành bài trong Studio, tạo lộ 
 
 - `python3 -B tests/sql/check_schema.py --http` chạy Chromium qua Vite, API thật, SMTP cục bộ và SQL Server tạm. Kịch bản dùng giao diện để đăng ký, xác nhận, đăng nhập, lập lịch, mở bài, gõ câu, nộp bài và xem 95 XP cấp 1. Các thao tác song song, quản trị, giáo viên, lớp, từ vựng và tin nhắn dùng thêm HTTP trực tiếp trong các phiên tách biệt. Kết thúc bằng truy vấn kiểm tra sổ XP và nhiệm vụ đã lưu.
 - Kiểm tra độ phủ đếm mỗi operationId đã nhận phản hồi mong đợi. Bộ kiểm tra yêu cầu phản hồi thành công cho 119 thao tác ngoài Google, gồm cả gán nhóm cho Admin khác và đọc âm thanh từ điển. Bốn thao tác Google được kiểm tra khi chưa cấu hình hoặc không có giao dịch hợp lệ. Có thêm các ca từ chối khi Admin tự đổi nhóm và khi tệp từ điển không tồn tại. Việc gọi đủ route chưa chứng minh mọi nhánh thành công hay mọi tổ hợp quyền. Kiểm tra JSON dùng schema đóng băng. Tệp, chuyển hướng và SSE có kiểm tra riêng.
+- V3 `reviewVocabularySource` phân loại các dòng Pending thành `Ready` và `NeedsReview`. Hai số đếm và `reviewStamp` áp dụng cho toàn bộ kết quả theo từ khóa và cấp, trước khi phân trang. Tổng đã duyệt và từ chối tính trên cả đợt. `approveVocabularyBatch` nhận `topicId`, `q`, `level` và `expectedStamp` từ bản xem trước. Chỉ người có cả `selfstudy.edit` và `selfstudy.publish` được xác nhận. Nếu danh sách đủ điều kiện đã đổi, tải lại sau HTTP 409. Dùng lại cùng Idempotency-Key và nội dung để nhận lại kết quả khi mất phản hồi.
 - Nhập Oxford qua M27 đọc sheet đầu của XLSX, dùng cột B cho từ, D cho từ loại và E cho cấp. Cần mục từ đã phát hành và chủ đề do Admin xác nhận trước khi đưa vào lộ trình. Việc nhập chỉ phục vụ đối chiếu, không tự tạo từ điển, IPA hoặc audio. Tệp media được kiểm tra cục bộ, giới hạn 28.000.000 byte và lưu trong SQL Server phát triển. Bản thu của người học ở trong trình duyệt.
-- Google tắt mặc định. Chỉ bật khi đã có `Google__ClientId`, `Google__ClientSecret` phía API, `Email__PublicOrigin` dùng HTTPS và callback `/api/v2/auth/google/callback` đã đăng ký. Kiểm thử cục bộ không đăng nhập với nhà cung cấp ngoài.
+- Google tắt mặc định. Chỉ bật khi đã có `Google__ClientId`, `Google__ClientSecret` phía API, `Email__PublicOrigin` dùng HTTPS và callback `/api/v2/auth/google/callback` đã đăng ký. Khi biên dịch giao diện cho môi trường đã cấu hình, đặt `VITE_GOOGLE_SIGN_IN=true`. Nếu hủy hoặc lỗi ở nhà cung cấp, `/auth/error` mở lại hộp đăng nhập với hướng dẫn thử lại.
+- Để thử OAuth cục bộ, tạo Web client với callback `https://localhost:5187/api/v2/auth/google/callback`. Đặt JSON tải về trong `.env.google.local` ở gốc repo, giới hạn đọc cho chủ tệp. Chạy `dotnet dev-certs https --trust`, build Release cho API, đặt `ConnectionStrings__PlatformDb` trỏ đến SQL thử và các biến Email như khi chạy PlatformV2. Chạy `npm run dev:google` trong client. Lệnh mở Vite HTTPS trên localhost:5187, API 127.0.0.1:5098, chỉ truyền thông tin Web client cho tiến trình API. Không đưa secret vào VITE, log hoặc Git.
 
 ### Xem giao diện
 
@@ -107,7 +109,7 @@ Vào `#/login` với một trong ba tài khoản dưới đây. Mật khẩu dù
 
 ### Chạy đúng bộ ví dụ firstLesson
 
-1. Bắt đầu trên mock mới. Vào `#/register`, nhập tên `Linh`, tên tìm bạn `linh`, email `linh@example.test` và mật khẩu mẫu ở trên.
+1. Bắt đầu trên mock mới. Vào `#/register`, nhập tên `Linh`, email `linh@example.test` và mật khẩu mẫu ở trên. Khi đăng ký bằng email hoặc Google, EStudy tạo mã kết bạn từ phần cuối tên hiển thị và tám ký tự ngẫu nhiên. Xem mã trong Bạn bè.
 2. Chọn **Mở hộp thư thử nghiệm**, **Mở liên kết EStudy**, **Xác nhận email** rồi đăng nhập. Hộp thư này chỉ có ở chế độ mock.
 3. Chọn A2, B1 và 30 phút mỗi ngày. Bấm **Bắt đầu học**, **Điểm danh** và **Học ngay**.
 4. Nhập `Where is the station?`, chọn **Nộp câu** rồi **Hoàn thành**. Sổ điểm P10 trả **95 XP, cấp 1**, gồm 15 điểm danh, 20 bài học, 10 hoàn hảo và 50 hoàn tất lịch. Trình duyệt lấy điểm và trạng thái từ phản hồi.
@@ -156,8 +158,8 @@ Các mã sau chỉ dẫn tới nhóm kiểm thử có liên quan. Nhiều kịch
 - A06 `confirmEmail` và A08 `resetPassword` dùng các đường dẫn SPA `/confirm-email#token=…` và `/reset-password#token=…`. Ứng dụng đọc token rồi xóa khỏi thanh địa chỉ. Đặt `Email__PublicOrigin` đúng với địa chỉ giao diện. A12, A13, A15 và A16 dùng chuyển hướng và danh tính giả lập trong mock.
 - P01 `listTopics` giới hạn ở Learner. Khi T04 `createClass`, T05 `patchClass` hoặc M08 `createPathVersion` cần chủ đề, người quản lý nhập mã. P04 `listLessons` thiếu ảnh bìa, nên trang video dùng minh họa EStudy. L04 `getAttemptAsset` chỉ được dùng trong lượt học hợp lệ. Không có API tạo bài bằng AI, dán YouTube hoặc thi nâng cấp như trong ảnh tham khảo.
 - V3 `listRemovedLearners` bổ sung danh sách người bị loại có phân trang. T10 khôi phục quyền ghi danh sau tải lại trang.
-- V3 `getClassReviewDetail` bổ sung hồ sơ lớp cho M03. M05 còn cần mã lớp và stamp. M14 cần mã khoản điểm.
+- V3 `getClassReviewDetail` bổ sung hồ sơ lớp cho M03. Với quyền duyệt và ẩn lớp, M05 lấy stamp từ hồ sơ V3 theo mã lớp và yêu cầu kiểm tra lại khi lớp thay đổi. M14 cần mã khoản điểm.
 - V3 `listPathDrafts` và `listEditorialTopics` cho phép quản trị tìm, sửa và xuất bản lại từ bản nháp. M22 vẫn cần cả `accounts.manage` và `roles.manage`.
 - Việc hiển thị 20 chủ đề mỗi cấp với 15–100 từ mỗi chủ đề hoặc 1.975 từ mở rộng cần nội dung đã biên tập và phát hành. Giao diện không tự suy diễn tư cách thành viên Oxford từ số dòng hoặc cấp độ. Dữ liệu từ điển chỉ hiển thị phiên âm, ví dụ, họ từ và cụm từ khi có dữ liệu tương ứng.
 - M27–M29 kiểm tra tệp XLSX mẫu. Dữ liệu từ vựng và bài tập trong mock phục vụ kiểm thử, không đại diện toàn bộ kho Oxford hoặc thư viện video. Âm thanh mẫu được tổng hợp cục bộ trong middleware phát triển.
-- Bộ HTTP chạy trên một tiến trình API và một SQL Server tạm. Chưa kiểm tra nhà cung cấp SMTP bên ngoài, đăng nhập thực với Google, nhiều tiến trình API, trình duyệt khác Chromium hoặc micro trên điện thoại thật. Kiểm tra kích thước, nhãn và vai trò trong Chromium chưa bao quát hết việc dùng bàn phím và trình đọc màn hình.
+- Bộ HTTP chạy trên một tiến trình API và một SQL Server tạm. Bộ tự động không đăng nhập Google thật. Chưa kiểm tra nhà cung cấp SMTP bên ngoài, nhiều tiến trình API, trình duyệt khác Chromium hoặc micro trên điện thoại thật. Kiểm tra kích thước, nhãn và vai trò trong Chromium chưa bao quát hết việc dùng bàn phím và trình đọc màn hình.

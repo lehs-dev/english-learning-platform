@@ -140,8 +140,6 @@ export function AccessOwl() {
 
 const lines = {
   name: 'M20 21v-2a8 7 0 0 0-16 0v2 M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
-  handle:
-    'M16 8v5a3 3 0 0 0 6 0 10 10 0 1 0-5 7 M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
   email: 'M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM2 6l10 7L22 6',
   password:
     'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM7 10V7a5 5 0 0 1 10 0v3M12 14v3',

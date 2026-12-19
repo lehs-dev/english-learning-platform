@@ -6,7 +6,11 @@ import { WordTokens } from './WordSearch';
 export function Reading({
   blocks,
   lookup,
+  markRead,
+  busy,
 }: {
+  markRead?: (blockId: string) => void;
+  busy?: boolean;
   blocks: Schema['BlockView'][];
   lookup?: (term: string) => void;
 }) {
@@ -78,6 +82,15 @@ export function Reading({
               )}
               {layout === 'parallel' && <p lang="vi">{b.textVi}</p>}
             </div>
+          )}
+          {markRead && b.required && (
+            <button
+              className="read-check"
+              disabled={busy || b.done}
+              onClick={() => markRead(b.blockId)}
+            >
+              {b.done ? '✓ Đã đọc' : 'Đã đọc phần ' + (i + 1)}
+            </button>
           )}
         </section>
       ))}

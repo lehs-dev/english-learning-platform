@@ -25,6 +25,13 @@ public sealed class LessonService(
     )
     {
         await using var tx = await session.BeginAsync(ct);
+        if (classId is long id)
+        {
+            await session.LockAsync($"class:{id}", ct);
+            // Append under the same lock as a move. Drafts and hidden lessons also occupy slots.
+            if (module == "Class" && sortNo == null)
+                sortNo = checked(await store.LastPositionAsync(id, ct) + 1);
+        }
         var lesson = Lesson.Create(
             actor,
             module,
@@ -33,8 +40,6 @@ public sealed class LessonService(
             sectionKey,
             UtcNow
         );
-        if (classId.HasValue)
-            await session.LockAsync($"class:{classId}", ct);
         await RequireEditorAsync(actor, lesson, false, ct);
         await CheckSectionAsync(lesson, ct);
         store.Add(lesson);

@@ -96,6 +96,18 @@ internal static class V2EnrollmentEndpoints
         var card = (
             await D(c).OpenClassesAsync(row.TeacherId, c.Ct)
         ).SingleOrDefault(x => x.ClassId == row.Id);
+        var counts = card is not null
+            ? new ClassMaterialCounts(
+                card.Lessons,
+                card.Lectures,
+                card.Videos,
+                card.Questions
+            )
+            : await store.MaterialAsync(
+                row.Id,
+                !managed || state is not ("Draft" or "Pending" or "Returned"),
+                c.Ct
+            );
         var dto = new Dictionary<string, object?>
         {
             ["classId"] = Str(row.Id),
@@ -112,14 +124,10 @@ internal static class V2EnrollmentEndpoints
                 ?? (await Q(c).AdmissionsAsync(null, row.Id, c.Ct)).Count(x =>
                     x.State == "Active"
                 ),
-            ["lessons"] = card?.Lessons
-                ?? (
-                    await c.Get<IClassroomQueries>()
-                        .ProgressAsync(Guid.Empty, row.Id, c.Ct)
-                ).Count,
-            ["lectures"] = card?.Lectures ?? 0,
-            ["videos"] = card?.Videos ?? 0,
-            ["questions"] = card?.Questions ?? 0,
+            ["lessons"] = counts.Lessons,
+            ["lectures"] = counts.Lectures,
+            ["videos"] = counts.Videos,
+            ["questions"] = counts.Questions,
             ["effectiveState"] = state,
         };
         if (managed)
@@ -507,6 +515,7 @@ internal static class V2EnrollmentEndpoints
             var d = await Details(c, row, true);
             return new[]
             {
+                "stamp",
                 "title",
                 "teacherName",
                 "description",

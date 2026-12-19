@@ -10,6 +10,33 @@ internal sealed class SqlClassroomStore(PlatformDbContext db)
     : IClassroomStore,
         ILessonCommentStore
 {
+    public Task<ClassMaterialCounts> MaterialAsync(
+        long classId,
+        bool publishedOnly,
+        CancellationToken ct
+    ) =>
+        db
+            .Database.SqlQuery<ClassMaterialCounts>(
+                $"""
+                SELECT COUNT(DISTINCT l.Id) AS Lessons,
+                       COUNT(CASE WHEN b.Kind IN ('Text','Document') THEN 1 END) AS Lectures,
+                       COUNT(CASE WHEN b.Kind='Video' THEN 1 END) AS Videos,
+                       COUNT(CASE WHEN b.Kind='Quiz' THEN 1 END) AS Questions
+                FROM catalog.Lessons l
+                CROSS APPLY (
+                    SELECT TOP (1) v.Id
+                    FROM catalog.LessonVersions v
+                    WHERE v.LessonId=l.Id
+                      AND (v.State='Live' OR ({publishedOnly}=0 AND v.State='Draft'))
+                      AND NOT EXISTS (SELECT 1 FROM catalog.vPublishIssues i WHERE i.VersionId=v.Id)
+                    ORDER BY CASE WHEN v.State='Live' THEN 0 ELSE 1 END, v.Id DESC
+                ) currentVersion
+                JOIN catalog.Blocks b ON b.VersionId=currentVersion.Id
+                WHERE l.ClassId={classId} AND l.Visibility='Active'
+                """
+            )
+            .SingleAsync(ct);
+
     public Task<TeachingClass?> FindAsync(long id, CancellationToken ct) =>
         db.Set<TeachingClass>().SingleOrDefaultAsync(c => c.Id == id, ct);
 

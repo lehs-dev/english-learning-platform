@@ -65,6 +65,21 @@ internal sealed class SqlAttemptStore(PlatformDbContext db) : IAttemptStore
                 ct
             );
 
+    public Task<string?> CompletionReceiptAsync(
+        Guid learnerId,
+        long attemptId,
+        CancellationToken ct
+    ) =>
+        db.Set<AttemptAction>()
+            .Where(x =>
+                x.LearnerId == learnerId
+                && x.AttemptId == attemptId
+                && x.Kind == "Complete"
+            )
+            .OrderBy(x => x.Id)
+            .Select(x => x.ResponseJson)
+            .FirstOrDefaultAsync(ct);
+
     public Task<AttemptAction?> ReceiptAsync(
         Guid learnerId,
         string requestKey,

@@ -175,8 +175,31 @@ if (
   try {
     const v2 = call('v2');
     await v2('auth/login', { email, password });
-    const result = await publishRoutines(v2, call('v3'));
-    console.log('Đã xuất bản bốn bài và hai lộ trình.', result);
+    if (process.argv.includes('--library')) {
+      const { publishLibrary } = await import('./demo-library.mjs');
+      await publishLibrary(v2, async (kind, name, buffer) => {
+        const response = await api.post('/api/v2/studio/assets', {
+          headers: { 'X-CSRF-TOKEN': (await v2('auth/csrf')).token },
+          multipart: {
+            kind,
+            purpose: 'Lesson',
+            file: {
+              name,
+              mimeType: kind === 'Audio' ? 'audio/wav' : 'video/mp4',
+              buffer,
+            },
+          },
+        });
+        if (response.status() !== 202)
+          throw Error(name + ' · HTTP ' + response.status());
+        const asset = await response.json();
+        if (asset.state !== 'Ready') throw Error(name + ' · ' + asset.state);
+        return asset.assetId;
+      });
+    } else {
+      const result = await publishRoutines(v2, call('v3'));
+      console.log('Đã xuất bản bốn bài và hai lộ trình.', result);
+    }
   } finally {
     await api.dispose();
   }

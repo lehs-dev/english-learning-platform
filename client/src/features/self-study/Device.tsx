@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { HttpError, request } from '../../shared/api/v2';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { HttpError, request, sessionEvents } from '../../shared/api/v2';
 import { go } from '../../shared/navigation/useHashRoute';
 export function Device({ children }: { children: ReactNode }) {
+  const sharedLock = useRef(Promise.resolve());
   const [lease, save] = useState(''),
     [stop, release] = useState(false);
   const [ready, set] = useState(false),
@@ -36,6 +37,8 @@ export function Device({ children }: { children: ReactNode }) {
               signal,
             })
           : await request('claimStudyDevice', { body: {}, signal });
+        if (signal.aborted) return;
+        clearTimeout(timer);
         last = Date.now();
         save(device.leaseId);
         set(true);
@@ -44,6 +47,15 @@ export function Device({ children }: { children: ReactNode }) {
         timer = window.setTimeout(() => claim(), 30000);
       } catch (e) {
         if (signal.aborted) return;
+        if (
+          last &&
+          e instanceof HttpError &&
+          e.code === 'learning.device_in_use'
+        ) {
+          go('/');
+          return;
+        }
+        last = 0;
         set(false);
         if (e instanceof HttpError && e.code === 'learning.transfer_expired')
           return void claim();
@@ -51,8 +63,15 @@ export function Device({ children }: { children: ReactNode }) {
         else fail(e as Error);
       }
     }
+    function checkDevice() {
+      if (!last || signal.aborted) return;
+      clearTimeout(timer);
+      void claim();
+    }
+    sessionEvents.addEventListener('device-change', checkDevice);
     claim(token || undefined);
     return () => {
+      sessionEvents.removeEventListener('device-change', checkDevice);
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', visible);
       controller.abort();
@@ -65,7 +84,7 @@ export function Device({ children }: { children: ReactNode }) {
     const held = new Promise<void>(resolve => {
       unlock = resolve;
     });
-    void navigator.locks.request(
+    sharedLock.current = navigator.locks.request(
       'estudy-learning',
       { mode: 'shared' },
       () => held
@@ -75,14 +94,23 @@ export function Device({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!stop) return;
     const controller = new AbortController();
-    navigator.locks
-      .request('estudy-learning', { ifAvailable: true }, async lock => {
-        if (lock)
-          await request('releaseStudyDevice', {
-            body: { leaseId: lease },
-            signal: controller.signal,
-          });
-        if (!controller.signal.aborted) go('/');
+    // Resolving the shared callback only schedules its release. Wait for the
+    // browser to drop our own lock before checking for other studying tabs.
+    sharedLock.current
+      .then(() => {
+        if (controller.signal.aborted) return;
+        return navigator.locks.request(
+          'estudy-learning',
+          { ifAvailable: true },
+          async lock => {
+            if (lock)
+              await request('releaseStudyDevice', {
+                body: { leaseId: lease },
+                signal: controller.signal,
+              });
+            if (!controller.signal.aborted) go('/');
+          }
+        );
       })
       .catch(e => {
         if (!controller.signal.aborted) {

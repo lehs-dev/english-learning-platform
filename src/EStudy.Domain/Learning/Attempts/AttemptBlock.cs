@@ -27,6 +27,19 @@ public sealed record AttemptBlock(
     public bool IsTextAnswer => Kind is "Typing" or "Translation";
     public bool IsScored => Kind == "Quiz" || IsTextAnswer;
 
+    public string? StudyHint =>
+        Hint
+        ?? Kind switch
+        {
+            "Typing" =>
+                "Kiểm tra chính tả từng từ. Nếu là một câu, chú ý chủ ngữ và dạng động từ.",
+            "Translation" =>
+                "Tách câu thành từng cụm ý. Kiểm tra thì của động từ và thứ tự từ.",
+            "Quiz" =>
+                "Đọc cả câu với từng lựa chọn và loại những đáp án không phù hợp ngữ cảnh.",
+            _ => null,
+        };
+
     public string Solution(string mode) =>
         (
             Kind == "Quiz"

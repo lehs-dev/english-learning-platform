@@ -411,6 +411,10 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "stamp": {
+                      "type": "string",
+                      "maxLength": 10000
+                    },
                     "title": {
                       "type": "string",
                       "maxLength": 10000
@@ -446,6 +450,7 @@
                     }
                   },
                   "required": [
+                    "stamp",
                     "title",
                     "description",
                     "teacherName",
@@ -2236,6 +2241,415 @@
           },
           "default": {
             "description": "Problem details"
+          }
+        }
+      }
+    },
+    "/api/v3/admin/vocabulary-imports/{importId}/source": {
+      "get": {
+        "operationId": "reviewVocabularySource",
+        "x-access": "admin:selfstudy.edit",
+        "parameters": [
+          {
+            "name": "importId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "totalRows": {
+                      "type": "integer"
+                    },
+                    "approvedRows": {
+                      "type": "integer"
+                    },
+                    "rejectedRows": {
+                      "type": "integer"
+                    },
+                    "collection": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rowId": {
+                            "type": "string"
+                          },
+                          "sourceLabel": {
+                            "type": "string"
+                          },
+                          "partOfSpeech": {
+                            "type": "string"
+                          },
+                          "wordId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "level": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "stamp": {
+                            "type": "string"
+                          },
+                          "sourceNumber": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "originalPart": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "ipaUs": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "meaningVi": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "exampleEn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "exampleVi": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "topicIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "issues": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "rowId",
+                          "sourceLabel",
+                          "partOfSpeech",
+                          "wordId",
+                          "level",
+                          "state",
+                          "stamp",
+                          "sourceNumber",
+                          "originalPart",
+                          "ipaUs",
+                          "meaningVi",
+                          "exampleEn",
+                          "exampleVi",
+                          "note",
+                          "topicIds",
+                          "issues"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "readyRows": {
+                      "type": "integer"
+                    },
+                    "newEntries": {
+                      "type": "integer"
+                    },
+                    "needsReviewRows": {
+                      "type": "integer"
+                    },
+                    "reviewStamp": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "totalRows",
+                    "approvedRows",
+                    "rejectedRows",
+                    "collection",
+                    "items",
+                    "nextCursor",
+                    "readyRows",
+                    "newEntries",
+                    "needsReviewRows",
+                    "reviewStamp"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details"
+          }
+        }
+      }
+    },
+    "/api/v3/admin/vocabulary-imports/{importId}/rows/{rowId}/entry": {
+      "post": {
+        "operationId": "publishVocabularyEntry",
+        "x-access": "admin:selfstudy.publish",
+        "parameters": [
+          {
+            "name": "importId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "rowId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "wordId": {
+                      "type": "string"
+                    },
+                    "senseId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "wordId",
+                    "senseId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedStamp": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "expectedStamp"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v3/admin/vocabulary-imports/{importId}/approval": {
+      "post": {
+        "operationId": "approveVocabularyBatch",
+        "x-access": "admin:selfstudy.publish",
+        "parameters": [
+          {
+            "name": "importId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,18}$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-TOKEN",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "approvedRows": {
+                      "type": "integer"
+                    },
+                    "createdEntries": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "approvedRows",
+                    "createdEntries"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Problem details"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedStamp": {
+                    "type": "string"
+                  },
+                  "topicId": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$"
+                  },
+                  "q": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "level": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "A1",
+                      "A2",
+                      "B1",
+                      "B2",
+                      "C1",
+                      "C2"
+                    ]
+                  }
+                },
+                "required": [
+                  "expectedStamp",
+                  "topicId",
+                  "q",
+                  "level"
+                ],
+                "additionalProperties": false
+              }
+            }
           }
         }
       }

@@ -1,3 +1,4 @@
+import { useVisibleRefresh } from '../api/useVisibleRefresh';
 import { useState, type ReactNode, type FormEvent } from 'react';
 import { useQuery, type useCommand } from '../api/useQuery';
 import { HttpError, type Operation, type Input, type Result } from '../api/v2';
@@ -54,6 +55,7 @@ export function List<O extends Paged>(props: {
   render: (item: Item<O>) => ReactNode;
   header?: (v: Result<O>) => ReactNode;
   empty?: string;
+  refreshWhileVisible?: boolean;
 }) {
   return (
     <Page
@@ -68,12 +70,14 @@ function Page<O extends Paged>({
   render,
   header,
   empty,
+  refreshWhileVisible,
 }: Parameters<typeof List<O>>[0]) {
   const [pages, set] = useState<string[]>([]);
   const query = useQuery(id, {
     ...input,
     query: { ...input.query, cursor: pages.at(-1) },
   } as Input<O>);
+  useVisibleRefresh(query.reload, !!refreshWhileVisible && !query.loading);
   return (
     <Remote data={query}>
       {v => {

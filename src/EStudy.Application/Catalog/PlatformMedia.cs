@@ -134,6 +134,13 @@ public sealed class PlatformMedia(
             id,
             ct
         );
+        // A lesson can reference an existing public pronunciation sample.
+        // ResolveAttemptMediaAsync has already checked actor, pinned block and asset.
+        if (
+            path.StartsWith("Dictionary/", StringComparison.Ordinal)
+            || path.StartsWith("Pronunciation/", StringComparison.Ordinal)
+        )
+            return await AudioAsync(id, ct);
         if (!path.StartsWith("Lesson/", StringComparison.Ordinal))
             throw Missing();
         return await files.ReadAsync(id, ct) ?? throw Missing();
