@@ -154,6 +154,7 @@ public sealed class PlanningService(
         var paths = (await plans.PublishedAsync(ct))
             .Where(p => p.Kind == "Level")
             .ToArray();
+        var remaining = await plans.RemainingLevelsAsync(learner, ct);
         var options = new Dictionary<byte, byte[]>();
         for (byte start = 0; start < 6; start++)
         {
@@ -164,21 +165,11 @@ public sealed class PlanningService(
                 )
             )
             {
-                if (
-                    start == 0
-                    && !await HasFirstLessonsAsync(learner, path.Id, ct)
-                )
+                var levels = remaining[path.Id];
+                if (start == 0 && !levels.Contains((byte)1))
                     continue;
                 if (
-                    (
-                        await plans.RemainingAsync(
-                            learner,
-                            path.Id,
-                            start,
-                            path.MaxLevel,
-                            ct
-                        )
-                    ).Count > 0
+                    levels.Any(level => level > start && level <= path.MaxLevel)
                 )
                     valid.Add(path.MaxLevel);
             }

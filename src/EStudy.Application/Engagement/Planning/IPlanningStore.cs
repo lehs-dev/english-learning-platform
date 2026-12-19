@@ -13,6 +13,10 @@ public interface IPlanningStore
         DateOnly to,
         CancellationToken ct
     );
+    Task<ILookup<long, byte>> RemainingLevelsAsync(
+        Guid learner,
+        CancellationToken ct
+    );
     Task<IReadOnlyList<PlannedLesson>> RemainingAsync(
         Guid learner,
         long path,
