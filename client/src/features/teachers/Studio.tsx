@@ -222,6 +222,7 @@ export function Studio({
           <Editor
             key={selected.lessonId + ':' + rev}
             lesson={selected}
+            classState={course?.effectiveState}
             edit={edit && (!course || selected.visibility === 'Active')}
             publish={
               (!course || selected.visibility === 'Active') &&
@@ -408,14 +409,34 @@ function requiresSubmission(block: Block) {
   );
 }
 
+function draftGuidance(
+  publish: boolean,
+  classState: Schema['ClassState'] | undefined,
+  visibility: Lesson['visibility']
+) {
+  if (classState === 'Hidden' || classState === 'Archived')
+    return 'Bạn chỉ có thể xem lại bài trong lớp đã ẩn hoặc lưu trữ.';
+  if (classState && visibility !== 'Active')
+    return 'Bài cần được hiển thị trong lớp trước khi xuất bản.';
+  if (classState === 'Draft' || classState === 'Returned')
+    return 'Vào Tổng quan của lớp → Gửi duyệt. Khi lớp được duyệt, mở lại bài để xuất bản.';
+  if (classState === 'Pending')
+    return 'Lớp đang chờ duyệt. Khi lớp được duyệt, mở lại bài để xuất bản.';
+  return publish
+    ? 'Lưu thay đổi rồi chọn Xuất bản.'
+    : 'Cần người có quyền xuất bản bài này.';
+}
+
 function Editor({
   lesson,
+  classState,
   edit,
   publish,
   saved,
   onBlocked,
 }: {
   lesson: Lesson;
+  classState?: Schema['ClassState'];
   edit: boolean;
   publish: boolean;
   saved: (l: Lesson) => void;
@@ -551,9 +572,7 @@ function Editor({
             className="slip"
           >
             Bản nháp chưa hiển thị cho học viên.{' '}
-            {publish
-              ? 'Lưu thay đổi rồi chọn Xuất bản.'
-              : 'Cần người có quyền xuất bản bài này.'}
+            {draftGuidance(publish, classState, lesson.visibility)}
           </p>
         )}
         {data.value?.version.state === 'Live' && !lesson.classId && (
