@@ -2,6 +2,7 @@ namespace EStudy.Application.Catalog;
 
 public interface IVocabularyQueries
 {
+    Task<List<VocabularyBatchSummary>> RecentAsync(CancellationToken ct);
     IReadOnlyList<ImportLine> Parse(Stream file);
     Task<long> InsertAsync(
         string collection,

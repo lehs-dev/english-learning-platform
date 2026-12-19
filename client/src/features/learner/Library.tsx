@@ -24,7 +24,7 @@ export function Lesson({ item: l }: { item: Schema['LessonCard'] }) {
       />
       <div>
         <small>
-          {modules[l.module]} · {l.cefr} · {l.minutes} phút
+          {modules[l.module]} · {l.cefr} · {l.minutes} phút · #{l.lessonId}
         </small>
         <h2>{l.title}</h2>
       </div>

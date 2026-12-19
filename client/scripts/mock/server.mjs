@@ -144,6 +144,39 @@ export function mockServer({
           : 'Không có thư mới.'
       );
     }
+    if (
+      req.method === 'GET' &&
+      ['/api/v3/teacher/topics', '/api/v3/admin/editorial-topics'].includes(
+        url.pathname
+      )
+    ) {
+      const user = db.sessions.get(
+        req.headers.cookie?.match(/estudyMock=([^;]+)/)?.[1]
+      )?.user;
+      const allowed =
+        user?.state === 'Active' &&
+        user.session.emailVerified &&
+        (url.pathname.startsWith('/api/v3/teacher/')
+          ? user.session.accountKind === 'Teacher'
+          : user.session.accountKind === 'Admin' &&
+            user.session.permissions.includes('selfstudy.edit'));
+      res.writeHead(allowed ? 200 : 403, {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+      });
+      return res.end(
+        JSON.stringify(
+          allowed
+            ? {
+                items: db.topics.map(({ topicId, title }) => ({
+                  topicId,
+                  title,
+                })),
+              }
+            : { code: 'platform.forbidden' }
+        )
+      );
+    }
     if (!url.pathname.startsWith('/api/v2/')) return next();
     res.setHeader('Cache-Control', 'private, no-store');
     try {

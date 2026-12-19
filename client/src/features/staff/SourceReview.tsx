@@ -100,7 +100,14 @@ export function SourceReview({ importId }: { importId: string }) {
                 { path, body: { decision: 'Reject', expectedStamp } },
                 () => updated('Đã từ chối ' + r.sourceLabel)
               );
-            else
+            else if (!new FormData(e.currentTarget).has('topics')) {
+              const first =
+                e.currentTarget.querySelector<HTMLInputElement>(
+                  'input[name=topics]'
+                );
+              first?.setCustomValidity('Chọn ít nhất một chủ đề.');
+              first?.reportValidity();
+            } else
               job.run(
                 'decideVocabularyRow',
                 {
@@ -109,9 +116,9 @@ export function SourceReview({ importId }: { importId: string }) {
                     decision: 'Approve',
                     expectedStamp,
                     wordId: get('word'),
-                    topicIds: get('topics')
-                      .split(/[,\s]+/)
-                      .filter(Boolean),
+                    topicIds: new FormData(e.currentTarget)
+                      .getAll('topics')
+                      .map(String),
                     level: get('level') as Schema['Level'],
                   },
                 },
@@ -139,21 +146,43 @@ export function SourceReview({ importId }: { importId: string }) {
               ))}
             </select>
           </label>
-          <label>
-            Mã chủ đề
-            <input
-              name="topics"
-              required
-              key={topic}
-              defaultValue={
-                r.topicIds.join(', ') || (r.issues?.length ? '' : topic)
-              }
-              placeholder="1, 2"
-            />
-          </label>
+          <fieldset key={topic}>
+            <legend>Chủ đề của từ</legend>
+            {topics.value?.items.map(t => (
+              <label
+                key={t.topicId}
+                className="option"
+              >
+                <input
+                  name="topics"
+                  type="checkbox"
+                  value={t.topicId}
+                  defaultChecked={
+                    r.topicIds.length
+                      ? r.topicIds.includes(t.topicId)
+                      : !r.issues?.length && topic === t.topicId
+                  }
+                  onChange={e =>
+                    e.currentTarget.form
+                      ?.querySelector<HTMLInputElement>('input[name=topics]')
+                      ?.setCustomValidity('')
+                  }
+                />
+                {t.title}
+              </label>
+            ))}
+            {topics.error && (
+              <button
+                type="button"
+                onClick={topics.reload}
+              >
+                Tải lại chủ đề
+              </button>
+            )}
+          </fieldset>
           <button
             className="primary"
-            disabled={job.busy}
+            disabled={job.busy || !topics.value?.items.length}
           >
             Duyệt mục
           </button>

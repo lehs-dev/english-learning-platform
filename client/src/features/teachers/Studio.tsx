@@ -126,7 +126,7 @@ export function Studio({
     );
   useEffect(() => {
     if (selected) editor.current?.scrollIntoView({ block: 'start' });
-  }, [selected?.lessonId]);
+  }, [selected?.lessonId, rev]);
   function open(l: Lesson) {
     set(l);
     refresh(v => v + 1);
@@ -222,6 +222,7 @@ export function Studio({
           <Editor
             key={selected.lessonId + ':' + rev}
             lesson={selected}
+            classState={course?.effectiveState}
             edit={edit && (!course || selected.visibility === 'Active')}
             publish={
               (!course || selected.visibility === 'Active') &&
@@ -408,14 +409,34 @@ function requiresSubmission(block: Block) {
   );
 }
 
+function draftGuidance(
+  publish: boolean,
+  classState: Schema['ClassState'] | undefined,
+  visibility: Lesson['visibility']
+) {
+  if (classState === 'Hidden' || classState === 'Archived')
+    return 'Bạn chỉ có thể xem lại bài trong lớp đã ẩn hoặc lưu trữ.';
+  if (classState && visibility !== 'Active')
+    return 'Bài cần được hiển thị trong lớp trước khi xuất bản.';
+  if (classState === 'Draft' || classState === 'Returned')
+    return 'Vào Tổng quan của lớp → Gửi duyệt. Khi lớp được duyệt, mở lại bài để xuất bản.';
+  if (classState === 'Pending')
+    return 'Lớp đang chờ duyệt. Khi lớp được duyệt, mở lại bài để xuất bản.';
+  return publish
+    ? 'Lưu thay đổi rồi chọn Xuất bản.'
+    : 'Cần người có quyền xuất bản bài này.';
+}
+
 function Editor({
   lesson,
+  classState,
   edit,
   publish,
   saved,
   onBlocked,
 }: {
   lesson: Lesson;
+  classState?: Schema['ClassState'];
   edit: boolean;
   publish: boolean;
   saved: (l: Lesson) => void;
@@ -428,6 +449,10 @@ function Editor({
   const data = useQuery(
     'previewDraft',
     versionId ? { path: { lessonId, versionId } } : null
+  );
+  const topics = useQuery(
+    'listEditorialTopics',
+    !lesson.classId && edit ? {} : null
   );
   const [draft, set] = useState<Draft>(),
     [conflict, mark] = useState(false);
@@ -537,10 +562,39 @@ function Editor({
             {base.title || 'Bài học mới'}
           </h2>
           <small>
-            Bài #{lessonId} · {blocks.length} phần{' '}
+            Bài #{lessonId} · {base.cefr} · {blocks.length} phần{' '}
             {data.value && ' · Phiên bản ' + data.value.version.versionNo}
           </small>
         </div>
+        {data.value?.version.state === 'Draft' && (
+          <p
+            role="status"
+            className="slip"
+          >
+            Bản nháp chưa hiển thị cho học viên.{' '}
+            {draftGuidance(publish, classState, lesson.visibility)}
+          </p>
+        )}
+        {data.value?.version.state === 'Live' && !lesson.classId && (
+          <div
+            className="slip"
+            role="status"
+          >
+            {lesson.visibility === 'Active' ? (
+              <>
+                Đã phát hành · {base.cefr}. Lượt học mới dùng phiên bản này.
+                Lượt đang học giữ phiên bản cũ.
+                <br />
+                Đường dẫn học viên{' '}
+                <code style={{ overflowWrap: 'anywhere' }}>
+                  {location.origin}/#/study/{lessonId}
+                </code>
+              </>
+            ) : (
+              'Bài đang ẩn với học viên.'
+            )}
+          </div>
+        )}
         <fieldset
           className="stack"
           disabled={!edit || job.busy}
@@ -610,6 +664,7 @@ function Editor({
                 <label>
                   Hoàn thành
                   <select
+                    aria-label="Hoàn thành"
                     value={base.completionRule}
                     onChange={e =>
                       patch({
@@ -634,20 +689,44 @@ function Editor({
                     )}
                   </select>
                 </label>
-                <label>
-                  Mã chủ đề, cách nhau bằng dấu phẩy
-                  <input
-                    defaultValue={base.topicIds.join(',')}
-                    onChange={e =>
-                      patch({
-                        topicIds: e.target.value
-                          .split(',')
-                          .map(s => s.trim())
-                          .filter(Boolean),
-                      })
-                    }
-                  />
-                </label>
+                {edit && (
+                  <Remote data={topics}>
+                    {({ items }) => (
+                      <details>
+                        <summary>
+                          Chủ đề ·{' '}
+                          {items
+                            .filter(t => base.topicIds.includes(t.topicId))
+                            .map(t => t.title)
+                            .join(', ') || 'Chọn chủ đề'}
+                        </summary>
+                        <div className="bar">
+                          {items.map(t => (
+                            <label
+                              key={t.topicId}
+                              className="option"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={base.topicIds.includes(t.topicId)}
+                                onChange={e =>
+                                  patch({
+                                    topicIds: e.target.checked
+                                      ? [...base.topicIds, t.topicId]
+                                      : base.topicIds.filter(
+                                          id => id !== t.topicId
+                                        ),
+                                  })
+                                }
+                              />
+                              {t.title}
+                            </label>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                  </Remote>
+                )}
               </>
             )}
           </div>

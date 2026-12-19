@@ -118,7 +118,7 @@ public sealed class LessonService(
         );
         store.Add(version);
         await session.SaveAsync(ct);
-        await SavePartsAsync(version, input, ct);
+        await SavePartsAsync(actor, version, input, [], ct);
         session.Audit(
             actor,
             "lesson.draft",
@@ -157,8 +157,9 @@ public sealed class LessonService(
             input.SourceUrl,
             input.SourcePublishedAt
         );
+        var before = await store.PartsAsync(versionId, ct);
         await store.ClearDraftAsync(version, ct);
-        await SavePartsAsync(version, input, ct);
+        await SavePartsAsync(actor, version, input, before, ct);
         session.Audit(
             actor,
             "lesson.edit",
@@ -353,8 +354,10 @@ public sealed class LessonService(
     }
 
     private async Task SavePartsAsync(
+        Guid actor,
         LessonVersion version,
         LessonDraft input,
+        IReadOnlyList<LessonPart> before,
         CancellationToken ct
     )
     {
@@ -373,14 +376,40 @@ public sealed class LessonService(
                         "Credential/",
                         StringComparison.Ordinal
                     )
-                    || x.Location.StartsWith(
-                        "Lesson/",
-                        StringComparison.Ordinal
-                    )
-                        && x.UploadedBy != version.CreatedBy
                 )
             )
                 throw Missing();
+
+            // Another editor can carry media forward on this lesson only.
+            // Capture draft links before the old blocks are removed.
+            var foreign = assets
+                .Where(x =>
+                    x.Location.StartsWith("Lesson/", StringComparison.Ordinal)
+                    && x.UploadedBy != actor
+                )
+                .Select(x => x.Id)
+                .ToHashSet();
+            if (foreign.Count > 0)
+            {
+                var live = await store.LiveAsync(version.LessonId, ct);
+                var allowed = before
+                    .Select(p => (p.Block.AssetId, p.Block.Kind))
+                    .ToHashSet();
+                if (live != null)
+                    allowed.UnionWith(
+                        (await store.PartsAsync(live.Id, ct)).Select(p =>
+                            (p.Block.AssetId, p.Block.Kind)
+                        )
+                    );
+                if (
+                    input.Blocks.Any(b =>
+                        b.AssetId is long id
+                        && foreign.Contains(id)
+                        && !allowed.Contains((b.AssetId, b.Kind))
+                    )
+                )
+                    throw Missing();
+            }
         }
         foreach (var topicId in (input.TopicIds ?? []).Distinct())
             store.Add(version.AddTopic(topicId));

@@ -967,6 +967,10 @@ export async function firstLesson({
     batch
   );
   seen.add('M27');
+  const imports = await extra(admin, 'admin/vocabulary-imports');
+  assert.equal(imports.items[0].importId, batch.importId);
+  assert.equal(imports.items[0].pendingRows, 8);
+  await extra(page, 'admin/vocabulary-imports', undefined, 403);
   const base = 'admin/vocabulary-imports/' + batch.importId;
   assert.equal(batch.totalRows, 8);
   const oxfordSource = base + '/source?q=ticket&level=A1';
@@ -1128,6 +1132,9 @@ export async function firstLesson({
       .completedWordCount,
     1
   );
+  const teacherTopics = await extra(teacher, 'teacher/topics');
+  assert(teacherTopics.items.some(t => t.topicId === topic.topicId));
+  await extra(page, 'teacher/topics', undefined, 403);
   const info = await teach(
     'teacher/classes',
     {

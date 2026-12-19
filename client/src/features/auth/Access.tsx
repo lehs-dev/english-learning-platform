@@ -145,12 +145,25 @@ export function Access({
         {mode === 'forgot' && !sent && (
           <p>Nhập email đăng ký để nhận liên kết đặt lại mật khẩu.</p>
         )}
-        {(mode === 'verify' || sent) && (
-          <p role="status">
-            Kiểm tra hộp thư và mở liên kết EStudy. Nếu chưa thấy thư, hãy kiểm
-            tra thư rác hoặc yêu cầu gửi lại.
-          </p>
-        )}
+        {(mode === 'verify' || sent) &&
+          (import.meta.env.DEV && import.meta.env.VITE_DEMO_MAIL === 'true' ? (
+            <p role="status">
+              Bản demo chỉ gửi thư vào hộp thư trên máy này. Mở thư mới nhất của
+              EStudy để tiếp tục.{' '}
+              <a
+                href="http://127.0.0.1:8025/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Mở hộp thư demo ↗
+              </a>
+            </p>
+          ) : (
+            <p role="status">
+              Kiểm tra hộp thư và mở liên kết EStudy. Nếu chưa thấy thư, hãy
+              kiểm tra thư rác hoặc yêu cầu gửi lại.
+            </p>
+          ))}
         {import.meta.env.DEV &&
           import.meta.env.MODE === 'mock' &&
           (mode === 'verify' || sent) && (

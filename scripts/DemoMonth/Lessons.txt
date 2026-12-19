@@ -1,0 +1,36 @@
+Đến trường|Đi làm bằng xe buýt|She [goes/go] to work by bus.|Cô ấy đi làm bằng xe buýt.|Hiện tại đơn
+Đến trường|Gặp bạn ở cổng|We [meet/meets] at the school gate.|Chúng tôi gặp nhau ở cổng trường.|Hiện tại đơn
+Đến trường|Giờ vào học|The first lesson [starts/start] at eight.|Tiết đầu tiên bắt đầu lúc tám giờ.|Hiện tại đơn
+Đến trường|Chiếc xe đạp|He [rides/ride] his bike to school.|Cậu ấy đạp xe đến trường.|Hiện tại đơn
+Góc bếp|Bữa sáng|There [is/are] a bowl of rice on the table.|Có một bát cơm trên bàn.|Danh từ và số lượng
+Góc bếp|Ly sữa|How [much/many] milk do we need?|Chúng ta cần bao nhiêu sữa?|Danh từ và số lượng
+Góc bếp|Làm bánh|How [many/much] eggs are in the fridge?|Có bao nhiêu quả trứng trong tủ lạnh?|Danh từ và số lượng
+Góc bếp|Trái cây|There [are/is] three apples in the basket.|Có ba quả táo trong giỏ.|Danh từ và số lượng
+Dạo phố|Đợi xe|We are [waiting/wait] for the bus.|Chúng tôi đang chờ xe buýt.|Hiện tại tiếp diễn
+Dạo phố|Qua đường|The children [are/is] crossing the street.|Bọn trẻ đang băng qua đường.|Hiện tại tiếp diễn
+Dạo phố|Mua hoa|My sister is [buying/buy] some flowers.|Chị tôi đang mua hoa.|Hiện tại tiếp diễn
+Dạo phố|Trời mưa|It [is/are] raining outside.|Ngoài trời đang mưa.|Hiện tại tiếp diễn
+Chuyến đi cuối tuần|Nhà ga|We [arrived/arrive] at the station yesterday.|Hôm qua chúng tôi đến nhà ga.|Quá khứ đơn
+Chuyến đi cuối tuần|Bưu thiếp|I [sent/send] you a postcard last week.|Tuần trước tôi gửi bạn một tấm bưu thiếp.|Quá khứ đơn
+Chuyến đi cuối tuần|Cắm trại|They [slept/sleep] in a tent last night.|Đêm qua họ ngủ trong lều.|Quá khứ đơn
+Chuyến đi cuối tuần|Món quà|What did you [buy/bought] in Hue?|Bạn đã mua gì ở Huế?|Quá khứ đơn
+Thể thao|Chạy bộ|Lan runs [faster/fastest] than me.|Lan chạy nhanh hơn tôi.|So sánh
+Thể thao|Bể bơi|This pool is [deeper/deepest] than that one.|Bể bơi này sâu hơn bể kia.|So sánh
+Thể thao|Về đích|He is the [fastest/faster] runner on our team.|Cậu ấy là người chạy nhanh nhất đội.|So sánh
+Thể thao|Kỉ lục mới|My time is [better/best] than yesterday.|Thành tích của tôi tốt hơn hôm qua.|So sánh
+Trong thư viện|Mượn sách|You can [borrow/borrows] three books.|Bạn có thể mượn ba cuốn sách.|Động từ khuyết thiếu
+Trong thư viện|Trả sách|We must [return/returned] the books on Tuesday.|Chúng ta phải trả sách vào thứ Ba.|Động từ khuyết thiếu
+Trong thư viện|Góc đọc|May I [sit/sitting] here?|Tôi có thể ngồi đây không?|Động từ khuyết thiếu
+Trong thư viện|Tra cứu|You should [check/checks] the online catalogue.|Bạn nên tra danh mục trực tuyến.|Động từ khuyết thiếu
+Làm việc nhóm|Bản báo cáo|I have already [written/wrote] the report.|Tôi đã viết xong báo cáo rồi.|Hiện tại hoàn thành
+Làm việc nhóm|Cuộc hẹn|She has [been/was] here since nine.|Cô ấy đã ở đây từ chín giờ.|Hiện tại hoàn thành
+Làm việc nhóm|Công việc mới|We have worked together [for/since] six months.|Chúng tôi đã làm việc cùng nhau sáu tháng.|Hiện tại hoàn thành
+Làm việc nhóm|Phản hồi|Have you [received/receive] any feedback yet?|Bạn đã nhận được phản hồi nào chưa?|Hiện tại hoàn thành
+Kế hoạch du lịch|Dự báo|If it [rains/will rain], we will stay indoors.|Nếu trời mưa, chúng tôi sẽ ở trong nhà.|Điều kiện loại một
+Kế hoạch du lịch|Đặt vé|We will save money if we [book/booked] early.|Chúng ta sẽ tiết kiệm nếu đặt sớm.|Điều kiện loại một
+Kế hoạch du lịch|Giờ tàu|If the train [is/will be] late, I will call you.|Nếu tàu trễ, tôi sẽ gọi bạn.|Điều kiện loại một
+Kế hoạch du lịch|Chỗ trống|If there [are/is] seats left, we will join you.|Nếu còn chỗ, chúng tôi sẽ đi cùng bạn.|Điều kiện loại một
+Môi trường|Tái chế|Glass bottles are [collected/collect] every Friday.|Chai thủy tinh được thu gom mỗi thứ Sáu.|Câu bị động
+Môi trường|Cây xanh|A hundred trees were [planted/plant] last month.|Một trăm cây đã được trồng tháng trước.|Câu bị động
+Môi trường|Điện mặt trời|The building is [powered/power] by solar energy.|Tòa nhà sử dụng năng lượng mặt trời.|Câu bị động
+Môi trường|Thùng rác|The old bins were [replaced/replace] yesterday.|Các thùng rác cũ đã được thay hôm qua.|Câu bị động

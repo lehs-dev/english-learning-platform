@@ -12,6 +12,20 @@ namespace EStudy.Infrastructure.Catalog;
 internal sealed class VocabularyQueries(PlatformDbContext db)
     : IVocabularyQueries
 {
+    public Task<List<VocabularyBatchSummary>> RecentAsync(
+        CancellationToken ct
+    ) =>
+        db
+            .Database.SqlQueryRaw<VocabularyBatchSummary>(
+                """
+                SELECT TOP (20) b.Id, b.Collection, COUNT(*) AS TotalRows,
+                  SUM(CASE WHEN r.State='Pending' THEN 1 ELSE 0 END) AS PendingRows
+                FROM lex.Imports b JOIN lex.ImportRows r ON r.Batch=b.Id
+                GROUP BY b.Id,b.Collection ORDER BY b.Id DESC
+                """
+            )
+            .ToListAsync(ct);
+
     public IReadOnlyList<ImportLine> Parse(Stream file)
     {
         try

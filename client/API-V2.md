@@ -6,7 +6,7 @@ Tại 12d79ddf, main.jsx khởi động App.jsx. useSession, useRemote, CourseHu
 
 ## Mở rộng trên host PlatformV2
 
-[Hợp đồng V3](../contracts/EStudy.Api.v3.json) có 27 thao tác bổ sung. `npm run contracts:check` kiểm tra cả khai báo sinh từ V3. Mock vẫn dành cho V2. Xem [kịch bản demo](../docs/DEMO-VONG-DOI-HOC-TAP.md) và `tests/platform-learning.mjs` để chạy trên SQL Server.
+[Hợp đồng V3](../contracts/EStudy.Api.v3.json) có 29 thao tác bổ sung. `npm run contracts:check` kiểm tra cả khai báo sinh từ V3. Mock hỗ trợ V2 và hai danh sách chủ đề V3 trong trình biên soạn. Xem [kịch bản demo](../docs/DEMO-VONG-DOI-HOC-TAP.md) và `tests/platform-learning.mjs` để chạy trên SQL Server.
 
 - Thiết lập học từ đầu và học tự do dùng `getLearningSetup`, `completeLearningSetup`, `getStudySettings`, `saveStudySettings`. Khi chưa có cấp, A10 trả preferences rỗng và A11 từ chối cập nhật với HTTP 409. Giao diện HTTP dùng V3 để sửa tùy chọn.
 - Kiến thức và đánh giá dùng `getMyKnowledge`, `getMyKnowledgeDetail`, `listStudyRecommendations`, `dismissStudyRecommendation`, `getPlanAssessment`. Các liên kết luyện thêm và kiểm tra vẫn mở L01 rồi đọc L02 và gửi L03.
@@ -159,6 +159,7 @@ Các mã sau chỉ dẫn tới nhóm kiểm thử có liên quan. Nhiều kịch
 - P01 `listTopics` giới hạn ở Learner. Khi T04 `createClass`, T05 `patchClass` hoặc M08 `createPathVersion` cần chủ đề, người quản lý nhập mã. P04 `listLessons` thiếu ảnh bìa, nên trang video dùng minh họa EStudy. L04 `getAttemptAsset` chỉ được dùng trong lượt học hợp lệ. Không có API tạo bài bằng AI, dán YouTube hoặc thi nâng cấp như trong ảnh tham khảo.
 - V3 `listRemovedLearners` bổ sung danh sách người bị loại có phân trang. T10 khôi phục quyền ghi danh sau tải lại trang.
 - V3 `getClassReviewDetail` bổ sung hồ sơ lớp cho M03. Với quyền duyệt và ẩn lớp, M05 lấy stamp từ hồ sơ V3 theo mã lớp và yêu cầu kiểm tra lại khi lớp thay đổi. M14 cần mã khoản điểm.
+- V3 `listTeacherTopics` cung cấp tên chủ đề cho giảng viên tạo hoặc sửa lớp. `listVocabularyImports` trả về 20 đợt nhập gần nhất cùng số dòng đang chờ, yêu cầu quyền `selfstudy.edit`. Mẫu thử ở [EStudy-tu-vung.xlsx](public/samples/EStudy-tu-vung.xlsx).
 - V3 `listPathDrafts` và `listEditorialTopics` cho phép quản trị tìm, sửa và xuất bản lại từ bản nháp. M22 vẫn cần cả `accounts.manage` và `roles.manage`.
 - Việc hiển thị 20 chủ đề mỗi cấp với 15–100 từ mỗi chủ đề hoặc 1.975 từ mở rộng cần nội dung đã biên tập và phát hành. Giao diện không tự suy diễn tư cách thành viên Oxford từ số dòng hoặc cấp độ. Dữ liệu từ điển chỉ hiển thị phiên âm, ví dụ, họ từ và cụm từ khi có dữ liệu tương ứng.
 - M27–M29 kiểm tra tệp XLSX mẫu. Dữ liệu từ vựng và bài tập trong mock phục vụ kiểm thử, không đại diện toàn bộ kho Oxford hoặc thư viện video. Âm thanh mẫu được tổng hợp cục bộ trong middleware phát triển.

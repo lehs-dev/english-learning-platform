@@ -449,7 +449,7 @@ export async function workspaces({ browser, page, width, origin, stream }) {
       'Giới thiệu',
       'Cùng luyện giao tiếp khi đặt phòng và mua vé.'
     );
-    await teacher.fill('Mã chủ đề', '4');
+    await teacher.p.getByLabel('Chủ đề lớp học').selectOption({ index: 1 });
     await teacher.shot('new-class');
     await teacher.button('Tạo lớp mới');
     await teacher.visible('Gửi duyệt');

@@ -65,6 +65,31 @@ internal sealed class PlanningStore(
             )
             .ToListAsync(ct);
 
+    private sealed record RemainingLevel(long PathId, byte Cefr);
+
+    public async Task<ILookup<long, byte>> RemainingLevelsAsync(
+        Guid learner,
+        CancellationToken ct
+    )
+    {
+        // One snapshot for every starting level. Use the same eligibility rules as
+        // RemainingAsync, which rechecks the actual lessons under the plan lock.
+        var levels = await db
+            .Database.SqlQuery<RemainingLevel>(
+                $"""
+                SELECT DISTINCT g.PathId, v.Cefr
+                FROM catalog.Paths p
+                JOIN catalog.PathGroups g ON g.PathId=p.Id
+                JOIN catalog.PathItems i ON i.GroupId=g.Id
+                JOIN catalog.vAvailableLessons v WITH(HOLDLOCK) ON v.LessonId=i.LessonId
+                WHERE p.State='Live' AND p.Kind='Level' AND v.ClassId IS NULL
+                  AND NOT EXISTS(SELECT 1 FROM study.vStudyCompletions a WHERE a.LearnerId={learner} AND a.LessonId=i.LessonId)
+                """
+            )
+            .ToListAsync(ct);
+        return levels.ToLookup(x => x.PathId, x => x.Cefr);
+    }
+
     public async Task<IReadOnlyList<PlannedLesson>> RemainingAsync(
         Guid learner,
         long path,
