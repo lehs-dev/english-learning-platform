@@ -11,7 +11,7 @@ docker compose up -d sqlserver
 node --env-file=.env scripts/DemoMonth/run.mjs start
 ```
 
-Mở [EStudy trên localhost](https://localhost:5187). Lệnh này dùng cấu hình `dev:google` sẵn có của dự án, file `.env.google.local`, chứng chỉ HTTPS .NET, bản Release của API và các dependency trong `client`. Nếu chỉ trình diễn bằng mật khẩu, có thể chạy API và Vite riêng [theo cách HTTP v2](../../README.md#chạy-http-v2-trên-platformdbcontext) với database `EStudyMonth`, bỏ qua bước khởi tạo và cấp Admin. Đăng ký mới hoặc đặt lại mật khẩu cần hộp thư SMTP thử nghiệm ở cổng 1025. Đăng nhập bằng các tài khoản trong bảng không cần SMTP.
+Mở [EStudy trên localhost](https://localhost:5187). Lệnh này dùng cấu hình `dev:google` sẵn có của dự án, file `.env.google.local`, chứng chỉ HTTPS .NET, bản Release của API và các dependency trong `client`. Nếu chỉ trình diễn bằng mật khẩu, có thể chạy API và Vite riêng [theo cách HTTP v2](../../README.md#chạy-http-v2-trên-platformdbcontext) với database `EStudyMonth`, bỏ qua bước khởi tạo và cấp Admin. Lệnh `start` khởi động Mailpit trên máy. Mở [hộp thư demo](http://127.0.0.1:8025/) để xác nhận đăng ký và đặt lại mật khẩu. SMTP chạy ở cổng 1025 và thư chỉ nằm trong Mailpit. Nếu đăng ký trước lúc bật Mailpit, yêu cầu gửi lại từ màn hình xác thực. Đăng nhập bằng các tài khoản trong bảng không cần SMTP.
 
 | Tài khoản | Dùng để trình diễn | Khóa mật khẩu trong `.env` |
 | --- | --- | --- |
@@ -24,6 +24,14 @@ Mở [EStudy trên localhost](https://localhost:5187). Lệnh này dùng cấu h
 | `reviewer@example.test` | Điều phối lớp và duyệt giảng viên | `LocalDemo__AdminPassword` |
 
 Thử mở lớp **Tiếng Anh quanh sân trường** ở cả tài khoản học viên và giảng viên trong hai hồ sơ trình duyệt. Học viên đặt thêm câu hỏi dưới bài, giảng viên trả lời rồi học viên mở lại bài. Với Admin, có sẵn cả hồ sơ chờ duyệt, lớp đang chờ duyệt và lớp đã trả về. Những thao tác trong buổi demo sẽ được lưu thật.
+
+## Kiểm tra trước khi demo
+
+- Với bản sao cũ chưa có cấp nâng cao, chạy `dotnet build scripts/DemoMonth -c Release` rồi `node --env-file=.env scripts/DemoMonth/run.mjs extend` trên database demo đã chọn. Chạy lại không tạo thêm bản sao lộ trình. Lệnh bổ sung 36 bài B2–C2, tạo các lộ trình liên cấp và đổi tên bài A2 trùng tên nếu còn nguyên bản mẫu. Lệnh không thay bài A1 đã biên tập, lịch học hay XP cũ.
+- Dùng tài khoản chưa lập lịch, chọn B1 → C1. Lịch mẫu gồm 12 bài B2 và 12 bài C1. Trình độ hiện tại chỉ hiện khi còn bài khả dụng dẫn đến mục tiêu cao hơn. C2 là mục tiêu cao nhất.
+- Trong **Nhập Oxford**, chọn đợt nhập gần đây để xem lại thay vì tải lại tệp đã nhập. Dùng **Tải tệp Excel mẫu** để thử 5 dòng, trong đó 1 dòng cố ý thiếu nghĩa và có ghi chú.
+- Trong **Học liệu**, bấm **Lưu bản nháp**, sau đó **Xuất bản**. Mở đường dẫn học viên của đúng bài trong hồ sơ trình duyệt khác. Lượt đang học giữ phiên bản trước để tránh thay đổi đáp án giữa chừng. Bắt đầu lại sẽ kết thúc lượt dở.
+- Khi tạo lớp, chọn tên chủ đề trong danh sách. Nếu danh sách trống, Admin tạo chủ đề trong **Chủ đề và lịch**.
 
 ## Tạo lần đầu hoặc tạo một bộ mới
 
@@ -40,7 +48,7 @@ node --env-file=.env scripts/DemoMonth/run.mjs start
 ```
 
 - Bỏ đối số Excel nếu không có bản Oxford. Khi có file, bộ nhập của ứng dụng duyệt hàng loạt những dòng đủ điều kiện. Các dòng còn lại ở hàng chờ. Một mẫu tối đa 80 từ mỗi cấp được xếp thành bài thẻ. File Excel và bản sao SQL giữ ngoài Git.
-- Lệnh chỉ kết nối `127.0.0.1` và tên database `EStudyMonth` với tối đa 8 chữ số phía sau. Mặc định là `EStudyMonth`. Để giữ lịch sử cũ và bắt đầu lại, chạy `export ESTUDY_MONTH_DB=EStudyMonth02` trước cả ba lệnh `seed`, `verify`, `start` trong cùng terminal.
+- Lệnh chỉ kết nối `127.0.0.1` và tên database `EStudyMonth` với tối đa 8 chữ số phía sau. Mặc định là `EStudyMonth`. Để giữ lịch sử cũ và bắt đầu lại, chạy `export ESTUDY_MONTH_DB=EStudyMonth02` trước các lệnh `seed`, `extend`, `verify`, `start` trong cùng terminal.
 - Dữ liệu tồn tại trong volume Docker sau khi dừng container. Tránh xóa volume nếu cần giữ dữ liệu. Thời gian tiếp tục trôi bình thường sau khi tạo. Tạo bộ mới nếu muốn mốc kết thúc lại rơi vào hôm nay.
 - Cài schema và nâng cấp dùng thủ tục hiện có của dự án. Toàn bộ dữ liệu mẫu được ghi trong một giao dịch riêng sau bước cài schema. Lệnh từ chối nạp chồng khi đã có hồ sơ, tài khoản hoặc chủ đề. Mất vài phút vì lịch học, nộp bài, chấm điểm, ôn thẻ, quyền lớp và tin nhắn đi qua dịch vụ nghiệp vụ.
 - Đồng hồ mô phỏng chỉ được đăng ký trong công cụ ngoại tuyến. Mốc lên cấp tài khoản demo là 0, 250, 600, 1.000, 1.500, 2.200 và 3.000 XP. Điểm được dịch vụ của hệ thống ghi nhận. Cấp tài khoản và trình độ CEFR là hai thông tin độc lập.

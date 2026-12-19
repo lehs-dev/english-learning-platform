@@ -76,7 +76,7 @@ internal sealed class LearningContent(Month month)
         return asset.Id;
     }
 
-    private async Task<long> Publish(
+    internal async Task<long> Publish(
         string module,
         string title,
         byte level,
@@ -125,7 +125,7 @@ internal sealed class LearningContent(Month month)
         return l.Id;
     }
 
-    private async Task Pathway(
+    internal async Task Pathway(
         string code,
         string name,
         string kind,

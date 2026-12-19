@@ -27,7 +27,7 @@ function run(command, args, input) {
   if (p.status !== 0) process.exit(p.status ?? 1);
 }
 const [action, file] = process.argv.slice(2);
-if (action === 'seed' || action === 'verify') {
+if (['seed', 'extend', 'verify'].includes(action)) {
   if (file && !existsSync(file)) throw Error('Missing workbook');
   const sql =
     action === 'seed'
@@ -45,6 +45,8 @@ if (action === 'seed' || action === 'verify') {
     sql?.stdout
   );
 } else if (action === 'start') {
+  run('docker', ['compose', 'up', '-d', '--wait', 'sqlserver', 'mailpit']);
+  process.env.VITE_DEMO_MAIL = 'true';
   Object.assign(process.env, {
     Email__Host: '127.0.0.1',
     Email__Port: process.env.DEMO_SMTP_PORT || '1025',
@@ -52,4 +54,4 @@ if (action === 'seed' || action === 'verify') {
     Email__EnableSsl: 'false',
   });
   run('npm', ['--prefix', 'client', 'run', 'dev:google']);
-} else throw Error('Expected seed [file.xlsx], verify or start');
+} else throw Error('Expected seed [file.xlsx], extend, verify or start');

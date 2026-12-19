@@ -7,11 +7,11 @@ using Microsoft.Extensions.Hosting;
 
 if (
     args.Length is < 1 or > 2
-    || args[0] is not ("seed" or "verify")
+    || args[0] is not ("seed" or "verify" or "extend")
     || !File.Exists("contracts/EStudy.Api.v3.json")
 )
     throw new ArgumentException(
-        "Run seed [xlsx] or verify from the repository root."
+        "Run seed [xlsx], extend or verify from the repository root."
     );
 var connection = new SqlConnectionStringBuilder(
     Environment.GetEnvironmentVariable("ConnectionStrings__PlatformDb")
@@ -53,6 +53,18 @@ var seed = new Month(scope.ServiceProvider, db, clock);
 if (args[0] == "verify")
 {
     await new DemoChecks(db).Check();
+    return;
+}
+if (args[0] == "extend")
+{
+    await using var update = await db.Database.BeginTransactionAsync();
+    await scope
+        .ServiceProvider.GetRequiredService<EStudy.Application.Common.IPlatformSession>()
+        .LockAsync("demo:month:extend", ct);
+    await new DemoChecks(db).Check();
+    await seed.Extend();
+    await update.CommitAsync();
+    Console.WriteLine("Updated level paths through C2.");
     return;
 }
 var reference = await Console.In.ReadToEndAsync();

@@ -70,6 +70,17 @@ internal sealed class Month(
         return id;
     }
 
+    internal async Task Extend()
+    {
+        clock.At(27, 1439);
+        editor = await db
+            .Database.SqlQueryRaw<Guid>(
+                "SELECT UserId AS [Value] FROM app.Profiles WHERE Handle='editor' AND AccountKind='Admin'"
+            )
+            .SingleAsync();
+        await new AdvancedCurriculum(this).Add();
+    }
+
     public async Task Run(string reference, string? workbook)
     {
         Console.WriteLine("1/5 · Tài khoản và phân quyền");
@@ -286,6 +297,8 @@ internal sealed class Month(
         Console.WriteLine("2/5 · Kho học liệu và lộ trình");
         var library = new LearningContent(this);
         await library.Populate(workbook);
+        clock.At(0, 1160);
+        await new AdvancedCurriculum(this).Add();
         Console.WriteLine("3/5 · Lớp, ghi danh và hỏi đáp");
         var classes = new Classrooms(this, library);
         await classes.Populate();
