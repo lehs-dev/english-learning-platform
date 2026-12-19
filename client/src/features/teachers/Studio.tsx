@@ -126,7 +126,7 @@ export function Studio({
     );
   useEffect(() => {
     if (selected) editor.current?.scrollIntoView({ block: 'start' });
-  }, [selected?.lessonId]);
+  }, [selected?.lessonId, rev]);
   function open(l: Lesson) {
     set(l);
     refresh(v => v + 1);
@@ -429,6 +429,10 @@ function Editor({
     'previewDraft',
     versionId ? { path: { lessonId, versionId } } : null
   );
+  const topics = useQuery(
+    'listEditorialTopics',
+    !lesson.classId && edit ? {} : null
+  );
   const [draft, set] = useState<Draft>(),
     [conflict, mark] = useState(false);
   const base = draft ??
@@ -537,10 +541,41 @@ function Editor({
             {base.title || 'Bài học mới'}
           </h2>
           <small>
-            Bài #{lessonId} · {blocks.length} phần{' '}
+            Bài #{lessonId} · {base.cefr} · {blocks.length} phần{' '}
             {data.value && ' · Phiên bản ' + data.value.version.versionNo}
           </small>
         </div>
+        {data.value?.version.state === 'Draft' && (
+          <p
+            role="status"
+            className="slip"
+          >
+            Bản nháp chưa hiển thị cho học viên.{' '}
+            {publish
+              ? 'Lưu thay đổi rồi chọn Xuất bản.'
+              : 'Cần người có quyền xuất bản bài này.'}
+          </p>
+        )}
+        {data.value?.version.state === 'Live' && !lesson.classId && (
+          <div
+            className="slip"
+            role="status"
+          >
+            {lesson.visibility === 'Active' ? (
+              <>
+                Đã phát hành · {base.cefr}. Lượt học mới dùng phiên bản này.
+                Lượt đang học giữ phiên bản cũ.
+                <br />
+                Đường dẫn học viên{' '}
+                <code style={{ overflowWrap: 'anywhere' }}>
+                  {location.origin}/#/study/{lessonId}
+                </code>
+              </>
+            ) : (
+              'Bài đang ẩn với học viên.'
+            )}
+          </div>
+        )}
         <fieldset
           className="stack"
           disabled={!edit || job.busy}
@@ -610,6 +645,7 @@ function Editor({
                 <label>
                   Hoàn thành
                   <select
+                    aria-label="Hoàn thành"
                     value={base.completionRule}
                     onChange={e =>
                       patch({
@@ -634,20 +670,44 @@ function Editor({
                     )}
                   </select>
                 </label>
-                <label>
-                  Mã chủ đề, cách nhau bằng dấu phẩy
-                  <input
-                    defaultValue={base.topicIds.join(',')}
-                    onChange={e =>
-                      patch({
-                        topicIds: e.target.value
-                          .split(',')
-                          .map(s => s.trim())
-                          .filter(Boolean),
-                      })
-                    }
-                  />
-                </label>
+                {edit && (
+                  <Remote data={topics}>
+                    {({ items }) => (
+                      <details>
+                        <summary>
+                          Chủ đề ·{' '}
+                          {items
+                            .filter(t => base.topicIds.includes(t.topicId))
+                            .map(t => t.title)
+                            .join(', ') || 'Chọn chủ đề'}
+                        </summary>
+                        <div className="bar">
+                          {items.map(t => (
+                            <label
+                              key={t.topicId}
+                              className="option"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={base.topicIds.includes(t.topicId)}
+                                onChange={e =>
+                                  patch({
+                                    topicIds: e.target.checked
+                                      ? [...base.topicIds, t.topicId]
+                                      : base.topicIds.filter(
+                                          id => id !== t.topicId
+                                        ),
+                                  })
+                                }
+                              />
+                              {t.title}
+                            </label>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+                  </Remote>
+                )}
               </>
             )}
           </div>

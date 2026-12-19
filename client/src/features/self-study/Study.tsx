@@ -109,6 +109,10 @@ function ResumeChoice({
   return (
     <div className="stack">
       <h2>Bạn đang học dở bài này</h2>
+      <p>
+        Tiếp tục sẽ giữ nội dung của lần học trước. Bắt đầu lại để dùng bản mới
+        nhất.
+      </p>
       {progress.loading || current.loading ? (
         <p role="status">Đang tìm lượt học…</p>
       ) : a &&
@@ -342,7 +346,7 @@ function Runner({
                 : initial.countsForStudy
                   ? 'Tự học'
                   : 'Luyện tập'}{' '}
-            · {modes[mode]}
+            · {modes[mode]} · Bài #{r.lessonId}
           </strong>
           {canLookup && <button onClick={() => lookup('')}>Tra từ</button>}
         </header>
