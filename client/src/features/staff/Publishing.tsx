@@ -146,6 +146,10 @@ export function Settings() {
   );
 }
 export function Imports({ importId = '' }: { importId?: string }) {
+  const recent = useQuery(
+    'listVocabularyImports',
+    import.meta.env.MODE !== 'mock' && !importId ? {} : null
+  );
   const job = useCommand(),
     [source, selectSource] = useState<Schema['Collection']>('Oxford5000'),
     [rev, change] = useState(0);
@@ -172,6 +176,18 @@ export function Imports({ importId = '' }: { importId?: string }) {
             <option>Oxford5000</option>
           </select>
         </label>
+        <div className="slip">
+          <a
+            href="/samples/EStudy-tu-vung.xlsx"
+            download
+          >
+            Tải tệp Excel mẫu (.xlsx)
+          </a>
+          <p>
+            Gồm 5 dòng để thử nhập, trong đó 1 dòng thiếu nghĩa để tập biên tập.
+            Khi nhập danh sách riêng, thay các dòng mẫu và giữ hàng tiêu đề.
+          </p>
+        </div>
         <label>
           Tệp Excel
           <input
@@ -196,6 +212,28 @@ export function Imports({ importId = '' }: { importId?: string }) {
           {job.busy ? 'Đang nhập…' : 'Nhập danh sách'}
         </button>
       </form>
+      <Remote data={recent}>
+        {({ items }) =>
+          items.length ? (
+            <section className="stack">
+              <h2>Đợt nhập gần đây</h2>
+              {items.map(b => (
+                <a
+                  key={b.importId}
+                  className="slip"
+                  href={'#/imports/' + b.importId}
+                >
+                  {b.collection} · Đợt #{b.importId} ·{' '}
+                  {b.totalRows.toLocaleString('vi-VN')} dòng ·{' '}
+                  {b.pendingRows.toLocaleString('vi-VN')} chờ duyệt →
+                </a>
+              ))}
+            </section>
+          ) : (
+            <p>Chưa có đợt nhập. Tải tệp mẫu để thử.</p>
+          )
+        }
+      </Remote>
       <form
         className="bar"
         onSubmit={e => {

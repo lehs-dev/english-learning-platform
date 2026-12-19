@@ -523,6 +523,8 @@ function ClassForm({
   reload: (c: Managed) => void;
 }) {
   const job = useCommand();
+  const topics = useQuery('listTeacherTopics', {});
+  const choices = topics.value?.items ?? [];
   return (
     <form
       onInput={e => {
@@ -588,15 +590,40 @@ function ClassForm({
           defaultValue={c?.description}
         />
       </label>
-      <label>
-        Mã chủ đề
-        <input
-          name="topic"
-          required
-          pattern="[1-9][0-9]*"
-          defaultValue={c?.topicId}
-        />
-      </label>
+      <Remote data={topics}>
+        {() =>
+          choices.length ? (
+            <label>
+              Chủ đề lớp học
+              <select
+                name="topic"
+                required
+                defaultValue={c?.topicId ?? ''}
+              >
+                <option
+                  value=""
+                  disabled
+                >
+                  Chọn chủ đề
+                </option>
+                {choices.map(t => (
+                  <option
+                    key={t.topicId}
+                    value={t.topicId}
+                  >
+                    {t.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p role="alert">
+              Chưa có chủ đề. Hãy nhờ quản trị viên thêm chủ đề trước khi tạo
+              lớp.
+            </p>
+          )
+        }
+      </Remote>
       <div className="bar">
         <label>
           Từ
@@ -633,7 +660,9 @@ function ClassForm({
         </label>
       </div>
       <Status job={job} />
-      <button disabled={job.busy}>{c ? 'Lưu thông tin' : 'Tạo lớp mới'}</button>
+      <button disabled={job.busy || !choices.length}>
+        {c ? 'Lưu thông tin' : 'Tạo lớp mới'}
+      </button>
     </form>
   );
 }

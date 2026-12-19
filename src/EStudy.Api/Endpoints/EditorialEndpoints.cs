@@ -64,6 +64,24 @@ internal static class EditorialEndpoints
             }
             return new { items = result, nextCursor };
         });
+        V2Call.Map(api, "listTeacherTopics", async c => new
+        {
+            items = (
+                await c.Get<ILibraryQueries>().TopicsAsync(null, c.Ct)
+            ).Select(t => new { topicId = Str(t.Id), title = t.Name }),
+        });
+        V2Call.Map(api, "listVocabularyImports", async c => new
+        {
+            items = (
+                await c.Get<IVocabularyQueries>().RecentAsync(c.Ct)
+            ).Select(b => new
+            {
+                importId = Str(b.Id),
+                b.Collection,
+                b.TotalRows,
+                b.PendingRows,
+            }),
+        });
         V2Call.Map(api, "listEditorialTopics", async c => new
         {
             items = (
